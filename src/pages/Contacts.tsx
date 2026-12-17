@@ -21,7 +21,7 @@ import { useCompanies } from "@/hooks/queries/useCompanies";
 import { useMembers } from "@/hooks/queries/useMembers";
 import { PAGE_SIZE, type ContactRow } from "@/lib/api/contacts";
 import {
-  ORIGIN_OPTIONS, PAISES,
+  ORIGIN_OPTIONS, PAISES, getContactOrigin, nomeDaCampanha,
   LIFECYCLE_LABELS, type LifecycleStage,
 } from "@/lib/contact-options";
 import { Button } from "@/components/ui/button";
@@ -446,6 +446,10 @@ export default function Contacts() {
           // O CSV leva o dado CRU, não o formatado: exportação existe para
           // reimportar e para cruzar com outro sistema, e máscara atrapalha as duas.
           Telefone: c.phone || "", Cargo: c.title || "", Empresa: comp?.name || "", "Ciclo de vida": LIFECYCLE_LABELS[c.lifecycle_stage ?? "lead"],
+          // De onde o contato veio: o mesmo nome que a coluna Origem mostra na
+          // tabela (campanha, planilha, evento) e o canal por trás dele.
+          Origem: nomeDaCampanha(c.metadata as Record<string, unknown> | null),
+          Canal: getContactOrigin(c.metadata as Record<string, unknown> | null).label,
         };
       });
       exportarCSV(rows, "contatos");
