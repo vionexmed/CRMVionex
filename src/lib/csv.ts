@@ -47,9 +47,14 @@ export function exportarCSV(
   if (linhas.length === 0) return;
 
   const colunas = opcoes.colunas ?? Object.keys(linhas[0]);
+  // PONTO E VÍRGULA, não vírgula: o Excel em português usa a vírgula como
+  // separador decimal e só divide em colunas o arquivo separado por ";". Com
+  // vírgula, a linha inteira caía na coluna A e as últimas colunas (Origem,
+  // Canal) sumiam no meio do texto. A leitura (`detectarSeparador`) já aceita os dois.
+  const SEP = ";";
   const conteudo = [
-    colunas.map(celula).join(","),
-    ...linhas.map((linha) => colunas.map((c) => celula(linha[c])).join(",")),
+    colunas.map(celula).join(SEP),
+    ...linhas.map((linha) => colunas.map((c) => celula(linha[c])).join(SEP)),
   ].join("\r\n");
   // CRLF, não LF: é o que a especificação do CSV pede, e o que o Excel no
   // Windows espera. Com LF puro, versões antigas juntam tudo numa linha só.

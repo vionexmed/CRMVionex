@@ -102,7 +102,7 @@ describe("estrutura", () => {
 
   it("os cabeçalhos vêm da primeira linha, na ordem escrita", () => {
     const { conteudo } = capturar(() => exportarCSV([{ Nome: "a", Email: "b" }], "x"));
-    expect(conteudo.split("\r\n")[0]).toBe('﻿"Nome","Email"');
+    expect(conteudo.split("\r\n")[0]).toBe('﻿"Nome";"Email"');
   });
 
   it("lista vazia não baixa arquivo nenhum", () => {
