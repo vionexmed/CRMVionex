@@ -69,7 +69,7 @@ function Cabecalho({ rotulos, className }: CabecalhoProps) {
     <div
       role="row"
       className={cn(
-        "grid min-h-9 items-center gap-3 border-b border-border bg-card px-4 text-xs text-muted-foreground [&>*]:min-w-0",
+        "grid min-h-9 items-center gap-3 border-b border-border bg-card px-[var(--respiro)] text-xs text-muted-foreground [&>*]:min-w-0",
         // Preso no topo enquanto as linhas rolam.
         preencher && "sticky top-0 z-10",
         className,
@@ -117,7 +117,7 @@ function Linha({ children, selecionada = false, onClick, onSelecionadaChange, ro
       className={cn(
         // `[&>*]:min-w-0`: célula nenhuma pode ser mais larga que a própria
         // coluna e invadir a vizinha (conteúdo longo trunca dentro dela).
-        "grid min-h-[var(--row-h)] items-center gap-3 border-b border-border px-4 py-1.5 transition-colors last:border-b-0 hover:bg-surface-2 [&>*]:min-w-0",
+        "grid min-h-[var(--row-h)] items-center gap-3 border-b border-border px-[var(--respiro)] py-1.5 transition-colors last:border-b-0 hover:bg-surface-2 [&>*]:min-w-0",
         clicavel && "cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
         selecionada && "bg-accent hover:bg-accent",
         className,

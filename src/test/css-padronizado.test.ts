@@ -200,11 +200,10 @@ describe("os cartões respiram igual", () => {
   });
 
   /**
-   * `pb-2` porque é o que 27 dos 42 cabeçalhos já escreviam: o subtítulo fica
-   * colado no título, e o vão maior vem do conteúdo abaixo.
+   * 16px entre o título e o conteúdo, como nos cartões do Início.
    */
-  it("o cabeçalho fecha com pb-2", () => {
-    expect(CARD).toMatch(/CardHeader[\s\S]*?cn\("flex flex-col space-y-1 vx-respiro pb-2"/);
+  it("o cabeçalho fecha com pb-4", () => {
+    expect(CARD).toMatch(/CardHeader[\s\S]*?cn\("flex flex-col space-y-1 vx-respiro pb-4"/);
   });
 
   /**

@@ -34,7 +34,7 @@ export function CartaoDeProduto({ produto: p, categoria, maisVendido, metricas, 
   );
 
   return (
-    <article className="vx-card relative flex min-w-0 flex-col rounded-lg bg-card p-4 transition-shadow">
+    <article className="vx-card relative flex min-w-0 flex-col vx-respiro rounded-lg bg-card transition-shadow">
       <div className="flex items-start gap-3">
         {p.foto_url
           ? <img src={p.foto_url} alt="" loading="lazy" className={cn("h-12 w-12 shrink-0 rounded-md border border-border bg-white object-contain", !p.ativo && "opacity-60")} />

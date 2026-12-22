@@ -144,7 +144,7 @@ const DealCard = memo(function DealCard({
       style={style}
       {...attributes}
       {...listeners}
-      className={cn("vx-deal-card group relative p-3", selecionado && "vx-deal-card--marcado", aberto && "border-primary ring-1 ring-primary")}
+      className={cn("vx-deal-card group relative p-4", selecionado && "vx-deal-card--marcado", aberto && "border-primary ring-1 ring-primary")}
       aria-current={aberto ? "true" : undefined}
       onPointerDown={(e) => {
         arrastou.current = false;
@@ -635,7 +635,7 @@ export function DealsKanban({
         onDragEnd={handleDragEnd}
         onDragCancel={() => setActiveDeal(null)}
       >
-        <div data-rolagem="quadro" className="flex min-h-0 flex-1 gap-3 vx-quadro overflow-x-auto pb-2">
+        <div data-rolagem="quadro" className="flex min-h-0 flex-1 gap-4 vx-quadro overflow-x-auto pb-2">
           {ordenadas.map((stage, i) => (
             <StageColumn
               key={stage.id}
@@ -681,7 +681,7 @@ export function DealsKanban({
               // A largura da coluna com o mesmo respiro lateral do corpo
               // (`px-3`): o clone sai do tamanho exato do card.
               <div className="w-[312px] px-3">
-                <div className="rounded-lg bg-card p-3 shadow-janela">
+                <div className="rounded-lg bg-card p-4 shadow-janela">
                   <p className="truncate text-sm font-semibold">{activeDeal.title}</p>
                   <p className="mt-2 text-sm font-semibold tabular-nums text-foreground">
                     {formatarMoedaInteira(Number(activeDeal.value) || 0, activeDeal.currency || "BRL")}

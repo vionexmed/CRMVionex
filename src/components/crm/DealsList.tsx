@@ -103,7 +103,7 @@ export function DealsList({
         <Table containerClassName="overflow-visible">
           <TableHeader className="sticky top-0 z-10 bg-card">
             <TableRow>
-              <TableHead className="w-10">
+              <TableHead className="w-12">
                 <CaixaDeSelecao cabecalho rotulo="Selecionar todos" estado={allSelected ? true : selectedDeals.size > 0 ? "parcial" : false} onChange={toggleAll} />
               </TableHead>
               <TableHead>{cabecalho("Negócio", "titulo")}</TableHead>

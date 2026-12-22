@@ -155,7 +155,7 @@
      * para a densidade deixar de ser controle morto: `ThemeContext` escreve
      * `data-density` na raiz e estes três blocos respondem.
      */
-    --respiro: 1rem;         /* 16px */
+    --respiro: 1.25rem;      /* 20px, o do Início */
     /* Medidas do sistema: altura de controle e de linha de tabela. */
     --control-h: 32px;       /* controle médio do Fluent */
     --row-h: 44px;           /* linha média do DataGrid */
@@ -309,7 +309,7 @@
    tamanho de fonte junto faria "compacto" virar "ilegível", que é outra
    coisa. */
 :root[data-density="compact"] {
-  --respiro: 0.75rem;      /* 12px */
+  --respiro: 1rem;         /* 16px */
 }
 :root[data-density="comfortable"] {
   --respiro: 1.5rem;       /* 24px */
@@ -451,9 +451,10 @@
     vertical-align: middle;
   }
   .vx-table tbody tr:last-child td { border-bottom: none; }
-  /* Tabela até a borda do cartão: a primeira coluna alinha com o título. */
-  .vx-rente .vx-table :is(th, td):first-child { padding-left: var(--respiro); }
-  .vx-rente .vx-table :is(th, td):last-child { padding-right: var(--respiro); }
+  /* A tabela é um cartão: a primeira e a última coluna ficam à mesma distância da borda
+     que o texto de qualquer outro. */
+  .vx-table :is(th, td):first-child { padding-left: var(--respiro); }
+  .vx-table :is(th, td):last-child { padding-right: var(--respiro); }
   .vx-table tbody tr {
     transition: background 100ms var(--motion-estado);
   }
@@ -929,10 +930,9 @@
   }
   .vx-page { page: relatorio; }
   .vx-page :is(.vx-elevado, .shadow-card, .vx-table) { box-shadow: none !important; }
-  .vx-page :is(.vx-elevado, .vx-indicadores) { border: 1px solid hsl(var(--border)); break-inside: avoid; }
-  .vx-page .vx-indicadores { display: flex; gap: 0; background: none; }
+  .vx-page :is(.vx-elevado, .vx-indicadores > *) { border: 1px solid hsl(var(--border)); break-inside: avoid; }
+  .vx-page .vx-indicadores { display: flex; gap: 8px; }
   .vx-page .vx-indicadores > * { flex: 1 1 0; }
-  .vx-page .vx-indicadores > * + * { border-left: 1px solid hsl(var(--border)); }
   .vx-page :is(.vx-table, [class*="overflow-"]) { max-height: none !important; overflow: visible !important; }
   .vx-page thead { display: table-header-group; }
   .vx-page tr { break-inside: avoid; }

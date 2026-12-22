@@ -40,7 +40,7 @@ export function NegociosAbertos({ abertos, nomeDaEtapa, className }: { abertos: 
   const parado = (d: NegocioAberto) => (diasNaEtapa(d) ?? 0) >= DIAS_PARADO;
   const lista = abertos.filter((d) => quais === "maiores" || parado(d)).sort((a, b) => (Number(b.value) || 0) - (Number(a.value) || 0)).slice(0, 5);
   return (
-    <section aria-label="Negócios em aberto" className={cn("flex min-w-0 flex-col rounded-lg bg-card p-5 shadow-card", className)}>
+    <section aria-label="Negócios em aberto" className={cn("vx-respiro flex min-w-0 flex-col rounded-lg bg-card shadow-card", className)}>
       <header className="mb-2 flex min-h-8 flex-wrap items-center justify-between gap-x-4">
         <h2 className="vx-titulo-secao">Negócios em aberto</h2>
         <AbasSegmentadas abas={QUAIS} valor={quais} onChange={setQuais} rotulo="Quais negócios" />

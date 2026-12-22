@@ -21,7 +21,7 @@ function Variacao({ v, unidade = "%" }: { v: number | null; unidade?: string }) 
 
 function Numero({ rotulo, valor, variacao, apoio, para }: { rotulo: string; valor: string; variacao?: ReactNode; apoio: string; para: string }) {
   return (
-    <Link to={para} className="flex min-w-0 flex-col rounded-lg bg-card p-5 shadow-card transition-shadow hover:shadow-card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:p-4">
+    <Link to={para} className="vx-respiro flex min-w-0 flex-col rounded-lg bg-card shadow-card transition-shadow hover:shadow-card-hover focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-sm:p-4">
       <span className="truncate text-sm text-muted-foreground">{rotulo}</span>
       <span className="mt-2 flex min-w-0 flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <span className="truncate text-2xl font-semibold tabular-nums max-sm:text-xl">{valor}</span>

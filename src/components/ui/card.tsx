@@ -15,7 +15,7 @@ const CardHeader = React.forwardRef<HTMLDivElement, React.HTMLAttributes<HTMLDiv
   ({ className, ...props }, ref) => (
     <div
       ref={ref}
-      className={cn("flex flex-col space-y-1 vx-respiro pb-2", className)}
+      className={cn("flex flex-col space-y-1 vx-respiro pb-4", className)}
       {...props}
     />
   ),

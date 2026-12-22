@@ -153,6 +153,9 @@ orçamento e na assinatura de e-mail. Tudo sai de tokens em `src/index.css`:
   fundo de botão e selo (no escuro são passos diferentes);
 - raios `rounded-lg` (cartão), `rounded-md` (controle) e `--radius-menu`; altura de
   controle `h-control` (32px; 44px no toque) e de linha `row`;
+- espaço dos cartões igual em toda tela: `vx-respiro` por dentro (`--respiro`, 20px; muda com a
+  densidade), `gap-4` entre eles, `pb-4` do título ao conteúdo; número do topo é
+  `GradeDeIndicadores`, em cartões soltos;
 - títulos por classe: `.vx-titulo-tela`, `-painel`, `-secao`, `-item`;
 - ícones só por `src/components/icones.ts`, nunca `lucide-react` direto; o preenchido é a
   prop `filled`;

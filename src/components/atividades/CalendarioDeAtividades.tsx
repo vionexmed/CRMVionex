@@ -55,7 +55,7 @@ export function CalendarioDeAtividades({ atividades, onAbrir, onCriar }: {
   const doEscolhido = porDia.get(chaveDoDia(escolhido)) ?? [];
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3">
+    <div className="flex min-h-0 flex-1 flex-col gap-4">
       <div className="flex shrink-0 items-center gap-1">
         <Button variant="outline" onClick={() => { const d = new Date(); setMes(new Date(d.getFullYear(), d.getMonth(), 1)); setEscolhido(d); }}>Hoje</Button>
         <BotaoDeIcone aria-label="Mês anterior" icone={<ChevronLeft aria-hidden="true" />} className="ml-1" onClick={() => andar(-1)} />

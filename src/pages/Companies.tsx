@@ -371,7 +371,7 @@ export default function Companies() {
           <Table containerClassName="overflow-visible">
             <TableHeader className="sticky top-0 z-10 bg-card">
               <TableRow>
-                <TableHead className="w-10"><CaixaDeSelecao cabecalho rotulo="Selecionar todas" estado={allSelected ? true : selectedCompanies.size > 0 ? "parcial" : false} onChange={toggleAll} /></TableHead>
+                <TableHead className="w-12"><CaixaDeSelecao cabecalho rotulo="Selecionar todas" estado={allSelected ? true : selectedCompanies.size > 0 ? "parcial" : false} onChange={toggleAll} /></TableHead>
                 <TableHead><SortHeader rotulo="Empresa" campo="name" sortKey={sortKey} sortDir={sortDir} onToggle={toggleSort} /></TableHead>
                 <TableHead className="hidden sm:table-cell"><SortHeader rotulo="Domínio" campo="domain" sortKey={sortKey} sortDir={sortDir} onToggle={toggleSort} /></TableHead>
                 <TableHead className="hidden md:table-cell"><SortHeader rotulo="Segmento" campo="industry" sortKey={sortKey} sortDir={sortDir} onToggle={toggleSort} /></TableHead>

@@ -151,7 +151,7 @@ export function FaixaDoFunil({ resumo, onVerParados, meta, podeEditarMeta = fals
 
 function Cartao({ children, className }: { children: ReactNode; className?: string }) {
   return (
-    <div className={cn("min-h-[120px] min-w-0 rounded-lg bg-card p-4 shadow-card", className)}>
+    <div className={cn("min-h-[120px] min-w-0 vx-respiro rounded-lg bg-card shadow-card", className)}>
       {children}
     </div>
   );

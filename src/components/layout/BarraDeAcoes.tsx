@@ -22,7 +22,7 @@ export function BarraDeFiltros({
   return (
     <div
       className={cn(
-        "flex shrink-0 flex-wrap items-end gap-x-3 gap-y-4 rounded-lg bg-card p-4 shadow-card",
+        "flex shrink-0 flex-wrap items-end gap-x-3 gap-y-4 vx-respiro rounded-lg bg-card shadow-card",
         // No celular cada campo ocupa a linha: 160px fixos deixavam um degrau torto à direita.
         "max-sm:[&>div]:w-full max-sm:[&_[role=combobox]]:w-full max-sm:[&_input]:w-full",
         className,
@@ -61,7 +61,7 @@ export function BarraDeSelecao({
       className={cn(
         // Cor de destaque em vez de cinza: a seleção é um ESTADO, e a faixa
         // precisa dizer isso sem depender de o usuário lembrar que marcou algo.
-        "flex shrink-0 flex-wrap items-center gap-2 rounded-lg bg-accent px-4 py-2",
+        "flex shrink-0 flex-wrap items-center gap-2 rounded-lg bg-accent px-[var(--respiro)] py-2",
         className,
       )}
       role="status"

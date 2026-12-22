@@ -42,10 +42,10 @@ export function RoscaComLegenda({
     // esmagaria até "WhatsApp" virar "Wha…". Quebrando, a rosca fica em cima e
     // a legenda embaixo, com a largura toda.
     //
-    // `min-w-[180px]` na legenda é o gatilho: abaixo disso ela desce.
+    // `min-w-[168px]` na legenda é o gatilho: abaixo disso ela desce.
     <div className="flex flex-wrap items-center justify-center gap-4">
       <Donut fatias={ordenadas} formatar={formatar} tamanho={tamanho} rotulo={rotulo} />
-      <ul className="w-full min-w-[180px] flex-1 space-y-1.5 sm:w-auto">
+      <ul className="w-full min-w-[168px] flex-1 space-y-1.5 sm:w-auto">
         {visiveis.map((f, n) => (
           <li key={n} className="flex items-center gap-2 text-sm">
             <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: f.cor }} />

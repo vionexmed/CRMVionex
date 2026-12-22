@@ -166,7 +166,7 @@ export function CustomReportBuilder({ deals, contacts, activities, stages, membe
         )}
         {(salvos.data ?? []).length > 0 && (
           <CartaoDeRelatorio titulo="Salvos" rente>
-            <ul className="px-1 pb-1">
+            <ul className="px-[calc(var(--respiro)-0.75rem)] pb-3">
               {salvos.data!.map((r) => (
                 <li key={r.id} className="flex items-center rounded-md hover:bg-surface-2">
                   <button type="button" onClick={() => { setDados(r.dados); setEscolhidos(r.campos); }}

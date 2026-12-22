@@ -42,12 +42,12 @@ export function PrimeirosPassos() {
   };
   return (
     <section aria-label="Comece por aqui" className="rounded-lg border border-border bg-card shadow-card">
-      <header className="flex items-center gap-3 px-4 pb-2 pt-3">
+      <header className="flex items-center gap-3 px-[var(--respiro)] pb-3 pt-4">
         <h2 className="vx-titulo-secao">Comece por aqui</h2>
         <span className="text-xs text-muted-foreground">{feitos} de {PASSOS.length} prontos</span>
         <Button variant="ghost" size="icon" className="ml-auto" aria-label="Dispensar os primeiros passos" onClick={dispensar}><X aria-hidden="true" /></Button>
       </header>
-      <ul className="grid gap-2 px-4 pb-4 sm:grid-cols-2 lg:grid-cols-5">
+      <ul className="grid gap-3 px-[var(--respiro)] pb-[var(--respiro)] sm:grid-cols-2 lg:grid-cols-5">
         {PASSOS.map((p) => {
           const feito = data[p.id];
           const corpo = <>

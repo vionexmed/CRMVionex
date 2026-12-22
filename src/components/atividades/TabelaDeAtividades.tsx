@@ -42,7 +42,7 @@ export function TabelaDeAtividades({ linhas, prazo, totais, membros, selecionada
       <Table containerClassName="overflow-visible">
         <TableHeader className="sticky top-0 z-10 bg-card">
           <TableRow>
-            <TableHead className="hidden w-10 sm:table-cell">
+            <TableHead className="hidden w-12 sm:table-cell">
               <CaixaDeSelecao cabecalho rotulo="Selecionar todas" estado={todas ? true : selecionadas.size > 0 ? "parcial" : false} onChange={onSelecionarTodas} />
             </TableHead>
             <TableHead className="w-10 pr-0"><span className="sr-only">Concluir</span></TableHead>

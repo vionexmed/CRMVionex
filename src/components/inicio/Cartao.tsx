@@ -8,7 +8,7 @@ export function Cartao({ titulo, para, rotuloDoLink = "Ver tudo", acao, classNam
   titulo: string; para?: string; rotuloDoLink?: string; acao?: ReactNode; className?: string; children: ReactNode;
 }) {
   return (
-    <section aria-label={titulo} className={cn("flex min-w-0 flex-col rounded-lg bg-card p-5 shadow-card", className)}>
+    <section aria-label={titulo} className={cn("vx-respiro flex min-w-0 flex-col rounded-lg bg-card shadow-card", className)}>
       <header className="mb-4 flex min-h-8 items-center justify-between gap-3">
         <h2 className="vx-titulo-secao truncate">{titulo}</h2>
         {acao ?? (para && <Link to={para} aria-label={`${rotuloDoLink}: ${titulo}`} className="shrink-0 rounded text-sm text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{rotuloDoLink}</Link>)}

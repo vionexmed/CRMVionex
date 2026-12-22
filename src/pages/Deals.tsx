@@ -34,7 +34,7 @@ import { DealsForecast } from "@/components/crm/DealsForecast";
 import { DealsFilters, type DealFilters } from "@/components/crm/DealsFilters";
 import type { Database } from "@/integrations/supabase/types";
 import { mensagemErro } from "@/lib/erro-supabase";
-import { cn, indexarPorId } from "@/lib/utils";
+import { indexarPorId } from "@/lib/utils";
 import { voltarParaCa } from "@/lib/voltar";
 import { PageShell } from "@/components/layout/PageShell";
 import { SemOrganizacao } from "@/components/layout/SemOrganizacao";
@@ -758,7 +758,7 @@ export default function Deals() {
         </div>
       }
     >
-      <div className={viewMode === "forecast" ? "min-w-0 space-y-4" : cn("flex min-h-0 min-w-0 flex-1 flex-col", viewMode === "kanban" ? "gap-3" : "gap-4")}>
+      <div className={viewMode === "forecast" ? "min-w-0 space-y-4" : "flex min-h-0 min-w-0 flex-1 flex-col gap-4"}>
 
       {showFilters && (
         <DealsFilters
@@ -775,7 +775,7 @@ export default function Deals() {
           funil inteiro carregado: na lista, que é paginada, mediria só a
           página; a previsão tem a própria faixa. */}
       {viewMode === "kanban" && quadroPronto && resumoAberto && (
-        <section aria-label="Resumo do funil" className="flex shrink-0 flex-col gap-3">
+        <section aria-label="Resumo do funil" className="shrink-0">
           <FaixaDoFunil
             resumo={resumo}
             onVerParados={() => setSinais({ ...sinais, paradosHa: 14 })}
