@@ -1,3 +1,4 @@
+import { useCamposDeSaude } from "@/hooks/useCamposDeSaude";
 import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useOrg } from "@/hooks/useOrg";
@@ -23,7 +24,7 @@ import { buscarEmBlocos } from "@/lib/paginar";
 import { valoresDe } from "@/lib/campos-extras";
 import { detectarSeparador, lerTexto, parseCSV } from "@/lib/csv";
 import {
-  CAMPOS_DE_CONTATO, CAMPOS_DE_EMPRESA, EMPRESA, NOTA, OPCOES_QUANDO_EXISTE,
+  type CampoDestino, CAMPOS_DE_CONTATO, CAMPOS_DE_EMPRESA, EMPRESA, NOTA, OPCOES_QUANDO_EXISTE,
   PREFIXO_META, type QuandoExiste,
   camposParaAtualizar, chaveDeEmpresa, mapearColunas, planejarEmpresas,
 } from "@/lib/importar-colunas";
@@ -134,7 +135,8 @@ export function CSVImportModal({ open, onOpenChange, onImported, entityType }: C
    */
   const [quandoExiste, setQuandoExiste] = useState<QuandoExiste>("ignorar");
 
-  const fields = entityType === "contacts" ? CAMPOS_DE_CONTATO : CAMPOS_DE_EMPRESA;
+  const saude = useCamposDeSaude();
+  const fields: CampoDestino[] = entityType === "contacts" ? CAMPOS_DE_CONTATO : CAMPOS_DE_EMPRESA;
 
   const aplicarPlanilha = (linhas: string[][], nomeArquivo: string) => {
     const naoVazias = linhas.filter((r) => r.some((c) => c && c.trim()));
@@ -568,7 +570,7 @@ export function CSVImportModal({ open, onOpenChange, onImported, entityType }: C
   const campoDaOrigem = (id: string, ajuda: string) => (
     <div className="space-y-1.5">
       <Label htmlFor={id}>Origem</Label>
-      <Input id={id} value={origem} onChange={(e) => setOrigem(e.target.value)} placeholder="Ex.: Congresso de fisioterapia" maxLength={60} />
+      <Input id={id} value={origem} onChange={(e) => setOrigem(e.target.value)} placeholder="Ex.: Feira de negócios 2026" maxLength={60} />
       <p className="text-xs text-muted-foreground">{ajuda}</p>
     </div>
   );
@@ -628,7 +630,7 @@ export function CSVImportModal({ open, onOpenChange, onImported, entityType }: C
                         <Select value={mapping[i] || "__skip"} onValueChange={(v) => setMapping({ ...mapping, [i]: v })}>
                           <SelectTrigger aria-label={`Destino da coluna ${header || i + 1}`}><SelectValue /></SelectTrigger>
                           <SelectContent>
-                            {fields.map((f) => <SelectItem key={f.key} value={f.key}>{f.label}</SelectItem>)}
+                            {fields.filter((f) => !f.saude || saude || Object.values(mapping).includes(f.key)).map((f) => <SelectItem key={f.key} value={f.key}>{f.label}</SelectItem>)}
                           </SelectContent>
                         </Select>
                       </TableCell>

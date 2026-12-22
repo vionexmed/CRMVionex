@@ -90,7 +90,7 @@ export function PainelDoContato({ conversa, outrosCanais, onAbrirConversa, onCad
           <dl className="space-y-3">
             {c?.lifecycle_stage && <Dado rotulo="Estágio"><EstagioSelo stage={c.lifecycle_stage} /></Dado>}
             {c?.company?.name && <Dado rotulo="Empresa">{c.company.name}</Dado>}
-            {c?.title && <Dado rotulo="Especialidade">{c.title}</Dado>}
+            {c?.title && <Dado rotulo="Cargo ou área">{c.title}</Dado>}
             {c?.phone && <Dado rotulo="Telefone"><a href={`tel:${c.phone.replace(/[^\d+]/g, "")}`} className="hover:underline">{formatarTelefone(c.phone)}</a></Dado>}
             {c?.email && <Dado rotulo="E-mail">{formatarEmail(c.email)}</Dado>}
             <Dado rotulo="Responsável">

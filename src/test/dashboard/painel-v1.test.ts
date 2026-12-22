@@ -94,34 +94,26 @@ describe("a maior perda do funil é relativa", () => {
   });
 });
 
-describe("as pendências seguem o critério da tela de destino", () => {
-  const SRC = ler("src/components/dashboard/usePendencias.ts");
+describe("o Início segue o critério da tela de destino", () => {
+  const SRC = ler("src/components/inicio/useInicio.ts");
 
-  /** O mesmo `overdue` de Activities.tsx: não concluída e com prazo vencido. */
+  /** O mesmo `overdue` de Atividades: não concluída e com prazo vencido. */
   it("atividade atrasada é sem conclusão e com prazo no passado", () => {
     expect(SRC).toMatch(/\.is\("completed_at", null\)/);
-    expect(SRC).toMatch(/\.lt\("due_date"/);
+    expect(SRC).toMatch(/minhas\.lt\("due_date", agora\)/);
   });
 
-  /** A contagem vem do cabeçalho; a divisão por tipo, só se nada foi cortado. */
-  it("o total não depende do corte de 1000 linhas", () => {
-    expect(SRC).toContain('count: "exact"');
-    expect(SRC).toMatch(/linhas\.length < total\) return \{ total, porTipo: null \}/);
+  /** O link "Ver todos" abre o Pipeline com `parados=` este mesmo número. */
+  it("negócio parado é o de 14 dias sem avançar de etapa, como no Pipeline", () => {
+    expect(SRC).toContain('.lt("etapa_desde", ha(DIAS_PARADO))');
+    expect(ler("src/components/inicio/FilaDoDia.tsx")).toContain("parados=${DIAS_PARADO}");
   });
 
-  it("negócio parado vem da função que o resumo do Slack já usa", () => {
-    expect(SRC).toContain('rpc("deals_parados"');
-  });
-
-  /** O mesmo "vence em breve" de Orçamentos: enviado, dentro de DIAS_DE_AVISO. */
-  it("proposta vencendo usa o aviso de Orçamentos", () => {
-    expect(SRC).toContain('.eq("status", "enviado")');
-    expect(SRC).toContain("DIAS_DE_AVISO");
-  });
-
-  /** Fora do prefixo, mutação nenhuma invalidaria estas contagens. */
-  it("as chaves ficam sob um prefixo que invalidarPainel alcança", () => {
-    expect(SRC).toMatch(/\["sdr-metrics", orgId, "pendencias"/);
+  /** Fora destes prefixos, nenhuma gravação atualizaria a tela. */
+  it("as chaves ficam onde as gravações já invalidam", () => {
+    for (const chave of SRC.matchAll(/queryKey: \[([^,\]]+)/g)) {
+      expect(['"activities"', '"atendimento"', '"sdr-metrics"', "...orcamentosKeys.all"]).toContain(chave[1]);
+    }
     expect(ler("src/components/dashboard/useSerieAnterior.ts")).toMatch(/queryKey: \["sdr-charts"/);
   });
 });

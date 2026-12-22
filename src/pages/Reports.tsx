@@ -1,7 +1,7 @@
 /**
- * Relatórios: vendas, atividades, contatos, marketing e o montador próprio.
+ * Relatórios: visão geral, vendas, atendimento, atividades, contatos, marketing e o montador.
  *
- * Um período só para todas as abas, no cabeçalho, com responsável e funil ao lado. Aba e
+ * Um período só para as abas de lista, no cabeçalho, com responsável e funil ao lado. Aba e
  * período moram na URL: o link mandado a um colega abre o mesmo relatório. A previsão vive no
  * Pipeline, onde estão os negócios que ela soma.
  */
@@ -12,7 +12,8 @@ import { ErrorState, LoadingState } from "@/components/layout/EstadoDaLista";
 import { PageShell } from "@/components/layout/PageShell";
 import { PageTabs } from "@/components/layout/PageTabs";
 import { SemOrganizacao } from "@/components/layout/SemOrganizacao";
-import { Activity, BarChart3, FileText, Megaphone, Printer, Users } from "@/components/icones";
+import { Activity, BarChart3, FileText, Megaphone, MessageSquare, Printer, TrendingUp, Users } from "@/components/icones";
+import { PainelDoPeriodo } from "@/components/dashboard/PainelDoPeriodo";
 import { SeletorDePeriodo } from "@/components/padrao";
 import { ActivitiesReport } from "@/components/reports/ActivitiesReport";
 import { ContactsReport } from "@/components/reports/ContactsReport";
@@ -34,7 +35,9 @@ import { chaveDoDia, lerData } from "@/lib/formato";
 import { buscarEmBlocos } from "@/lib/paginar";
 
 const ABAS = [
+  { valor: "geral", rotulo: "Visão geral", icone: TrendingUp },
   { valor: "sales", rotulo: "Vendas", icone: BarChart3 },
+  { valor: "atendimento", rotulo: "Atendimento", icone: MessageSquare },
   { valor: "activities", rotulo: "Atividades", icone: Activity },
   { valor: "contacts", rotulo: "Contatos", icone: Users },
   { valor: "marketing", rotulo: "Marketing", icone: Megaphone },
@@ -101,17 +104,20 @@ export default function Reports() {
   const [params] = useSearchParams();
 
   const abas = useMemo(() => ABAS.filter((a) => a.valor !== "marketing" || isAdmin), [isAdmin]);
-  const [aba, setAba] = useAbaNaUrl("aba", "sales", abas.map((a) => a.valor));
+  const [aba, setAba] = useAbaNaUrl("aba", "geral", abas.map((a) => a.valor));
   const { periodo, intervalo, trocar } = usePeriodoDoRelatorio();
   // Fora da URL: a lista válida só existe depois da consulta.
   const [ownerFilter, setOwnerFilter] = useState("all");
   const [pipelineFilter, setPipelineFilter] = useState("all");
 
   const marketing = aba === "marketing";
+  /** As duas abas do painel têm período e exportação próprios, desenhados neste lugar do cabeçalho. */
+  const painel = aba === "geral" || aba === "atendimento";
+  const [lugarDasAcoes, setLugarDasAcoes] = useState<HTMLElement | null>(null);
   const base = useQuery({
     queryKey: ["relatorios", orgId],
     queryFn: () => buscarBase(orgId!),
-    enabled: !!orgId && !marketing,
+    enabled: !!orgId && !marketing && !painel,
     // Negócio ganho agora há pouco tem de aparecer: o que estava em cache aparece já, e atualiza.
     refetchOnMount: "always",
   });
@@ -142,7 +148,7 @@ export default function Reports() {
   return (
     <PageShell
       title="Relatórios"
-      actions={
+      actions={painel ? <div ref={setLugarDasAcoes} className="vx-nao-imprime flex flex-wrap items-center gap-2" /> : (
         <div className="vx-nao-imprime flex flex-wrap items-center gap-2" role="group" aria-label="Filtros dos relatórios">
           {!marketing && (
             <>
@@ -180,17 +186,19 @@ export default function Reports() {
             <Printer aria-hidden="true" /><span className="max-sm:sr-only">Exportar PDF</span>
           </Button>
         </div>
-      }
+      )}
     >
       {/* Só no papel: sem os filtros à vista, a folha precisa dizer o que ela mostra. */}
       <p className="hidden text-sm print:block">
-        {[abas.find((a) => a.valor === aba)?.rotulo, rotuloDoPeriodo, rotuloDoIntervalo(intervalo),
+        {!painel && [abas.find((a) => a.valor === aba)?.rotulo, rotuloDoPeriodo, rotuloDoIntervalo(intervalo),
           !marketing && (pessoa ? pessoa.name || pessoa.email : "Toda a equipe"), !marketing && funil?.name].filter(Boolean).join(" · ")}
       </p>
       <Tabs value={aba} onValueChange={setAba} className="w-full min-w-0">
         <PageTabs className="vx-nao-imprime" abas={abas} />
 
-        {marketing ? (
+        {painel ? (
+          <TabsContent value={aba} className="mt-4 flex flex-col gap-4"><PainelDoPeriodo visao={aba} acoesEm={lugarDasAcoes} /></TabsContent>
+        ) : marketing ? (
           <TabsContent value="marketing" className="mt-4"><MarketingReport periodo={intervalo} /></TabsContent>
         ) : base.isPending ? (
           <LoadingState linhas={6} className="mt-4" />

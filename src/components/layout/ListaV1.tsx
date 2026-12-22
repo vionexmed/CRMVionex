@@ -18,7 +18,7 @@ import { formatarNumero } from "@/lib/formato";
 export type Visao<T extends string> = {
   valor: T;
   rotulo: string;
-  /** Quantos registros a visão traz. Omitir quando a contagem não é barata. */
+  /** Quantos registros a visão traz. Zero não é escrito: uma fila de zeros é só ruído. */
   contagem?: number;
   /** `alerta` pinta a contagem de vermelho: "sem resposta há 3+ dias". */
   tom?: "normal" | "alerta" | "sucesso" | "perigo";
@@ -62,7 +62,7 @@ export function VisoesDaLista<T extends string>({
               )}
             >
               {v.rotulo}
-              {v.contagem !== undefined && (
+              {!!v.contagem && (
                 <span className={cn(
                   "text-xs font-semibold tabular-nums",
                   contagemEmChip && "rounded-full px-1.5 py-0.5",

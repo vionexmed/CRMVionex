@@ -201,6 +201,11 @@ contato simplesmente não aparecer no select. Use `listAll`/`useAllContacts` ou
 Janela nova com campo usa os dois. Criar de qualquer tela é `useCriar()`, e não uma rota:
 o formulário abre por cima e o foco volta para onde estava.
 
+### Número zero não se mostra
+
+Contador de menu, de aba e de bloco some quando é zero. A lista de Atividades abre no que
+falta fazer, agrupada por prazo, e as concluídas ficam no seletor.
+
 ### Ação reversível tem "Desfazer"
 
 `useAcao({ desfazer })` em vez de um "tem certeza?" para o que dá para voltar atrás.
@@ -242,6 +247,8 @@ Páginas que se repetiam foram juntadas; os endereços antigos redirecionam em `
 | Configurações, Equipe, Conexões | uma tela só, listada em `src/components/settings/secoes.ts` |
 | Leads | Contatos com o filtro `?estagio=lead` |
 | Previsão | uma visão do Pipeline |
+| Início | `src/pages/Dashboard.tsx` e `components/inicio`: só o que pede ação hoje, sem gráfico |
+| Métricas do período (o antigo painel) | Relatórios, abas Visão geral e Atendimento (`PainelDoPeriodo.tsx`) |
 | Marketing | aba de Relatórios, só para `owner` e `admin` |
 | E-mail, WhatsApp e Instagram | Atendimento; a caixa do Gmail é a segunda aba (`/inbox`) |
 
@@ -254,6 +261,15 @@ Páginas que se repetiam foram juntadas; os endereços antigos redirecionam em `
 - **Conexões:** o segredo nunca vai para a configuração que o navegador lê; tela chama função
   por `chamarFuncao`, que devolve o erro real.
 - **Rascunho do Atendimento** é por conversa, e a leitura fica em `lida_em`.
+
+---
+
+### Serve a qualquer nicho
+
+Exemplo de campo, segmento de fábrica e modelo de funil não citam ramo nenhum
+(`src/test/crm/qualquer-nicho.test.ts`). Os campos de saúde do contato só aparecem para quem
+liga em Campos personalizados (`useCamposDeSaude`) ou onde já há dado gravado. O que for
+próprio de um ramo é campo personalizado, não coluna nova.
 
 ---
 
@@ -290,7 +306,7 @@ O painel só mostra métrica que tem de onde medir, e cada número aparece uma v
 
 ## Fluxo de trabalho
 
-### O lint tem 33 avisos e nenhum erro
+### O lint tem 32 avisos e nenhum erro
 
 Os avisos são quase todos `react-refresh/only-export-components`. O número não pode subir:
 

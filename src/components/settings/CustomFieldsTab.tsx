@@ -10,7 +10,11 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { Switch } from "@/components/ui/switch";
+import { useAuth } from "@/contexts/AuthContext";
 import { useAcao } from "@/hooks/useAcao";
+import { useSalvarOrganizacao } from "@/hooks/queries/useOrganizacao";
+import { useCamposDeSaude } from "@/hooks/useCamposDeSaude";
 import { supabase } from "@/integrations/supabase/client";
 import { camposKey, useDefinicoesDeCampos } from "@/hooks/queries/useCamposPersonalizados";
 import { codigoDoCampo, codigoReservado, type EntidadeComCampos } from "@/lib/campos-extras";
@@ -34,6 +38,9 @@ export function CustomFieldsTab({ orgId }: { orgId: string | null }) {
   const [salvando, setSalvando] = useState(false);
   const [form, setForm] = useState(VAZIO);
   const [excluindo, setExcluindo] = useState<{ id: string; field_label: string } | null>(null);
+  const { role } = useAuth();
+  const saude = useCamposDeSaude();
+  const salvar = useSalvarOrganizacao();
   const reler = () => cache.invalidateQueries({ queryKey: camposKey(orgId) });
 
   const daEntidade = campos.filter((c) => c.entity_type === entidade);
@@ -101,6 +108,17 @@ export function CustomFieldsTab({ orgId }: { orgId: string | null }) {
         </div>
       )}
 
+      {entidade === "contacts" && (
+        <label className="flex items-center justify-between gap-4 text-sm">
+          <span>
+            <span className="block font-semibold">Campos da área de saúde</span>
+            <span className="block text-xs text-muted-foreground">Pacientes por mês, equipamento atual e potencial de compra e aluguel na ficha do contato.</span>
+          </span>
+          <Switch checked={saude} disabled={role !== "owner" || salvar.isPending} aria-label="Campos da área de saúde"
+            onCheckedChange={(v) => void agir(() => salvar.mutateAsync({ settings: { campos_de_saude: v } }), { erro: "Não foi possível salvar" })} />
+        </label>
+      )}
+
       <Dialog open={criando} onOpenChange={setCriando}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
@@ -109,7 +127,7 @@ export function CustomFieldsTab({ orgId }: { orgId: string | null }) {
           </DialogHeader>
           <form onSubmit={criar} className="space-y-4">
             <Campo rotulo="Nome" erro={repetido ? "Já existe um campo com esse nome." : reservado ? "A ficha do contato já tem esse campo." : null}>
-              <Input value={form.rotulo} onChange={(e) => setForm({ ...form, rotulo: e.target.value })} placeholder="Ex.: número do CRM" />
+              <Input value={form.rotulo} onChange={(e) => setForm({ ...form, rotulo: e.target.value })} placeholder="Ex.: Data de renovação" />
             </Campo>
             <Campo rotulo="Tipo">
               {(p) => (

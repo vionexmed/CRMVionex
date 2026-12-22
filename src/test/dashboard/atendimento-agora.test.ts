@@ -17,10 +17,10 @@ import { comparacoesDoPeriodo, rotulosDoPeriodo } from "@/components/dashboard/p
 const semComentarios = (s: string) =>
   s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\{\/\*[\s\S]*?\*\/\}/g, "").replace(/\/\/.*$/gm, "");
 
-describe("a fila de leads segue o critério de aguardando_humano", () => {
-  const SRC = semComentarios(readFileSync("src/components/dashboard/useAtendimento.ts", "utf8"));
+describe("contatos novos sem atendimento seguem o critério de aguardando_humano", () => {
+  const SRC = semComentarios(readFileSync("src/components/inicio/useInicio.ts", "utf8"));
 
-  /** Os mesmos três NOT EXISTS de sdr_metrics; senão a lista e o número divergem. */
+  /** Os mesmos três NOT EXISTS de sdr_metrics; senão o Início e os Relatórios divergem. */
   it("lead ou contatado, sem atividade, e-mail enviado ou WhatsApp enviado", () => {
     expect(SRC).toContain('.in("lifecycle_stage", ["lead", "contacted"])');
     expect(SRC).toContain('from("activities").select("contact_id")');
@@ -28,13 +28,13 @@ describe("a fila de leads segue o critério de aguardando_humano", () => {
     expect(SRC).toMatch(/from\("whatsapp_messages"\)[^\n]*eq\("direction", "outbound"\)/);
   });
 
-  it("mais antigos primeiro: é deles o 'espera há'", () => {
-    expect(SRC).toContain('.order("created_at", { ascending: true })');
+  it("planilha importada não é gente que acabou de chegar", () => {
+    expect(SRC).toContain('.is("metadata->>importado_em", null)');
   });
 
   /** Fora do prefixo, invalidarPainel não alcançaria estas consultas. */
   it("as chaves moram sob sdr-metrics", () => {
-    expect(SRC).toMatch(/\["sdr-metrics", orgId, "atendimento"/);
+    expect(readFileSync("src/components/dashboard/useAtendimento.ts", "utf8")).toMatch(/\["sdr-metrics", orgId, "atendimento"/);
   });
 });
 

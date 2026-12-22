@@ -2,14 +2,14 @@ import { Fragment } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Building2, CalendarClock, Check, Edit2, RotateCcw, Trash2 } from "@/components/icones";
 import { TipoDeAtividade } from "@/components/atividades/TipoDeAtividade";
-import { ehHistorico, estaAtrasada, grupoDoPrazo, ROTULO_DO_GRUPO, type Prazo } from "@/components/atividades/filtros";
+import { ehHistorico, estaAtrasada, grupoDoPrazo, ROTULO_DO_GRUPO, type Grupo, type Prazo } from "@/components/atividades/filtros";
 import { textoDeAtraso } from "@/components/atividades/prazo";
 import { ResponsavelCelula } from "@/components/clientes/CelulasDeCliente";
 import { CaixaDeSelecao, MenuDeLinha } from "@/components/padrao";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { Activity } from "@/lib/api/activities";
-import { formatarDataCurta, formatarDataHora, formatarHora } from "@/lib/formato";
+import { formatarDataCurta, formatarDataHora, formatarHora, formatarNumero } from "@/lib/formato";
 import { cn } from "@/lib/utils";
 
 /** A atividade com os nomes já resolvidos: a tabela não procura nada. */
@@ -17,9 +17,11 @@ export type LinhaDeAtividade = { atividade: Activity; contato: string | null; em
 
 const COLUNAS = 8;
 
-export function TabelaDeAtividades({ linhas, prazo, membros, selecionadas, onSelecionar, onSelecionarTodas, onConcluir, onAbrir, onAdiar, onExcluir }: {
+export function TabelaDeAtividades({ linhas, prazo, totais, membros, selecionadas, onSelecionar, onSelecionarTodas, onConcluir, onAbrir, onAdiar, onExcluir }: {
   linhas: LinhaDeAtividade[];
   prazo: Prazo;
+  /** Quantas há em cada bloco de "Para fazer". */
+  totais: Partial<Record<Grupo, number>>;
   membros: React.ComponentProps<typeof ResponsavelCelula>["membros"];
   selecionadas: Set<string>;
   onSelecionar: (id: string) => void;
@@ -61,8 +63,8 @@ export function TabelaDeAtividades({ linhas, prazo, membros, selecionadas, onSel
               <Fragment key={a.id}>
                 {abreGrupo && (
                   <TableRow className="hover:bg-transparent">
-                    <TableCell colSpan={COLUNAS} className={cn("h-9 py-0 pt-2 text-xs font-semibold", grupo === "atrasadas" ? "text-destructive" : "text-muted-foreground")}>
-                      {ROTULO_DO_GRUPO[grupo]}
+                    <TableCell colSpan={COLUNAS} className={cn("h-11 py-0 pt-3 font-semibold", grupo === "atrasadas" && "text-destructive")}>
+                      {ROTULO_DO_GRUPO[grupo]}<span className="ml-2 font-normal tabular-nums">{formatarNumero(totais[grupo])}</span>
                     </TableCell>
                   </TableRow>
                 )}

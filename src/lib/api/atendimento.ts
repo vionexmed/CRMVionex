@@ -1,5 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
-import { buscarEmBlocos } from "@/lib/paginar";
+import { BLOCO, buscarEmBlocos } from "@/lib/paginar";
 import { textoParaHtml } from "@/lib/email-composto";
 import { erroDaFuncao } from "@/lib/erro-supabase";
 
@@ -143,16 +143,19 @@ export const atendimentoApi = {
    * DESC no banco e reversão no fim: com ASC o teto traria as mensagens mais
    * ANTIGAS da organização e a tela abriria vazia numa base grande. O que se
    * quer truncar é o passado, não o presente.
+   *
+   * `desde` é para quem só quer saber o que está em aberto agora (o Início): lê um bloco só.
    */
-  listarMensagens: async (orgId: string): Promise<MensagemUnificada[]> => {
+  listarMensagens: async (orgId: string, desde?: string): Promise<MensagemUnificada[]> => {
     const linhas = await buscarEmBlocos<LinhaDaView>(
       async (inicio, fim) => {
-        const ler = () => supabase
-          .from("mensagens_do_atendimento")
-          .select(viewTemLeitura ? `${COLUNAS_DA_VIEW}, lida_em` : COLUNAS_DA_VIEW)
-          .eq("org_id", orgId)
-          .order("created_at", { ascending: false })
-          .range(inicio, fim);
+        const ler = () => {
+          const base = supabase
+            .from("mensagens_do_atendimento")
+            .select(viewTemLeitura ? `${COLUNAS_DA_VIEW}, lida_em` : COLUNAS_DA_VIEW)
+            .eq("org_id", orgId);
+          return (desde ? base.gte("created_at", desde) : base).order("created_at", { ascending: false }).range(inicio, fim);
+        };
         let { data, error } = await ler();
         // Tela nova com banco antigo: segue sem o "não lida", em vez de quebrar.
         if (viewTemLeitura && semColuna(error)) {
@@ -161,7 +164,7 @@ export const atendimentoApi = {
         }
         return { data: (data ?? null) as unknown as LinhaDaView[] | null, error };
       },
-      { teto: TETO_MENSAGENS },
+      { teto: desde ? BLOCO : TETO_MENSAGENS },
     );
 
     return linhas
@@ -194,14 +197,17 @@ export const atendimentoApi = {
    * Lixeira, spam e rascunho ficam FORA: são estados da caixa de e-mail, não
    * conversa em andamento. Quem precisa deles abre a caixa completa, que
    * continua existindo em `/inbox` com pastas, rótulos e anexos.
+   *
+   * Com `desde`, só o que está ligado a um contato: boletim não é gente esperando resposta.
    */
-  listarEmails: async (orgId: string, userId: string | null): Promise<MensagemUnificada[]> => {
+  listarEmails: async (orgId: string, userId: string | null, desde?: string): Promise<MensagemUnificada[]> => {
     const linhas = await buscarEmBlocos<LinhaDeEmail>(
       async (inicio, fim) => {
-        const { data, error } = await supabase
+        const base = supabase
           .from("emails")
           .select(COLUNAS_DE_EMAIL)
-          .eq("org_id", orgId)
+          .eq("org_id", orgId);
+        const { data, error } = await (desde ? base.gte("created_at", desde).not("contact_id", "is", null) : base)
           .order("created_at", { ascending: false })
           .range(inicio, fim);
         return { data: (data ?? null) as unknown as LinhaDeEmail[] | null, error };

@@ -3,7 +3,8 @@ import { Trash2 } from "@/components/icones";
 import { RemoverPessoa } from "@/components/equipe/RemoverPessoa";
 import { PAPEIS } from "@/components/equipe/papeis";
 import { Iniciais, SeloComPonto } from "@/components/layout/ListaV1";
-import { BotaoDeIcone, ConfirmarExclusao } from "@/components/padrao";
+import { ConfirmarExclusao } from "@/components/padrao";
+import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -74,7 +75,7 @@ export function Pessoas({ orgId, pessoas, convites, euId, isOwner, isAdmin, rele
               <TableHead>Pessoa</TableHead>
               <TableHead className="w-44">Papel</TableHead>
               {isOwner && <TableHead className="w-32">Recebe leads</TableHead>}
-              {isAdmin && <TableHead className="w-12"><span className="sr-only">Ações</span></TableHead>}
+              {isAdmin && <TableHead className="w-32"><span className="sr-only">Ações</span></TableHead>}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -93,7 +94,7 @@ export function Pessoas({ orgId, pessoas, convites, euId, isOwner, isAdmin, rele
                   </TableCell>
                   {/* Desligue para conta que tem login mas não prospecta (financeiro@): senão lead novo cai nela. */}
                   {isOwner && <TableCell className={cn(CELULA, "max-sm:row-start-2")}><span className="flex items-center gap-2"><span className="text-xs text-muted-foreground sm:hidden" aria-hidden="true">Leads</span><Switch checked={p.recebeLeads} onCheckedChange={(v) => void mudar(p, { receives_leads: v })} aria-label={`${p.nome} recebe leads novos`} /></span></TableCell>}
-                  {isAdmin && <TableCell className={cn(CELULA, "max-sm:col-start-2 max-sm:row-start-1 max-sm:justify-self-end")}>{isOwner && !eu && <BotaoDeIcone aria-label={`Remover ${p.nome}`} icone={<Trash2 aria-hidden="true" />} onClick={() => setRemovendo(p)} />}</TableCell>}
+                  {isAdmin && <TableCell className={cn(CELULA, "max-sm:col-start-2 max-sm:row-start-1 max-sm:justify-self-end")}>{isOwner && !eu && <Button variant="ghost" size="sm" aria-label={`Remover ${p.nome}`} onClick={() => setRemovendo(p)}><Trash2 aria-hidden="true" />Remover</Button>}</TableCell>}
                 </TableRow>
               );
             })}
@@ -102,7 +103,7 @@ export function Pessoas({ orgId, pessoas, convites, euId, isOwner, isAdmin, rele
                 <TableCell className={CELULA}><Identidade nome={c.email} detalhe={c.created_at ? `Convite enviado em ${formatarData(c.created_at)}` : "Convite enviado"} /></TableCell>
                 <TableCell className={cn(CELULA, "max-sm:row-start-2 max-sm:!pl-11")}><span className="flex flex-wrap items-center gap-x-3">{nomeDoPapel(c.role)}<SeloComPonto tom="atencao">Aguardando</SeloComPonto></span></TableCell>
                 {isOwner && <TableCell className="max-sm:hidden" />}
-                {isAdmin && <TableCell className={cn(CELULA, "max-sm:col-start-2 max-sm:row-start-1 max-sm:justify-self-end")}><BotaoDeIcone aria-label={`Cancelar o convite de ${c.email}`} icone={<Trash2 aria-hidden="true" />} onClick={() => setCancelando(c)} /></TableCell>}
+                {isAdmin && <TableCell className={cn(CELULA, "max-sm:col-start-2 max-sm:row-start-1 max-sm:justify-self-end")}><Button variant="ghost" size="sm" aria-label={`Cancelar o convite de ${c.email}`} onClick={() => setCancelando(c)}><Trash2 aria-hidden="true" />Cancelar</Button></TableCell>}
               </TableRow>
             ))}
           </TableBody>

@@ -211,7 +211,7 @@ function Compor({ onFechar, fechamento, onSent, defaultTo, defaultContactId, def
           </Campo>
         </div>
 
-        <Campo rotulo="Para"><EnderecosDeEmail value={to} onChange={setTo} suggestions={conhecidos} placeholder="nome@clinica.com.br" /></Campo>
+        <Campo rotulo="Para"><EnderecosDeEmail value={to} onChange={setTo} suggestions={conhecidos} placeholder="nome@empresa.com.br" /></Campo>
         {comCopia ? (
           <div className="grid gap-3 sm:grid-cols-2">
             <Campo rotulo="Cc"><EnderecosDeEmail value={cc} onChange={setCc} suggestions={conhecidos} /></Campo>

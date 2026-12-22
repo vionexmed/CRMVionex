@@ -1,17 +1,16 @@
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
-import { CalendarClock, CalendarDays, Check, CheckSquare, ChevronDown, List, Plus, Search, Trash2, User } from "@/components/icones";
+import { CalendarClock, CalendarDays, Check, CheckCircle2, CheckSquare, List, Filter, Plus, Search, Trash2, User } from "@/components/icones";
 import { BarraDeSelecao } from "@/components/layout/BarraDeAcoes";
 import { EmptyState, ErrorState, LoadingState } from "@/components/layout/EstadoDaLista";
-import { ChipDeFiltro, VisoesDaLista } from "@/components/layout/ListaV1";
+import { ChipDeFiltro } from "@/components/layout/ListaV1";
 import { Paginacao } from "@/components/layout/Paginacao";
 import { SemOrganizacao } from "@/components/layout/SemOrganizacao";
 import { BarraDeFerramentas, ConfirmarExclusao, MenuExibir, Pagina, SeletorTracejado } from "@/components/padrao";
-import { MenuDeOpcoes } from "@/components/padrao/MenuDeOpcoes";
 import { CalendarioDeAtividades } from "@/components/atividades/CalendarioDeAtividades";
 import { FormularioDeAtividade } from "@/components/atividades/FormularioDeAtividade";
 import { TabelaDeAtividades, type LinhaDeAtividade } from "@/components/atividades/TabelaDeAtividades";
 import {
-  casaComBusca, contarPorPrazo, ordenarAtividades, passaNoPrazo, PRAZOS, PRAZOS_A_VISTA, PRAZOS_NO_MENU, ROTULO_DO_PRAZO, type Prazo,
+  casaComBusca, contarPorGrupo, ordenarAtividades, passaNoPrazo, PRAZOS, ROTULO_DO_PRAZO, type Prazo,
 } from "@/components/atividades/filtros";
 import { Button } from "@/components/ui/button";
 import { useActivities, useDeleteActivities, useUpdateActivities, useUpdateActivity } from "@/hooks/queries/useActivities";
@@ -118,7 +117,7 @@ export default function Activities() {
     };
   };
 
-  /** Tipo, responsável e busca. As abas contam a partir daqui, e por isso batem com a lista. */
+  /** Tipo, responsável e busca, sem o prazo: é também o que o calendário mostra. */
   const recorte = useMemo(() => atividades.filter((a) => {
     if (tipo && a.type !== tipo) return false;
     if (responsavel && a.user_id !== responsavel) return false;
@@ -129,8 +128,8 @@ export default function Activities() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }), [atividades, tipo, responsavel, termo, nomes]);
 
-  const contagem = useMemo(() => contarPorPrazo(recorte), [recorte]);
   const lista = useMemo(() => ordenarAtividades(recorte.filter((a) => passaNoPrazo(a, prazo)), prazo), [recorte, prazo]);
+  const totais = useMemo(() => (prazo === "fazer" ? contarPorGrupo(lista) : {}), [lista, prazo]);
   const totalPaginas = Math.ceil(lista.length / POR_PAGINA);
   /** Concluir a última linha da última página deixava a tela vazia. */
   const paginaAtual = Math.min(pagina, Math.max(0, totalPaginas - 1));
@@ -191,39 +190,17 @@ export default function Activities() {
 
   return (
     <Pagina preencher titulo="Atividades" acao={<Button onClick={nova}><Plus aria-hidden="true" />Nova atividade</Button>}>
-      {!noCalendario && (
-        <VisoesDaLista<Prazo>
-          rotulo="Visão"
-          valor={prazo}
-          onChange={(p) => mudarUrl({ prazo: p === "fazer" ? null : p })}
-          visoes={PRAZOS_A_VISTA.map((p) => ({
-            valor: p, rotulo: ROTULO_DO_PRAZO[p], contagem: contagem[p], tom: p === "atrasadas" && contagem[p] > 0 ? "alerta" : "normal",
-          }))}
-          extra={(
-            <MenuDeOpcoes
-              rotuloDaLista="Mais visões"
-              valor={prazo}
-              onChange={(p) => mudarUrl({ prazo: p })}
-              opcoes={PRAZOS_NO_MENU.map((p) => ({ valor: p, rotulo: ROTULO_DO_PRAZO[p], detalhe: contagem[p] }))}
-              gatilho={(
-                <button
-                  type="button"
-                  aria-current={PRAZOS_NO_MENU.includes(prazo) ? "page" : undefined}
-                  className="vx-aba flex min-h-10 items-center gap-1 whitespace-nowrap rounded px-0.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                >
-                  {PRAZOS_NO_MENU.includes(prazo) ? ROTULO_DO_PRAZO[prazo] : "Mais"}
-                  <ChevronDown aria-hidden="true" className="h-3 w-3" />
-                </button>
-              )}
-            />
-          )}
-        />
-      )}
-
       <BarraDeFerramentas
         busca={{ valor: busca.texto, onChange: busca.setTexto, placeholder: "Pesquisar…", rotulo: "Buscar atividades" }}
-        contador={noCalendario ? recorte.length : lista.length}
+        contador={termo || tipo || responsavel ? (noCalendario ? recorte.length : lista.length) : undefined}
       >
+        {!noCalendario && (
+          <SeletorTracejado
+            rotulo={ROTULO_DO_PRAZO[prazo]} rotuloDaLista="Quais atividades" icone={<Filter aria-hidden="true" />} valor={prazo}
+            opcoes={PRAZOS.map((p) => ({ valor: p, rotulo: ROTULO_DO_PRAZO[p] }))}
+            onChange={(p) => mudarUrl({ prazo: p === "fazer" ? null : p })}
+          />
+        )}
         <SeletorTracejado
           rotulo="Tipo" icone={<CheckSquare aria-hidden="true" />} valor={tipo ?? ""}
           opcoes={[{ valor: "", rotulo: "Todos os tipos" }, ...ATIVIDADE_TIPOS.map((t) => ({ valor: t, rotulo: ATIVIDADE_ROTULO[t] }))]}
@@ -290,6 +267,7 @@ export default function Activities() {
             <TabelaDeAtividades
               linhas={naTela.map(linhaDe)}
               prazo={prazo}
+              totais={totais}
               membros={membros}
               selecionadas={selecionadas}
               onSelecionar={(id) => setSelecionadas((s) => { const n = new Set(s); if (!n.delete(id)) n.add(id); return n; })}
@@ -306,6 +284,14 @@ export default function Activities() {
               icone={CheckSquare} titulo="Nenhuma atividade ainda"
               descricao="Registre uma ligação, reunião ou nota para começar o histórico."
               acao={<Button size="sm" onClick={nova}><Plus />Nova atividade</Button>}
+            />
+          ) : prazo === "fazer" && recorte.length === atividades.length ? (
+            <EmptyState
+              icone={CheckCircle2} titulo="Tudo feito" descricao="Nenhuma atividade esperando por você."
+              acao={<>
+                <Button size="sm" onClick={nova}><Plus />Nova atividade</Button>
+                <Button size="sm" variant="outline" onClick={() => mudarUrl({ prazo: "concluidas" })}>Ver concluídas</Button>
+              </>}
             />
           ) : (
             <EmptyState

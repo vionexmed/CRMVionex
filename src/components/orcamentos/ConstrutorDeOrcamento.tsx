@@ -189,7 +189,7 @@ function Formulario({ orcamento, base, dealId, contactIdInicial, aoCriar, aoFech
           {(p) => <SeletorDeContato id={p.id} contatos={contatos} valor={contactId} aoMudar={trocarContato} permitirNenhum rotuloNenhum="Sem contato" />}
         </Campo>
         <Campo rotulo="Título">
-          <Input value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder="Ex.: Ultrassom com instalação" />
+          <Input value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder="Ex.: Projeto com instalação" />
         </Campo>
         {!dealId && (
           <Campo rotulo="Negócio">

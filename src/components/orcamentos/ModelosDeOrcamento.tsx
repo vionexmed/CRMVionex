@@ -100,7 +100,7 @@ function Formulario({ modelo, aoFechar, fechamento }: { modelo: ModeloInicial; a
 
       <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_9rem]">
         <Campo rotulo="Nome do modelo" erro={tentou ? erros.nome : null}>
-          <Input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Ultrassom com treinamento" />
+          <Input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Plano anual com implantação" />
         </Campo>
         <Campo rotulo="Título do orçamento"><Input value={titulo} onChange={(e) => setTitulo(e.target.value)} /></Campo>
         <Campo rotulo="Validade (dias)" erro={tentou ? erros.validade : null}>

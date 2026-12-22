@@ -29,7 +29,7 @@ const TEXTOS: Partial<Record<ActivityType, { titulo: string; exemplo: string; co
   note: { titulo: "Assunto", exemplo: "Ex.: Preferências do cliente", corpo: "Nota" },
   call: { titulo: "Assunto da ligação", exemplo: "Ex.: Confirmar proposta", corpo: "O que foi conversado", prazo: "Data e hora" },
   email: { titulo: "Assunto do e-mail", exemplo: "Ex.: Envio do catálogo", corpo: "Resumo do e-mail" },
-  meeting: { titulo: "Nome da reunião", exemplo: "Ex.: Demonstração do ultrassom", corpo: "Pauta", prazo: "Data e hora" },
+  meeting: { titulo: "Nome da reunião", exemplo: "Ex.: Apresentação da proposta", corpo: "Pauta", prazo: "Data e hora" },
   task: { titulo: "O que precisa ser feito", exemplo: "Ex.: Enviar material técnico", corpo: "Detalhes", prazo: "Prazo" },
 };
 

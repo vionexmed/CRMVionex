@@ -18,17 +18,17 @@ export const NOTA = "__nota";
 export const EMPRESA = "__empresa";
 export const IGNORAR = "__skip";
 
-export type CampoDestino = { key: string; label: string };
+export type CampoDestino = { key: string; label: string; saude?: true };
 
 export const CAMPOS_DE_CONTATO: CampoDestino[] = [
   { key: "first_name", label: "Nome" },
   { key: "last_name", label: "Sobrenome" },
   { key: "email", label: "E-mail" },
   { key: "phone", label: "WhatsApp / Telefone" },
-  { key: "title", label: "Especialidade / Cargo" },
+  { key: "title", label: "Cargo ou área" },
   { key: "lifecycle_stage", label: "Ciclo de vida" },
   { key: "linkedin_url", label: "LinkedIn" },
-  ...CADASTRO_FIELDS.map((f) => ({ key: `${PREFIXO_META}${f.key}`, label: f.label })),
+  ...CADASTRO_FIELDS.map((f) => ({ key: `${PREFIXO_META}${f.key}`, label: f.label, saude: f.saude })),
   { key: EMPRESA, label: "Empresa (vincula ou cria)" },
   { key: NOTA, label: "Observação (vira nota na ficha)" },
   { key: IGNORAR, label: "— Ignorar —" },
@@ -37,7 +37,7 @@ export const CAMPOS_DE_CONTATO: CampoDestino[] = [
 export const CAMPOS_DE_EMPRESA: CampoDestino[] = [
   { key: "name", label: "Nome" },
   { key: "domain", label: "Domínio" },
-  { key: "industry", label: "Indústria" },
+  { key: "industry", label: "Segmento" },
   { key: "size", label: "Tamanho" },
   { key: "revenue", label: "Receita" },
   { key: "website", label: "Website" },
@@ -71,7 +71,7 @@ export const SINONIMOS: [string, string[]][] = [
   ["lifecycle_stage", ["ciclodevida", "estagio", "etapa", "situacao", "lifecycle"]],
   [EMPRESA, ["empresa", "clinica", "hospital", "instituicao", "consultorio", "company"]],
   // "Atendimento" numa lista de congresso é QUEM atendeu — o vendedor no
-  // estande. Casa aqui e não em `title`, que é a especialidade do médico.
+  // estande. Casa aqui e não em `title`, que é o cargo da pessoa.
   [`${PREFIXO_META}atendido_por`, ["atendimento", "atendidopor", "atendente", "quematendeu", "vendedor", "consultor"]],
   [NOTA, ["observacao", "observacoes", "obs", "anotacao", "anotacoes", "comentario", "comentarios", "nota", "notas"]],
 ];

@@ -8,7 +8,7 @@ import { PhoneInput } from "@/components/ui/phone-input";
 import type { Database } from "@/integrations/supabase/types";
 import type { CampoExtra, ValoresExtras } from "@/lib/campos-extras";
 import {
-  AREAS_ATUACAO, FAIXAS_PACIENTES_MES, faixaPacientesDe, INTERESSE_EDUCACAO_LABELS, LIFECYCLE_LABELS, PAISES,
+  FAIXAS_PACIENTES_MES, faixaPacientesDe, INTERESSE_EDUCACAO_LABELS, LIFECYCLE_LABELS, PAISES,
   POTENCIAL_LABELS, type InteresseEducacao, type LifecycleStage, type PotencialNivel,
 } from "@/lib/contact-options";
 
@@ -23,7 +23,7 @@ const comAtual = (lista: readonly string[], atual: string | null | undefined) =>
   [...new Set([...lista, atual].filter((v): v is string => !!v))].map((v) => [v, v] as const);
 
 /** Os campos da edição do contato. Quem valida e grava é a gaveta. */
-export function FormularioDoContato({ form, mudar, meta, mudarMeta, companies, campos, extras, mudarExtra, onTelefone }: {
+export function FormularioDoContato({ form, mudar, meta, mudarMeta, companies, campos, extras, saude, mudarExtra, onTelefone }: {
   form: Partial<Contact>;
   mudar: (patch: Partial<Contact>) => void;
   meta: DadosNoMetadata;
@@ -31,6 +31,8 @@ export function FormularioDoContato({ form, mudar, meta, mudarMeta, companies, c
   companies: Company[];
   campos: CampoExtra[];
   extras: ValoresExtras;
+  /** Mostra os campos da área de saúde. */
+  saude: boolean;
   mudarExtra: React.ComponentProps<typeof CamposExtras>["onChange"];
   onTelefone: (e164: string, valido: boolean) => void;
 }) {
@@ -53,8 +55,7 @@ export function FormularioDoContato({ form, mudar, meta, mudarMeta, companies, c
             <Input {...p} value={meta.empresa_manual} onChange={(e) => mudarMeta({ empresa_manual: e.target.value })} placeholder="Nome da empresa" />
           )}
         </Campo>
-        {/* "Especialidade": o mesmo campo (`title`) que a lista de Contatos mostra com esse nome. */}
-        <Campo rotulo="Especialidade"><Escolher valor={form.title} aoMudar={(title) => mudar({ title })} opcoes={comAtual(AREAS_ATUACAO, form.title)} vazio="Nenhuma" /></Campo>
+        <Campo rotulo="Cargo ou área"><Input value={form.title ?? ""} onChange={(e) => mudar({ title: e.target.value })} placeholder="Ex.: Gerente de compras" /></Campo>
         <div className="grid grid-cols-2 gap-3">
           <Campo rotulo="Cidade"><Input value={meta.cidade} onChange={(e) => mudarMeta({ cidade: e.target.value })} placeholder="Ex.: São Paulo" /></Campo>
           <Campo rotulo="País"><Escolher valor={meta.pais} aoMudar={(pais) => mudarMeta({ pais })} opcoes={comAtual(PAISES, meta.pais)} /></Campo>
@@ -72,11 +73,11 @@ export function FormularioDoContato({ form, mudar, meta, mudarMeta, companies, c
           </Campo>
           <Campo rotulo="Origem">{(p) => <SeletorDeOrigem id={p.id} valor={meta.source} aoMudar={(source) => mudarMeta({ source })} />}</Campo>
         </div>
-        <Campo rotulo="Produto de interesse"><Input value={meta.interesse} onChange={(e) => mudarMeta({ interesse: e.target.value })} placeholder="Ex.: ondas de choque" /></Campo>
+        <Campo rotulo="Produto de interesse"><Input value={meta.interesse} onChange={(e) => mudarMeta({ interesse: e.target.value })} placeholder="Ex.: plano anual" /></Campo>
       </GrupoDeCampos>
 
       {/* Nenhum tem valor padrão: "não informado" é diferente de "baixo". */}
-      <GrupoDeCampos titulo="Potencial além do equipamento">
+      {saude && <GrupoDeCampos titulo="Saúde">
         <div className="grid grid-cols-2 gap-3">
           <Campo rotulo="Pacientes por mês">
             <Escolher valor={faixaPacientesDe(form.pacientes_mes_min, form.pacientes_mes_max)?.value} opcoes={FAIXAS_PACIENTES_MES.map((f) => [f.value, f.label])}
@@ -102,7 +103,7 @@ export function FormularioDoContato({ form, mudar, meta, mudarMeta, companies, c
         <Campo rotulo="Interesse em educação médica">
           <Escolher valor={form.interesse_educacao} opcoes={Object.entries(INTERESSE_EDUCACAO_LABELS)} aoMudar={(v) => mudar({ interesse_educacao: (v || null) as InteresseEducacao | null })} />
         </Campo>
-      </GrupoDeCampos>
+      </GrupoDeCampos>}
 
       {campos.length > 0 && (
         <GrupoDeCampos titulo="Outros dados"><CamposExtras campos={campos} valores={extras} onChange={mudarExtra} /></GrupoDeCampos>

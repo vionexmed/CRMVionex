@@ -4,8 +4,7 @@ import { normalizarBusca } from "@/lib/formato";
 
 /** As visões da lista. O valor vai na URL (`?prazo=atrasadas`). */
 export type Prazo =
-  | "fazer" | "atrasadas" | "hoje" | "semana" | "concluidas"
-  | "amanha" | "proxima-semana" | "30-dias" | "todas";
+  | "fazer" | "atrasadas" | "hoje" | "semana" | "concluidas" | "todas";
 
 export const ROTULO_DO_PRAZO: Record<Prazo, string> = {
   fazer: "Para fazer",
@@ -13,16 +12,11 @@ export const ROTULO_DO_PRAZO: Record<Prazo, string> = {
   hoje: "Hoje",
   semana: "Esta semana",
   concluidas: "Concluídas",
-  amanha: "Amanhã",
-  "proxima-semana": "Próxima semana",
-  "30-dias": "Próximos 30 dias",
   todas: "Todas",
 };
 
-/** As que a pessoa alterna o dia todo ficam à vista; as outras, no menu "Mais". */
-export const PRAZOS_A_VISTA: Prazo[] = ["fazer", "atrasadas", "hoje", "semana", "concluidas"];
-export const PRAZOS_NO_MENU: Prazo[] = ["amanha", "proxima-semana", "30-dias", "todas"];
-export const PRAZOS: Prazo[] = [...PRAZOS_A_VISTA, ...PRAZOS_NO_MENU];
+/** O que o seletor da lista oferece. Dias específicos se veem no calendário. */
+export const PRAZOS: Prazo[] = ["fazer", "atrasadas", "hoje", "semana", "concluidas", "todas"];
 
 /** Histórico ordena por quando ACONTECEU; o resto, por quando vence. */
 export const ehHistorico = (p: Prazo) => p === "concluidas" || p === "todas";
@@ -35,10 +29,7 @@ function intervalo(p: Prazo, agora: Date): [Date, Date] | null {
   const daSegunda = (agora.getDay() + 6) % 7;
   switch (p) {
     case "hoje": return [dia(agora, 0), dia(agora, 1)];
-    case "amanha": return [dia(agora, 1), dia(agora, 2)];
     case "semana": return [dia(agora, -daSegunda), dia(agora, 7 - daSegunda)];
-    case "proxima-semana": return [dia(agora, 7 - daSegunda), dia(agora, 14 - daSegunda)];
-    case "30-dias": return [dia(agora, 0), dia(agora, 31)];
     default: return null;
   }
 }
@@ -58,13 +49,6 @@ export function passaNoPrazo(a: ComPrazo, p: Prazo, agora: Date = new Date()): b
   const [de, ate] = intervalo(p, agora)!;
   const vence = Date.parse(a.due_date);
   return vence >= de.getTime() && vence < ate.getTime();
-}
-
-/** Quantas atividades cada visão traz. É a mesma regra da lista: aba e tabela não se contradizem. */
-export function contarPorPrazo(lista: ComPrazo[], agora: Date = new Date()): Record<Prazo, number> {
-  const total = Object.fromEntries(PRAZOS.map((p) => [p, 0])) as Record<Prazo, number>;
-  for (const a of lista) for (const p of PRAZOS) if (passaNoPrazo(a, p, agora)) total[p] += 1;
-  return total;
 }
 
 /** Vencimento mais próximo primeiro e "sem prazo" no fim; no histórico, a mais recente primeiro. */
@@ -93,7 +77,14 @@ export function grupoDoPrazo(a: ComPrazo, agora: Date = new Date()): Grupo {
   if (!a.due_date) return "sem-prazo";
   if (estaAtrasada(a, agora)) return "atrasadas";
   if (passaNoPrazo(a, "hoje", agora)) return "hoje";
-  return passaNoPrazo(a, "amanha", agora) ? "amanha" : "depois";
+  return Date.parse(a.due_date) < dia(agora, 2).getTime() ? "amanha" : "depois";
+}
+
+/** Quantas há em cada bloco, na lista inteira: o bloco pode continuar na página seguinte. */
+export function contarPorGrupo(lista: ComPrazo[], agora: Date = new Date()): Partial<Record<Grupo, number>> {
+  const total: Partial<Record<Grupo, number>> = {};
+  for (const a of lista) { const g = grupoDoPrazo(a, agora); total[g] = (total[g] ?? 0) + 1; }
+  return total;
 }
 
 /** O dia em que a atividade aparece no calendário: o prazo ou, sem ele, quando aconteceu. */

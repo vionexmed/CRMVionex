@@ -16,7 +16,7 @@ import { avisar } from "@/components/padrao/avisar";
 import { useFechamento, useRascunho, type Fechamento } from "@/hooks/useRascunho";
 import { useToast } from "@/hooks/use-toast";
 import { PhoneInput } from "@/components/ui/phone-input";
-import { AREAS_ATUACAO, PAISES } from "@/lib/contact-options";
+import { PAISES } from "@/lib/contact-options";
 import { SeletorDeOrigem } from "@/components/crm/SeletorDeOrigem";
 import { useCamposPersonalizados } from "@/hooks/queries/useCamposPersonalizados";
 import { obrigatorioFaltando, type ValoresExtras } from "@/lib/campos-extras";
@@ -111,7 +111,7 @@ function NovoContato({ onCreated, companies, nomeInicial = "", empresaInicial, f
       last_name: last,
       email: email || null,
       phone: phone || null,
-      title: areaAtuacao || null,
+      title: areaAtuacao.trim() || null,
       // Nem `status` nem `lifecycle_stage`: o default da coluna é 'lead', que é
       // o certo -- pessoa nova entra na boca do funil.
       //
@@ -160,7 +160,7 @@ function NovoContato({ onCreated, companies, nomeInicial = "", empresaInicial, f
             <PhoneInput value={phone} onChange={(e164, valid) => { setPhone(e164); setPhoneValid(valid); }} />
           </Campo>
           <Campo rotulo="E-mail" erro={errors.email}>
-            <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="nome@clinica.com.br" />
+            <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="nome@empresa.com.br" />
           </Campo>
         </div>
         <Campo rotulo="Empresa">
@@ -177,11 +177,11 @@ function NovoContato({ onCreated, companies, nomeInicial = "", empresaInicial, f
         </div>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           {/* O mesmo campo (`title`) que a lista de Contatos chama de "Especialidade". */}
-          <Campo rotulo="Especialidade"><Escolher valor={areaAtuacao} aoMudar={setAreaAtuacao} opcoes={AREAS_ATUACAO.map((v) => [v, v])} vazio="Nenhuma" /></Campo>
+          <Campo rotulo="Cargo ou área"><Input value={areaAtuacao} onChange={(e) => setAreaAtuacao(e.target.value)} placeholder="Ex.: Gerente de compras" /></Campo>
           <Campo rotulo="Origem">{(p) => <SeletorDeOrigem id={p.id} valor={origem} aoMudar={setOrigem} permitirVazio={false} />}</Campo>
         </div>
         <Campo rotulo="Produto de interesse">
-          <Input value={interesse} onChange={(e) => setInteresse(e.target.value)} placeholder="Ex.: ondas de choque" />
+          <Input value={interesse} onChange={(e) => setInteresse(e.target.value)} placeholder="Ex.: plano anual" />
         </Campo>
         <CamposExtras campos={campos} valores={extras} onChange={(k, v) => setExtras((x) => ({ ...x, [k]: v }))} />
         <DialogFooter>

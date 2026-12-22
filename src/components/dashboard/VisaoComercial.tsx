@@ -1,6 +1,6 @@
 /**
- * Visão "Comercial": como vai o período, o que espera ação, onde o funil perde, de onde os
- * leads vêm, quem fez o quê e o que se vende.
+ * A "Visão geral" dos Relatórios: como vai o período, de onde os leads vêm, onde o funil
+ * perde, o que se vende e quem fez o quê.
  *
  * Cada número aparece UMA vez. Antes a mesma contagem saía no indicador, numa grade de
  * dezesseis números e em três gráficos por pessoa.
@@ -15,7 +15,6 @@ import type { PontoSerie } from "@/hooks/useSdrCharts";
 import { formatarNumero } from "@/lib/formato";
 import { GraficoEvolucao } from "./GraficoEvolucao";
 import { ListaDaMetrica } from "./ListaDaMetrica";
-import { Pendencias } from "./PainelLateral";
 import { GraficoCanais, GraficoFunil, TabelaDePessoas } from "./SdrCharts";
 import { IndicadorDeMetrica, tileDe, type DadosDoPainel } from "./dados-do-painel";
 import { COPY, PREVIA } from "./metric-drilldown-copy";
@@ -54,16 +53,13 @@ export function VisaoComercial({ d, metrica, onMetrica, textoOportunidades }: {
       </GradeDeIndicadores>
       <GradeDeRelatorio>
         <MetricaEscolhida d={d} metrica={metrica} />
-        <Pendencias aguardando={d.metrics?.aguardandoHumano?.value ?? null} carregandoMetricas={d.carregando} />
-      </GradeDeRelatorio>
-      <GradeDeRelatorio>
-        <GraficoFunil dados={d.charts?.funil} carregando={d.carregandoCharts} />
         <GraficoCanais dados={d.charts?.canais} carregando={d.carregandoCharts} />
       </GradeDeRelatorio>
       <GradeDeRelatorio>
-        <TabelaDePessoas dados={d.charts?.pessoas ?? undefined} carregando={d.carregandoCharts} />
+        <GraficoFunil dados={d.charts?.funil} carregando={d.carregandoCharts} />
         <ProdutosMaisVendidos />
       </GradeDeRelatorio>
+      <TabelaDePessoas dados={d.charts?.pessoas ?? undefined} carregando={d.carregandoCharts} />
     </>
   );
 }

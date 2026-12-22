@@ -25,7 +25,7 @@ import { useCompanies } from "@/hooks/queries/useCompanies";
 import { useMembers } from "@/hooks/queries/useMembers";
 import { PAGE_SIZE, type ContactRow } from "@/lib/api/contacts";
 import {
-  ORIGIN_OPTIONS, PAISES, getContactOrigin, nomeDaCampanha,
+  ORIGIN_OPTIONS, PAISES, getContactOrigin, nomeDaCampanha, nomeDaOrigem,
   LIFECYCLE_LABELS, type LifecycleStage,
 } from "@/lib/contact-options";
 import { Button } from "@/components/ui/button";
@@ -402,8 +402,8 @@ export default function Contacts() {
 
   const limparEstagio = () => aplicarFiltros({ lifecycleStages: undefined });
   const rotuloDaOrigem = (o: string) => {
-    if (o.startsWith(PREFIXO_ORIGEM_EXATA)) return o.slice(PREFIXO_ORIGEM_EXATA.length);
-    return ORIGIN_OPTIONS.find((x) => x.value === o)?.label ?? o;
+    if (o.startsWith(PREFIXO_ORIGEM_EXATA)) return nomeDaOrigem(o.slice(PREFIXO_ORIGEM_EXATA.length));
+    return ORIGIN_OPTIONS.find((x) => x.value === o)?.label ?? nomeDaOrigem(o);
   };
   const periodo = [filters.createdFrom, filters.createdTo].some(Boolean)
     ? `${filters.createdFrom ? formatarData(filters.createdFrom) : "…"} – ${filters.createdTo ? formatarData(filters.createdTo) : "…"}`
@@ -442,7 +442,7 @@ export default function Contacts() {
     ["email", "E-mail"],
     ["lifecycle_stage", "Estágio"],
     ["lead_score", "Pontuação"],
-    ["title", "Especialidade"],
+    ["title", "Cargo ou área"],
     ["created_at", "Criado em"],
   ];
   const larguraDaColuna: Record<(typeof colunasDaTabela)[number], string> = {
@@ -651,7 +651,7 @@ export default function Contacts() {
                 )}
                 {origensReais.map((o) => (
                   <SelectItem key={o.origem} value={`${PREFIXO_ORIGEM_EXATA}${o.origem}`}>
-                    {o.origem} ({o.contatos})
+                    {nomeDaOrigem(o.origem)} ({o.contatos})
                   </SelectItem>
                 ))}
               </SelectContent>

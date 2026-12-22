@@ -1,32 +1,7 @@
 /**
- * Opções compartilhadas dos formulários de contato.
- * Fonte única: antes o modal de criação e o drawer de edição tinham listas
- * DIFERENTES — editar um contato com especialidade ausente na lista do
- * drawer renderizava um Select vazio.
+ * Opções compartilhadas dos formulários de contato. Fonte única: com uma lista no cadastro
+ * e outra na edição, a ficha abria com o campo vazio.
  */
-export const AREAS_ATUACAO = [
-  "Acupuntura", "Alergia e Imunologia", "Anestesiologia", "Angiologia",
-  "Cardiologia", "Cirurgia Cardiovascular", "Cirurgia da Mão",
-  "Cirurgia de Cabeça e Pescoço", "Cirurgia do Aparelho Digestivo",
-  "Cirurgia Geral", "Cirurgia Oncológica", "Cirurgia Pediátrica",
-  "Cirurgia Plástica", "Cirurgia Torácica", "Cirurgia Vascular",
-  "Clínica Médica", "Coloproctologia", "Dermatologia",
-  "Endocrinologia e Metabologia", "Endoscopia", "Fisiatra",
-  "Fisioterapia", "Gastroenterologia", "Genética Médica",
-  "Geriatria", "Ginecologia e Obstetrícia", "Hematologia e Hemoterapia",
-  "Homeopatia", "Infectologia", "Mastologia",
-  "Medicina de Emergência", "Medicina de Família e Comunidade",
-  "Medicina do Esporte", "Medicina do Trabalho",
-  "Medicina Intensiva", "Medicina Legal", "Medicina Nuclear",
-  "Medicina Preventiva e Social", "Nefrologia", "Neurocirurgia",
-  "Neurologia", "Nutrologia", "Nutrição",
-  "Oftalmologia", "Oncologia Clínica", "Ortopedia e Traumatologia",
-  "Otorrinolaringologia", "Patologia", "Pediatria",
-  "Pneumologia", "Psiquiatria", "Psicologia",
-  "Radiologia e Diagnóstico por Imagem", "Radioterapia", "Reumatologia",
-  "Urologia", "Outro",
-];
-
 export const PAISES = [
   "Brasil", "Portugal", "Estados Unidos", "Argentina", "Colômbia",
   "México", "Chile", "Uruguai", "Paraguai", "Peru", "Outro",
@@ -91,22 +66,20 @@ export function nomeDaCampanha(metadata: Record<string, unknown> | null | undefi
   return getContactOrigin(metadata).label;
 }
 
+/** Como uma origem gravada aparece na lista. As antigas do sistema têm nome próprio. */
+export const nomeDaOrigem = (origem: string) => (origem === "cadastro_likawave" ? "Cadastro Likawave" : origem);
+
 /** Opções do filtro de origem na página Contatos */
 export const ORIGIN_OPTIONS: { value: string; label: string }[] = [
-  { value: "cadastro_likawave", label: "Cadastro Likawave" },
   { value: "landing", label: "Landing Page" },
   { value: "manual", label: "Manual" },
   { value: "import", label: "Importação" },
 ];
 
 /**
- * Potencial do contato ALÉM da venda do equipamento — as duas frentes de
- * relacionamento 360 que não existiam no sistema até estas colunas existirem:
- * alugar o equipamento, e virar aluno/palestrante/sede da educação médica.
- *
- * Fonte única dos rótulos e da faixa de pacientes/mês: dois lugares com listas
- * divergentes já custaram um bug real neste arquivo (ver cabeçalho) —
- * `especialidade` reusa `AREAS_ATUACAO` acima pelo mesmo motivo.
+ * Daqui até as faixas de pacientes: os campos da área de saúde. O CRM serve a qualquer
+ * negócio, e por isso eles só aparecem para quem liga em Campos personalizados
+ * (`useCamposDeSaude`) ou no contato que já os tem preenchidos.
  */
 export type PotencialNivel = "alto" | "medio" | "baixo" | "nenhum";
 
@@ -143,6 +116,11 @@ export const FAIXAS_PACIENTES_MES: FaixaPacientes[] = [
   { value: "mais_60", label: "Mais de 60", min: 60, max: null },
 ];
 
+/** O contato já tem algum desses dados: eles aparecem mesmo com o grupo desligado, para dar para corrigir. */
+export const temDadosDeSaude = (c: Record<string, unknown>) =>
+  ["pacientes_mes_min", "pacientes_mes_max", "usa_ondas_choque", "equipamento_atual", "potencial_compra", "potencial_aluguel", "interesse_educacao"]
+    .some((k) => c[k] !== null && c[k] !== undefined && c[k] !== "");
+
 /** A faixa cujo (min, max) bate com o par gravado — null quando o par não
  *  corresponde a nenhuma faixa conhecida (nenhuma informada, ou dado legado). */
 export function faixaPacientesDe(
@@ -158,16 +136,16 @@ export function faixaPacientesDe(
  * lead e do contato. Só os que tiverem valor são mostrados — contatos sem esses
  * dados (ex.: landing page, cadastro manual) não exibem nada extra.
  */
-export const CADASTRO_FIELDS: { key: string; label: string }[] = [
+export const CADASTRO_FIELDS: { key: string; label: string; saude?: true }[] = [
   { key: "cidade", label: "Cidade / Estado" },
   { key: "interesse", label: "Nível de interesse" },
   { key: "instagram", label: "Instagram profissional" },
-  { key: "registro_profissional", label: "CRM / CREFITO" },
+  { key: "registro_profissional", label: "CRM / CREFITO", saude: true },
   { key: "local_atuacao", label: "Local de atuação" },
-  { key: "usa_ondas_choque", label: "Já usa ondas de choque?" },
-  { key: "equipamento_atual", label: "Equipamento atual" },
-  { key: "tratamentos", label: "Tratamentos pretendidos" },
-  { key: "pacientes_mes", label: "Pacientes/mês (indicação)" },
+  { key: "usa_ondas_choque", label: "Já usa ondas de choque?", saude: true },
+  { key: "equipamento_atual", label: "Equipamento atual", saude: true },
+  { key: "tratamentos", label: "Tratamentos pretendidos", saude: true },
+  { key: "pacientes_mes", label: "Pacientes/mês (indicação)", saude: true },
   { key: "agendamento_demo", label: "Agendamento de demonstração" },
   { key: "autorizacao", label: "Autorização de contato" },
   { key: "classificacao_lead", label: "Classificação (uso interno)" },
@@ -176,7 +154,7 @@ export const CADASTRO_FIELDS: { key: string; label: string }[] = [
    * QUEM ATENDEU a pessoa, no dia do evento.
    *
    * Diferente de "Responsável pelo cadastro": aquele é quem digitou a ficha,
-   * este é quem conversou com o médico no estande. Numa lista de congresso os
+   * este é quem conversou com a pessoa no estande. Numa lista de congresso os
    * dois quase nunca são a mesma pessoa, e juntá-los perderia a informação que
    * permite voltar ao vendedor certo para pedir contexto.
    */

@@ -5,7 +5,7 @@ import {
 } from "@/components/ui/select";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
-import { ORIGIN_OPTIONS } from "@/lib/contact-options";
+import { nomeDaOrigem, ORIGIN_OPTIONS } from "@/lib/contact-options";
 import { useOrigensDeContato } from "@/hooks/queries/useOrigensDeContato";
 
 const NENHUMA = "__none__";
@@ -105,7 +105,7 @@ export function SeletorDeOrigem({
           <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>
         ))}
 
-        {soltaNaLista && <SelectItem value={valor}>{valor}</SelectItem>}
+        {soltaNaLista && <SelectItem value={valor}>{nomeDaOrigem(valor)}</SelectItem>}
 
         {daBase.length > 0 && (
           <>
@@ -115,7 +115,7 @@ export function SeletorDeOrigem({
                 contagem baixa. */}
             {daBase.map((o) => (
               <SelectItem key={o.origem} value={o.origem}>
-                {o.origem} ({o.contatos})
+                {nomeDaOrigem(o.origem)} ({o.contatos})
               </SelectItem>
             ))}
           </>

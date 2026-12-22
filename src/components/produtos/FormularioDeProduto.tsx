@@ -108,7 +108,7 @@ function Formulario({ produto, categorias, aoFechar, aoExcluir, fechamento }:
 
       <div className="space-y-4">
         <LogoUploadField value={foto} onChange={setFoto} bucket="produtos" rotulo="foto" />
-        <Campo rotulo="Nome"><Input autoFocus={!produto} value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Aparelho de ondas de choque" /></Campo>
+        <Campo rotulo="Nome"><Input autoFocus={!produto} value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Plano anual" /></Campo>
         <Campo rotulo="Descrição"><Textarea rows={3} value={descricao} onChange={(e) => setDescricao(e.target.value)} placeholder="O que está incluído" /></Campo>
         <div className="grid grid-cols-2 gap-4">
           <Campo rotulo="Preço"><CampoDeValor moeda={moeda} valor={preco} onChange={setPreco} /></Campo>
@@ -122,7 +122,7 @@ function Formulario({ produto, categorias, aoFechar, aoExcluir, fechamento }:
           </Campo>
           <Campo rotulo="Unidade"><Input value={unidade} onChange={(e) => setUnidade(e.target.value)} placeholder="un, mês, hora" /></Campo>
           <Campo rotulo="Código"><Input value={sku} onChange={(e) => setSku(e.target.value)} /></Campo>
-          <Campo rotulo="Categoria"><Input value={categoria} onChange={(e) => setCategoria(e.target.value)} placeholder="Ex.: Equipamentos" list={sugestoes} /></Campo>
+          <Campo rotulo="Categoria"><Input value={categoria} onChange={(e) => setCategoria(e.target.value)} placeholder="Ex.: Serviços" list={sugestoes} /></Campo>
           <Campo rotulo="Cobrança">
             {(p) => (
               <Select value={tipo || "auto"} onValueChange={(v) => setTipo(v === "auto" ? "" : v)}>

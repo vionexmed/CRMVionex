@@ -38,8 +38,8 @@ export function CamposDaEmpresa({ dados, mudar }: { dados: DadosDaEmpresa; mudar
       </div>
       <Campo rotulo="Receita anual"><CampoDeValor valor={dados.revenue} onChange={(revenue) => mudar({ revenue })} /></Campo>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <Campo rotulo="Domínio"><Input value={dados.domain} onChange={(e) => mudar({ domain: e.target.value })} placeholder="clinica.com.br" /></Campo>
-        <Campo rotulo="Site"><Input value={dados.website} onChange={(e) => mudar({ website: e.target.value })} placeholder="www.clinica.com.br" /></Campo>
+        <Campo rotulo="Domínio"><Input value={dados.domain} onChange={(e) => mudar({ domain: e.target.value })} placeholder="empresa.com.br" /></Campo>
+        <Campo rotulo="Site"><Input value={dados.website} onChange={(e) => mudar({ website: e.target.value })} placeholder="www.empresa.com.br" /></Campo>
       </div>
       <Campo rotulo="LinkedIn"><Input value={dados.linkedin_url} onChange={(e) => mudar({ linkedin_url: e.target.value })} placeholder="linkedin.com/company/…" /></Campo>
     </>

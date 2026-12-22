@@ -99,7 +99,7 @@ export function EmptyState({
       {descricao && (
         <p className="mt-1 max-w-sm text-xs text-muted-foreground">{descricao}</p>
       )}
-      {acao && <div className="mt-4">{acao}</div>}
+      {acao && <div className="mt-4 flex flex-wrap justify-center gap-2">{acao}</div>}
     </div>
   );
 }

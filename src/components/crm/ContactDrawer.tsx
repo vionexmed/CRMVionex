@@ -31,12 +31,13 @@ import { useFechamento, useRascunho, type Fechamento } from "@/hooks/useRascunho
 import { useOrg } from "@/hooks/useOrg";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
+import { useCamposDeSaude } from "@/hooks/useCamposDeSaude";
 import type { Database, Json } from "@/integrations/supabase/types";
 import { ATIVIDADE_JA_ACONTECEU, ATIVIDADE_ROTULO, ATIVIDADE_TIPOS_MANUAIS } from "@/lib/atividade-tipos";
 import { obrigatorioFaltando, textoDoCampo, valoresDe, type ValoresExtras } from "@/lib/campos-extras";
 import {
   CADASTRO_FIELDS, faixaPacientesDe, getContactOrigin, INTERESSE_EDUCACAO_LABELS, POTENCIAL_LABELS,
-  type InteresseEducacao, type LifecycleStage, type PotencialNivel,
+  temDadosDeSaude, type InteresseEducacao, type LifecycleStage, type PotencialNivel,
 } from "@/lib/contact-options";
 import { formatarEmail, formatarTelefone, nomeDoContato } from "@/lib/contato-formato";
 import { gravar, mensagemErro } from "@/lib/erro-supabase";
@@ -178,6 +179,7 @@ function FichaDoContato({ contact: recebido, fechamento, onClose, onUpdate, comp
   const criar = useCriar();
   const qc = useQueryClient();
   const campos = useCamposPersonalizados("contacts");
+  const saude = useCamposDeSaude();
   const atualizarAtividade = useUpdateActivity();
   const excluirAtividades = useDeleteActivities();
 
@@ -249,7 +251,7 @@ function FichaDoContato({ contact: recebido, fechamento, onClose, onUpdate, comp
       last_name: form.last_name?.trim() || null,
       email: form.email?.trim() || null,
       phone: form.phone || null,
-      title: form.title || null,
+      title: form.title?.trim() || null,
       lifecycle_stage: form.lifecycle_stage as LifecycleStage,
       linkedin_url: form.linkedin_url?.trim() || null,
       company_id: form.company_id || null,
@@ -398,7 +400,7 @@ function FichaDoContato({ contact: recebido, fechamento, onClose, onUpdate, comp
         {editing ? (
           <form onSubmit={handleSave} className="flex flex-1 flex-col px-6 pt-5">
             <FormularioDoContato form={form} mudar={(p) => setForm((f) => ({ ...f, ...p }))} meta={meta} mudarMeta={(p) => setMeta((m) => ({ ...m, ...p }))}
-              companies={companies} campos={campos} extras={extras} mudarExtra={(k, v) => setExtras((e) => ({ ...e, [k]: v }))}
+              companies={companies} campos={campos} extras={extras} saude={saude || temDadosDeSaude(contact)} mudarExtra={(k, v) => setExtras((e) => ({ ...e, [k]: v }))}
               onTelefone={(phone, valido) => { setForm((f) => ({ ...f, phone })); setPhoneValid(valido || !phone); }} />
             <SheetFooter className="mt-auto pb-4">
               <Button type="button" variant="outline" onClick={() => fechamento.fechar(sairDaEdicao)} disabled={saving}>Cancelar</Button>
@@ -429,7 +431,7 @@ function FichaDoContato({ contact: recebido, fechamento, onClose, onUpdate, comp
                   className="rounded text-left text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{formatarEmail(contact.email)}</button>
               )],
               ["Empresa", empresa],
-              ["Especialidade", contact.title],
+              ["Cargo ou área", contact.title],
               ["Localização", [texto(metadata.cidade), texto(metadata.pais)].filter(Boolean).join(", ")],
               ["LinkedIn", contact.linkedin_url && <a href={linkExterno(contact.linkedin_url)} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">Abrir perfil</a>],
               ["Interesse", texto(metadata.interesse)],
@@ -440,7 +442,7 @@ function FichaDoContato({ contact: recebido, fechamento, onClose, onUpdate, comp
               ["Importado em", metadata.importado_em && formatarData(texto(metadata.importado_em))],
             ]} />
 
-            <BlocoDeDados titulo="Potencial além do equipamento" itens={[
+            <BlocoDeDados titulo="Saúde" itens={[
               ["Pacientes por mês", faixaPacientesDe(contact.pacientes_mes_min, contact.pacientes_mes_max)?.label],
               ["Usa ondas de choque", contact.usa_ondas_choque === null || contact.usa_ondas_choque === undefined ? null : contact.usa_ondas_choque ? "Sim" : "Não"],
               ["Equipamento atual", contact.equipamento_atual],

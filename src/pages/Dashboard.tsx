@@ -1,157 +1,62 @@
 /**
- * Painel (rota /dashboard).
+ * Início (rota /dashboard): o que fazer agora.
  *
- * Responde pela operação: quanto lead entrou, quantas abordagens saíram, quanto
- * respondeu e quanto virou oportunidade e venda, mais o atendimento e as
- * atividades. Três visões, como no padrão da plataforma: Comercial, Atendimento
- * e Atividades. As métricas medem o funil INDEPENDENTE de quem executa (hoje uma
- * pessoa do comercial, adiante o SDR de IA).
- *
- * Período, comparação, visão e métrica do gráfico moram na URL: o link mandado
- * a um colega abre o mesmo recorte, e F5 não devolve o painel ao padrão.
+ * Uma tela só, sem abas e sem números para interpretar. Quem abre o CRM vê quem está
+ * esperando resposta, o que vence hoje e o que esfriou, cada um com o botão que resolve. A
+ * análise do período mora em Relatórios.
  */
 import { useState } from "react";
-import { FileDown } from "@/components/icones";
-import { AbasSegmentadas, BarraDeMensagem, Pagina } from "@/components/padrao";
-import { Button } from "@/components/ui/button";
+import { FilaDoDia } from "@/components/inicio/FilaDoDia";
+import { ProximosDias, VendasDoMes } from "@/components/inicio/AoLado";
+import { PrimeirosPassos } from "@/components/inicio/PrimeirosPassos";
+import { SemOrganizacao } from "@/components/layout/SemOrganizacao";
+import { Pagina } from "@/components/padrao";
+import { AbasSegmentadas } from "@/components/padrao/AbasSegmentadas";
+import { useAuth } from "@/contexts/AuthContext";
+import { useMembers } from "@/hooks/queries/useMembers";
 import { useAbaNaUrl } from "@/hooks/useAbaNaUrl";
-import { useSdrMetrics, SDR_PERIOD_LABELS, type SdrPeriod, type SdrComparacao, type MetricKey } from "@/hooks/useSdrMetrics";
-import { useSdrCharts } from "@/hooks/useSdrCharts";
-import { useSdrMetricLeads, type MetricDrilldownKey } from "@/hooks/useSdrMetricLeads";
-import { MetricLeadsSheet } from "@/components/dashboard/MetricLeadsSheet";
-import { useSerieAnterior } from "@/components/dashboard/useSerieAnterior";
-import { rotulosDoPeriodo, comparacoesDoPeriodo } from "@/components/dashboard/periodo-do-painel";
-import { formatValue, variation } from "@/components/dashboard/formato-da-metrica";
-import { GROUPS } from "@/components/dashboard/indicadores";
-import { SeletorDoPeriodoDoPainel } from "@/components/dashboard/SeletorDoPeriodoDoPainel";
-import { VisaoComercial, INDICADORES_COMERCIAIS } from "@/components/dashboard/VisaoComercial";
-import { VisaoAtendimento, VisaoAtividades } from "@/components/dashboard/VisoesDeAtendimentoEAtividades";
-import type { DadosDoPainel } from "@/components/dashboard/dados-do-painel";
-import { formatarMoedaCurta } from "@/lib/formato";
-import { exportarCSV } from "@/lib/csv";
-import { mensagemErro } from "@/lib/erro-supabase";
+import { useOrg } from "@/hooks/useOrg";
 
-const PERIODS: SdrPeriod[] = ["today", "this_week", "this_month", "last_month", "this_quarter", "this_year", "all"];
-const COMPARACOES: SdrComparacao[] = ["anterior", "ano_anterior", "nenhuma"];
+const DE_QUEM = ["eu", "equipe"] as const;
+const ABAS = [{ valor: "eu", rotulo: "Para mim" }, { valor: "equipe", rotulo: "Da equipe" }];
 
-type Visao = "comercial" | "atendimento" | "atividades";
-const VISOES: Visao[] = ["comercial", "atendimento", "atividades"];
-const ABAS = [
-  { valor: "comercial", rotulo: "Comercial" },
-  { valor: "atendimento", rotulo: "Atendimento" },
-  { valor: "atividades", rotulo: "Atividades" },
-];
-
-/** Teto da lista de oportunidades somada no "R$ 184 mil". */
-const TETO_OPORTUNIDADES = 1000;
-
-/** "AAAA-MM-DD" de hoje no fuso de quem olha, para cortar os dias que não vieram. */
-function hojeLocal(): string {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+function saudacao(hora: number): string {
+  if (hora < 5) return "Boa noite";
+  if (hora < 12) return "Bom dia";
+  return hora < 18 ? "Boa tarde" : "Boa noite";
 }
 
 export default function Dashboard() {
-  const [period, setPeriodNaUrl] = useAbaNaUrl<SdrPeriod>("periodo", "this_month", PERIODS);
-  const [comparacaoNaUrl, setComparacao] = useAbaNaUrl<SdrComparacao>("comparacao", "anterior", COMPARACOES);
-  const [visao, setVisao] = useAbaNaUrl<Visao>("visao", "comercial", VISOES);
-  // Comparação que não cabe no período (ex.: "ano anterior" em "Este ano") cai
-  // na primeira válida, sem reescrever a URL.
-  const opcoesDeComparacao = comparacoesDoPeriodo(period);
-  const comparacao = opcoesDeComparacao.includes(comparacaoNaUrl) ? comparacaoNaUrl : opcoesDeComparacao[0];
-  const [metricaGrafico, setMetricaGrafico] = useAbaNaUrl<MetricKey>("metrica", "leadsRecebidos", INDICADORES_COMERCIAIS);
-  /** Métrica com o painel lateral aberto. Um painel serve todas as listas. */
-  const [painelDe, setPainelDe] = useState<MetricDrilldownKey | null>(null);
+  const { orgId } = useOrg();
+  const { user, profile } = useAuth();
+  const { data: membros = [] } = useMembers();
+  const [deQuem, setDeQuem] = useAbaNaUrl<(typeof DE_QUEM)[number]>("de", "eu", DE_QUEM);
+  const [agora] = useState(() => new Date());
+  if (!orgId) return <SemOrganizacao />;
 
-  const { data, isLoading, error, refetch } = useSdrMetrics(period, comparacao);
-  const { data: charts, isLoading: loadingCharts, error: erroDosGraficos, refetch: recarregarGraficos } = useSdrCharts(period);
-  const { data: serieAnterior } = useSerieAnterior(period, comparacao);
-  // O valor das oportunidades sai da MESMA lista que o drill-down mostra --
-  // a função sdr_metric_leads usa o critério do card (saiu da etapa de entrada).
-  const { data: listaOportunidades } = useSdrMetricLeads("oportunidades", period, TETO_OPORTUNIDADES, true);
-  const metrics = data?.metrics;
-
-  const rotulos = rotulosDoPeriodo(period, new Date(), comparacao);
-  const hoje = hojeLocal();
-
-  const valorOportunidades = listaOportunidades
-    ? listaOportunidades.reduce((s, l) => s + (Number(l.valor) || 0), 0)
-    : null;
-  // Lista menor que o card = soma parcial; dizer "R$ X" seria afirmar um total que a
-  // tela não tem.
-  const textoOportunidades = valorOportunidades && valorOportunidades > 0
-    ? `${formatarMoedaCurta(valorOportunidades)}${listaOportunidades!.length < (metrics?.oportunidades?.value ?? 0) ? "+" : ""}`
-    : null;
-
-  /** O CSV é o que a tela mostra: todas as métricas do período, com a comparação. */
-  const exportar = () => {
-    const intervalo = rotulos.intervalo ? `${SDR_PERIOD_LABELS[period]} (${rotulos.intervalo})` : SDR_PERIOD_LABELS[period];
-    exportarCSV(
-      GROUPS.flatMap((g) => g.tiles.map((t) => {
-        const m = metrics?.[t.key];
-        const v = variation(m?.value ?? null, m?.previous, t.format ?? "number");
-        return {
-          Grupo: g.title,
-          "Métrica": t.label,
-          "Período": intervalo,
-          Valor: m?.value == null ? "" : formatValue(m.value, t.format ?? "number"),
-          "Comparação": rotulos.comparacao && !t.noComparison ? rotulos.comparacao : "",
-          "Valor na comparação": t.noComparison || m?.previous == null ? "" : formatValue(m.previous, t.format ?? "number"),
-          "Variação": v ? `${v.valor > 0 ? "+" : ""}${v.valor}${v.unidade === "%" ? "%" : " p.p."}` : "",
-        };
-      })),
-      `painel-${period}-${hoje}.csv`,
-    );
-  };
-
-  const dados: DadosDoPainel = {
-    period, comparacao, metrics, carregando: isLoading, pessoasAbordadas: data?.pessoasAbordadas ?? null, charts, carregandoCharts: loadingCharts,
-    serieAnterior, rotulos, hoje, abrirLista: setPainelDe,
-  };
+  // Sozinho na empresa, "para mim" e "da equipe" são a mesma lista.
+  const emEquipe = membros.length > 1;
+  const dono = emEquipe && deQuem === "eu" ? user?.id ?? null : null;
+  const nome = profile?.name?.trim().split(/\s+/)[0];
+  const data = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long" }).format(agora);
 
   return (
     <Pagina
-      titulo="Painel"
-      acao={<>
-        <SeletorDoPeriodoDoPainel
-          periodo={period}
-          periodos={PERIODS}
-          onPeriodo={setPeriodNaUrl}
-          comparacao={comparacao}
-          comparacoes={opcoesDeComparacao}
-          onComparacao={setComparacao}
-          rotuloDaComparacao={(c) => (c === "nenhuma" ? "Sem comparação" : `vs. ${rotulosDoPeriodo(period, new Date(), c).comparacao ?? ""}`)}
-          intervalo={rotulos.intervalo}
-        />
-        <Button
-          variant="outline"
-          onClick={exportar}
-          disabled={isLoading || !metrics}
-          title="Baixar as métricas do período (CSV)"
-        >
-          <FileDown aria-hidden />Exportar
-        </Button>
-      </>}
+      titulo={`${saudacao(agora.getHours())}${nome ? `, ${nome}` : ""}`}
+      subtitulo={data.charAt(0).toUpperCase() + data.slice(1)}
+      acao={emEquipe ? <AbasSegmentadas abas={ABAS} valor={deQuem} onChange={setDeQuem} rotulo="De quem" /> : undefined}
+      className="mx-auto w-full max-w-6xl"
     >
-      <AbasSegmentadas abas={ABAS} valor={visao} onChange={(v) => setVisao(v as Visao)} rotulo="Visão do painel" />
-      {(error || erroDosGraficos) && (
-        <BarraDeMensagem tom="perigo" acao={<Button variant="outline" size="sm" onClick={() => { void refetch(); void recarregarGraficos(); }}>Tentar de novo</Button>}>
-          Não foi possível carregar {error ? "as métricas" : "os gráficos"}: {mensagemErro(error ?? erroDosGraficos)}
-        </BarraDeMensagem>
-      )}
-
-      {visao === "comercial" && (
-        <VisaoComercial d={dados} metrica={metricaGrafico} onMetrica={setMetricaGrafico} textoOportunidades={textoOportunidades} />
-      )}
-      {visao === "atendimento" && <VisaoAtendimento d={dados} />}
-      {visao === "atividades" && <VisaoAtividades d={dados} />}
-
-      <MetricLeadsSheet
-        metric={painelDe}
-        period={period}
-        total={painelDe ? (metrics?.[painelDe]?.value ?? null) : null}
-        onClose={() => setPainelDe(null)}
-      />
+      <div className="grid grid-cols-1 gap-x-12 gap-y-8 lg:grid-cols-[minmax(0,1fr)_18rem]">
+        <div className="flex min-w-0 flex-col gap-7">
+          <PrimeirosPassos />
+          <FilaDoDia dono={dono} />
+        </div>
+        <aside aria-label="Resumo" className="flex min-w-0 flex-col gap-8">
+          <VendasDoMes />
+          <ProximosDias dono={dono} />
+        </aside>
+      </div>
     </Pagina>
   );
 }

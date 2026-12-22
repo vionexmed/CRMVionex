@@ -101,7 +101,7 @@ describe("a origem do contato deixou de ser só leitura", () => {
    */
   it("oferece as origens que a base já usa", () => {
     expect(SELETOR).toContain("useOrigensDeContato");
-    expect(SELETOR).toMatch(/\{o\.origem\} \(\{o\.contatos\}\)/);
+    expect(SELETOR).toMatch(/\{nomeDaOrigem\(o\.origem\)\} \(\{o\.contatos\}\)/);
   });
 
   /** Digitar é o único jeito de a PRIMEIRA ocorrência de uma origem nova
