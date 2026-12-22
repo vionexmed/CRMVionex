@@ -6,21 +6,21 @@
  */
 import { describe, it, expect } from "vitest";
 import {
-  assuntoDaResposta, corpoEmTexto, filtrarConversas, identidadeCanonica, janelaDaConversa, modelosUtilizaveis, montarConversas,
-  preencherModelo, quandoNaLista, rotuloDaConversa, textoDaMensagem, tituloDoDia,
+  assuntoDaResposta, autorDaMensagem, corpoEmTexto, filtrarConversas, identidadeCanonica, janelaDaConversa, modelosUtilizaveis, montarConversas,
+  prefixoDaUltima, preencherModelo, quandoNaLista, rotuloDaConversa, textoDaMensagem, tituloDoDia,
 } from "@/components/atendimento/conversas";
 import type { ContatoDoAtendimento, MensagemUnificada } from "@/lib/api/atendimento";
 
 let n = 0;
 const msg = (p: Partial<MensagemUnificada>): MensagemUnificada => ({
   id: `m${++n}`, canal: "whatsapp", contact_id: null, deal_id: null, direction: "inbound", identidade: "5511987654321",
-  texto: "oi", assunto: null, message_type: "text", status: "received", created_at: "2026-09-01T10:00:00Z", lido: true, ...p,
+  texto: "oi", assunto: null, message_type: "text", status: "received", created_at: "2026-09-01T10:00:00Z", lido: true, user_id: null, ...p,
 });
-const ANA: ContatoDoAtendimento = { id: "ana", nome: "Ana Prado", email: "ana@clinica.com", phone: null, instagram_username: null };
+const ANA: ContatoDoAtendimento = { id: "ana", nome: "Ana Prado", email: "ana@clinica.com", phone: null, instagram_username: null, owner_id: null };
 
 describe("a mesma pessoa é uma conversa só", () => {
   it("o celular com ou sem nono dígito, com ou sem pontuação", () => {
-    for (const f of ["+55 11 98765-4321", "5511987654321", "551187654321"]) {
+    for (const f of ["+55 11 98765-4321", "5511987654321", "551187654321", "(11) 98765-4321", "1187654321"]) {
       expect(identidadeCanonica("whatsapp", f)).toBe("5511987654321");
     }
     // Fixo não ganha dígito, e e-mail não liga para maiúscula.
@@ -171,5 +171,38 @@ describe("modelos do WhatsApp", () => {
 
   it("a variável em branco continua à vista", () => {
     expect(preencherModelo("Olá {{1}}, {{ 2 }}", ["Ana", " "])).toBe("Olá Ana, {{ 2 }}");
+  });
+});
+
+describe("um número para a equipe toda", () => {
+  const NOMES = { eu: "Lia Rocha", ana: "Ana Prado" };
+  const saiu = (user_id: string | null) => msg({ direction: "outbound", user_id });
+
+  it("cada resposta diz quem escreveu, menos para quem escreveu", () => {
+    expect(autorDaMensagem(saiu("ana"), "eu", NOMES)).toBe("Ana Prado");
+    expect(autorDaMensagem(saiu("eu"), "eu", NOMES)).toBeNull();
+    expect(autorDaMensagem(msg({ user_id: "ana" }), "eu", NOMES)).toBeNull();
+    expect(prefixoDaUltima(saiu("eu"), "eu", NOMES)).toBe("Você: ");
+    expect(prefixoDaUltima(saiu("ana"), "eu", NOMES)).toBe("Ana: ");
+    // Respondida direto no celular da empresa: não dá para saber quem foi.
+    expect(prefixoDaUltima(saiu(null), "eu", NOMES)).toBe("Equipe: ");
+    expect(prefixoDaUltima(msg({}), "eu", NOMES)).toBe("");
+  });
+
+  it("filas de quem é o quê", () => {
+    const contatos = { ana: { ...ANA, owner_id: "eu" }, rui: { ...ANA, id: "rui", owner_id: "ana" }, sol: { ...ANA, id: "sol" } };
+    const todas = montarConversas([msg({ contact_id: "ana", identidade: "1" }), msg({ contact_id: "rui", identidade: "2" }), msg({ contact_id: "sol", identidade: "3" }), msg({ identidade: "4" })], contatos);
+    const fila = (f: "minhas" | "sem-responsavel", eu: string | null = "eu") => filtrarConversas(todas, { canal: "todos", fila: f, busca: "", eu }).map((c) => c.contact_id);
+    expect(fila("minhas")).toEqual(["ana"]);
+    expect(fila("sem-responsavel").sort()).toEqual([null, "sol"].sort());
+    // Sem sessão ainda, "Minhas" é vazia, e não a de quem não tem responsável.
+    expect(fila("minhas", null)).toEqual([]);
+  });
+
+  it("o número por QR code responde a qualquer hora", () => {
+    const [velha] = montarConversas([msg({ created_at: "2026-01-01T10:00:00Z" })], {});
+    const agora = Date.parse("2026-09-01T10:00:00Z");
+    expect(janelaDaConversa(velha, agora)).toMatchObject({ podeEnviar: false, precisaDeModelo: true });
+    expect(janelaDaConversa(velha, agora, true)).toMatchObject({ podeEnviar: true });
   });
 });

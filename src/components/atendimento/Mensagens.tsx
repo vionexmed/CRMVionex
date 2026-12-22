@@ -5,7 +5,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { MensagemUnificada } from "@/lib/api/atendimento";
 import { chaveDoDia, formatarHora } from "@/lib/formato";
 import { cn } from "@/lib/utils";
-import { corpoEmTexto, textoDaMensagem, tituloDoDia, type Conversa } from "./conversas";
+import { autorDaMensagem, corpoEmTexto, textoDaMensagem, tituloDoDia, type Conversa } from "./conversas";
 import { EmailFormatado } from "./EmailFormatado";
 
 /** Envio que ainda não voltou do banco. */
@@ -22,7 +22,7 @@ function Situacao({ m }: { m: MensagemUnificada }) {
   return null;
 }
 
-function Bolha({ m, grudada, fecha }: { m: MensagemUnificada; grudada: boolean; fecha: boolean }) {
+function Bolha({ m, autor, grudada, fecha }: { m: MensagemUnificada; autor: string | null; grudada: boolean; fecha: boolean }) {
   const saiu = m.direction === "outbound";
   const { texto, apagado } = textoDaMensagem(m);
   return (
@@ -36,6 +36,8 @@ function Bolha({ m, grudada, fecha }: { m: MensagemUnificada; grudada: boolean; 
       </div>
       {(fecha || m.status === "failed") && (
         <div className="mt-1 flex items-center gap-2 px-1 text-xs tabular-nums text-muted-foreground">
+          {/* O número é um só para a equipe: o nome diz qual colega respondeu. */}
+          {autor && <span className="font-semibold text-foreground">{autor}</span>}
           {formatarHora(m.created_at)}<Situacao m={m} />
         </div>
       )}
@@ -43,7 +45,7 @@ function Bolha({ m, grudada, fecha }: { m: MensagemUnificada; grudada: boolean; 
   );
 }
 
-function CartaoDeEmail({ m, nome, html, recente }: { m: MensagemUnificada; nome: string; html: string | undefined; recente: boolean }) {
+function CartaoDeEmail({ m, nome, autor, html, recente }: { m: MensagemUnificada; nome: string; autor: string; html: string | undefined; recente: boolean }) {
   const [formatado, setFormatado] = useState(false);
   const saiu = m.direction === "outbound";
   const texto = useMemo(() => (html === undefined ? null : corpoEmTexto(html)), [html]);
@@ -53,7 +55,7 @@ function CartaoDeEmail({ m, nome, html, recente }: { m: MensagemUnificada; nome:
     <li className={cn("mt-3 rounded-lg bg-card shadow-card", recente && "shadow-card-hover")}>
       <div className="flex items-start justify-between gap-3 px-4 pt-3">
         <div className="min-w-0">
-          <p className="truncate text-sm font-semibold">{saiu ? "Você" : nome}</p>
+          <p className="truncate text-sm font-semibold">{saiu ? autor : nome}</p>
           <p className="truncate text-xs text-muted-foreground">{saiu ? `Para ${m.identidade}` : m.identidade}</p>
         </div>
         <div className="flex shrink-0 items-center gap-2 text-xs tabular-nums text-muted-foreground">
@@ -85,9 +87,12 @@ function CartaoDeEmail({ m, nome, html, recente }: { m: MensagemUnificada; nome:
  * Abre já no fim, sem deslizar; mensagem nova acompanha só quem está no fim. Quem
  * subiu para reler o histórico não é puxado de volta: ganha o botão de descer.
  */
-export function Mensagens({ conversa, nome, corpos, pendentes }: {
+export function Mensagens({ conversa, nome, eu, nomes, corpos, pendentes }: {
   conversa: Conversa;
   nome: string;
+  /** Quem está olhando, e o nome de cada pessoa da equipe. */
+  eu: string | null;
+  nomes: Record<string, string>;
   corpos: Record<string, string> | undefined;
   pendentes: EnvioPendente[];
 }) {
@@ -137,13 +142,13 @@ export function Mensagens({ conversa, nome, corpos, pendentes }: {
             const dia = chaveDoDia(m.created_at);
             const virou = dia !== diaAnterior;
             diaAnterior = dia;
-            const perto = (a: MensagemUnificada | undefined, b: MensagemUnificada | undefined) => !!a && !!b && a.direction === b.direction
+            const perto = (a: MensagemUnificada | undefined, b: MensagemUnificada | undefined) => !!a && !!b && a.direction === b.direction && (a.direction === "inbound" || a.user_id === b.user_id)
               && chaveDoDia(a.created_at) === chaveDoDia(b.created_at) && Math.abs(Date.parse(b.created_at) - Date.parse(a.created_at)) < 5 * 60_000;
             return [
               virou && <li key={`dia-${dia}`} className="mb-1 mt-5 text-center text-xs text-muted-foreground first-letter:uppercase">{tituloDoDia(m.created_at)}</li>,
               email
-                ? <CartaoDeEmail key={m.id} m={m} nome={nome} html={corpos?.[m.id]} recente={!proxima} />
-                : <Bolha key={m.id} m={m} grudada={!virou && perto(anterior, m)} fecha={!perto(m, proxima)} />,
+                ? <CartaoDeEmail key={m.id} m={m} nome={nome} autor={m.user_id === eu ? "Você" : autorDaMensagem(m, eu, nomes) ?? "Equipe"} html={corpos?.[m.id]} recente={!proxima} />
+                : <Bolha key={m.id} m={m} autor={autorDaMensagem(m, eu, nomes)} grudada={!virou && perto(anterior, m)} fecha={!perto(m, proxima)} />,
             ];
           })}
           {pendentes.map((p) => (

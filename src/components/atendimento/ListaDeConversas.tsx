@@ -9,7 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ROTULO_CANAL, type CanalAtendimento } from "@/lib/api/atendimento";
 import { formatarNumero, pluralizar } from "@/lib/formato";
 import { cn } from "@/lib/utils";
-import { quandoNaLista, rotuloDaConversa, textoDaMensagem, type Conversa, type Fila, type Filtro } from "./conversas";
+import { prefixoDaUltima, quandoNaLista, rotuloDaConversa, textoDaMensagem, type Conversa, type Fila, type Filtro } from "./conversas";
 
 export const ICONE_CANAL: Record<CanalAtendimento, TipoIcone> = { email: Mail, whatsapp: MessageSquare, instagram: Instagram };
 
@@ -26,11 +26,10 @@ export function Avatar({ conversa, tamanho, destaque, className }: { conversa: C
   );
 }
 
-function LinhaDaConversa({ c, previa, ativa, onAbrir }: { c: Conversa; previa?: string; ativa: boolean; onAbrir: () => void }) {
+function LinhaDaConversa({ c, previa, ativa, eu, nomes, onAbrir }: { c: Conversa; previa?: string; ativa: boolean; eu: string | null; nomes: Record<string, string>; onAbrir: () => void }) {
   const nome = rotuloDaConversa(c);
   const Icone = ICONE_CANAL[c.canal];
   const nova = c.nao_lidas > 0;
-  const enviada = c.ultima.direction === "outbound";
   const texto = c.canal === "email" ? previa || c.ultimo_assunto || "Sem assunto" : textoDaMensagem(c.ultima).texto;
   return (
     <button
@@ -57,7 +56,7 @@ function LinhaDaConversa({ c, previa, ativa, onAbrir }: { c: Conversa; previa?: 
           <span title={ROTULO_CANAL[c.canal]} className="flex shrink-0">
             <Icone aria-hidden="true" className="h-3.5 w-3.5" /><span className="sr-only">{ROTULO_CANAL[c.canal]}</span>
           </span>
-          <span className="min-w-0 flex-1 truncate">{enviada && "Você: "}{texto}</span>
+          <span className="min-w-0 flex-1 truncate">{prefixoDaUltima(c.ultima, eu, nomes)}{texto}</span>
           {nova && (
             <span className="flex h-[18px] min-w-[18px] shrink-0 items-center justify-center rounded-full bg-primary-fill px-1.5 text-xs font-semibold tabular-nums text-primary-foreground">
               {c.nao_lidas > 99 ? "99+" : c.nao_lidas}<span className="sr-only"> não lidas</span>
@@ -69,15 +68,21 @@ function LinhaDaConversa({ c, previa, ativa, onAbrir }: { c: Conversa; previa?: 
   );
 }
 
-const FILAS: Record<Fila, string> = { todas: "Todas as conversas", "nao-lidas": "Não lidas", aguardando: "Aguardando resposta" };
+const FILAS: Record<Fila, string> = {
+  todas: "Todas as conversas", minhas: "Minhas conversas", "sem-responsavel": "Sem responsável",
+  "nao-lidas": "Não lidas", aguardando: "Aguardando resposta",
+};
 
 export function ListaDeConversas({
-  conversas, previas, contagens, selecionada, onAbrir, filtro, onFiltro, fila, onFila, busca, onBusca, onLimpar,
+  conversas, previas, contagens, eu, nomes, selecionada, onAbrir, filtro, onFiltro, fila, onFila, busca, onBusca, onLimpar,
   carregando, erro, onTentarDeNovo, aviso, className,
 }: {
   conversas: Conversa[];
   previas: Record<string, string>;
   contagens: Record<Fila, number>;
+  /** Quem está olhando, e o nome de cada pessoa da equipe. */
+  eu: string | null;
+  nomes: Record<string, string>;
   selecionada: string | null;
   onAbrir: (key: string) => void;
   filtro: Filtro;
@@ -120,7 +125,7 @@ export function ListaDeConversas({
         <div className="flex items-center justify-between">
           <MenuDeOpcoes
             rotuloDaLista="Fila" valor={fila} onChange={(v) => onFila(v as Fila)}
-            opcoes={(Object.keys(FILAS) as Fila[]).map((f) => ({ valor: f, rotulo: `${FILAS[f]} (${contagens[f]})` }))}
+            opcoes={(Object.keys(FILAS) as Fila[]).map((f) => ({ valor: f, rotulo: FILAS[f], detalhe: contagens[f], separada: f === "nao-lidas" }))}
             gatilho={
               <button type="button" aria-haspopup="listbox"
                 className="-ml-1.5 inline-flex h-8 items-center gap-1 rounded-md px-1.5 text-xs font-semibold text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:h-9 max-md:text-sm">
@@ -167,7 +172,7 @@ export function ListaDeConversas({
           <ul className="space-y-px">
             {conversas.map((c) => (
               <li key={c.key}>
-                <LinhaDaConversa c={c} previa={previas[c.ultima.id]} ativa={c.key === selecionada} onAbrir={() => onAbrir(c.key)} />
+                <LinhaDaConversa c={c} previa={previas[c.ultima.id]} ativa={c.key === selecionada} eu={eu} nomes={nomes} onAbrir={() => onAbrir(c.key)} />
               </li>
             ))}
           </ul>

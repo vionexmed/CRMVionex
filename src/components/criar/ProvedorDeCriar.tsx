@@ -25,7 +25,15 @@ export function ProvedorDeCriar({ children }: { children: ReactNode }) {
   const fechar = useCallback(() => {
     setAtual((a) => (a ? { ...a, aberta: false } : a));
     // Quem usa o teclado continua de onde estava, a menos que o foco já tenha ido a outro lugar.
-    window.setTimeout(() => { if (document.activeElement === document.body) origem.current?.focus({ preventScroll: true }); }, SAIDA_MS);
+    // Pergunta de novo enquanto a janela não sai: numa máquina lenta ela ainda está na tela
+    // quando o tempo dela acaba, e o foco morria junto com ela.
+    let vezes = 0;
+    const devolver = () => {
+      const atual = document.activeElement;
+      if (atual?.closest('[role="dialog"]') && ++vezes < 10) { window.setTimeout(devolver, 100); return; }
+      if (atual === document.body) origem.current?.focus({ preventScroll: true });
+    };
+    window.setTimeout(devolver, SAIDA_MS);
   }, []);
   return (
     <ContextoDeCriar.Provider value={criar}>

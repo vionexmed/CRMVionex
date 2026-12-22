@@ -6,6 +6,7 @@ import { SemOrganizacao } from "@/components/layout/SemOrganizacao";
 import { Avatar, ListaDeConversas } from "@/components/atendimento/ListaDeConversas";
 import { Mensagens, type EnvioPendente } from "@/components/atendimento/Mensagens";
 import { CadastrarContato, PainelDoContato } from "@/components/atendimento/PainelDoContato";
+import { Responsavel } from "@/components/atendimento/Responsavel";
 import { Resposta, type EnvioDeModelo } from "@/components/atendimento/Resposta";
 import {
   assuntoDaResposta, CANAIS, corpoEmTexto, filtrarConversas, janelaDaConversa, montarConversas, rotuloDaConversa,
@@ -21,6 +22,7 @@ import { useToast } from "@/hooks/use-toast";
 import {
   useAtendimento, useAtendimentoAoVivo, useCanaisConectados, useCorposDeEmail, useMarcarConversaLida,
 } from "@/hooks/queries/useAtendimento";
+import { useMembers } from "@/hooks/queries/useMembers";
 import { enviarPeloCanal, ROTULO_CANAL, type CanalAtendimento } from "@/lib/api/atendimento";
 import { formatarTelefone } from "@/lib/contato-formato";
 import { mensagemErro } from "@/lib/erro-supabase";
@@ -45,7 +47,7 @@ import { cn } from "@/lib/utils";
  * As regras moram em `components/atendimento/conversas.ts`, sem React e testadas.
  */
 
-const FILAS: Fila[] = ["todas", "nao-lidas", "aguardando"];
+const FILAS: Fila[] = ["todas", "minhas", "sem-responsavel", "nao-lidas", "aguardando"];
 const PREVIAS = 40;
 
 export default function Atendimento() {
@@ -59,6 +61,10 @@ export default function Atendimento() {
   const { data: conectados } = useCanaisConectados();
   const marcarLida = useMarcarConversaLida();
   useAtendimentoAoVivo();
+  const eu = user?.id ?? null;
+  const { data: membros } = useMembers();
+  const nomes = useMemo(() => Object.fromEntries((membros ?? []).map((m) => [m.id, m.name || m.email || ""])), [membros]);
+  const whatsappLivre = !!conectados?.whatsappLivre;
 
   /*
    * Conversa, filtros e busca moram na URL: F5 não tira a pessoa da conversa e o
@@ -108,16 +114,15 @@ export default function Atendimento() {
 
   const { visiveis, contagens } = useMemo(() => {
     const doCanal = filtrarConversas(conversas, { canal: filtro, fila: "todas", busca });
-    const da = (f: Fila) => filtrarConversas(doCanal, { canal: "todos", fila: f, busca: "" });
-    const porFila = { todas: doCanal, "nao-lidas": da("nao-lidas"), aguardando: da("aguardando") };
+    const porFila = Object.fromEntries(FILAS.map((f) => [f, filtrarConversas(doCanal, { canal: "todos", fila: f, busca: "", eu })])) as Record<Fila, Conversa[]>;
     let visiveis = porFila[fila];
     // Abrir uma conversa em "Não lidas" a torna lida: sem isto ela sumiria da lista
     // debaixo do cursor de quem acabou de clicar.
     if (aberta && fila !== "todas" && !visiveis.includes(aberta) && doCanal.includes(aberta)) {
       visiveis = doCanal.filter((c) => c === aberta || visiveis.includes(c));
     }
-    return { visiveis, contagens: { todas: doCanal.length, "nao-lidas": porFila["nao-lidas"].length, aguardando: porFila.aguardando.length } };
-  }, [conversas, filtro, fila, busca, aberta]);
+    return { visiveis, contagens: Object.fromEntries(FILAS.map((f) => [f, porFila[f].length])) as Record<Fila, number> };
+  }, [conversas, filtro, fila, busca, aberta, eu]);
 
   // ---------- corpos de e-mail: só o que está na tela ----------
   const idsDasPrevias = useMemo(() => visiveis.filter((c) => c.canal === "email").slice(0, PREVIAS).map((c) => c.ultima.id).sort(), [visiveis]);
@@ -188,7 +193,7 @@ export default function Atendimento() {
   }
 
   async function responder() {
-    if (!aberta || !orgId || !janelaDaConversa(aberta).podeEnviar) return;
+    if (!aberta || !orgId || !janelaDaConversa(aberta, Date.now(), whatsappLivre).podeEnviar) return;
     const { key } = aberta;
     const texto = (rascunhos[key] ?? "").trim();
     if (!texto || pendentes[key]?.length) return;
@@ -236,7 +241,7 @@ export default function Atendimento() {
     <div className="flex min-h-0 min-w-0 flex-1">
       <ListaDeConversas
         className={cn("w-full md:flex md:w-[21.5rem] md:shrink-0 md:border-r md:border-border", threadNaUrl ? "hidden" : "flex")}
-        conversas={visiveis} previas={previas} contagens={contagens}
+        conversas={visiveis} previas={previas} contagens={contagens} eu={eu} nomes={nomes}
         selecionada={aberta?.key ?? null} onAbrir={abrir}
         filtro={filtro} onFiltro={trocarFiltro}
         fila={fila} onFila={(f) => mudar({ fila: f === "todas" ? null : f })}
@@ -277,6 +282,7 @@ export default function Atendimento() {
                 {ROTULO_CANAL[aberta.canal]}{endereco && endereco !== nome ? ` · ${endereco}` : ""}
               </p>
             </div>
+            {aberta.contact_id && aberta.contato && <Responsavel contactId={aberta.contact_id} ownerId={aberta.contato.owner_id} className="shrink-0 max-md:hidden" />}
             <Button variant="ghost" size="icon" className="hidden xl:inline-flex" aria-label="Dados do contato" aria-pressed={painel} title={painel ? "Ocultar dados do contato" : "Mostrar dados do contato"} onClick={alternarPainel}>
               <PanelRight aria-hidden="true" filled={painel} className="!size-5" />
             </Button>
@@ -284,9 +290,9 @@ export default function Atendimento() {
               <PanelRight aria-hidden="true" className="!size-5" />
             </Button>
           </header>
-          <Mensagens conversa={aberta} nome={nome} corpos={corposAbertos} pendentes={pendentes[aberta.key] ?? []} />
+          <Mensagens conversa={aberta} nome={nome} eu={eu} nomes={nomes} corpos={corposAbertos} pendentes={pendentes[aberta.key] ?? []} />
           <Resposta
-            conversa={aberta} rascunho={rascunhos[aberta.key] ?? ""}
+            conversa={aberta} whatsappLivre={whatsappLivre} rascunho={rascunhos[aberta.key] ?? ""}
             onRascunho={(v) => setRascunhos((r) => ({ ...r, [aberta.key]: v }))}
             erro={erros[aberta.key] ?? null}
             enviando={!!pendentes[aberta.key]?.length}

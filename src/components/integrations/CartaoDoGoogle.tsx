@@ -17,7 +17,8 @@ import { formatarData, pluralizar } from "@/lib/formato";
 const MOTIVOS: Record<string, string> = { credenciais_trocadas: "Reconectar: credencial trocada", token_revogado: "Reconectar: acesso revogado" };
 
 /**
- * A credencial da EMPRESA no Google; cada pessoa conecta o próprio Gmail em Meu e-mail.
+ * A credencial da EMPRESA no Google; cada pessoa conecta o próprio Gmail em Meu e-mail. O
+ * que não é de contato, empresa ou negócio fica só com quem conectou (política `emails_select`).
  * Vai por edge function, que confere com o Google e marca as contas que precisam reconectar.
  */
 export function CartaoDoGoogle() {
@@ -64,7 +65,7 @@ export function CartaoDoGoogle() {
       />
       <PainelDeIntegracao
         chave="google-oauth" nome="Gmail da equipe" icone={LogoGmail} estado={estado}
-        descricao="Uma credencial para a empresa. Cada pessoa conecta o próprio Gmail em Meu e-mail."
+        descricao="Cada pessoa conecta a própria conta. A equipe só vê os e-mails ligados a um cliente."
         rodape={editando ? (
           <>
             <Button variant="outline" onClick={() => (trocando ? setTrocando(false) : fechar())}>Cancelar</Button>

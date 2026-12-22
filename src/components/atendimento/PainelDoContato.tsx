@@ -9,7 +9,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useCadastrarDaConversa } from "@/hooks/queries/useAtendimento";
-import { useMembers } from "@/hooks/queries/useMembers";
 import { useOrg } from "@/hooks/useOrg";
 import { supabase } from "@/integrations/supabase/client";
 import { ROTULO_CANAL } from "@/lib/api/atendimento";
@@ -18,6 +17,7 @@ import { mensagemErro } from "@/lib/erro-supabase";
 import { formatarDataHoraCurta, formatarMoeda } from "@/lib/formato";
 import { Avatar, ICONE_CANAL } from "./ListaDeConversas";
 import { rotuloDaConversa, type Conversa } from "./conversas";
+import { Responsavel } from "./Responsavel";
 
 /** O que ajuda a responder sem sair da conversa: quem é, o que está negociando e o que está marcado. */
 function useFichaDoContato(contactId: string | null) {
@@ -27,7 +27,7 @@ function useFichaDoContato(contactId: string | null) {
     enabled: !!orgId && !!contactId,
     queryFn: async () => {
       const [contato, negocios, atividades] = await Promise.all([
-        supabase.from("contacts").select("id, title, email, phone, lifecycle_stage, owner_id, company:companies(name)")
+        supabase.from("contacts").select("id, title, email, phone, lifecycle_stage, company:companies(name)")
           .eq("org_id", orgId!).eq("id", contactId!).maybeSingle().throwOnError(),
         supabase.from("deals").select("id, title, value, currency, stage:pipeline_stages(name)")
           .eq("org_id", orgId!).eq("contact_id", contactId!).eq("status", "open").order("created_at", { ascending: false }).limit(5).throwOnError(),
@@ -58,9 +58,7 @@ export function PainelDoContato({ conversa, outrosCanais, onAbrirConversa, onCad
   const { pathname, search } = useLocation();
   const voltar = pathname + search;
   const { data, isLoading, isError, refetch } = useFichaDoContato(conversa.contact_id);
-  const { data: membros = [] } = useMembers();
   const c = data?.contato;
-  const responsavel = membros.find((m) => m.id === c?.owner_id);
   const Icone = ICONE_CANAL[conversa.canal];
 
   return (
@@ -95,7 +93,9 @@ export function PainelDoContato({ conversa, outrosCanais, onAbrirConversa, onCad
             {c?.title && <Dado rotulo="Especialidade">{c.title}</Dado>}
             {c?.phone && <Dado rotulo="Telefone"><a href={`tel:${c.phone.replace(/[^\d+]/g, "")}`} className="hover:underline">{formatarTelefone(c.phone)}</a></Dado>}
             {c?.email && <Dado rotulo="E-mail">{formatarEmail(c.email)}</Dado>}
-            <Dado rotulo="Responsável">{responsavel?.name || responsavel?.email || "Sem responsável"}</Dado>
+            <Dado rotulo="Responsável">
+              <Responsavel contactId={conversa.contact_id} ownerId={conversa.contato?.owner_id ?? null} className={conversa.contato?.owner_id ? "-ml-2" : "mt-1"} />
+            </Dado>
           </dl>
         </Bloco>
         <Bloco titulo="Negócios em aberto">

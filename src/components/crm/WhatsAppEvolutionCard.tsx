@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { LinhaDeConexao } from "@/components/crm/LinhaDeConexao";
 import type { DadosDoWhatsapp } from "@/components/crm/WhatsAppCard";
-import { Loader2, QrCode, Smartphone } from "@/components/icones";
+import { Loader2, QrCode, Server, Smartphone } from "@/components/icones";
 import { BarraDeMensagem, Campo, ConfirmarExclusao } from "@/components/padrao";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { useAuth } from "@/contexts/AuthContext";
 import { useAcao } from "@/hooks/useAcao";
 import { useToast } from "@/hooks/use-toast";
 import { chamarFuncao } from "@/lib/api/funcoes";
+import { formatarTelefone } from "@/lib/contato-formato";
 import { mensagemErro } from "@/lib/erro-supabase";
 
 type Pareamento = {
@@ -22,20 +23,17 @@ type Resposta = { pareamento: Pareamento; avisoWebhook?: string | null };
 const INTERVALO_MS = 3000;
 
 /**
- * WhatsApp por QR code (Evolution API), dentro da gaveta do WhatsApp.
- *
- * Duas etapas com donos diferentes: quem administra cadastra o servidor uma vez, e depois cada
- * pessoa conecta o próprio aparelho.
+ * WhatsApp por QR code (Evolution API), dentro da gaveta do WhatsApp. Só quem administra
+ * chega aqui: primeiro o servidor, depois o celular da empresa, uma vez só para a equipe toda.
  *
  * O código é acompanhado perguntando ao servidor, e não por webhook: o `connection.update` da
  * Evolution se perde, e a tela ficava em "esperando" depois de a pessoa já ter lido o código.
  */
 export function WhatsAppEvolutionCard({ dados, reler }: { dados: DadosDoWhatsapp; reler: () => Promise<unknown> }) {
-  const { isAdmin } = useAuth();
   const { toast } = useToast();
   const agir = useAcao();
-  const configurado = !!dados.conta?.is_active && dados.conta.provider === "evolution";
-  const aparelho = dados.meuAparelho;
+  const configurado = dados.conta?.provider === "evolution";
+  const { numero } = dados;
 
   const [url, setUrl] = useState(dados.conta?.server_url ?? "");
   const [chave, setChave] = useState("");
@@ -61,7 +59,7 @@ export function WhatsAppEvolutionCard({ dados, reler }: { dados: DadosDoWhatsapp
       if (p.estado !== "conectado") { setPareamento(p); return; }
       parar();
       setPareamento(null);
-      toast({ title: "WhatsApp conectado", description: p.telefone ? `+${p.telefone}` : undefined });
+      toast({ title: "WhatsApp da empresa conectado", description: `${p.telefone ? `${formatarTelefone(p.telefone)}. ` : ""}A equipe já atende por ele.` });
       void reler();
     } catch (e) {
       if (!relogio.current) return;
@@ -95,7 +93,7 @@ export function WhatsAppEvolutionCard({ dados, reler }: { dados: DadosDoWhatsapp
     if (!url.trim() || !chave.trim() || ocupado) return;
     setOcupado(true);
     const ok = await agir(() => chamarFuncao("whatsapp-waba-setup", { provider: "evolution", server_url: url.trim(), access_token: chave.trim() }),
-      { ok: "Servidor conectado", detalhe: "Agora cada pessoa conecta o próprio aparelho.", erro: "Não foi possível conectar o servidor" });
+      { ok: "Servidor conectado", detalhe: "Agora conecte o celular da empresa.", erro: "Não foi possível conectar o servidor" });
     setOcupado(false);
     if (!ok) return;
     setChave("");
@@ -104,7 +102,7 @@ export function WhatsAppEvolutionCard({ dados, reler }: { dados: DadosDoWhatsapp
 
   const desconectar = async () => {
     const ok = confirmar === "aparelho"
-      ? await agir(() => chamarFuncao("whatsapp-disconnect", { connection_id: aparelho!.id }), { ok: "Aparelho desconectado", erro: "Não foi possível desconectar" })
+      ? await agir(() => chamarFuncao("whatsapp-disconnect", { connection_id: numero!.id }), { ok: "WhatsApp desconectado", erro: "Não foi possível desconectar" })
       : await agir(() => chamarFuncao("whatsapp-waba-setup", { remover: true }), { ok: "Servidor desconectado", erro: "Não foi possível desconectar" });
     if (!ok) return;
     setConfirmar(null);
@@ -112,7 +110,6 @@ export function WhatsAppEvolutionCard({ dados, reler }: { dados: DadosDoWhatsapp
   };
 
   if (!configurado) {
-    if (!isAdmin) return <p className="text-sm text-muted-foreground">O WhatsApp da empresa ainda não foi configurado. Peça a quem administra a conta.</p>;
     return (
       <form onSubmit={(e) => void salvarServidor(e)} className="space-y-4">
         <Campo rotulo="Endereço do servidor Evolution">
@@ -128,19 +125,14 @@ export function WhatsAppEvolutionCard({ dados, reler }: { dados: DadosDoWhatsapp
 
   return (
     <div className="space-y-4">
-      {aparelho ? (
-        <div className="flex min-h-row items-center gap-3 rounded-lg border border-border p-3">
-          <Smartphone aria-hidden="true" className="h-5 w-5 shrink-0 text-muted-foreground" />
-          <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold">{aparelho.display_phone_number ? `+${aparelho.display_phone_number}` : "Meu aparelho"}</p>
-            <p className="truncate text-xs text-muted-foreground">{aparelho.verified_name || "Conectado"}</p>
-          </div>
+      {numero ? (
+        <LinhaDeConexao icone={Smartphone} titulo={numero.display_phone_number ? formatarTelefone(numero.display_phone_number) : "Celular da empresa"} detalhe={numero.verified_name || "Conectado"}>
           <Button variant="outline" size="sm" onClick={() => setConfirmar("aparelho")}>Desconectar</Button>
-        </div>
+        </LinhaDeConexao>
       ) : pareamento?.qr ? (
         <div className="space-y-4 rounded-lg border border-border p-4">
           <ol className="list-decimal space-y-1 pl-5 text-sm">
-            <li>Abra o WhatsApp no celular</li>
+            <li>Abra o WhatsApp no celular da empresa</li>
             <li>Toque em <strong className="font-semibold">Aparelhos conectados</strong> e em <strong className="font-semibold">Conectar aparelho</strong></li>
             <li>Aponte a câmera para o código</li>
           </ol>
@@ -153,27 +145,23 @@ export function WhatsAppEvolutionCard({ dados, reler }: { dados: DadosDoWhatsapp
           </div>
         </div>
       ) : (
-        <Button onClick={() => void iniciar()} disabled={ocupado}><QrCode />{ocupado ? "Gerando o código…" : "Conectar meu WhatsApp"}</Button>
+        <Button onClick={() => void iniciar()} disabled={ocupado}><QrCode />{ocupado ? "Gerando o código…" : "Conectar o celular da empresa"}</Button>
       )}
 
       {aviso && <BarraDeMensagem tom="atencao">{aviso}</BarraDeMensagem>}
       {erro && <BarraDeMensagem tom="perigo">{erro}</BarraDeMensagem>}
 
-      {isAdmin && !pareamento && (
-        <div className="flex items-center gap-3 border-t border-border pt-4">
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold">Servidor da empresa</p>
-            <p className="truncate text-xs text-muted-foreground">{dados.conta?.server_url}</p>
-          </div>
+      {!pareamento && (
+        <LinhaDeConexao icone={Server} titulo="Servidor" detalhe={dados.conta?.server_url}>
           <Button variant="outline" size="sm" onClick={() => setConfirmar("servidor")}>Desconectar servidor</Button>
-        </div>
+        </LinhaDeConexao>
       )}
 
       <ConfirmarExclusao aberto={confirmar !== null} rotulo="Desconectar" onConfirmar={desconectar} onFechar={() => setConfirmar(null)}
-        titulo={confirmar === "servidor" ? "Desconectar o servidor da empresa?" : "Desconectar o seu WhatsApp?"}>
+        titulo={confirmar === "servidor" ? "Desconectar o servidor da empresa?" : "Desconectar o WhatsApp da empresa?"}>
         {confirmar === "servidor"
           ? "Ninguém da equipe envia nem recebe WhatsApp até um servidor ser conectado de novo. O histórico das conversas continua aqui."
-          : "O CRM para de enviar e receber pelo seu número. O histórico das conversas continua aqui."}
+          : "A equipe toda para de enviar e receber por este número. O histórico das conversas continua aqui."}
       </ConfirmarExclusao>
     </div>
   );

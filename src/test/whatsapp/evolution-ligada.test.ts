@@ -28,8 +28,9 @@ describe("o envio passa pelo provedor", () => {
     expect(src).toContain("carregarCredencial");
   });
 
-  it("usa a conexão da pessoa", () => {
-    expect(src).toMatch(/from\("whatsapp_connections"\)/);
+  it("escolhe o número por uma regra só, a mesma da automação", () => {
+    expect(src).toContain("conexaoParaEnviar(");
+    expect(src).toContain("reservarEnvio(");
   });
 
   /**
@@ -71,7 +72,8 @@ describe("a automação envia pelo mesmo caminho que a tela", () => {
   it("usa credencial e provedor, como whatsapp-send", () => {
     expect(src).toContain("carregarCredencial");
     expect(src).toContain("resolverProvedor");
-    expect(src).toMatch(/from\("whatsapp_connections"\)/);
+    expect(src).toContain("conexaoParaEnviar(");
+    expect(src).toContain("reservarEnvio(");
   });
 
   it("grava whatsapp_messages com as colunas de hoje", () => {
@@ -88,7 +90,7 @@ describe("a automação envia pelo mesmo caminho que a tela", () => {
 
   it("atribui a mensagem a uma pessoa e a uma conexão", () => {
     // Sem isso o painel conta o envio e não sabe de quem é a abordagem.
-    expect(src).toContain("user_id: conexao.user_id");
+    expect(src).toContain("user_id: conexao.user_id ?? donoDoContato");
     expect(src).toContain("connection_id: conexao.id");
   });
 
@@ -158,14 +160,25 @@ describe("o webhook atende os dois, e nenhum dos dois sem credencial", () => {
    */
   it("recusa evento cuja conexão é de outra organização", () => {
     expect(src).toMatch(/orgDoToken && conexao\.org_id !== orgDoToken/);
+    // A configuração antiga escapava desta trava: o app de uma empresa escrevia na outra.
+    expect(src).toMatch(/orgDoToken && cfg\.org_id !== orgDoToken/);
+  });
+
+  it("aviso de entrega só mexe na mensagem da empresa que o recebeu", () => {
+    const i = src.indexOf("status: ev.status");
+    expect(src.slice(i, i + 250)).toContain('.eq("org_id", destino.orgId)');
   });
 
   it("cria contato por lifecycle_stage, nunca por status", () => {
     // A armadilha do CLAUDE.md: no INSERT o status legado manda sobre o
     // lifecycle_stage, então escrever status é como o contato nasce no estágio
     // errado e some da tela de Leads.
-    expect(src).toContain('lifecycle_stage: "lead"');
-    expect(src).not.toMatch(/status:\s*["']lead["']/);
+    expect(src).toContain('rpc("contato_do_whatsapp"');
+    const sql = ler("supabase/migrations/20261222160000_whatsapp_da_empresa.sql");
+    const i = sql.indexOf("FUNCTION public.contato_do_whatsapp");
+    const insercao = sql.slice(sql.indexOf("INSERT INTO public.contacts", i)).split(";")[0];
+    expect(insercao).toContain("lifecycle_stage");
+    expect(insercao).not.toMatch(/\bstatus\b/);
   });
 });
 
@@ -177,9 +190,16 @@ describe("o pareamento por QR", () => {
    * segunda instância: o aparelho seguiria pareado à primeira e o QR novo nunca
    * conectaria, com a tela dizendo "aguardando" para sempre.
    */
-  it("o nome da instância sai do par organização + pessoa", () => {
-    expect(src).toContain("function nomeDaInstancia");
-    expect(src).toMatch(/vionex-\$\{oito\(orgId\)\}-\$\{oito\(userId\)\}/);
+  it("o nome da instância sai da organização: um aparelho para a equipe toda", () => {
+    expect(src).toContain("function nomeDaInstancia(orgId: string)");
+    expect(src).toMatch(/`vionex-\$\{[^`]+\}-empresa`/);
+  });
+
+  it("só quem administra conecta, escolhe ou lista números", () => {
+    // O número é um só: trocar por engano tira a equipe inteira do ar.
+    for (const f of ["whatsapp-pair", "whatsapp-claim", "whatsapp-numbers", "whatsapp-waba-setup"]) {
+      expect(semComentarios(ler(`${FN}/${f}/index.ts`)), f).toMatch(/if \(!quem\.administra\)/);
+    }
   });
 
   it("recusa quando o provedor da empresa não parea por QR", () => {
@@ -197,8 +217,10 @@ describe("o pareamento por QR", () => {
    * veria erro DEPOIS de ter dado certo.
    */
   it("consultar repetido não quebra no índice único", () => {
-    expect(src).toMatch(/if \(existente\)/);
-    expect(src).toContain("23505");
+    expect(src).toContain("gravarNumeroDaEmpresa(");
+    const gravar = semComentarios(ler(`${FN}/_shared/whatsapp/gravar-conexao.ts`));
+    expect(gravar).toMatch(/if \(existente\)/);
+    expect(gravar).toContain("23505");
   });
 });
 
@@ -249,10 +271,9 @@ describe("os dois cartões não aparecem juntos", () => {
    * Oferecer os dois caminhos depois de a empresa ter escolhido um é convite
    * para alguém configurar os dois e não saber por qual as mensagens saem.
    */
-  it("com um caminho em uso, o outro só diz para desconectar antes", () => {
+  it("com um caminho em uso, a escolha some da tela", () => {
     const src = semComentarios(ler("src/components/crm/WhatsAppCard.tsx"));
-    const escolha = src.slice(src.indexOf("{emUso && emUso !== caminho ? ("));
-    expect(escolha.indexOf("Desconecte antes de mudar")).toBeLessThan(escolha.indexOf("<WhatsAppOfficialCard"));
+    expect(src).toMatch(/\{!emUso && \([\s\S]{0,120}<AbasSegmentadas/);
     expect(src.match(/<WhatsAppOfficialCard/g)).toHaveLength(1);
     expect(src.match(/<WhatsAppEvolutionCard/g)).toHaveLength(1);
   });

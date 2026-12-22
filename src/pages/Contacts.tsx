@@ -54,7 +54,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAcao } from "@/hooks/useAcao";
 import { paginaDaUrl, paginaParaUrl, useBuscaNaUrl, useFichaNaUrl, useOrdenacaoNaUrl, useParametrosDaUrl, useVoltarAPrimeira } from "@/hooks/useParametrosDaUrl";
 import { filtrosDaUrl, filtrosParaUrl, SEM_FILTRO, type FiltrosDeContatos } from "@/components/clientes/filtrosDeContatos";
-import { vizinhasDe } from "@/components/crm/Ficha";
+import { vizinhasDe } from "@/components/crm/vizinhas";
 import { agruparPor } from "@/lib/utils";
 import { ContactDrawer } from "@/components/crm/ContactDrawer";
 import { ContactCreateModal } from "@/components/crm/ContactCreateModal";

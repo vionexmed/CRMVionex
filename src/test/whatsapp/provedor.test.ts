@@ -9,7 +9,7 @@
  * Deno é tocado no carregamento do módulo, só `fetch` em tempo de envio, que
  * estes testes não exercitam.
  */
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import { resolverProvedor } from "../../../supabase/functions/_shared/whatsapp/index.ts";
 
 const provedor = resolverProvedor("meta");
@@ -125,6 +125,9 @@ describe("lerWebhook() — status de entrega", () => {
     }));
     expect(ev).toEqual({
       tipo: "status",
+      // Sem a origem não há como saber a EMPRESA, e o mesmo id existe nas duas quando
+      // uma escreve para a outra.
+      origem: "111",
       idMensagem: "wamid.9",
       status: "failed",
       erro: "número inválido",
@@ -219,14 +222,27 @@ describe("provedor Evolution — leitura do webhook", () => {
     expect(ev && "texto" in ev && ev.texto).toBe("[audio]");
   });
 
-  it("ignora o que NÓS mandamos", () => {
-    // Volta pelo mesmo evento. Gravar como recebida criaria conversa consigo
-    // mesmo e contaria resposta que não houve -- a taxa de resposta do painel
-    // viraria ficção.
-    expect(evo.lerWebhook(upsert({
-      key: { id: "1", remoteJid: "55@s.whatsapp.net", fromMe: true },
+  it("o que saiu do celular da empresa vem marcado como nosso", () => {
+    // Volta pelo mesmo evento das recebidas. Sem a marca viraria conversa consigo mesmo e
+    // contaria resposta que não houve; ignorado, a equipe responderia de novo quem já foi
+    // atendido pelo aparelho.
+    const [ev] = evo.lerWebhook(upsert({
+      key: { id: "1", remoteJid: "5511999998888@s.whatsapp.net", fromMe: true },
+      pushName: "Clínica",
       message: { conversation: "eu mandei" },
-    }))).toEqual([]);
+    }));
+    // `pushName` aqui é o nome da EMPRESA: usá-lo batizaria o cliente com ele.
+    expect(ev).toMatchObject({ nossa: true, para: "5511999998888", texto: "eu mandei", nomePerfil: null });
+    expect(evo.lerWebhook(upsert({ key: { id: "2", remoteJid: "5511999998888@s.whatsapp.net" }, message: { conversation: "oi" } }))[0])
+      .toMatchObject({ nossa: false, de: "5511999998888" });
+  });
+
+  it("contato com o número escondido (@lid) usa o telefone de verdade", () => {
+    const [ev] = evo.lerWebhook(upsert({
+      key: { id: "1", remoteJid: "99887766@lid", remoteJidAlt: "5511999998888@s.whatsapp.net" },
+      message: { conversation: "oi" },
+    }));
+    expect(ev).toMatchObject({ de: "5511999998888" });
   });
 
   it("ignora grupo", () => {
@@ -291,13 +307,15 @@ describe("as duas formas de parear", () => {
    * quem chama a saber de qual provedor se trata -- que é justamente o que o
    * contrato existe para evitar.
    */
-  it("apontarWebhook da Meta não falha, porque não há o que fazer", async () => {
-    await expect(
-      resolverProvedor("meta").apontarWebhook(
-        { provider: "meta", token: "x", wabaId: "1", serverUrl: null }, "i", "https://x",
-      ),
-    ).resolves.toBeUndefined();
+  it("apontarWebhook da Meta inscreve o app na conta", async () => {
+    // A URL se cola no painel da Meta, mas sem a inscrição nenhuma mensagem chega.
+    const chamada = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ success: true }) });
+    vi.stubGlobal("fetch", chamada);
+    await resolverProvedor("meta").apontarWebhook({ provider: "meta", token: "x", wabaId: "77", serverUrl: null }, "", "");
+    expect(chamada.mock.calls[0][0]).toMatch(/\/77\/subscribed_apps$/);
+    expect(chamada.mock.calls[0][1]).toMatchObject({ method: "POST" });
   });
+  afterEach(() => vi.unstubAllGlobals());
 
   it("a Evolution exige a URL do servidor antes de qualquer coisa", async () => {
     const r = await resolverProvedor("evolution").verificarCredencial(

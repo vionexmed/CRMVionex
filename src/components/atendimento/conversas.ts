@@ -9,7 +9,7 @@ import { formatarTelefone } from "@/lib/contato-formato";
 
 export const CANAIS: CanalAtendimento[] = ["email", "whatsapp", "instagram"];
 export type Filtro = CanalAtendimento | "todos";
-export type Fila = "todas" | "nao-lidas" | "aguardando";
+export type Fila = "todas" | "nao-lidas" | "aguardando" | "minhas" | "sem-responsavel";
 
 export type Conversa = {
   /** `canal:contact_id` ou `canal:identidade`. O canal faz parte da chave. */
@@ -35,11 +35,13 @@ export type Conversa = {
  *
  * O provedor manda o mesmo celular como `+55 11 98765-4321`, `5511987654321` e,
  * nos números antigos, sem o nono dígito. Comparar o texto cru abria duas ou três
- * conversas da mesma pessoa. É a mesma regra de `telefone_canonico`, no banco.
+ * conversas da mesma pessoa. É a mesma regra de `telefone_canonico`, no banco: lá e aqui,
+ * o número digitado sem o 55 é brasileiro.
  */
 export function identidadeCanonica(canal: CanalAtendimento, identidade: string): string {
   if (canal !== "whatsapp") return identidade.trim().toLowerCase();
-  const digitos = identidade.replace(/\D/g, "");
+  let digitos = identidade.replace(/\D/g, "");
+  if (/^[1-9][1-9](9\d{8}|[2-9]\d{7})$/.test(digitos)) digitos = `55${digitos}`;
   return /^55[1-9]\d[6-9]\d{7}$/.test(digitos) ? `${digitos.slice(0, 4)}9${digitos.slice(4)}` : digitos;
 }
 
@@ -106,18 +108,37 @@ export function rotuloDaConversa(c: Conversa): string {
 
 const semAcento = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
-export function filtrarConversas(conversas: Conversa[], f: { canal: Filtro; fila: Fila; busca: string }): Conversa[] {
+export function filtrarConversas(conversas: Conversa[], f: { canal: Filtro; fila: Fila; busca: string; eu?: string | null }): Conversa[] {
   const q = semAcento(f.busca.trim());
   const digitos = q.replace(/\D/g, "");
   return conversas.filter((c) => {
     if (f.canal !== "todos" && c.canal !== f.canal) return false;
     if (f.fila === "nao-lidas" && c.nao_lidas === 0) return false;
     if (f.fila === "aguardando" && !c.aguardando) return false;
+    if (f.fila === "minhas" && (!f.eu || c.contato?.owner_id !== f.eu)) return false;
+    if (f.fila === "sem-responsavel" && c.contato?.owner_id) return false;
     if (!q) return true;
     if ([rotuloDaConversa(c), c.identidade, c.contato?.email ?? ""].some((t) => semAcento(t).includes(q))) return true;
     if (c.canal === "whatsapp" && digitos.length >= 4 && c.identidade.replace(/\D/g, "").includes(digitos)) return true;
     return c.mensagens.some((m) => semAcento(`${m.assunto ?? ""} ${m.texto ?? ""}`).includes(q));
   });
+}
+
+/**
+ * Quem respondeu, para a equipe que divide o mesmo número. Nulo quando foi quem está
+ * olhando (a tela diz "Você") ou quando não dá para saber.
+ */
+export function autorDaMensagem(m: MensagemUnificada, eu: string | null, nomes: Record<string, string>): string | null {
+  if (m.direction !== "outbound" || !m.user_id || m.user_id === eu) return null;
+  return nomes[m.user_id] ?? null;
+}
+
+/** O começo da linha na lista: "Você: ", "Ana: " ou, sem saber quem, "Equipe: ". */
+export function prefixoDaUltima(m: MensagemUnificada, eu: string | null, nomes: Record<string, string>): string {
+  if (m.direction !== "outbound") return "";
+  if (m.user_id && m.user_id === eu) return "Você: ";
+  const autor = autorDaMensagem(m, eu, nomes);
+  return `${autor ? autor.split(" ")[0] : "Equipe"}: `;
 }
 
 /** Hora se for hoje, "Ontem", ou a data. */
@@ -148,8 +169,11 @@ export function tituloDoDia(iso: string, agora = new Date()): string {
  * `podeEnviar` libera o campo e `aviso` explica quando ele está bloqueado: campo
  * desabilitado sem explicação faz a pessoa achar que a tela quebrou.
  * `precisaDeModelo` é o caso do WhatsApp fora das 24h, que tem saída.
+ *
+ * `whatsappLivre` é o número conectado por QR code: a janela é da API oficial, e bloquear
+ * ali pedia um modelo que essa conexão nem tem.
  */
-export function janelaDaConversa(c: Conversa | null, agora = Date.now()): { podeEnviar: boolean; aviso: string | null; precisaDeModelo: boolean } {
+export function janelaDaConversa(c: Conversa | null, agora = Date.now(), whatsappLivre = false): { podeEnviar: boolean; aviso: string | null; precisaDeModelo: boolean } {
   const fechada = (aviso: string | null, precisaDeModelo = false) => ({ podeEnviar: false, aviso, precisaDeModelo });
   const aberta = (aviso: string | null = null) => ({ podeEnviar: true, aviso, precisaDeModelo: false });
   if (!c) return fechada(null);
@@ -164,7 +188,7 @@ export function janelaDaConversa(c: Conversa | null, agora = Date.now()): { pode
 
   const horas = c.ultima_entrada_em ? (agora - new Date(c.ultima_entrada_em).getTime()) / 3_600_000 : Infinity;
   if (c.canal === "whatsapp") {
-    if (horas < 24) return aberta();
+    if (whatsappLivre || horas < 24) return aberta();
     return fechada(
       c.ultima_entrada_em
         ? "A última mensagem recebida tem mais de 24 horas. Para retomar a conversa, o WhatsApp exige um modelo aprovado."

@@ -3396,6 +3396,7 @@ export type Database = {
       whatsapp_connections: {
         Row: {
           connected_at: string
+          connected_by: string | null
           daily_send_limit: number
           display_phone_number: string | null
           id: string
@@ -3408,12 +3409,13 @@ export type Database = {
           scope_type: string
           sent_today: number
           sent_today_date: string | null
-          user_id: string
+          user_id: string | null
           verified_name: string | null
           waba_id: string | null
         }
         Insert: {
           connected_at?: string
+          connected_by?: string | null
           daily_send_limit?: number
           display_phone_number?: string | null
           id?: string
@@ -3426,12 +3428,13 @@ export type Database = {
           scope_type?: string
           sent_today?: number
           sent_today_date?: string | null
-          user_id: string
+          user_id?: string | null
           verified_name?: string | null
           waba_id?: string | null
         }
         Update: {
           connected_at?: string
+          connected_by?: string | null
           daily_send_limit?: number
           display_phone_number?: string | null
           id?: string
@@ -3444,7 +3447,7 @@ export type Database = {
           scope_type?: string
           sent_today?: number
           sent_today_date?: string | null
-          user_id?: string
+          user_id?: string | null
           verified_name?: string | null
           waba_id?: string | null
         }
@@ -3529,18 +3532,21 @@ export type Database = {
       whatsapp_secrets: {
         Row: {
           access_token: string
+          app_secret: string | null
           id: string
           org_id: string
           updated_at: string
         }
         Insert: {
           access_token: string
+          app_secret?: string | null
           id?: string
           org_id: string
           updated_at?: string
         }
         Update: {
           access_token?: string
+          app_secret?: string | null
           id?: string
           org_id?: string
           updated_at?: string
@@ -3626,6 +3632,7 @@ export type Database = {
         Returns: {
           instagram: boolean
           whatsapp: boolean
+          whatsapp_livre: boolean
         }[]
       }
       claim_pending_invitation: {
@@ -3730,6 +3737,7 @@ export type Database = {
         }[]
       }
       cadastrar_da_conversa: { Args: { _canal: string; _identidade: string; _nome: string }; Returns: string }
+      contato_do_whatsapp: { Args: { _nome: string | null; _org_id: string; _telefone: string }; Returns: string | null }
       marcar_atendimento_lido: { Args: { _canal: string; _contact_id: string | null; _identidade: string }; Returns: number }
       marcar_conversa_lida: { Args: { _contact_id: string }; Returns: number }
       next_round_robin_owner: { Args: { _org_id: string }; Returns: string }

@@ -95,6 +95,37 @@ ordem de nome de arquivo, mas é implícito. Ao reaplicar à mão, respeite a or
 
 ---
 
+### Função nova nasce aberta para quem não fez login
+
+No Postgres, `CREATE FUNCTION` dá `EXECUTE` a todo mundo, `anon` incluído, e `SECURITY
+DEFINER` passa por cima da RLS. Juntas, deixavam a chave pública do site ler métricas e a
+equipe de qualquer empresa. Toda função dessas precisa das duas coisas: conferir
+`user_belongs_to_org` no corpo e, na mesma migração, `REVOKE ALL ... FROM PUBLIC, anon`.
+`src/test/seguranca/isolamento-entre-empresas.test.ts` cobra a segunda.
+
+### Chave estrangeira não olha para a organização
+
+`deals.contact_id` aceitava o contato de outra empresa, e o gatilho do funil mexia nele. O
+gatilho `vinculo_da_mesma_empresa` cobre toda tabela com `org_id` e algum de `contact_id`,
+`deal_id` e `company_id`. Tabela nova com esses vínculos precisa dele também.
+
+## WhatsApp e Gmail por empresa
+
+- O WhatsApp é UM número da organização (`whatsapp_connections` com `scope_type = 'org'` e
+  `user_id` nulo), e a equipe toda atende por ele. Quem escreveu fica em
+  `whatsapp_messages.user_id`; quem cuida é `contacts.owner_id`, o mesmo da ficha e das
+  metas. Quem responde primeiro a um contato sem responsável assume, no envio.
+- O número de saída sai de `escolherConexao`, para a tela e para a automação. O número
+  pessoal de um colega nunca é escolhido.
+- As telas não escrevem em `whatsapp_*` nem leem segredo: conectar passa por função de
+  borda, que confere com o provedor. O webhook da Meta leva `?conta=` para saber com a
+  chave de qual empresa conferir a assinatura, e o que chega só entra nela.
+- A mesma mensagem existe nas duas empresas quando uma escreve para a outra: o único é
+  `(org_id, wa_message_id)`, e todo `onConflict` leva os dois.
+- A janela de 24 horas é da API oficial. Por QR code (`whatsapp_livre`) responde-se sempre.
+- E-mail da caixa pessoal só aparece para a equipe se estiver ligado a contato, empresa ou
+  negócio. Mover, apagar e baixar anexo, só na própria caixa ou na da empresa.
+
 ## Frontend
 
 ### `.vx-page` anima `transform` — e isso quebra arraste
@@ -158,6 +189,23 @@ O PostgREST corta e não sinaliza. `useContacts({ pageSize: 1000 })` faz o
 contato simplesmente não aparecer no select. Use `listAll`/`useAllContacts` ou
 `listForPicker`, que paginam em blocos. Para consulta nova, `buscarEmBlocos`
 (`src/lib/paginar.ts`).
+
+### Lista, filtro e ficha aberta moram na URL
+
+`useParametrosDaUrl` guarda busca, filtro, página e ficha, e `useRolagemGuardada` a posição
+(elemento com `data-rolagem`): voltar do navegador devolve a lista como estava.
+
+### Formulário não perde o que foi digitado
+
+`useRascunho` guarda o texto por formulário e `useFechamento` pergunta antes de descartar.
+Janela nova com campo usa os dois. Criar de qualquer tela é `useCriar()`, e não uma rota:
+o formulário abre por cima e o foco volta para onde estava.
+
+### Ação reversível tem "Desfazer"
+
+`useAcao({ desfazer })` em vez de um "tem certeza?" para o que dá para voltar atrás.
+Confirmação fica para o que não volta. Atalho de teclado novo entra em
+`components/atalhos/atalhos.ts`, e as letras de página saem de `PAGINAS`.
 
 ### Funções de formato não vão direto no `.map`
 

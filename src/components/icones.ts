@@ -149,6 +149,7 @@ import { ReceiptRegular, ReceiptFilled } from "@fluentui/react-icons/headless/sv
 import { RocketRegular, RocketFilled } from "@fluentui/react-icons/headless/svg/rocket";
 import { SaveRegular, SaveFilled } from "@fluentui/react-icons/headless/svg/save";
 import { SearchRegular, SearchFilled } from "@fluentui/react-icons/headless/svg/search";
+import { ServerRegular, ServerFilled } from "@fluentui/react-icons/headless/svg/server";
 import { SendRegular, SendFilled } from "@fluentui/react-icons/headless/svg/send";
 import { SettingsRegular, SettingsFilled } from "@fluentui/react-icons/headless/svg/settings";
 import { ShieldRegular, ShieldFilled } from "@fluentui/react-icons/headless/svg/shield";
@@ -337,6 +338,7 @@ export const Search = icone("Search", SearchRegular, SearchFilled);
 export const Send = icone("Send", SendRegular, SendFilled);
 export const SendHorizonal = icone("SendHorizonal", SendRegular, SendFilled);
 export const Settings = icone("Settings", SettingsRegular, SettingsFilled);
+export const Server = icone("Server", ServerRegular, ServerFilled);
 export const Settings2 = icone("Settings2", OptionsRegular, OptionsFilled);
 export const Shield = icone("Shield", ShieldRegular, ShieldFilled);
 export const ShieldCheck = icone("ShieldCheck", ShieldCheckmarkRegular, ShieldCheckmarkFilled);

@@ -6,7 +6,7 @@
 import { act, cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createMemoryRouter, RouterProvider, useLocation, useNavigate } from "react-router-dom";
-import { vizinhasDe } from "@/components/crm/Ficha";
+import { vizinhasDe } from "@/components/crm/vizinhas";
 import { LinkVoltar } from "@/components/layout/PageHeader";
 import {
   paginaDaUrl, paginaParaUrl, useBuscaNaUrl, useFichaNaUrl, useOrdenacaoNaUrl, useParametrosDaUrl,

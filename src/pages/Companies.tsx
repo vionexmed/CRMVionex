@@ -24,7 +24,7 @@ import {
 import { mensagemErro } from "@/lib/erro-supabase";
 import { useToast } from "@/hooks/use-toast";
 import { paginaDaUrl, paginaParaUrl, useBuscaNaUrl, useFichaNaUrl, useOrdenacaoNaUrl, useParametrosDaUrl } from "@/hooks/useParametrosDaUrl";
-import { vizinhasDe } from "@/components/crm/Ficha";
+import { vizinhasDe } from "@/components/crm/vizinhas";
 import { CompanyDrawer } from "@/components/crm/CompanyDrawer";
 import { CompanyCreateModal } from "@/components/crm/CompanyCreateModal";
 import { CSVImportModal } from "@/components/crm/CSVImportModal";

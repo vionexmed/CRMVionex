@@ -262,6 +262,15 @@ CREATE POLICY "emails_select" ON public.emails FOR SELECT
       OR deal_id IS NOT NULL
     )
   );
+-- A caixa da empresa não é de ninguém em particular, e quem abria uma mensagem dela não
+-- conseguia nem marcar como lida.
+DROP POLICY IF EXISTS "emails_update" ON public.emails;
+CREATE POLICY "emails_update" ON public.emails FOR UPDATE
+  USING (
+    public.user_belongs_to_org((SELECT auth.uid()), org_id)
+    AND (user_id = (SELECT auth.uid()) OR user_id IS NULL OR public.is_org_admin((SELECT auth.uid()), org_id))
+  );
+
 COMMENT ON POLICY "emails_select" ON public.emails IS
   'A equipe lê o que está ligado a contato, empresa ou negócio e a caixa da empresa (sem dono). O resto da caixa pessoal é só de quem a conectou.';
 

@@ -44,12 +44,12 @@ export function MenuDeOpcoes({
     <Popover open={aberto} onOpenChange={setAberto}>
       <PopoverTrigger asChild>{gatilho}</PopoverTrigger>
       <PopoverContent align={alinhamento} className="w-auto min-w-40 p-1 shadow-pop">
-        <div role="listbox" aria-label={rotuloDaLista} className="flex flex-col">
+        <div role="listbox" aria-label={rotuloDaLista} className="flex max-h-[min(20rem,var(--radix-popover-content-available-height))] flex-col overflow-y-auto">
           {opcoes.map((o) => {
             const ativa = o.valor === valor;
             return (
               <React.Fragment key={o.valor}>
-              {o.separada && <div role="presentation" className="-mx-1 my-1 h-px bg-border" />}
+              {o.separada && <div role="presentation" className="-mx-1 my-1 h-px shrink-0 bg-border" />}
               <button
                 type="button"
                 role="option"
@@ -59,7 +59,7 @@ export function MenuDeOpcoes({
                   setAberto(false);
                 }}
                 className={cn(
-                  "vx-item-de-menu flex min-h-8 items-center gap-2 rounded px-2 text-left text-sm text-foreground outline-none hover:bg-secondary focus-visible:bg-secondary max-md:min-h-11",
+                  "vx-item-de-menu flex min-h-8 shrink-0 items-center gap-2 rounded px-2 text-left text-sm text-foreground outline-none hover:bg-secondary focus-visible:bg-secondary max-md:min-h-11",
                   ativa && "font-semibold",
                 )}
               >

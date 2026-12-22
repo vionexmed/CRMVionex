@@ -15,8 +15,10 @@ const ALTURA_MAXIMA = 200;
 export type EnvioDeModelo = { nome: string; idioma: string; valores: string[] };
 
 /** Campo de resposta: cresce com o texto e guarda um rascunho por conversa. */
-export function Resposta({ conversa, rascunho, onRascunho, enviando, erro, onEnviar, onEnviarModelo }: {
+export function Resposta({ conversa, whatsappLivre, rascunho, onRascunho, enviando, erro, onEnviar, onEnviarModelo }: {
   conversa: Conversa;
+  /** Número conectado por QR code: responde a qualquer hora. */
+  whatsappLivre: boolean;
   rascunho: string;
   onRascunho: (v: string) => void;
   enviando: boolean;
@@ -27,7 +29,7 @@ export function Resposta({ conversa, rascunho, onRascunho, enviando, erro, onEnv
 }) {
   const campo = useRef<HTMLTextAreaElement>(null);
   const [escolhendoModelo, setEscolhendoModelo] = useState(false);
-  const janela = janelaDaConversa(conversa);
+  const janela = janelaDaConversa(conversa, Date.now(), whatsappLivre);
   const canal = ROTULO_CANAL[conversa.canal];
   const email = conversa.canal === "email";
   const noTexto = email ? "e-mail" : canal;

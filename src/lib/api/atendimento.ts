@@ -55,6 +55,8 @@ export type MensagemUnificada = {
   created_at: string;
   /** Mensagem recebida que alguém já abriu. Enviada é sempre lida. */
   lido: boolean;
+  /** Quem da equipe escreveu (ou, no e-mail, de quem é a caixa). Nulo quando saiu por fora do CRM. */
+  user_id: string | null;
   /** Só no e-mail: o id da mensagem no Gmail. */
   message_id?: string | null;
 };
@@ -65,6 +67,8 @@ export type ContatoDoAtendimento = {
   email: string | null;
   phone: string | null;
   instagram_username: string | null;
+  /** O responsável: quem da equipe cuida desta pessoa. */
+  owner_id: string | null;
 };
 
 /**
@@ -83,6 +87,7 @@ const LOTE_DE_CORPOS = 50;
 
 type LinhaDaView = {
   id: string | null;
+  user_id: string | null;
   canal: string | null;
   contact_id: string | null;
   deal_id: string | null;
@@ -98,6 +103,7 @@ type LinhaDaView = {
 
 type LinhaDeEmail = {
   id: string;
+  user_id: string | null;
   contact_id: string | null;
   deal_id: string | null;
   direction: string | null;
@@ -120,11 +126,11 @@ type LinhaDeEmail = {
  * lista vive do assunto; o corpo vem só das mensagens que a tela vai mostrar.
  */
 const COLUNAS_DE_EMAIL =
-  "id, contact_id, deal_id, direction, subject, from_email, to_emails, " +
+  "id, user_id, contact_id, deal_id, direction, subject, from_email, to_emails, " +
   "status, is_read, is_spam, is_trashed, sent_at, created_at, synced_from, message_id";
 
 const COLUNAS_DA_VIEW =
-  "id, canal, contact_id, deal_id, direction, de, para, body, message_type, status, created_at";
+  "id, user_id, canal, contact_id, deal_id, direction, de, para, body, message_type, status, created_at";
 
 /** `lida_em` entrou na view em 20261222130000. Fica falso se o banco ainda não a tiver. */
 let viewTemLeitura = true;
@@ -176,6 +182,7 @@ export const atendimentoApi = {
           status: l.status ?? "",
           created_at: l.created_at,
           lido: !entrada || l.lida_em !== null,
+          user_id: l.user_id,
         };
       })
       .reverse();
@@ -188,7 +195,7 @@ export const atendimentoApi = {
    * conversa em andamento. Quem precisa deles abre a caixa completa, que
    * continua existindo em `/inbox` com pastas, rótulos e anexos.
    */
-  listarEmails: async (orgId: string): Promise<MensagemUnificada[]> => {
+  listarEmails: async (orgId: string, userId: string | null): Promise<MensagemUnificada[]> => {
     const linhas = await buscarEmBlocos<LinhaDeEmail>(
       async (inicio, fim) => {
         const { data, error } = await supabase
@@ -219,7 +226,10 @@ export const atendimentoApi = {
           message_type: "text",
           status: l.status ?? "",
           created_at: quando ?? new Date(0).toISOString(),
-          lido: !entrada || l.is_read !== false,
+          // "Não lida" é da caixa de QUEM recebeu. O colega acompanha a conversa com o
+          // cliente, mas não tem o que marcar na caixa do outro.
+          lido: !entrada || l.is_read !== false || (!!l.user_id && l.user_id !== userId),
+          user_id: l.user_id,
           message_id: l.message_id,
         };
       })
@@ -294,7 +304,7 @@ export const atendimentoApi = {
     for (let i = 0; i < unicos.length; i += LOTE_DE_IDS) {
       const { data, error } = await supabase
         .from("contacts")
-        .select("id, first_name, last_name, email, phone, instagram_username")
+        .select("id, first_name, last_name, email, phone, instagram_username, owner_id")
         .in("id", unicos.slice(i, i + LOTE_DE_IDS));
       if (error) throw error;
       for (const c of data ?? []) {
@@ -304,6 +314,7 @@ export const atendimentoApi = {
           email: c.email,
           phone: c.phone,
           instagram_username: c.instagram_username,
+          owner_id: c.owner_id,
         });
       }
     }
@@ -316,13 +327,16 @@ export const atendimentoApi = {
    * `whatsapp_config` guarda `webhook_verify_token`, e enquanto a tela
    * consultava a tabela quem não era admin recebia vazio e lia "WhatsApp ainda
    * não está conectado", com link para uma página de administrador. Mentira, e
-   * sem saída. A função devolve dois booleanos e mais nada.
+   * sem saída. A função devolve booleanos e mais nada.
+   *
+   * `whatsappLivre`: o número entrou por QR code, então não existe janela de 24 horas nem
+   * modelo aprovado. Isso é regra da API oficial.
    */
-  canaisConectados: async (orgId: string): Promise<{ whatsapp: boolean; instagram: boolean }> => {
+  canaisConectados: async (orgId: string): Promise<{ whatsapp: boolean; instagram: boolean; whatsappLivre: boolean }> => {
     const { data, error } = await supabase.rpc("canais_do_atendimento", { _org_id: orgId });
     if (error) throw error;
     const linha = data?.[0];
-    return { whatsapp: !!linha?.whatsapp, instagram: !!linha?.instagram };
+    return { whatsapp: !!linha?.whatsapp, instagram: !!linha?.instagram, whatsappLivre: !!linha?.whatsapp_livre };
   },
 };
 

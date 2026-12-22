@@ -1,6 +1,8 @@
 import { useEffect } from "react";
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useAuth } from "@/contexts/AuthContext";
 import { supabase } from "@/integrations/supabase/client";
+import { contactsApi } from "@/lib/api/contacts";
 import { useOrg } from "@/hooks/useOrg";
 import { mensagemErro } from "@/lib/erro-supabase";
 import { emailsKeys } from "@/hooks/queries/useEmails";
@@ -38,12 +40,13 @@ const reler = (qc: QueryClient, orgId: string) => qc.invalidateQueries({ queryKe
 
 export function useAtendimento() {
   const { orgId } = useOrg();
+  const { user } = useAuth();
   return useQuery({
     queryKey: atendimentoKeys.tudo(orgId ?? ""),
     queryFn: async (): Promise<DadosDoAtendimento> => {
       const [doMeta, deEmail] = await Promise.all([
         atendimentoApi.listarMensagens(orgId!),
-        atendimentoApi.listarEmails(orgId!),
+        atendimentoApi.listarEmails(orgId!, user?.id ?? null),
       ]);
       const mensagens = [...doMeta, ...deEmail].sort((a, b) =>
         a.created_at.localeCompare(b.created_at),
@@ -83,7 +86,7 @@ export function useModelosDoWhatsApp(ativo: boolean) {
   });
 }
 
-/** WhatsApp e Instagram conectados? Dois booleanos, sem tocar na credencial. */
+/** WhatsApp e Instagram conectados? Só booleanos, sem tocar na credencial. */
 export function useCanaisConectados() {
   const { orgId } = useOrg();
   return useQuery({
@@ -123,6 +126,7 @@ function mensagemDaLinha(
     created_at: linha.created_at as string,
     // Coluna ausente (banco sem a migração) é "não sei", e não "não lida".
     lido: !entrada || linha.lida_em !== null,
+    user_id: (linha.user_id as string | null) ?? null,
   };
 }
 
@@ -245,5 +249,29 @@ export function useCadastrarDaConversa() {
       await reler(qc, orgId);
     },
     onError: () => { /* a janela mostra o motivo */ },
+  });
+}
+
+/** Troca quem cuida da pessoa. A lista muda na hora e volta atrás se o banco recusar. */
+export function useDefinirResponsavel() {
+  const { orgId } = useOrg();
+  const qc = useQueryClient();
+  const chave = atendimentoKeys.tudo(orgId ?? "");
+  const pintar = (contactId: string, ownerId: string | null) =>
+    qc.setQueryData<DadosDoAtendimento>(chave, (antes) => {
+      const contato = antes?.contatos[contactId];
+      return antes && contato
+        ? { ...antes, contatos: { ...antes.contatos, [contactId]: { ...contato, owner_id: ownerId } } }
+        : antes;
+    });
+  return useMutation({
+    mutationFn: (c: { contactId: string; ownerId: string | null }) => contactsApi.updateOwner([c.contactId], c.ownerId),
+    onMutate: ({ contactId, ownerId }) => {
+      const antes = qc.getQueryData<DadosDoAtendimento>(chave)?.contatos[contactId]?.owner_id ?? null;
+      pintar(contactId, ownerId);
+      return { antes };
+    },
+    onError: (_e, { contactId }, contexto) => pintar(contactId, contexto?.antes ?? null),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ["contacts"] }),
   });
 }
