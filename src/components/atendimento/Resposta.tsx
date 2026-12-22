@@ -84,7 +84,7 @@ export function Resposta({ conversa, whatsappLivre, rascunho, onRascunho, envian
           />
           <div className="flex items-center justify-between gap-3 px-2 pb-2 pl-3.5">
             <span className="truncate text-xs text-muted-foreground">
-              {toque ? canal : email ? "Ctrl + Enter envia" : "Enter envia, Shift + Enter quebra a linha"}
+              {toque ? "" : email ? "Ctrl + Enter envia" : "Enter envia, Shift + Enter quebra a linha"}
             </span>
             <Button onClick={onEnviar} disabled={!rascunho.trim() || enviando} aria-label={`Enviar por ${noTexto}`} className="min-w-0 max-md:h-10">
               {enviando ? <Loader2 aria-hidden="true" className="animate-spin" /> : <Send aria-hidden="true" />}Enviar

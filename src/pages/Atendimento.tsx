@@ -282,7 +282,7 @@ export default function Atendimento() {
                 {ROTULO_CANAL[aberta.canal]}{endereco && endereco !== nome ? ` · ${endereco}` : ""}
               </p>
             </div>
-            {aberta.contact_id && aberta.contato && <Responsavel contactId={aberta.contact_id} ownerId={aberta.contato.owner_id} className="shrink-0 max-md:hidden" />}
+            {aberta.contact_id && aberta.contato && <Responsavel contactId={aberta.contact_id} ownerId={aberta.contato.owner_id} compacto className="shrink-0" />}
             <Button variant="ghost" size="icon" className="hidden xl:inline-flex" aria-label="Dados do contato" aria-pressed={painel} title={painel ? "Ocultar dados do contato" : "Mostrar dados do contato"} onClick={alternarPainel}>
               <PanelRight aria-hidden="true" filled={painel} className="!size-5" />
             </Button>

@@ -20,7 +20,11 @@ const NINGUEM = "ninguem";
  * segundo dono só do atendimento. Quem responde primeiro a uma pessoa sem responsável
  * assume sozinho, no envio.
  */
-export function Responsavel({ contactId, ownerId, className }: { contactId: string; ownerId: string | null; className?: string }) {
+export function Responsavel({ contactId, ownerId, compacto, className }: {
+  contactId: string; ownerId: string | null;
+  /** No celular mostra só as iniciais: o cabeçalho divide a linha com o nome do contato. */
+  compacto?: boolean; className?: string;
+}) {
   const { user } = useAuth();
   const { data: membros = [], isLoading } = useMembers();
   const definir = useDefinirResponsavel();
@@ -49,7 +53,7 @@ export function Responsavel({ contactId, ownerId, className }: { contactId: stri
   if (!ownerId) {
     return (
       <Button variant="outline" size="sm" className={className} disabled={!user || definir.isPending} onClick={() => mudar(user!.id)}>
-        <UserPlus aria-hidden="true" />Assumir
+        <UserPlus aria-hidden="true" className={cn(compacto && "max-md:hidden")} />Assumir
       </Button>
     );
   }
@@ -69,11 +73,12 @@ export function Responsavel({ contactId, ownerId, className }: { contactId: stri
         <button type="button" aria-haspopup="listbox" aria-label={`Responsável: ${nome}. Trocar`} title={`Responsável: ${nome}`}
           className={cn(
             "inline-flex h-9 min-w-0 items-center gap-2 rounded-md px-2 text-sm text-foreground transition-colors hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:h-11",
+            compacto && "max-md:w-11 max-md:justify-center max-md:px-0",
             className,
           )}>
           <Iniciais nome={nome} tamanho="sm" destaque={ownerId === user?.id} />
-          <span className="max-w-32 truncate">{ownerId === user?.id ? "Você" : nome}</span>
-          <ChevronDown aria-hidden="true" className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+          <span className={cn("max-w-32 truncate", compacto && "max-md:hidden")}>{ownerId === user?.id ? "Você" : nome}</span>
+          <ChevronDown aria-hidden="true" className={cn("h-3.5 w-3.5 shrink-0 text-muted-foreground", compacto && "max-md:hidden")} />
         </button>
       }
     />

@@ -153,12 +153,17 @@ describe("onde estou e navegação interna", () => {
     expect(screen.getByRole("link", { name: "Atendimento" })).toHaveAttribute("aria-current", "page");
   });
 
-  it("no celular, a aba acesa é a da tela aberta; o que não tem aba acende o Mais", () => {
+  it("no celular, a aba acende para a área toda; o que não tem aba acende o Mais", () => {
     const barra = (rota: string) => render(<MemoryRouter initialEntries={[rota]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><MobileBottomNav /></MemoryRouter>);
     barra("/deals/123");
     expect(screen.getByRole("link", { name: "Pipeline" })).toHaveAttribute("aria-current", "page");
     cleanup();
     barra("/companies");
+    // A área está acesa, mas a tela aberta não é a que a aba abre.
+    expect(screen.getByRole("link", { name: "Contatos" })).toHaveAttribute("aria-current", "true");
+    expect(screen.getByRole("button", { name: "Mais opções de navegação" })).not.toHaveClass("text-primary");
+    cleanup();
+    barra("/reports");
     for (const aba of screen.getAllByRole("link")) expect(aba).not.toHaveAttribute("aria-current");
     expect(screen.getByRole("button", { name: "Mais opções de navegação" })).toHaveClass("text-primary");
   });

@@ -5,24 +5,29 @@ import {
   DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/contexts/AuthContext";
-import { ABAS_CELULAR, getActiveNavItem, gruposDoMenuMais } from "./navegacao";
+import { ABAS_CELULAR, getActiveNavItem, getActiveSection, gruposDoMenuMais } from "./navegacao";
 import { cn } from "@/lib/utils";
 
 const CLASSE_DA_ABA = "flex min-h-11 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded px-1 py-1.5 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring";
 
-/** Quatro telas fixas; "Mais" traz as outras e a conta, da mesma fonte. Acende quando a tela aberta está nele. */
+/**
+ * Quatro telas fixas; "Mais" traz as outras e a conta, da mesma fonte. A aba acende para a
+ * área toda: em Empresas é Contatos, a mesma área das abas do topo. "Mais" acende no resto.
+ */
 export function MobileBottomNav() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const { isAdmin } = useAuth();
   const aberta = getActiveNavItem(pathname)?.path;
-  const noMais = !!aberta && !ABAS_CELULAR.some((aba) => aba.url === aberta);
+  const area = getActiveSection(pathname);
+  const daArea = (url: string) => area !== null && getActiveSection(url) === area;
+  const noMais = !!aberta && !ABAS_CELULAR.some((aba) => daArea(aba.url));
   return (
     <nav className="fixed inset-x-0 bottom-0 z-50 flex min-h-14 items-center justify-around border-t border-border bg-card pb-[env(safe-area-inset-bottom)] md:hidden" aria-label="Navegação principal no celular">
       {ABAS_CELULAR.map((aba) => {
-        const ativa = aba.url === aberta;
+        const ativa = daArea(aba.url);
         return (
-          <Link key={aba.url} to={aba.url} aria-current={ativa ? "page" : undefined} className={cn(CLASSE_DA_ABA, ativa ? "text-primary" : "text-muted-foreground")}>
+          <Link key={aba.url} to={aba.url} aria-current={aba.url === aberta ? "page" : ativa ? "true" : undefined} className={cn(CLASSE_DA_ABA, ativa ? "text-primary" : "text-muted-foreground")}>
             <aba.icon aria-hidden="true" filled={ativa} className="h-5 w-5" /><span className="text-xs font-medium">{aba.title}</span>
           </Link>
         );

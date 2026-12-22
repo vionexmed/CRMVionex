@@ -30,10 +30,12 @@ export function PainelDeIntegracao({ chave, nome, icone: Icone, descricao, estad
           <div className="min-w-0 flex-1">
             <SheetTitle className="truncate">{nome}</SheetTitle>
             <SheetDescription className="mt-0.5">{descricao}</SheetDescription>
+            {/* No celular o estado ao lado cortava o nome. */}
+            {!aoAlternarAtivo && <span className="mt-1 flex sm:hidden"><SeloDeIntegracao estado={estado} /></span>}
           </div>
           {aoAlternarAtivo
             ? <Switch checked={estado === "ativo"} onCheckedChange={aoAlternarAtivo} aria-label={estado === "ativo" ? `Desativar ${nome}` : `Ativar ${nome}`} className="mr-8 mt-1 shrink-0" />
-            : <span className="mr-8 mt-0.5 shrink-0"><SeloDeIntegracao estado={estado} /></span>}
+            : <span className="mr-8 mt-0.5 shrink-0 max-sm:w-0"><span className="max-sm:hidden"><SeloDeIntegracao estado={estado} /></span></span>}
         </header>
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-5">{children}</div>
         {rodape && <footer className="flex shrink-0 items-center justify-end gap-2 border-t border-border p-4">{rodape}</footer>}
