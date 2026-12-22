@@ -62,12 +62,13 @@ export function useContactsPicker() {
   });
 }
 
-export function useLastActivities() {
+/** Só para bancos sem a visão que já traz `ultimo_contato` na linha: lê todas as atividades. */
+export function useLastActivities(enabled = true) {
   const { orgId } = useOrg();
   return useQuery({
     queryKey: contactsKeys.lastActivities(orgId ?? ""),
     queryFn: () => activitiesApi.lastPerContact(orgId!),
-    enabled: !!orgId,
+    enabled: !!orgId && enabled,
     staleTime: 10 * 60 * 1000,
   });
 }

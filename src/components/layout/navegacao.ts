@@ -1,10 +1,9 @@
 import type { ElementType } from "react";
 import { cn } from "@/lib/utils";
 import {
-  Activity, AlertTriangle, BarChart3, Briefcase, Building2, Handshake,
-  LayoutDashboard, Mail, Megaphone, MessageSquare,
-  Package, Plug, Receipt, Settings, Shield, Users, UsersRound,
-} from "lucide-react";
+  Activity, BarChart3, Briefcase, Building2, Handshake,
+  LayoutDashboard, MessageSquare, Package, Receipt, Settings, Users,
+} from "@/components/icones";
 
 export type NavItem = {
   label: string;
@@ -31,7 +30,7 @@ export type NavSection = {
 /** Fonte única: a lateral lista cada página como item de primeiro nível, agrupadas por `grupo`. */
 export const NAV_SECTIONS: NavSection[] = [
   { id: "painel", label: "Painel", icon: LayoutDashboard, entryPath: "/dashboard", items: [
-    { label: "Visão geral", path: "/dashboard", icon: LayoutDashboard },
+    { label: "Painel", path: "/dashboard", icon: LayoutDashboard },
   ] },
   { id: "atividades", label: "Atividades", icon: Activity, entryPath: "/activities", items: [
     { label: "Atividades", path: "/activities", icon: Activity, aliases: ["/tasks"] },
@@ -57,17 +56,13 @@ export const NAV_SECTIONS: NavSection[] = [
     { label: "Atendimento", path: "/atendimento", icon: MessageSquare, aliases: ["/conversations", "/instagram", "/inbox", "/comunicacao"] },
   ] },
   { id: "analise", label: "Análise", grupo: "Análise", icon: BarChart3, entryPath: "/reports", items: [
-    { label: "Relatórios", path: "/reports", icon: BarChart3 },
-    { label: "Marketing", path: "/marketing/visao-geral", icon: Megaphone, adminOnly: true, aliases: ["/marketing"] },
+    { label: "Relatórios", path: "/reports", icon: BarChart3, aliases: ["/marketing"] },
   ] },
 ];
 
+/** O que fica no menu da conta. As seções das Configurações estão em `settings/secoes.ts`. */
 export const ACCOUNT_ITEMS: NavItem[] = [
-  { label: "Configurações", path: "/settings", icon: Settings },
-  { label: "Equipe", path: "/team", icon: UsersRound },
-  { label: "Meu e-mail", path: "/settings/email", icon: Mail },
-  { label: "Integrações", path: "/settings/integrations", icon: Plug, adminOnly: true },
-  { label: "Segurança", path: "/settings/security", icon: Shield, adminOnly: true },
+  { label: "Configurações", path: "/settings", icon: Settings, aliases: ["/team"] },
 ];
 
 export function getVisibleNavigation(isAdmin: boolean): NavSection[] {
@@ -100,7 +95,7 @@ const matches = (path: string, prefix: string) => path === prefix || path.starts
 const destinations = [
   ...NAV_SECTIONS.flatMap((section) => section.items.flatMap((item) =>
     [item.path, ...(item.aliases ?? [])].map((path) => ({ path, item, section })))),
-  ...ACCOUNT_ITEMS.map((item) => ({ path: item.path, item, section: null as NavSection | null })),
+  ...ACCOUNT_ITEMS.flatMap((item) => [item.path, ...(item.aliases ?? [])].map((path) => ({ path, item, section: null as NavSection | null }))),
 ].sort((a, b) => b.path.length - a.path.length);
 
 export function getActiveSection(pathname: string): string | null {
@@ -113,35 +108,32 @@ export function getActiveNavItem(pathname: string): NavItem | null {
 // Projeções compatíveis: PageHeader e consumidores antigos continuam lendo a
 // mesma fonte. Não introduzir um segundo catálogo ao evoluir esses consumidores.
 export type ItemNav = { title: string; url: string; icon: ElementType; adminOnly?: boolean; noCelular?: boolean };
+/** `label` vazio é o bloco sem título, como na lateral. */
 export type GrupoNav = { label: string; items: ItemNav[] };
 const toLegacyItem = (item: NavItem): ItemNav => ({ title: item.label, url: item.path, icon: item.icon, adminOnly: item.adminOnly });
-export const NAV_GRUPOS: GrupoNav[] = NAV_SECTIONS.map((section) => ({ label: section.label, items: section.items.map(toLegacyItem) }));
 export const MENU_DA_CONTA: ItemNav[] = ACCOUNT_ITEMS.map(toLegacyItem);
-export const ICONE_RISCO = AlertTriangle;
-export const MOBILE_SECTION_IDS = ["painel", "clientes", "negocios", "comunicacao"];
-export const ABAS_CELULAR: ItemNav[] = MOBILE_SECTION_IDS.map((id) => {
-  const section = NAV_SECTIONS.find((section) => section.id === id)!;
-  return { title: section.label, url: section.entryPath, icon: section.icon, noCelular: true };
-});
+/** As quatro telas do dia a dia, com o nome que têm na lateral: a aba diz a tela que abre. */
+export const ABAS_CELULAR: ItemNav[] = ["/dashboard", "/contacts", "/deals", "/atendimento"].map((path) =>
+  ({ ...toLegacyItem(NAV_SECTIONS.flatMap((s) => s.items).find((i) => i.path === path)!), noCelular: true }));
 export function gruposDoMenuMais(isAdmin: boolean): GrupoNav[] {
   const fixedPaths = new Set(ABAS_CELULAR.map((item) => item.url));
   return [
-    ...getVisibleNavigation(isAdmin).map((section) => ({ label: section.label, items: section.items.map(toLegacyItem) })),
+    ...getVisibleNavigation(isAdmin).map((section) => ({ label: section.grupo ?? "", items: section.items.map(toLegacyItem) })),
     { label: "Conta", items: MENU_DA_CONTA.filter((item) => isAdmin || !item.adminOnly) },
   ].map((group) => ({ ...group, items: group.items.filter((item) => !fixedPaths.has(item.url)) }))
     .filter((group) => group.items.length > 0);
 }
-export function grupoDaRota(pathname: string): string | undefined {
-  const destination = destinations.find((destination) => matches(cleanPath(pathname), destination.path));
-  return destination ? destination.section?.label ?? "Conta" : undefined;
-}
+/** O mesmo e-mail de suporte que a tela de erro usa. */
+export const LINK_DE_AJUDA = "mailto:suporte@vionex.com?subject=Ajuda%20com%20o%20Vionex%20CRM";
+
+/** Botão de ícone da barra superior: 36px, sem fundo em repouso. */
+export const CLASSE_DO_BOTAO_DA_BARRA = "relative flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[state=open]:bg-sidebar-ativo";
 
 /**
- * Classe do item de primeiro nível da lateral (página, Buscar, Notificações,
- * Ajuda, Configurações): ícone de 20px + rótulo de 14px, 36px de altura.
- * Ativo = `.vx-nav-active` (texto e ícone na cor de marca, sem fundo).
+ * Classe do item da lateral: ícone de 20px + rótulo de 14px, 36px de altura (44px no
+ * toque). Ativo = `.vx-nav-active` (superfície clara, barrinha e ícone na cor de destaque).
  */
 export function classeDoItemDaLateral(recolhida: boolean, ativo: boolean) {
-  return cn("vx-nav-item relative flex h-9 w-full items-center rounded-md text-sm text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring max-md:h-11",
-    recolhida ? "justify-center px-0" : "gap-3 px-2.5", ativo ? "vx-nav-active" : "font-normal");
+  return cn("vx-nav-item relative flex h-9 w-full items-center rounded-md text-sm text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring max-md:h-11",
+    recolhida ? "justify-center px-0" : "gap-3 px-2.5", ativo && "vx-nav-active");
 }

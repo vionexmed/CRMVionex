@@ -1,166 +1,141 @@
-import { useState, useEffect, useCallback } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { useState, type FormEvent } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import { FormInput, Plus, Trash2 } from "@/components/icones";
+import { EmptyState, ErrorState, LoadingState } from "@/components/layout/EstadoDaLista";
+import { VisoesDaLista } from "@/components/layout/ListaV1";
+import { BotaoDeIcone, Campo, ConfirmarExclusao } from "@/components/padrao";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Checkbox } from "@/components/ui/checkbox";
-import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from "@/components/ui/select";
-import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
-} from "@/components/ui/dialog";
-import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
-} from "@/components/ui/table";
-import { Plus, Trash2 } from "lucide-react";
-import { useToast } from "@/hooks/use-toast";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useAcao } from "@/hooks/useAcao";
+import { supabase } from "@/integrations/supabase/client";
+import { camposKey, useDefinicoesDeCampos } from "@/hooks/queries/useCamposPersonalizados";
+import { codigoDoCampo, codigoReservado, type EntidadeComCampos } from "@/lib/campos-extras";
+import { gravar } from "@/lib/erro-supabase";
+
+const ENTIDADES: { valor: EntidadeComCampos; rotulo: string }[] = [
+  { valor: "contacts", rotulo: "Contatos" }, { valor: "companies", rotulo: "Empresas" }, { valor: "deals", rotulo: "Negócios" },
+];
+const TIPOS: Record<string, string> = {
+  text: "Texto", textarea: "Texto longo", number: "Número", currency: "Moeda", date: "Data", select: "Lista",
+  multi_select: "Lista com várias escolhas", checkbox: "Sim ou não", url: "Link", email: "E-mail", phone: "Telefone",
+};
+const VAZIO = { rotulo: "", tipo: "text", opcoes: "", obrigatorio: false };
 
 export function CustomFieldsTab({ orgId }: { orgId: string | null }) {
-  const { toast } = useToast();
-  const [fields, setFields] = useState<any[]>([]);
-  const [entityType, setEntityType] = useState("contacts");
-  const [showCreate, setShowCreate] = useState(false);
-  const [form, setForm] = useState({
-    field_key: "", field_label: "", field_type: "text", is_required: false,
-    show_in_table: true, show_in_card: true, options: "",
-  });
+  const agir = useAcao();
+  const cache = useQueryClient();
+  const { data: campos = [], isPending, isError, refetch } = useDefinicoesDeCampos();
+  const [entidade, setEntidade] = useState<EntidadeComCampos>("contacts");
+  const [criando, setCriando] = useState(false);
+  const [salvando, setSalvando] = useState(false);
+  const [form, setForm] = useState(VAZIO);
+  const [excluindo, setExcluindo] = useState<{ id: string; field_label: string } | null>(null);
+  const reler = () => cache.invalidateQueries({ queryKey: camposKey(orgId) });
 
-  const fetchFields = useCallback(async () => {
-    if (!orgId) return;
-    const { data } = await supabase.from("custom_field_definitions").select("*").eq("org_id", orgId).order("field_order") as any;
-    setFields(data || []);
-  }, [orgId]);
+  const daEntidade = campos.filter((c) => c.entity_type === entidade);
+  const nomeDaEntidade = ENTIDADES.find((e) => e.valor === entidade)!.rotulo.toLowerCase();
+  const codigo = codigoDoCampo(form.rotulo);
+  const repetido = codigo !== "" && daEntidade.some((c) => c.field_key === codigo);
+  const reservado = codigoReservado(entidade, codigo);
+  const ehLista = form.tipo === "select" || form.tipo === "multi_select";
+  const opcoes = form.opcoes.split(",").map((o) => o.trim()).filter(Boolean);
+  const pronto = codigo !== "" && !repetido && !reservado && (!ehLista || opcoes.length > 0);
 
-  useEffect(() => { fetchFields(); }, [fetchFields]);
-
-  const createField = async () => {
-    if (!orgId || !form.field_key || !form.field_label) return;
-    const opts = form.options ? form.options.split(",").map((o: string) => o.trim()).filter(Boolean) : [];
-    await supabase.from("custom_field_definitions").insert({
-      org_id: orgId, entity_type: entityType, field_key: form.field_key.toLowerCase().replace(/\s+/g, "_"),
-      field_label: form.field_label, field_type: form.field_type, is_required: form.is_required,
-      show_in_table: form.show_in_table, show_in_card: form.show_in_card, options: opts,
-      field_order: fields.filter((f: any) => f.entity_type === entityType).length,
-    } as any);
-    setShowCreate(false);
-    setForm({ field_key: "", field_label: "", field_type: "text", is_required: false, show_in_table: true, show_in_card: true, options: "" });
-    fetchFields();
-    toast({ title: "Campo criado" });
+  const criar = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!orgId || !pronto || salvando) return;
+    setSalvando(true);
+    const ok = await agir(() => gravar(supabase.from("custom_field_definitions").insert({
+      org_id: orgId, entity_type: entidade, field_key: codigo, field_label: form.rotulo.trim(), field_type: form.tipo,
+      is_required: form.obrigatorio, options: ehLista ? opcoes : [],
+      field_order: daEntidade.length,
+    })), { ok: "Campo criado", erro: "Não foi possível criar o campo" });
+    setSalvando(false);
+    // Recusado: o diálogo fica aberto com o que foi preenchido.
+    if (!ok) return;
+    setCriando(false);
+    setForm(VAZIO);
+    void reler();
   };
 
-  const deleteField = async (id: string) => {
-    await supabase.from("custom_field_definitions").delete().eq("id", id);
-    fetchFields();
-    toast({ title: "Campo excluído" });
+  const excluir = async () => {
+    if (!excluindo) return;
+    await agir(() => gravar(supabase.from("custom_field_definitions").delete().eq("id", excluindo.id)),
+      { ok: "Campo excluído", erro: "Não foi possível excluir o campo" });
+    setExcluindo(null);
+    void reler();
   };
 
-  const entityFields = fields.filter((f: any) => f.entity_type === entityType);
-
-  const fieldTypes: Record<string, string> = {
-    text: "Texto", textarea: "Texto longo", number: "Número", currency: "Moeda",
-    date: "Data", select: "Select", multi_select: "Multi-select", checkbox: "Checkbox",
-    url: "URL", email: "Email", phone: "Telefone",
-  };
+  if (isError) return <ErrorState titulo="Não foi possível carregar os campos" onTentarNovamente={() => void refetch()} />;
+  if (isPending) return <LoadingState linhas={5} />;
 
   return (
-    <div className="space-y-4">
-      <Card>
-        <CardHeader>
-          <div className="flex items-center justify-between">
-            <div>
-              <CardTitle className="vx-titulo-secao">Campos Customizados</CardTitle>
-              <CardDescription>Adicione campos extras para suas entidades</CardDescription>
-            </div>
-            <Button size="sm" className="h-8 text-label" onClick={() => setShowCreate(true)}>
-              <Plus className="mr-1 h-3 w-3" />Novo Campo
-            </Button>
-          </div>
-        </CardHeader>
-        <CardContent className="space-y-3">
-          <Select value={entityType} onValueChange={setEntityType}>
-            <SelectTrigger className="h-8 text-xs w-48"><SelectValue /></SelectTrigger>
-            <SelectContent>
-              <SelectItem value="contacts">Contatos</SelectItem>
-              <SelectItem value="companies">Empresas</SelectItem>
-              <SelectItem value="deals">Negócios</SelectItem>
-            </SelectContent>
-          </Select>
+    <>
+      <VisoesDaLista<EntidadeComCampos> rotulo="Campos de" valor={entidade} onChange={setEntidade}
+        visoes={ENTIDADES.map((e) => ({ ...e, contagem: campos.filter((c) => c.entity_type === e.valor).length }))}
+        extra={<Button size="sm" variant="outline" onClick={() => setCriando(true)}><Plus aria-hidden="true" />Novo campo</Button>} />
 
-          {entityFields.length === 0 ? (
-            <p className="text-xs text-muted-foreground text-center py-6">Nenhum campo customizado para esta entidade</p>
-          ) : (
-            <div className="vx-table">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="text-label">Campo</TableHead>
-                    <TableHead className="text-label">Chave</TableHead>
-                    <TableHead className="text-label">Tipo</TableHead>
-                    <TableHead className="text-label">Obrigatório</TableHead>
-                    <TableHead className="text-label">Tabela</TableHead>
-                    <TableHead className="text-label">Card</TableHead>
-                    <TableHead className="text-label" />
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {entityFields.map((f: any) => (
-                    <TableRow key={f.id}>
-                      <TableCell className="text-xs font-medium">{f.field_label}</TableCell>
-                      <TableCell className="text-label font-mono text-muted-foreground">{f.field_key}</TableCell>
-                      <TableCell><Badge variant="outline" className="text-label">{fieldTypes[f.field_type] || f.field_type}</Badge></TableCell>
-                      <TableCell>{f.is_required ? "✓" : "—"}</TableCell>
-                      <TableCell>{f.show_in_table ? "✓" : "—"}</TableCell>
-                      <TableCell>{f.show_in_card ? "✓" : "—"}</TableCell>
-                      <TableCell>
-                        <button onClick={() => deleteField(f.id)} className="text-muted-foreground hover:text-destructive"><Trash2 className="h-3 w-3" /></button>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+      {daEntidade.length === 0 ? <EmptyState icone={FormInput} titulo={`Nenhum campo extra em ${nomeDaEntidade}`} descricao="Crie um para guardar algo que a ficha ainda não tem." /> : (
+        <div className="vx-table">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Campo</TableHead><TableHead>Tipo</TableHead>
+                <TableHead className="w-12"><span className="sr-only">Ações</span></TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {daEntidade.map((c) => (
+                <TableRow key={c.id}>
+                  <TableCell><span className="font-semibold">{c.field_label}</span>{c.is_required && <span className="text-muted-foreground"> · obrigatório</span>}</TableCell>
+                  <TableCell>{TIPOS[c.field_type] ?? c.field_type}</TableCell>
+                  <TableCell><BotaoDeIcone aria-label={`Excluir o campo ${c.field_label}`} icone={<Trash2 aria-hidden="true" />} onClick={() => setExcluindo(c)} /></TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      )}
 
-      <Dialog open={showCreate} onOpenChange={setShowCreate}>
+      <Dialog open={criando} onOpenChange={setCriando}>
         <DialogContent className="sm:max-w-md">
-          <DialogHeader><DialogTitle className="text-sm">Novo Campo Customizado ({entityType})</DialogTitle></DialogHeader>
-          <div className="space-y-3">
-            <div className="grid gap-3 grid-cols-2">
-              <div className="space-y-1"><Label className="text-xs">Label</Label><Input value={form.field_label} onChange={(e) => setForm({ ...form, field_label: e.target.value, field_key: e.target.value.toLowerCase().replace(/\s+/g, "_").replace(/[^a-z0-9_]/g, "") })} className="h-8 text-xs" placeholder="Ex: Setor" /></div>
-              <div className="space-y-1"><Label className="text-xs">Chave</Label><Input value={form.field_key} onChange={(e) => setForm({ ...form, field_key: e.target.value })} className="h-8 text-xs font-mono" /></div>
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs">Tipo</Label>
-              <Select value={form.field_type} onValueChange={(v) => setForm({ ...form, field_type: v })}>
-                <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {Object.entries(fieldTypes).map(([k, v]) => <SelectItem key={k} value={k}>{v}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-            {(form.field_type === "select" || form.field_type === "multi_select") && (
-              <div className="space-y-1">
-                <Label className="text-xs">Opções (separadas por vírgula)</Label>
-                <Input value={form.options} onChange={(e) => setForm({ ...form, options: e.target.value })} className="h-8 text-xs" placeholder="Opção 1, Opção 2, Opção 3" />
-              </div>
+          <DialogHeader>
+            <DialogTitle>Novo campo</DialogTitle>
+            <DialogDescription>Aparece na ficha de {nomeDaEntidade}.</DialogDescription>
+          </DialogHeader>
+          <form onSubmit={criar} className="space-y-4">
+            <Campo rotulo="Nome" erro={repetido ? "Já existe um campo com esse nome." : reservado ? "A ficha do contato já tem esse campo." : null}>
+              <Input value={form.rotulo} onChange={(e) => setForm({ ...form, rotulo: e.target.value })} placeholder="Ex.: número do CRM" />
+            </Campo>
+            <Campo rotulo="Tipo">
+              {(p) => (
+                <Select value={form.tipo} onValueChange={(tipo) => setForm({ ...form, tipo })}>
+                  <SelectTrigger {...p}><SelectValue /></SelectTrigger>
+                  <SelectContent>{Object.entries(TIPOS).map(([v, r]) => <SelectItem key={v} value={v}>{r}</SelectItem>)}</SelectContent>
+                </Select>
+              )}
+            </Campo>
+            {ehLista && (
+              <Campo rotulo="Opções" ajuda="Separe com vírgula.">
+                <Input value={form.opcoes} onChange={(e) => setForm({ ...form, opcoes: e.target.value })} placeholder="Pequeno, Médio, Grande" />
+              </Campo>
             )}
-            <div className="flex gap-4">
-              <label className="flex items-center gap-2 text-xs"><Checkbox checked={form.is_required} onCheckedChange={(v) => setForm({ ...form, is_required: !!v })} />Obrigatório</label>
-              <label className="flex items-center gap-2 text-xs"><Checkbox checked={form.show_in_table} onCheckedChange={(v) => setForm({ ...form, show_in_table: !!v })} />Tabela</label>
-              <label className="flex items-center gap-2 text-xs"><Checkbox checked={form.show_in_card} onCheckedChange={(v) => setForm({ ...form, show_in_card: !!v })} />Card</label>
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" size="sm" onClick={() => setShowCreate(false)}>Cancelar</Button>
-            <Button size="sm" onClick={createField}>Criar</Button>
-          </DialogFooter>
+            <label className="flex items-center gap-2 text-sm"><Checkbox checked={form.obrigatorio} onCheckedChange={(v) => setForm({ ...form, obrigatorio: v === true })} />Preenchimento obrigatório</label>
+            <DialogFooter>
+              <Button type="button" variant="outline" onClick={() => setCriando(false)}>Cancelar</Button>
+              <Button type="submit" disabled={!pronto || salvando}>Criar campo</Button>
+            </DialogFooter>
+          </form>
         </DialogContent>
       </Dialog>
-    </div>
+
+      <ConfirmarExclusao aberto={!!excluindo} titulo={`Excluir o campo “${excluindo?.field_label ?? ""}”?`} onConfirmar={excluir} onFechar={() => setExcluindo(null)}>
+        Ele some das fichas. Não dá para desfazer.
+      </ConfirmarExclusao>
+    </>
   );
 }

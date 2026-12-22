@@ -36,8 +36,8 @@ describe("toda ordenação declarada é alcançável", () => {
     return [...m![1].matchAll(/"([a-z_]+)"/g)].map((x) => x[1]);
   })();
 
-  it("o tipo declara as oito", () => {
-    expect(declaradas.sort()).toEqual(["created_at", "email", "last_contact", "lead_score", "lifecycle_stage", "name", "status", "title"]);
+  it("o tipo declara as sete, sem a coluna legada", () => {
+    expect(declaradas.sort()).toEqual(["created_at", "email", "last_contact", "lead_score", "lifecycle_stage", "name", "title"]);
   });
 
   /**
@@ -101,7 +101,7 @@ describe("a tabela não volta a ter coluna morta", () => {
     for (const id of ["estagio", "empresa", "origem", "pontuacao", "responsavel", "ultimoContato", "proximaAtividade"]) {
       expect(codigo, `coluna ${id} saiu do cabeçalho`).toMatch(new RegExp(`${id}: (ordenavel\\(|")`));
     }
-    expect(codigo).toContain('ordenavel("Data de criação", "created_at")');
+    expect(codigo).toContain('ordenavel("Criado em", "created_at")');
   });
 });
 

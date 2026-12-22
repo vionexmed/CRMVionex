@@ -71,11 +71,9 @@ describe("'Pipeline' não aparece na interface", () => {
    */
   const arquivos = [
     "src/pages/Deals.tsx",
-    "src/components/onboarding/PipelineStep.tsx",
-    "src/components/onboarding/CompleteStep.tsx",
+    "src/components/onboarding/PassoDoFunil.tsx",
+    "src/components/onboarding/PassoDaEmpresa.tsx",
     "src/components/onboarding/OnboardingModal.tsx",
-    "src/components/onboarding/WelcomeStep.tsx",
-    "src/components/settings/BillingTab.tsx",
     "src/components/integrations/LeadCaptureTab.tsx",
     "src/components/reports/SalesReport.tsx",
   ];
@@ -128,8 +126,8 @@ describe("etapa do funil se chama Etapa, não Estágio", () => {
 
 describe("'stages' em inglês não vaza para a tela", () => {
   const onboarding = [
-    "src/components/onboarding/PipelineStep.tsx",
-    "src/components/onboarding/CompleteStep.tsx",
+    "src/components/onboarding/PassoDoFunil.tsx",
+    "src/components/onboarding/OnboardingModal.tsx",
   ];
 
   it.each(onboarding)("%s", (arq) => {

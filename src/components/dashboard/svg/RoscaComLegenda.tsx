@@ -17,11 +17,14 @@ export function RoscaComLegenda({
   /** Quantas linhas de legenda mostrar. O resto vira "e mais N". */
   maximoNaLegenda = 6,
   tamanho,
+  rotulo,
 }: {
   fatias: Fatia[];
   formatar?: (v: number) => string;
   maximoNaLegenda?: number;
   tamanho?: number;
+  /** O que a rosca mostra, para leitor de tela. */
+  rotulo?: string;
 }) {
   const total = fatias.reduce((s, f) => s + f.valor, 0);
   if (total <= 0) return null;
@@ -41,14 +44,14 @@ export function RoscaComLegenda({
     //
     // `min-w-[180px]` na legenda é o gatilho: abaixo disso ela desce.
     <div className="flex flex-wrap items-center justify-center gap-4">
-      <Donut fatias={ordenadas} formatar={formatar} tamanho={tamanho} />
+      <Donut fatias={ordenadas} formatar={formatar} tamanho={tamanho} rotulo={rotulo} />
       <ul className="w-full min-w-[180px] flex-1 space-y-1.5 sm:w-auto">
-        {visiveis.map((f) => (
-          <li key={f.nome} className="flex items-center gap-2 text-label">
-            <span className="h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: f.cor }} />
-            <span className="flex-1 truncate">{f.nome}</span>
-            <span className="font-medium tabular-nums">{formatar(f.valor)}</span>
-            <span className="w-9 text-right tabular-nums text-muted-foreground">
+        {visiveis.map((f, n) => (
+          <li key={n} className="flex items-center gap-2 text-sm">
+            <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ backgroundColor: f.cor }} />
+            <span className="flex-1 truncate" title={f.nome}>{f.nome}</span>
+            <span className="font-semibold tabular-nums">{formatar(f.valor)}</span>
+            <span className="w-10 text-right tabular-nums text-muted-foreground">
               {Math.round((f.valor / total) * 100)}%
             </span>
           </li>
@@ -56,7 +59,7 @@ export function RoscaComLegenda({
         {ocultas > 0 && (
           // Dizer quantas ficaram de fora, em vez de cortar em silêncio -- é o
           // mesmo princípio do teto declarado nas consultas.
-          <li className="pl-4 text-label text-muted-foreground">e mais {ocultas}</li>
+          <li className="pl-4 text-sm text-muted-foreground">e mais {ocultas}</li>
         )}
       </ul>
     </div>

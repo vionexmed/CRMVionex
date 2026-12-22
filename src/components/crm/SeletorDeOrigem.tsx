@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check, Pencil } from "lucide-react";
+import { Check, Pencil } from "@/components/icones";
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
@@ -31,11 +31,13 @@ export function SeletorDeOrigem({
   valor,
   aoMudar,
   permitirVazio = true,
+  id,
 }: {
   valor: string;
   aoMudar: (v: string) => void;
   /** O cadastro manual sempre grava alguma origem; a ficha aceita não ter. */
   permitirVazio?: boolean;
+  id?: string;
 }) {
   const { data: origens } = useOrigensDeContato();
   const [digitando, setDigitando] = useState(false);
@@ -63,18 +65,19 @@ export function SeletorDeOrigem({
           autoFocus
           value={valor}
           onChange={(e) => aoMudar(e.target.value)}
-          placeholder="Ex: Congresso 2026, indicação do Dr. Silva…"
+          id={id}
+          placeholder="Ex.: Congresso 2026"
           aria-label="Nova origem"
         />
         <Button
           type="button"
           variant="outline"
           size="icon"
-          className="h-10 w-10 shrink-0"
+          className="shrink-0"
           onClick={() => setDigitando(false)}
           aria-label="Concluir e voltar à lista"
         >
-          <Check className="h-4 w-4" />
+          <Check />
         </Button>
       </div>
     );
@@ -94,9 +97,9 @@ export function SeletorDeOrigem({
         aoMudar(v === NENHUMA ? "" : v);
       }}
     >
-      <SelectTrigger><SelectValue placeholder="Selecione" /></SelectTrigger>
+      <SelectTrigger id={id}><SelectValue placeholder="Selecione" /></SelectTrigger>
       <SelectContent>
-        {permitirVazio && <SelectItem value={NENHUMA}>— Não informada —</SelectItem>}
+        {permitirVazio && <SelectItem value={NENHUMA}>Não informada</SelectItem>}
 
         {ORIGIN_OPTIONS.map((o) => (
           <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>

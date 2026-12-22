@@ -1,141 +1,128 @@
 /**
- * A tela de Atividades, depois de enxugar a carga visual.
+ * A tela de Atividades: abas de prazo, filtros e o estado vazio.
  *
- * Ela tinha QUINZE pílulas em duas fileiras, montadas à mão, com dois desenhos
- * diferentes de "selecionado" — sólido em cima, tingido embaixo — para dois
- * controles que o olho lê como o mesmo tipo de coisa.
- *
- * E o pior defeito não era pílula nenhuma: com dez atividades concluídas e o
- * filtro no padrão "Para fazer", a tabela dizia "Nenhuma atividade encontrada —
- * registre uma ligação para começar o histórico" enquanto a barra logo acima
- * contava "Todas (10)". A tela se contradizendo em dois centímetros.
- *
- * Nenhuma opção foi removida: os quinze filtros continuam todos lá.
+ * O pior defeito daqui era a tela se contradizer: "Nenhuma atividade encontrada, registre
+ * uma ligação para começar o histórico" embaixo de uma aba que contava "Todas (10)". Aba,
+ * lista e calendário leem a mesma função, e é ela que está testada abaixo.
  */
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
+import {
+  PRAZOS, PRAZOS_A_VISTA, PRAZOS_NO_MENU, ROTULO_DO_PRAZO, casaComBusca, contarPorPrazo, estaAtrasada, grupoDoPrazo,
+  momentoNoCalendario, ordenarAtividades, passaNoPrazo,
+} from "@/components/atividades/filtros";
+import type { Activity } from "@/lib/api/activities";
 
 const semComentarios = (s: string) =>
-  s
-    .replace(/\{\/\*[\s\S]*?\*\/\}/g, "")
-    .replace(/\/\*[\s\S]*?\*\//g, "")
-    .replace(/\/\/.*$/gm, "");
-
+  s.replace(/\{\/\*[\s\S]*?\*\/\}/g, "").replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
 const TELA = semComentarios(readFileSync("src/pages/Activities.tsx", "utf8"));
+const TABELA = semComentarios(readFileSync("src/components/atividades/TabelaDeAtividades.tsx", "utf8"));
 
-describe("os filtros usam os primitivos, não pílula à mão", () => {
-  /**
-   * O comentário do próprio arquivo registrava que o grupo de pílulas já fora
-   * consolidado cinco vezes e que esta cópia passou batido duas. Era a sexta —
-   * e é por isso que a regra vira teste em vez de recado.
-   */
-  it("o tipo de atividade vem da lista compartilhada, num seletor", () => {
-    expect(TELA).toContain('aria-label="Tipo de atividade"');
+/** Quarta-feira, 9 de setembro de 2026, 15h no fuso de quem usa. */
+const AGORA = new Date(2026, 8, 9, 15, 0);
+const em = (dia: number, hora = 10) => new Date(2026, 8, dia, hora).toISOString();
+const atividade = (p: Partial<Activity>): Activity =>
+  ({ id: "a", type: "call", title: "Ligação", due_date: null, completed_at: null, created_at: em(1), ...p }) as Activity;
+
+describe("cada prazo traz o que o nome promete", () => {
+  it.each([
+    ["atrasadas", em(8), true],
+    ["atrasadas", em(9, 14), true],
+    ["atrasadas", em(9, 16), false],
+    ["hoje", em(9, 0), true],
+    ["hoje", em(10, 0), false],
+    ["amanha", em(10, 23), true],
+    // A semana é de segunda (7) a domingo (13).
+    ["semana", em(7, 0), true],
+    ["semana", em(13, 23), true],
+    ["semana", em(14, 0), false],
+    ["proxima-semana", em(14, 0), true],
+    ["proxima-semana", em(21, 0), false],
+    ["30-dias", em(9, 0), true],
+  ] as const)("%s com vencimento %s: %s", (prazo, due_date, esperado) => {
+    expect(passaNoPrazo({ due_date, completed_at: null }, prazo, AGORA)).toBe(esperado);
+  });
+
+  it("no domingo, a semana ainda é a que começou na segunda", () => {
+    expect(passaNoPrazo({ due_date: em(7), completed_at: null }, "semana", new Date(2026, 8, 13, 12))).toBe(true);
+  });
+
+  it("concluída só aparece no histórico", () => {
+    const feita = { due_date: em(8), completed_at: em(8, 11) };
+    expect(PRAZOS.filter((p) => passaNoPrazo(feita, p, AGORA))).toEqual(["concluidas", "todas"]);
+    expect(estaAtrasada(feita, AGORA)).toBe(false);
+  });
+
+  it("sem prazo fica em Para fazer, nunca some", () => {
+    expect(PRAZOS.filter((p) => passaNoPrazo({ due_date: null, completed_at: null }, p, AGORA))).toEqual(["fazer", "todas"]);
+  });
+});
+
+describe("aba e lista contam a mesma coisa", () => {
+  it("o número da aba é o tamanho da lista que ela abre", () => {
+    const lista = [
+      atividade({ due_date: em(8) }), atividade({ due_date: em(9, 18) }), atividade({ due_date: em(10) }), atividade({}),
+      atividade({ due_date: em(2), completed_at: em(3) }),
+    ];
+    const contagem = contarPorPrazo(lista, AGORA);
+    for (const p of PRAZOS) expect(contagem[p], p).toBe(lista.filter((a) => passaNoPrazo(a, p, AGORA)).length);
+    expect(contagem.todas).toBe(5);
+    expect(contagem.fazer).toBe(4);
+  });
+
+  it("a tela usa essa contagem, e nenhum prazo ficou sem lugar", () => {
+    expect(TELA).toContain("contarPorPrazo(");
+    expect([...PRAZOS_A_VISTA, ...PRAZOS_NO_MENU].sort()).toEqual(Object.keys(ROTULO_DO_PRAZO).sort());
+  });
+});
+
+describe("ordem e agrupamento", () => {
+  it("para fazer: vencimento mais próximo primeiro, sem prazo no fim", () => {
+    const lista = [atividade({ id: "sem1" }), atividade({ id: "longe", due_date: em(20) }), atividade({ id: "sem2" }), atividade({ id: "perto", due_date: em(9) })];
+    expect(ordenarAtividades(lista, "fazer").map((a) => a.id)).toEqual(["perto", "longe", "sem1", "sem2"]);
+  });
+
+  it("histórico: a mais recente primeiro, por quando aconteceu", () => {
+    const lista = [
+      atividade({ id: "velha", completed_at: em(2), due_date: em(30) }),
+      atividade({ id: "nova", completed_at: em(8), due_date: em(1) }),
+    ];
+    expect(ordenarAtividades(lista, "concluidas").map((a) => a.id)).toEqual(["nova", "velha"]);
+  });
+
+  it("cada pendente cai num bloco só", () => {
+    const grupo = (due_date: string | null) => grupoDoPrazo({ due_date, completed_at: null }, AGORA);
+    expect([grupo(em(8)), grupo(em(9, 18)), grupo(em(10)), grupo(em(15)), grupo(null)])
+      .toEqual(["atrasadas", "hoje", "amanha", "depois", "sem-prazo"]);
+  });
+
+  it("no calendário, vale o prazo e, sem ele, quando aconteceu", () => {
+    expect(momentoNoCalendario(atividade({ due_date: em(5), completed_at: em(6) }))).toBe(em(5));
+    expect(momentoNoCalendario(atividade({ completed_at: em(6) }))).toBe(em(6));
+  });
+});
+
+describe("busca", () => {
+  it("acha por palavras em qualquer ordem, sem ligar para acento", () => {
+    expect(casaComBusca("joao ligar", "Ligar para confirmar", "João Medeiros")).toBe(true);
+    expect(casaComBusca("maria", "Ligar", null, undefined)).toBe(false);
+    expect(casaComBusca("   ", "qualquer")).toBe(true);
+  });
+});
+
+describe("a tela", () => {
+  it("diferencia não ter nada de não ter nada NESTE filtro", () => {
+    expect(TELA).toContain("atividades.length === 0");
+    expect(TELA.match(/<EmptyState/g)!.length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("tipo e responsável saem num clique quando estão ativos", () => {
     expect(TELA).toContain("ATIVIDADE_TIPOS.map");
+    expect(TELA.match(/<ChipDeFiltro/g)).toHaveLength(2);
   });
 
-  // No V1 tipo, busca e responsável ficam na LinhaDeFiltros, com chip
-  // removível para o que estiver ativo.
-  it("tipo, busca e responsável ficam na mesma linha de filtros", () => {
-    expect(TELA).toContain("<LinhaDeFiltros");
-    expect(TELA).toContain("<ChipDeFiltro");
-  });
-
-  /**
-   * O desenho de pílula montada à mão que sumiu. A varredura é pela CLASSE
-   * inteira e não por `bg-primary` solto: o marcador de "hoje" do calendário
-   * usa a mesma cor num círculo de 20px, e ele não é pílula de filtro nem está
-   * no escopo desta mudança.
-   */
-  it("ninguém remonta a pílula à mão", () => {
-    expect(TELA).not.toMatch(/px-3 py-1\.5 text-xs font-medium rounded-md/);
-  });
-});
-
-describe("o período é lido como dois eixos", () => {
-  /**
-   * Sete filtros respondem "o que vence quando" e dois respondem "o que já
-   * aconteceu" — e os dois grupos até ORDENAM diferente. O código sempre soube;
-   * faltava a tela dizer.
-   */
-  it("HISTORICO é a única lista de histórico e manda na ordenação", () => {
-    expect(TELA).toContain("HISTORICO.includes(dateFilter)");
-    // A lista literal aparece UMA vez: a declaração. Uma segunda cópia
-    // divergiria no dia em que alguém acrescentasse o décimo filtro.
-    expect((TELA.match(/\["feitas", "todas"\]/g) ?? []).length).toBe(1);
-  });
-
-  it("os nove filtros continuam todos na tela", () => {
-    for (const chave of [
-      "todo", "overdue", "today", "tomorrow",
-      "this_week", "next_week", "next_30_days", "feitas", "todas",
-    ]) {
-      expect(TELA, `${chave} sumiu de dateFilterLabels`).toContain(`${chave}:`);
-    }
-  });
-
-  /**
-   * A contagem era `count > 0 &&`, então sete chips apareciam sem número — e
-   * não havia como saber que "Hoje" estava vazio antes de clicar.
-   */
-  it("a contagem aparece inclusive quando é zero", () => {
-    expect(TELA).not.toMatch(/\{count > 0 && \(/);
-    expect(TELA).toContain("contagem: counts[key]");
-  });
-});
-
-describe("o estado vazio diz a causa", () => {
-  /**
-   * O TESTE QUE MAIS IMPORTA aqui. A mensagem era uma só para três situações,
-   * e a errada é a que aparecia no caso mais comum: filtro escondendo tudo.
-   */
-  it("distingue vazio de verdade, busca e filtro", () => {
-    expect(TELA).toContain("activities.length === 0");
-    expect(TELA).toContain("if (termo)");
-  });
-
-  /** Sem citar o total, a mensagem de filtro continuaria sugerindo que não há
-   *  nada — que é exatamente o erro que ela existe para corrigir. */
-  it("a mensagem de filtro oferece ver todas, com o total", () => {
-    expect(TELA).toContain("Ver todas ({activities.length})");
-    expect(TELA).toContain('setDateFilter("todas")');
-  });
-
-  it("o texto de histórico só aparece quando não há atividade nenhuma", () => {
-    const i = TELA.indexOf("activities.length === 0");
-    const j = TELA.indexOf("if (termo)");
-    expect(TELA.slice(i, j)).toContain("começar o histórico");
-  });
-});
-
-describe("a tabela não reparte a mesma pessoa em quatro colunas", () => {
-  /**
-   * E-mail, telefone e organização eram três colunas com dados da MESMA pessoa
-   * que a coluna ao lado já nomeia — e as quatro juntas espremiam o Assunto,
-   * que é o que se lê.
-   */
-  it("as colunas de contato viraram uma", () => {
-    for (const coluna of [
-      "<TableHead>E-mail</TableHead>",
-      "<TableHead>Telefone</TableHead>",
-      "<TableHead>Organização</TableHead>",
-    ]) {
-      expect(TELA).not.toContain(coluna);
-    }
-    expect(TELA).toContain("Pessoa de contato");
-  });
-
-  /** `colSpan` fixo é o número que silenciosamente deixa de bater quando uma
-   *  coluna some. O navegador perdoa; quem lê o código, não. */
-  it("o colSpan do estado vazio bate com o cabeçalho", () => {
-    const colunas = (TELA.match(/<TableHead[\s>]/g) ?? []).length;
-    expect(TELA).toContain(`colSpan={${colunas}}`);
-  });
-
-  /** A lista escrevia `first_name last_name` cru: um cadastro em CAIXA ALTA
-   *  aparecia gritando aqui e normalizado na tela de Contatos. */
-  it("o nome sai do formatador compartilhado", () => {
-    expect(TELA).toContain("nomeDoContato(contact.first_name, contact.last_name)");
-    expect(TELA).toContain("formatarTelefone(contact.phone)");
+  it("o cabeçalho tem tantas colunas quanto o divisor de grupo ocupa", () => {
+    const colunas = Number(TABELA.match(/const COLUNAS = (\d+)/)![1]);
+    expect(TABELA.match(/<TableHead[ >]/g)).toHaveLength(colunas);
   });
 });

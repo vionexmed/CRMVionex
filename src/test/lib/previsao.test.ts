@@ -23,16 +23,6 @@ describe("faixas", () => {
   it("as três, do mais confiável para o menos", () => {
     expect(FAIXAS_PREVISAO.map((f) => f.minimo)).toEqual([80, 50, 30]);
   });
-
-  /**
-   * A cor acompanha a confiança: verde no mais provável. "Pessimista" em
-   * vermelho para a faixa ≥80% invertia a leitura -- vermelho diz "problema",
-   * e essa é a estimativa com mais chance de se confirmar.
-   */
-  it("a faixa mais confiável é verde, não vermelha", () => {
-    expect(FAIXAS_PREVISAO[0].cor).toBe("text-success");
-    expect(FAIXAS_PREVISAO.some((f) => f.cor.includes("destructive"))).toBe(false);
-  });
 });
 
 describe("calcularPrevisao", () => {
@@ -145,10 +135,9 @@ describe("calcularPrevisao", () => {
   });
 });
 
-describe("as duas telas usam a mesma fonte", () => {
+describe("a previsão tem uma fonte só", () => {
   const TELAS = [
     "src/components/crm/DealsForecast.tsx",
-    "src/components/reports/ForecastReport.tsx",
   ];
 
   it.each(TELAS)("%s importa lib/previsao", (arquivo) => {

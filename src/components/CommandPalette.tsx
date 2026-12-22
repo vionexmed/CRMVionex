@@ -1,14 +1,14 @@
 import { useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import { Search } from "lucide-react";
+import { Search } from "@/components/icones";
 import { CommandDialog, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Button } from "@/components/ui/button";
 import { Iniciais } from "@/components/layout/ListaV1";
 import { CATEGORIAS_DA_BUSCA as categories, useBuscaGlobal } from "@/components/layout/useBuscaGlobal";
 import { mensagemErro } from "@/lib/erro-supabase";
 
-/** Título de grupo no V1: caixa-alta pequena, como os rótulos de seção da casca. */
-const GRUPO = "[&_[cmdk-group-heading]]:text-label [&_[cmdk-group-heading]]:font-semibold [&_[cmdk-group-heading]]:uppercase [&_[cmdk-group-heading]]:tracking-wide";
+/** Título de grupo. */
+const GRUPO = "[&_[cmdk-group-heading]]:text-xs [&_[cmdk-group-heading]]:font-semibold";
 
 interface CommandPaletteProps { open: boolean; onOpenChange: (open: boolean) => void }
 

@@ -3,7 +3,9 @@
  */
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
-import { resumirOrcamentos, ordenarOrcamentos, LIMITE_DA_LISTA } from "@/lib/orcamento-resumo";
+import {
+  casaComBusca, contarPorSituacao, FILTROS_DE_ORCAMENTO, ordenarOrcamentos, passaNoFiltro, resumirOrcamentos, situacaoDe,
+} from "@/lib/orcamento-resumo";
 import type { OrcamentoComRelacoes } from "@/lib/api/orcamentos";
 
 let n = 0;
@@ -39,17 +41,38 @@ describe("resumirOrcamentos", () => {
     expect(resumirOrcamentos([orc({ status: "enviado" })], agora).taxaDeAprovacao).toBeNull();
   });
 
-  it("avisa quando a lista pode ter sido cortada", () => {
-    const cheia = Array.from({ length: LIMITE_DA_LISTA }, () => orc({}));
-    expect(resumirOrcamentos(cheia, agora).possivelmenteCortado).toBe(true);
-    expect(resumirOrcamentos(cheia.slice(1), agora).possivelmenteCortado).toBe(false);
-  });
 });
 
 describe("ordenarOrcamentos", () => {
-  it("por valor, maior primeiro", () => {
-    const l = [orc({ total: 10 }), orc({ total: 500 }), orc({ total: 50 })];
-    expect(ordenarOrcamentos(l, "valor").map((o) => o.itens![0].preco_unit)).toEqual([500, 50, 10]);
+  it("por valor, nos dois sentidos", () => {
+    const l = [orc({ id: "a", total: 10 }), orc({ id: "b", total: 500 }), orc({ id: "c", total: 50 })];
+    expect(ordenarOrcamentos(l, "valor", "desc").map((o) => o.id)).toEqual(["b", "c", "a"]);
+    expect(ordenarOrcamentos(l, "valor", "asc").map((o) => o.id)).toEqual(["a", "c", "b"]);
+  });
+
+  it("sem validade fica no fim nos dois sentidos", () => {
+    const l = [orc({ id: "sem", valido_ate: null }), orc({ id: "dez", valido_ate: "2026-12-30" }), orc({ id: "nov", valido_ate: "2026-11-30" })];
+    expect(ordenarOrcamentos(l, "validade", "asc").map((o) => o.id)).toEqual(["nov", "dez", "sem"]);
+    expect(ordenarOrcamentos(l, "validade", "desc").map((o) => o.id)).toEqual(["dez", "nov", "sem"]);
+  });
+});
+
+describe("situação, contagem e busca", () => {
+  it("rascunho com a data passada continua rascunho; enviado, expira", () => {
+    expect(situacaoDe({ status: "rascunho", valido_ate: "2020-01-01" })).toBe("rascunho");
+    expect(situacaoDe({ status: "enviado", valido_ate: "2020-01-01" })).toBe("expirado");
+  });
+
+  it("a contagem de cada aba é a da lista que ela abre", () => {
+    const l = [orc({ status: "rascunho" }), orc({ status: "enviado" }), orc({ status: "enviado", valido_ate: "2020-01-01" }), orc({ status: "aprovado" }), orc({ status: "recusado" })];
+    const c = contarPorSituacao(l);
+    for (const f of FILTROS_DE_ORCAMENTO) expect(c[f], f).toBe(l.filter((o) => passaNoFiltro(o, f)).length);
+  });
+
+  it("acha pelo número, por palavras fora de ordem e sem acento", () => {
+    const o = orc({ numero: 142, titulo: "Locação do aparelho" });
+    for (const t of ["142", "ORC-0142", "aparelho locacao", ""]) expect(casaComBusca(o, t), t).toBe(true);
+    expect(casaComBusca(o, "locacao venda")).toBe(false);
   });
 });
 

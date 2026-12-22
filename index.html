@@ -22,7 +22,7 @@
     <script>
       (function () {
         try {
-          var salvo = localStorage.getItem("fc-theme") || "light";
+          var salvo = localStorage.getItem("vionex-theme") || localStorage.getItem("fc-theme") || "light";
           var escuro =
             salvo === "dark" ||
             (salvo === "system" &&
@@ -34,28 +34,10 @@
         }
       })();
     </script>
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <!--
-      O TEXTO USA INTER, a família do padrão da plataforma, nos quatro pesos que
-      a interface pratica (400/500/600/700), e a monoespaçada dos números
-      (`.num`) em dois. UM pedido só para as duas, com `display=swap`: enquanto
-      a Inter não chega, o texto sai na fonte do sistema (a reserva de
-      `--font-ui`) em vez de ficar invisível. Quem escolhe "Sistema" em
-      Aparência continua sem depender dela.
-    -->
-    <link id="fc-font-inter" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
-
-
     <!--
       PRÉVIA DO LINK (Open Graph).
 
-      A imagem daqui era um URL de PREVIEW DO LOVABLE, num R2 de terceiros:
-      um screenshot antigo do app, hospedado fora do nosso controle, com o id do
-      projeto do andaime exposto na URL. Era isso que aparecia ao compartilhar o
-      link -- a "foto antiga".
-
-      Agora é `/og-vionex.png`, servida pelo próprio domínio, gerada a partir de
+      A imagem é servida pelo próprio domínio, gerada a partir de
       `scripts/og-imagem.html` com a marca e as cores reais do projeto.
 
       DUAS COISAS QUE PARECEM DETALHE E NÃO SÃO:

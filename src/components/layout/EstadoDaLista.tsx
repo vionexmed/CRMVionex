@@ -1,4 +1,4 @@
-import { LucideIcon, TriangleAlert } from "lucide-react";
+import { TipoIcone, TriangleAlert } from "@/components/icones";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -79,7 +79,7 @@ export function EmptyState({
   acao,
   className,
 }: {
-  icone: LucideIcon;
+  icone: TipoIcone;
   titulo: string;
   descricao?: string;
   acao?: React.ReactNode;

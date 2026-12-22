@@ -91,18 +91,22 @@ describe("as consultas que crescem com o uso têm teto", () => {
   /** Roda ao ABRIR o modal, e aparecia como demora entre clicar e a janela responder. */
   it("EmailComposeModal limita o que carrega ao abrir", () => {
     const src = semComentarios(ler("src/components/crm/EmailComposeModal.tsx"));
-    for (const tabela of ["contacts", "deals", "email_templates"]) {
+    // Contatos e negócios vêm dos seletores compartilhados, que paginam e só carregam ao abrir.
+    expect(src).toContain("<SeletorDeContato");
+    expect(trechoDaConsulta(src, "contacts"), "o contato é lido um de cada vez").toMatch(/\.eq\("id",/);
+    for (const tabela of ["emails", "email_templates"]) {
       const consulta = trechoDaConsulta(src, tabela);
       expect(consulta, `consulta a ${tabela} não encontrada`).not.toBe("");
       expect(consulta, `consulta a ${tabela} sem teto`).toMatch(/\.limit\(\d+\)/);
     }
   });
 
-  it("activitiesApi.list declara o teto em vez de sofrê-lo", () => {
-    // 1000 é o corte que o PostgREST aplica sozinho. Declarar não muda o
-    // resultado; muda o fato de ser uma decisão, e deixa o lugar de paginar.
+  it("activitiesApi.list pagina em blocos, com desempate, em vez de parar em 1000", () => {
     const src = semComentarios(ler("src/lib/api/activities.ts"));
-    expect(src).toMatch(/query\.limit\(1000\)/);
+    const lista = src.slice(src.indexOf("  list:"), src.indexOf("  create:"));
+    expect(lista).toContain("buscarEmBlocos<Activity>");
+    expect(lista).toContain('.order("id")');
+    expect(lista).not.toContain(".limit(1000)");
   });
 });
 
@@ -115,8 +119,10 @@ describe("Reports confere o erro das sete consultas", () => {
    * venda no período" e decide com base nisso.
    */
   it("verifica erro antes de exibir número", () => {
-    expect(src).toMatch(/\.find\(\(r\) => r\.error\)/);
-    expect(src).toMatch(/setFalhou\(true\)/);
+    // `buscarEmBlocos` lança sozinho; as três consultas diretas precisam pedir.
+    expect(src.match(/buscarEmBlocos</g)).toHaveLength(4);
+    expect(src.match(/\.throwOnError\(\)/g)).toHaveLength(3);
+    expect(src).toContain("base.isError && !base.data");
   });
 
   it("o estado de carregando é lido, não só escrito", () => {

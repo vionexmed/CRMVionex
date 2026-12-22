@@ -73,13 +73,29 @@ export function useAtualizarOrcamento() {
   });
 }
 
-export function useTrocarItens() {
+export function useEditarOrcamento() {
   const invalidar = useInvalidar();
   return useMutation({
-    mutationFn: ({ id, itens }: { id: string; itens: ItemNovo[] }) =>
-      orcamentosApi.trocarItens(id, itens),
+    mutationFn: ({ id, patch, itens }: {
+      id: string; patch: Parameters<typeof orcamentosApi.editar>[1]; itens: ItemNovo[];
+    }) => orcamentosApi.editar(id, patch, itens),
+    // Também na falha: os dados podem ter sido gravados e os itens não.
+    onSettled: invalidar,
+  });
+}
+
+export function useRegistrarResposta() {
+  const invalidar = useInvalidar();
+  return useMutation({
+    mutationFn: ({ orcamento, ...resposta }: { orcamento: Parameters<typeof orcamentosApi.registrarResposta>[0] }
+      & Parameters<typeof orcamentosApi.registrarResposta>[1]) => orcamentosApi.registrarResposta(orcamento, resposta),
     onSuccess: invalidar,
   });
+}
+
+export function useDesfazerResposta() {
+  const invalidar = useInvalidar();
+  return useMutation({ mutationFn: orcamentosApi.desfazerResposta, onSuccess: invalidar });
 }
 
 export function useExcluirOrcamento() {

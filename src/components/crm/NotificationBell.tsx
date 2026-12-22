@@ -7,13 +7,15 @@ import {
   Popover, PopoverContent, PopoverTrigger,
 } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { Bell, Clock, Check, UserPlus } from "lucide-react";
+import { Bell, Clock, Check, UserPlus } from "@/components/icones";
+import { useAcao } from "@/hooks/useAcao";
+import { gravar } from "@/lib/erro-supabase";
 import { cn } from "@/lib/utils";
 import type { Database } from "@/integrations/supabase/types";
 import { formatarDataHoraCurta, formatarTempoRelativo } from "@/lib/formato";
 import { ATIVIDADE_ICONE } from "@/lib/atividade-tipos";
 import { nomeDoContato } from "@/lib/contato-formato";
-import { classeDoItemDaLateral } from "@/components/layout/navegacao";
+import { CLASSE_DO_BOTAO_DA_BARRA } from "@/components/layout/navegacao";
 
 type Activity = Database["public"]["Tables"]["activities"]["Row"];
 
@@ -46,12 +48,13 @@ function lerVistos(orgId: string): string {
 }
 
 /**
- * O item "Notificações" do rodapé da lateral, com selo de contagem. `recolhida`
- * deixa só o ícone, com um ponto vermelho e o rótulo em dica.
+ * O sino da barra superior: leads que chegaram e atividades que vencem hoje ou já
+ * venceram, com o total de não lidos sobre o ícone.
  */
-export function NotificationBell({ recolhida = false }: { recolhida?: boolean } = {}) {
+export function NotificationBell() {
   const { orgId } = useOrg();
   const { user } = useAuth();
+  const agir = useAcao();
   const navigate = useNavigate();
   const [pending, setPending] = useState<Activity[]>([]);
   const [leads, setLeads] = useState<LeadNovo[]>([]);
@@ -119,7 +122,8 @@ export function NotificationBell({ recolhida = false }: { recolhida?: boolean } 
   }, [buscar]);
 
   const concluir = async (id: string) => {
-    await supabase.from("activities").update({ completed_at: new Date().toISOString() }).eq("id", id);
+    await agir(() => gravar(supabase.from("activities").update({ completed_at: new Date().toISOString() }).eq("id", id)),
+      { ok: "Atividade concluída", erro: "Não foi possível concluir a atividade" });
     void buscar();
   };
 
@@ -142,30 +146,19 @@ export function NotificationBell({ recolhida = false }: { recolhida?: boolean } 
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
-      {(() => {
-        const gatilho = (
+      <Tooltip>
+        <TooltipTrigger asChild>
           <PopoverTrigger asChild>
-            {/* O total vai no NOME ACESSÍVEL; quem olha vê o selo de contagem
-                (ou, recolhida, um ponto vermelho sobre o ícone). */}
-            <button type="button" aria-label={rotuloAcessivel} className={classeDoItemDaLateral(recolhida, open)}>
-              <Bell aria-hidden="true" className="h-5 w-5 shrink-0" />
-              {!recolhida && <span className="truncate">Notificações</span>}
-              {!recolhida && naoLidas > 0 && (
-                <span aria-hidden="true" className="ml-auto flex h-[18px] min-w-6 shrink-0 items-center justify-center vx-selo-nav rounded-full bg-accent px-1.5 font-semibold tabular-nums text-accent-foreground">
-                  {naoLidas > 99 ? "99+" : naoLidas}
-                </span>
-              )}
-              {recolhida && naoLidas > 0 && (
-                <span aria-hidden="true" className="absolute right-2 top-1.5 h-2 w-2 rounded-full bg-alerta" />
-              )}
+            {/* O total vai no NOME ACESSÍVEL; quem olha vê o número sobre o ícone. */}
+            <button type="button" aria-label={rotuloAcessivel} className={cn(CLASSE_DO_BOTAO_DA_BARRA, "max-md:h-11 max-md:w-11")}>
+              <Bell aria-hidden="true" filled={open} className="h-5 w-5" />
+              {naoLidas > 0 && <span aria-hidden="true" className="vx-contador absolute left-1/2 top-1 max-md:top-2">{naoLidas > 99 ? "99+" : naoLidas}</span>}
             </button>
           </PopoverTrigger>
-        );
-        return recolhida
-          ? <Tooltip><TooltipTrigger asChild>{gatilho}</TooltipTrigger><TooltipContent side="right" sideOffset={8}>Notificações</TooltipContent></Tooltip>
-          : gatilho;
-      })()}
-      <PopoverContent align="end" side="right" sideOffset={12} className="w-80 p-0">
+        </TooltipTrigger>
+        <TooltipContent side="bottom">Notificações</TooltipContent>
+      </Tooltip>
+      <PopoverContent align="end" side="bottom" sideOffset={8} className="w-[min(24rem,calc(100vw-1.5rem))] p-0">
         <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
           <span className="text-sm font-semibold">Notificações</span>
           {!vazio && (
@@ -175,7 +168,7 @@ export function NotificationBell({ recolhida = false }: { recolhida?: boolean } 
           )}
         </div>
 
-        <div className="max-h-80 overflow-y-auto">
+        <div className="max-h-[min(70dvh,30rem)] overflow-y-auto">
           {vazio && (
             <div className="py-8 text-center text-sm text-muted-foreground">
               Nada novo por aqui
@@ -197,7 +190,7 @@ export function NotificationBell({ recolhida = false }: { recolhida?: boolean } 
               </div>
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold">{l.nome}</p>
-                <p className="text-label text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   Novo lead · {formatarTempoRelativo(l.created_at)}
                 </p>
               </div>
@@ -220,7 +213,7 @@ export function NotificationBell({ recolhida = false }: { recolhida?: boolean } 
                 </div>
                 <div className="min-w-0 flex-1">
                   <p className="truncate text-sm font-semibold">{a.title}</p>
-                  <p className={cn("text-label", venceu ? "font-medium text-destructive" : "text-muted-foreground")}>
+                  <p className={cn("text-xs", venceu ? "font-medium text-destructive" : "text-muted-foreground")}>
                     <Clock className="mr-0.5 inline h-2.5 w-2.5" />
                     {a.due_date ? formatarDataHoraCurta(a.due_date) : "Sem data"}
                     {venceu && " · Atrasada"}

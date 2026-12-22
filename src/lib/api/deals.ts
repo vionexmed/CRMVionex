@@ -1,7 +1,10 @@
+import { filtrosPorPalavra, todasAsPalavrasEm } from "@/lib/api/busca";
 import { supabase } from "@/integrations/supabase/client";
 import { TABLES, DEFAULT_PAGE_SIZE } from "@/lib/constants";
 import type { Database } from "@/integrations/supabase/types";
 import { buscarEmBlocos } from "@/lib/paginar";
+import { chaveDoDia, lerData } from "@/lib/formato";
+import { COLUNA_DA_ORDEM, SENTIDO_PADRAO, type OrdemDoFunil, type Sentido } from "@/lib/ordem-de-negocios";
 
 type Deal = Database["public"]["Tables"]["deals"]["Row"];
 export type DealInsert = Database["public"]["Tables"]["deals"]["Insert"];
@@ -42,16 +45,59 @@ export interface DealListParams {
   closeDateTo?: string;
   /** Criado a partir desta data ("AAAA-MM-DD"): o chip "Intervalo". */
   criadoDesde?: string;
-  /** Trecho do título (lista paginada; o quadro busca também pessoa e empresa no cliente). */
+  /** Título, pessoa ou empresa: o mesmo que o quadro procura no cliente (`casaComBusca`). */
   busca?: string;
-  /** O chip "Ordenação". Ausente: a ordem do banco, como antes. */
-  ordem?: "recentes" | "valor" | "atualizacao";
+  /** Etapas do funil escolhido. Negócio sem etapa entra junto: senão não apareceria em lugar nenhum. */
+  etapasDoFunil?: string[];
+  /** A ordem do menu "Exibir" e dos cabeçalhos da lista. Ausente: os mais recentes. */
+  ordem?: OrdemDoFunil;
+  sentido?: Sentido;
 }
 
 export interface DealListResult {
   data: DealWithRelations[];
   count: number;
 }
+
+/**
+ * O que muda na linha ao ganhar, perder ou reabrir.
+ *
+ * Fechar grava o dia do fechamento: aberto, `close_date` é a PREVISÃO, e sem isto a
+ * venda contava no mês previsto. O gatilho `deals_marca_conclusao` faz o mesmo para quem
+ * não passa por aqui. Reabrir limpa essa data (era o dia em que fechou, e viraria uma
+ * previsão vencida) e o motivo da perda.
+ */
+function mudancaDeSituacao(status: DealStatus, lossReasonId?: string | null, lossReasonNote?: string | null): DealUpdate {
+  if (status === "open") return { status, close_date: null, loss_reason_id: null, loss_reason: null };
+  const payload: DealUpdate = { status, close_date: chaveDoDia(new Date()) };
+  if (status === "lost") {
+    payload.loss_reason_id = lossReasonId ?? null;
+    payload.loss_reason = lossReasonNote ?? null;
+  }
+  return payload;
+}
+
+/**
+ * O PostgREST não filtra o negócio por coluna da pessoa ou da empresa dentro de um `or`,
+ * então as duas são resolvidas antes, em ids. Cem de cada bastam para uma busca, e mais
+ * que isso não cabe na URL.
+ */
+async function montarFiltroDaBusca(orgId: string, busca: string): Promise<string> {
+  let pessoas = supabase.from("contacts").select("id").eq("org_id", orgId);
+  for (const f of filtrosPorPalavra(["first_name", "last_name", "email"], busca, "phone")) pessoas = pessoas.or(f);
+  let empresas = supabase.from("companies").select("id").eq("org_id", orgId);
+  for (const f of filtrosPorPalavra(["name"], busca)) empresas = empresas.or(f);
+  const [p, e] = await Promise.all([pessoas.limit(100), empresas.limit(100)]);
+  if (p.error) throw p.error;
+  if (e.error) throw e.error;
+  const partes = [todasAsPalavrasEm("title", busca)];
+  if (p.data.length > 0) partes.push(`contact_id.in.(${p.data.map((c) => c.id).join(",")})`);
+  if (e.data.length > 0) partes.push(`company_id.in.(${e.data.map((c) => c.id).join(",")})`);
+  return partes.join(",");
+}
+
+/** A RLS não dá erro quando recusa: apaga zero linhas e responde sucesso. */
+const SO_ADMIN_EXCLUI = "Só administradores podem excluir negócios.";
 
 export const dealsApi = {
   list: async (orgId: string, params: DealListParams = {}): Promise<DealListResult> => {
@@ -66,58 +112,66 @@ export const dealsApi = {
       closeDateTo,
       criadoDesde,
       busca,
-      ordem,
+      ordem = "recentes",
+      sentido = SENTIDO_PADRAO[ordem],
+      etapasDoFunil,
     } = params;
+    const filtroDaBusca = busca?.trim() ? await montarFiltroDaBusca(orgId, busca) : null;
 
-    let query = supabase
-      .from(TABLES.DEALS)
-      .select(
-        // As atividades entram aqui para o card do kanban mostrar a última
-        // interação e a próxima ação.
-        //
-        // Havia um `.eq("notas.type","note")` filtrando só notas, e era erro meu:
-        // ligação, reunião e e-mail ficavam de fora, quando são justamente o que
-        // responde "o que aconteceu com esse cliente".
-        //
-        // SEM `.limit()`, e é escolha consciente. `referencedTable` existe em
-        // order/limit no supabase-js 2.99.1, mas não há um único uso no projeto e
-        // não há como testar isto contra o banco daqui -- e a falha seria
-        // silenciosa, porque useDeals não trata isError: o kanban apareceria
-        // vazio em vez de acusar. Com poucas atividades por negócio o payload é
-        // irrelevante; se a base crescer, o caminho é uma RPC devolvendo uma
-        // linha por negócio, no padrão de sdr_metrics.
-        //
-        // O nome da constraint é explícito de propósito -- `activities` tem FK
-        // para contacts, companies e organizations além de deals, e nomear evita
-        // depender da desambiguação automática do PostgREST. Há teste conferindo
-        // cada nome contra os tipos gerados (src/test/api/embed-com-fk.test.ts).
-        "*, contact:contacts!deals_contact_id_fkey(*), company:companies!deals_company_id_fkey(*), atividades:activities!activities_deal_id_fkey(id,type,title,body,due_date,completed_at,created_at)",
-        { count: "exact" }
-      )
-      .eq("org_id", orgId);
+    const montar = () => {
+      let query = supabase
+        .from(TABLES.DEALS)
+        .select(
+          // As atividades entram aqui para o card do kanban mostrar a última
+          // interação e a próxima ação.
+          //
+          // Havia um `.eq("notas.type","note")` filtrando só notas, e era erro meu:
+          // ligação, reunião e e-mail ficavam de fora, quando são justamente o que
+          // responde "o que aconteceu com esse cliente".
+          //
+          // SEM `.limit()`, e é escolha consciente. `referencedTable` existe em
+          // order/limit no supabase-js 2.99.1, mas não há um único uso no projeto e
+          // não há como testar isto contra o banco daqui -- e a falha seria
+          // silenciosa, porque useDeals não trata isError: o kanban apareceria
+          // vazio em vez de acusar. Com poucas atividades por negócio o payload é
+          // irrelevante; se a base crescer, o caminho é uma RPC devolvendo uma
+          // linha por negócio, no padrão de sdr_metrics.
+          //
+          // O nome da constraint é explícito de propósito -- `activities` tem FK
+          // para contacts, companies e organizations além de deals, e nomear evita
+          // depender da desambiguação automática do PostgREST. Há teste conferindo
+          // cada nome contra os tipos gerados (src/test/api/embed-com-fk.test.ts).
+          "*, contact:contacts!deals_contact_id_fkey(*), company:companies!deals_company_id_fkey(*), atividades:activities!activities_deal_id_fkey(id,type,title,body,due_date,completed_at,created_at)",
+          { count: "exact" }
+        )
+        .eq("org_id", orgId);
 
-    if (ownerId && ownerId !== "all") query = query.eq("owner_id", ownerId);
-    if (stageIds?.length) query = query.in("stage_id", stageIds);
-    if (minValue !== undefined) query = query.gte("value", minValue);
-    if (maxValue !== undefined) query = query.lte("value", maxValue);
-    if (closeDateFrom) query = query.gte("close_date", closeDateFrom);
-    if (closeDateTo) query = query.lte("close_date", closeDateTo);
-    if (criadoDesde) query = query.gte("created_at", criadoDesde);
-    // `%` e `_` são curingas do ILIKE: escapados, o termo é procurado literal.
-    if (busca?.trim()) query = query.ilike("title", `%${busca.trim().replace(/[\\%_]/g, "\\$&")}%`);
-    if (ordem === "valor") query = query.order("value", { ascending: false, nullsFirst: false });
-    else if (ordem === "atualizacao") query = query.order("updated_at", { ascending: false, nullsFirst: false });
-    else if (ordem === "recentes") query = query.order("created_at", { ascending: false, nullsFirst: false });
-    // Desempate estável: sem ele, empates mudam de página entre uma consulta e outra.
-    if (ordem) query = query.order("id", { ascending: true });
+      if (ownerId && ownerId !== "all") query = query.eq("owner_id", ownerId);
+      if (stageIds?.length) query = query.in("stage_id", stageIds);
+      if (minValue !== undefined) query = query.gte("value", minValue);
+      if (maxValue !== undefined) query = query.lte("value", maxValue);
+      if (closeDateFrom) query = query.gte("close_date", closeDateFrom);
+      if (closeDateTo) query = query.lte("close_date", closeDateTo);
+      // O começo do dia de quem usa: só a data seria meia-noite UTC, 21h do dia anterior aqui.
+      if (criadoDesde) query = query.gte("created_at", lerData(criadoDesde).toISOString());
+      if (etapasDoFunil?.length) query = query.or(`stage_id.in.(${etapasDoFunil.join(",")}),stage_id.is.null`);
+      if (filtroDaBusca) query = query.or(filtroDaBusca);
+      return query
+        .order(COLUNA_DA_ORDEM[ordem], { ascending: sentido === "asc", nullsFirst: false })
+        // Desempate estável: sem ele, empates mudam de página entre uma consulta e outra.
+        .order("id", { ascending: true });
+    };
 
-    // Only paginate in list mode; Kanban/Forecast need all records
-    if (page !== undefined) {
-      const from = page * pageSize;
-      query = query.range(from, from + pageSize - 1);
+    // A lista paginada pede uma página; quadro e previsão precisam de TODOS, e
+    // em blocos: sem isso o PostgREST corta em 1000 e o negócio 1001 some do
+    // quadro sem aviso.
+    if (page === undefined) {
+      const todos = await buscarEmBlocos<DealWithRelations>((de, ate) =>
+        montar().range(de, ate) as unknown as PromiseLike<{ data: DealWithRelations[] | null; error: unknown }>);
+      return { data: todos, count: todos.length };
     }
 
-    const { data, error, count } = await query;
+    const { data, error, count } = await montar().range(page * pageSize, page * pageSize + pageSize - 1);
     if (error) throw error;
     return { data: (data ?? []) as DealWithRelations[], count: count ?? 0 };
   },
@@ -172,23 +226,37 @@ export const dealsApi = {
     lossReasonId?: string | null,
     lossReasonNote?: string | null,
   ): Promise<void> => {
-    const payload: DealUpdate = { status };
-    if (status === "lost") {
-      payload.loss_reason_id = lossReasonId ?? null;
-      payload.loss_reason = lossReasonNote ?? null;
-    }
-    const { error } = await supabase.from(TABLES.DEALS).update(payload).eq("id", id);
+    const { error } = await supabase.from(TABLES.DEALS)
+      .update(mudancaDeSituacao(status, lossReasonId, lossReasonNote)).eq("id", id);
     if (error) throw error;
   },
 
-  batchUpdateStatus: async (ids: string[], status: DealStatus): Promise<void> => {
-    const { error } = await supabase.from(TABLES.DEALS).update({ status }).in("id", ids);
+  batchUpdateStatus: async (
+    ids: string[], status: DealStatus, lossReasonId?: string | null, lossReasonNote?: string | null,
+  ): Promise<void> => {
+    const { error } = await supabase.from(TABLES.DEALS)
+      .update(mudancaDeSituacao(status, lossReasonId, lossReasonNote)).in("id", ids);
     if (error) throw error;
   },
 
+  /** Quantas atividades estão ligadas a estes negócios, para a confirmação dizer. */
+  contarAtividadesDeVarios: async (ids: string[]): Promise<number> => {
+    const { count, error } = await supabase
+      .from("activities").select("id", { count: "exact", head: true }).in("deal_id", ids);
+    if (error) throw error;
+    return count ?? 0;
+  },
+
+  /**
+   * As atividades vão antes: `activities.deal_id` não tem ON DELETE, e um único negócio
+   * com histórico fazia o Postgres recusar o lote inteiro.
+   */
   deleteMany: async (ids: string[]): Promise<void> => {
-    const { error } = await supabase.from(TABLES.DEALS).delete().in("id", ids);
+    const { error: eAtividades } = await supabase.from("activities").delete().in("deal_id", ids);
+    if (eAtividades) throw eAtividades;
+    const { data, error } = await supabase.from(TABLES.DEALS).delete().in("id", ids).select("id");
     if (error) throw error;
+    if (!data?.length) throw new Error(SO_ADMIN_EXCLUI);
   },
 
   /**
@@ -256,7 +324,8 @@ export const dealsApi = {
       const { error: eAct } = await supabase.from("activities").delete().eq("deal_id", id);
       if (eAct) throw eAct;
     }
-    const { error } = await supabase.from(TABLES.DEALS).delete().eq("id", id);
+    const { data, error } = await supabase.from(TABLES.DEALS).delete().eq("id", id).select("id");
     if (error) throw error;
+    if (!data?.length) throw new Error(SO_ADMIN_EXCLUI);
   },
 };

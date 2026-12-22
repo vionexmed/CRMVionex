@@ -7,6 +7,7 @@ import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { ThemeProvider } from "@/contexts/ThemeContext";
 import { AppLayout } from "@/components/layout/AppLayout";
+import { ConfiguracoesLayout } from "@/components/settings/ConfiguracoesLayout";
 import { CommunicationLayout, LegacyChannelRedirect } from "@/components/layout/CommunicationLayout";
 import { RequireAdmin } from "@/components/layout/RequireAdmin";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
@@ -101,8 +102,6 @@ const Settings         = lazyChunk(() => import("./pages/Settings"));
 const Integrations     = lazyChunk(() => import("./pages/Integrations"));
 const SecuritySettings = lazyChunk(() => import("./pages/SecuritySettings"));
 const Team             = lazyChunk(() => import("./pages/Team"));
-const Marketing        = lazyChunk(() => import("./pages/Marketing"));
-const MarketingOverview = lazyChunk(() => import("./pages/marketing/Overview"));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -195,16 +194,10 @@ const App = () => (
                 <Route path="/tasks" element={<Navigate to="/activities?tipo=task" replace />} />
                 <Route path="/reports" element={<SuspenseRoute><Reports /></SuspenseRoute>} />
 
-                {/* Cada pessoa CONECTA a própria conta -- a credencial e a
-                    conexão seguem privadas. As mensagens, não: desde
-                    20260909140000 o histórico de e-mail e de conversa é da
-                    organização, como o resto do CRM. */}
-                <Route path="/settings/email" element={<SuspenseRoute><MyEmail /></SuspenseRoute>} />
-
                 {/* UMA tela para os três canais (Atendimento). Eram três
                     destinos, e quem atende tinha de adivinhar em qual deles a
                     conversa estava. As rotas antigas de canal -- as de antes e as
-                    `/comunicacao/*` do Visual 01 -- viram redirecionamento COM O
+                    `/comunicacao/*` viram redirecionamento COM O
                     FILTRO já aplicado e preservando `?thread=`/`#`: link salvo e
                     favorito continuam chegando à mesma conversa. `replace` para o
                     botão Voltar não cair de novo aqui. */}
@@ -224,25 +217,21 @@ const App = () => (
                   <Route path="/inbox" element={<SuspenseRoute><Inbox /></SuspenseRoute>} />
                 </Route>
 
-                {/* Todo mundo vê quem é da equipe. As ações (trocar papel, remover,
-                    convidar) já são protegidas por isAdmin dentro da própria página. */}
-                <Route path="/team" element={<SuspenseRoute><Team /></SuspenseRoute>} />
+                {/* Marketing virou aba de Relatórios; o link antigo continua chegando. */}
+                <Route path="/marketing/*" element={<Navigate to="/reports?aba=marketing" replace />} />
 
-                {/* A própria página mostra só as abas pessoais para quem não é admin. */}
-                <Route path="/settings" element={<SuspenseRoute><Settings /></SuspenseRoute>} />
-
-                {/* Rotas restritas a owner/admin — Comercial é redirecionado */}
-                <Route element={<RequireAdmin />}>
-                  {/* Marketing continua ACESSÍVEL, só saiu da navegação: seis
-                      cartões dela não têm fonte de dado e o painel do Google
-                      está zerado no código. Uma tela que mostra zeros sem
-                      explicar por quê ensina a desconfiar dos números do
-                      resto. Volta ao menu quando as integrações existirem. */}
-                  <Route path="/marketing" element={<SuspenseRoute><Marketing /></SuspenseRoute>}>
-                    <Route path="visao-geral" element={<SuspenseRoute><MarketingOverview /></SuspenseRoute>} />
-                  </Route>
-                  <Route path="/settings/integrations" element={<SuspenseRoute><Integrations /></SuspenseRoute>} />
+                {/* As Configurações são UMA tela com o menu das seções à esquerda; os endereços
+                    seguem separados porque a autorização do Google e a do Instagram voltam
+                    para `/settings/email` e `/settings/integrations`. O que cada papel vê está
+                    em `components/settings/secoes.ts`. */}
+                <Route element={<ConfiguracoesLayout />}>
+                  <Route path="/settings" element={<SuspenseRoute><Settings /></SuspenseRoute>} />
+                  <Route path="/settings/email" element={<SuspenseRoute><MyEmail /></SuspenseRoute>} />
                   <Route path="/settings/security" element={<SuspenseRoute><SecuritySettings /></SuspenseRoute>} />
+                  <Route path="/team" element={<SuspenseRoute><Team /></SuspenseRoute>} />
+                  <Route element={<RequireAdmin />}>
+                    <Route path="/settings/integrations" element={<SuspenseRoute><Integrations /></SuspenseRoute>} />
+                  </Route>
                 </Route>
               </Route>
               <Route path="*" element={<NotFound />} />

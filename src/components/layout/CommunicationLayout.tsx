@@ -1,7 +1,17 @@
+import { lazy, Suspense, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, Outlet, useLocation } from "react-router-dom";
+import { Pencil } from "@/components/icones";
+import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
+import { atendimentoKeys } from "@/hooks/queries/useAtendimento";
+import { emailsKeys } from "@/hooks/queries/useEmails";
+import { useOrg } from "@/hooks/useOrg";
 import { cn } from "@/lib/utils";
 import { getActiveNavItem, getVisibleNavigation } from "./navegacao";
+
+// A casca entra no primeiro carregamento; o compositor, só quando alguém vai escrever.
+const EmailComposeModal = lazy(() => import("@/components/crm/EmailComposeModal").then((m) => ({ default: m.EmailComposeModal })));
 
 /** Linha de módulos contínua, sem uma segunda sidebar competindo com os dados. */
 export function AreaNavigation({ sectionId }: { sectionId: string }) {
@@ -25,16 +35,48 @@ export function AreaNavigation({ sectionId }: { sectionId: string }) {
   );
 }
 
+const PARTES = [
+  { rotulo: "Conversas", para: "/atendimento" },
+  { rotulo: "Caixa de e-mail", para: "/inbox" },
+];
+
 /**
- * Casca da área Comunicação (Atendimento e caixa de e-mail completa): devolve o
- * respiro que o `<main>` tira desta área. A faixa de módulos só aparece quando a
- * área tem mais de um módulo.
+ * A página de Atendimento e as suas duas partes: as conversas dos três canais e a caixa de
+ * e-mail completa. São endereços diferentes, então são links, e não abas de um só. Tudo
+ * encosta nas bordas, em painéis que rolam por dentro.
  */
 export function CommunicationLayout() {
+  const { orgId } = useOrg();
+  const { pathname, search } = useLocation();
+  const qc = useQueryClient();
+  /** `null` enquanto ninguém abriu: depois disso fica montado, para a janela fechar com a animação. */
+  const [escrevendo, setEscrevendo] = useState<boolean | null>(null);
+  // No celular, a conversa ou o e-mail aberto toma a tela toda, com o próprio voltar.
+  const lendo = /[?&](thread|mensagem)=/.test(search);
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <AreaNavigation sectionId="comunicacao" />
-      <div className="min-h-0 min-w-0 flex-1 p-4 md:p-6"><Outlet /></div>
+      <header className={cn("flex h-14 shrink-0 items-center gap-6 border-b border-border bg-card px-4 md:px-5", lendo && "max-md:hidden")}>
+        <h1 className="vx-titulo-painel max-md:sr-only">Atendimento</h1>
+        <nav aria-label="Partes do Atendimento" className="flex h-full gap-6">
+          {PARTES.map((p) => (
+            <Link key={p.para} to={p.para} aria-current={pathname === p.para ? "page" : undefined}
+              className="vx-aba inline-flex h-full items-center whitespace-nowrap px-0.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+              {p.rotulo}
+            </Link>
+          ))}
+        </nav>
+        <Button variant="outline" className="ml-auto shrink-0" onClick={() => setEscrevendo(true)}><Pencil aria-hidden="true" />Novo e-mail</Button>
+      </header>
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"><Outlet /></div>
+      {escrevendo !== null && (
+        <Suspense fallback={null}>
+          <EmailComposeModal open={escrevendo} onOpenChange={setEscrevendo} onSent={() => {
+            setEscrevendo(false);
+            void qc.invalidateQueries({ queryKey: emailsKeys.all(orgId ?? "") });
+            void qc.invalidateQueries({ queryKey: atendimentoKeys.tudo(orgId ?? "") });
+          }} />
+        </Suspense>
+      )}
     </div>
   );
 }

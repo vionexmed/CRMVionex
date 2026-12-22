@@ -1,158 +1,73 @@
-import { useState, useEffect } from "react";
-import { supabase } from "@/integrations/supabase/client";
-import { Button } from "@/components/ui/button";
+import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ErrorState, LoadingState } from "@/components/layout/EstadoDaLista";
+import { Campo } from "@/components/padrao";
+import { FormularioDeAssinatura } from "@/components/settings/FormularioDeAssinatura";
+import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Textarea } from "@/components/ui/textarea";
-import { LogoUploadField } from "@/components/crm/LogoUploadField";
-import { useToast } from "@/hooks/use-toast";
+import { useAcao } from "@/hooks/useAcao";
+import { supabase } from "@/integrations/supabase/client";
+import type { Json } from "@/integrations/supabase/types";
+import type { DadosAssinatura } from "@/lib/email-signature";
+import { gravar } from "@/lib/erro-supabase";
 
+/** Nome do campo na assinatura → chave gravada em `integration_configs.config`, que o envio lê. */
+const CHAVES: Record<keyof DadosAssinatura, string> = {
+  fotoUrl: "signature_logo_url", nome: "signature_name", cargo: "signature_role", empresa: "signature_company",
+  telefone: "signature_phone", email: "signature_email", site: "signature_website", extra: "signature_extra",
+};
+
+async function lerConfig(orgId: string) {
+  const { data } = await supabase.from("integration_configs").select("id, config").eq("org_id", orgId).eq("provider", "gmail").maybeSingle().throwOnError();
+  return { id: data?.id, config: (data?.config && typeof data.config === "object" ? data.config : {}) as Record<string, Json> };
+}
+
+/** A assinatura da empresa. A pessoal, quando existe, tem preferência sobre esta. */
 export function EmailSignatureTab({ orgId }: { orgId: string | null }) {
-  const { toast } = useToast();
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [cfg, setCfg] = useState<Record<string, string>>({
-    from_name: "",
-    signature_logo_url: "",
-    signature_name: "",
-    signature_role: "",
-    signature_company: "",
-    signature_phone: "",
-    signature_email: "",
-    signature_website: "",
-    signature_extra: "",
-  });
+  const agir = useAcao();
+  const cache = useQueryClient();
+  const chave = ["assinatura-da-empresa", orgId] as const;
+  const { data, isError, refetch } = useQuery({ queryKey: chave, enabled: !!orgId, refetchOnMount: "always", queryFn: () => lerConfig(orgId!) });
+  const [dados, setDados] = useState<DadosAssinatura>({});
+  const [remetente, setRemetente] = useState("");
+  const [salvando, setSalvando] = useState(false);
 
   useEffect(() => {
-    if (!orgId) return;
-    setLoading(true);
-    supabase.from("integration_configs").select("config").eq("org_id", orgId).eq("provider", "gmail").maybeSingle().then(({ data }) => {
-      const c: any = data?.config || {};
-      setCfg((prev) => ({ ...prev, ...Object.fromEntries(Object.keys(prev).map((k) => [k, c[k] ?? ""])) }));
-      setLoading(false);
-    });
-  }, [orgId]);
+    if (!data) return;
+    const texto = (k: string) => (typeof data.config[k] === "string" ? (data.config[k] as string) : "");
+    setDados(Object.fromEntries(Object.entries(CHAVES).map(([campo, k]) => [campo, texto(k)])));
+    setRemetente(texto("from_name"));
+  }, [data]);
 
-  const save = async () => {
-    if (!orgId) return;
-    setSaving(true);
-    const { data: existing } = await supabase.from("integration_configs").select("id, config").eq("org_id", orgId).eq("provider", "gmail").maybeSingle();
-    const merged = { ...((existing?.config as any) || {}), ...cfg };
-    const { error } = existing
-      ? await supabase.from("integration_configs").update({ config: merged }).eq("id", existing.id)
-      : await supabase.from("integration_configs").insert({ org_id: orgId, provider: "gmail", config: merged });
-    setSaving(false);
-    toast(error ? { title: "Erro", description: error.message, variant: "destructive" } : { title: "Assinatura salva" });
+  if (isError) return <ErrorState titulo="Não foi possível carregar a assinatura" onTentarNovamente={() => void refetch()} />;
+  if (!data) return <LoadingState linhas={5} />;
+
+  const salvar = async () => {
+    setSalvando(true);
+    await agir(async () => {
+      // Relê antes de gravar: esta linha também guarda a configuração do Gmail da empresa, e
+      // uma leitura que falhasse aqui viraria uma segunda linha vazia por cima dela.
+      const atual = await lerConfig(orgId!);
+      const config = { ...atual.config, from_name: remetente.trim(), ...Object.fromEntries(Object.entries(CHAVES).map(([campo, k]) => [k, dados[campo as keyof DadosAssinatura] ?? ""])) };
+      await gravar(atual.id
+        ? supabase.from("integration_configs").update({ config }).eq("id", atual.id)
+        : supabase.from("integration_configs").insert({ org_id: orgId!, provider: "gmail", config }));
+      await cache.invalidateQueries({ queryKey: chave });
+    }, { ok: "Assinatura salva", erro: "Não foi possível salvar" });
+    setSalvando(false);
   };
 
-  const set = (k: string, v: string) => setCfg((p) => ({ ...p, [k]: v }));
-
-  const escapeHtml = (s: string) => s.replace(/[<>&"']/g, (c) => ({ "<": "&lt;", ">": "&gt;", "&": "&amp;", "\"": "&quot;", "'": "&#39;" }[c] as string));
-  const previewHtml = (() => {
-    const accent = "#2563eb";
-    const rows: string[] = [];
-    if (cfg.signature_name) rows.push(`<div style="font-family:Arial,Helvetica,sans-serif;font-weight:700;color:#0f172a;font-size:24px;line-height:1.25;letter-spacing:-0.01em">${escapeHtml(cfg.signature_name)}</div>`);
-    if (cfg.signature_role || cfg.signature_company) {
-      const role = cfg.signature_role ? `<span style="color:#475569">${escapeHtml(cfg.signature_role)}</span>` : "";
-      const sep = cfg.signature_role && cfg.signature_company ? `<span style="color:#cbd5e1;margin:0 8px">•</span>` : "";
-      const company = cfg.signature_company ? `<span style="color:${accent};font-weight:600">${escapeHtml(cfg.signature_company)}</span>` : "";
-      rows.push(`<div style="font-family:Arial,Helvetica,sans-serif;font-size:16px;margin-top:4px">${role}${sep}${company}</div>`);
-    }
-    const contactRows: string[] = [];
-    const iconStyle = `display:inline-block;width:18px;color:${accent};font-weight:700;margin-right:10px;text-align:center;font-size:16px`;
-    if (cfg.signature_phone) contactRows.push(`<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#334155;margin-top:8px"><span style="${iconStyle}">✆</span>${escapeHtml(cfg.signature_phone)}</div>`);
-    if (cfg.signature_email) contactRows.push(`<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#334155;margin-top:6px"><span style="${iconStyle}">✉</span>${escapeHtml(cfg.signature_email)}</div>`);
-    if (cfg.signature_website) {
-      const display = String(cfg.signature_website).replace(/^https?:\/\//, "");
-      contactRows.push(`<div style="font-family:Arial,Helvetica,sans-serif;font-size:15px;color:#334155;margin-top:6px"><span style="${iconStyle}">🌐</span><span style="color:${accent};font-weight:500">${escapeHtml(display)}</span></div>`);
-    }
-    if (contactRows.length) rows.push(`<div style="margin-top:14px">${contactRows.join("")}</div>`);
-    if (cfg.signature_extra) rows.push(`<div style="font-family:Arial,Helvetica,sans-serif;color:#64748b;font-size:14px;margin-top:14px;line-height:1.5">${escapeHtml(cfg.signature_extra).replace(/\n/g, "<br/>")}</div>`);
-    const wrapperOpen = cfg.signature_logo_url
-      ? `<table cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse"><tr><td style="padding-right:22px;vertical-align:top;border-right:4px solid ${accent}"><img src="${escapeHtml(cfg.signature_logo_url)}" alt="" style="max-height:120px;max-width:220px;display:block"/></td><td style="width:22px"></td><td style="vertical-align:top">`
-      : `<table cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse"><tr><td style="vertical-align:top;border-left:4px solid ${accent};padding-left:18px">`;
-    return `${wrapperOpen}${rows.join("")}</td></tr></table>`;
-  })();
-
-  if (loading) return <div className="text-xs text-muted-foreground">Carregando...</div>;
-
   return (
-    <div className="space-y-4">
-      <Card>
-        <CardHeader>
-          <CardTitle className="vx-titulo-secao">Assinatura padrão da empresa</CardTitle>
-          {/* A descrição dizia "usada automaticamente nos e-mails enviados",
-              como se sempre valesse. Não vale: `gmail-send` resolve na ordem
-              pessoal → empresa → legado, então quem montou a própria assinatura
-              em Meu e-mail nunca vê esta. Um admin configurava isto e não
-              entendia por que os próprios e-mails saíam diferentes. */}
-          <CardDescription>
-            Vale para quem ainda não montou a própria em <strong>Meu e-mail</strong>.
-            A assinatura pessoal, quando existe, tem preferência sobre esta.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div className="space-y-1">
-            <Label className="text-xs">Logo</Label>
-            <LogoUploadField value={cfg.signature_logo_url} onChange={(url) => set("signature_logo_url", url)} />
-          </div>
-
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1">
-              <Label className="text-xs">Nome de exibição (remetente)</Label>
-              <Input value={cfg.from_name} onChange={(e) => set("from_name", e.target.value)} placeholder="João Silva" className="h-8 text-xs" />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs">Nome</Label>
-              <Input value={cfg.signature_name} onChange={(e) => set("signature_name", e.target.value)} placeholder="João Silva" className="h-8 text-xs" />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs">Cargo</Label>
-              <Input value={cfg.signature_role} onChange={(e) => set("signature_role", e.target.value)} placeholder="Diretor Comercial" className="h-8 text-xs" />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs">Empresa</Label>
-              <Input value={cfg.signature_company} onChange={(e) => set("signature_company", e.target.value)} placeholder="Minha Empresa Ltda" className="h-8 text-xs" />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs">Telefone</Label>
-              <Input value={cfg.signature_phone} onChange={(e) => set("signature_phone", e.target.value)} placeholder="+55 11 99999-9999" className="h-8 text-xs" />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs">E-mail</Label>
-              <Input value={cfg.signature_email} onChange={(e) => set("signature_email", e.target.value)} placeholder="joao@empresa.com" className="h-8 text-xs" />
-            </div>
-            <div className="space-y-1 sm:col-span-2">
-              <Label className="text-xs">Website</Label>
-              <Input value={cfg.signature_website} onChange={(e) => set("signature_website", e.target.value)} placeholder="https://empresa.com" className="h-8 text-xs" />
-            </div>
-            <div className="space-y-1 sm:col-span-2">
-              <Label className="text-xs">Texto adicional (opcional)</Label>
-              <Textarea value={cfg.signature_extra} onChange={(e) => set("signature_extra", e.target.value)} placeholder="Endereço, redes sociais, etc." className="text-xs min-h-[70px]" />
-            </div>
-          </div>
-
-          <div className="flex justify-end">
-            <Button size="sm" className="h-8 text-xs" onClick={save} disabled={saving}>
-              {saving ? "Salvando..." : "Salvar Assinatura"}
-            </Button>
-          </div>
-        </CardContent>
-      </Card>
-
-      <Card>
-        <CardHeader>
-          <CardTitle className="vx-titulo-secao">Pré-visualização</CardTitle>
-          <CardDescription>Como sua assinatura aparecerá nos e-mails</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="rounded-md border border-border bg-background p-4">
-            <div className="text-xs text-muted-foreground mb-3">— Conteúdo do e-mail —</div>
-            <div className="border-t border-border pt-3" dangerouslySetInnerHTML={{ __html: previewHtml }} />
-          </div>
-        </CardContent>
-      </Card>
-    </div>
+    <Card>
+      <CardContent className="pt-[var(--respiro)]">
+        <FormularioDeAssinatura dados={dados} onChange={setDados} onSalvar={() => void salvar()} salvando={salvando} imagem="logo"
+          vazia="Preencha um campo para ver a prévia."
+          antes={(
+            <Campo rotulo="Nome do remetente" className="sm:col-span-2" ajuda="O nome que aparece para quem recebe, ao lado do endereço.">
+              <Input value={remetente} onChange={(e) => setRemetente(e.target.value)} placeholder="Ana, da Vionex" />
+            </Campo>
+          )} />
+      </CardContent>
+    </Card>
   );
 }

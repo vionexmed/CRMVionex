@@ -1,348 +1,292 @@
-import { useState, useMemo } from "react";
-import { FaixaDeIndicadores, Indicador, Iniciais } from "@/components/layout/ListaV1";
-import { CartaoDeRelatorio, GradeDeRelatorio, VazioDoBloco } from "@/components/reports/CartaoDeRelatorio";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from "@/components/ui/select";
-import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
-} from "@/components/ui/table";
-import { useToast } from "@/hooks/use-toast";
-import { RoscaComLegenda } from "@/components/dashboard/svg/RoscaComLegenda";
+import { useMemo, useState } from "react";
 import { BarrasAgrupadas } from "@/components/dashboard/svg/BarrasAgrupadas";
+import { RankingEmBarras } from "@/components/dashboard/svg/RankingEmBarras";
+import { Download } from "@/components/icones";
+import { Iniciais } from "@/components/layout/ListaV1";
+import { CartaoDeIndicador, GradeDeIndicadores } from "@/components/padrao";
+import { CartaoDeRelatorio, GradeDeRelatorio, VazioDoBloco } from "@/components/reports/CartaoDeRelatorio";
+import { CelulaDeNumero } from "@/components/reports/CelulaDeNumero";
 import {
-  Download,
-} from "lucide-react";
-import {
-  Deal, Stage, Profile, Company,
-  fmt, pct, CHART_COLORS, MONTHS_PT,
-  downloadCSV,
+  MONTHS_PT, dataDoNegocio, downloadCSV, fmt, pct, taxa, type Company, type Deal, type Profile, type Stage,
 } from "@/components/reports/types";
+import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useLossReasons } from "@/hooks/queries/useLossReasons";
+import { chaveDoDia, formatarNumero, lerData, pluralizar } from "@/lib/formato";
+import { indexarPorId } from "@/lib/utils";
 
-/**
- * `loss_reason_id` não está no tipo `Deal` de relatórios (esse tipo é
- * propriedade de `reports/types.ts`, fora do escopo desta mudança), mas a
- * consulta em Reports.tsx já faz `select("*")` -- a coluna chega em tempo de
- * execução mesmo sem o campo declarado. `Deal` continua atribuível a este tipo
- * porque o campo extra é opcional.
- */
-type DealComMotivo = Deal & { loss_reason_id?: string | null };
+const SITUACAO: Record<string, string> = { open: "Em aberto", won: "Ganho", lost: "Perdido" };
+const AGRUPAMENTOS = { stage: "Por etapa", owner: "Por responsável", company: "Por empresa", month: "Por mês" } as const;
+type Agrupamento = keyof typeof AGRUPAMENTOS;
 
-type Agrupamento = "stage" | "owner" | "company" | "month";
+const valorDe = (d: Deal) => Number(d.value) || 0;
+const soma = (ds: Deal[]) => ds.reduce((s, d) => s + valorDe(d), 0);
+const dias = (n: number) => `${formatarNumero(n)} ${pluralizar(n, "dia")}`;
 
-export function SalesReport({ deals, stages, members, companies }: {
-  deals: DealComMotivo[]; stages: Stage[]; members: Profile[]; companies: Company[];
+export function SalesReport({ deals, todos, stages, members, companies }: {
+  /** Do período: fechados pela data do fechamento, abertos pela criação. */
+  deals: Deal[];
+  /** Sem recorte de período, para o que é foto de hoje. */
+  todos: Deal[]; stages: Stage[]; members: Profile[]; companies: Company[];
 }) {
   const [groupBy, setGroupBy] = useState<Agrupamento>("stage");
-  const { toast } = useToast();
   // Catálogo INTEIRO (inclui desativados): um negócio perdido pode referenciar
   // um motivo que a organização desativou depois -- desativar não apaga o
   // vínculo do negócio, só tira o motivo da lista oferecida a negócios novos.
-  const { data: catalogoMotivos = [] } = useLossReasons(false);
+  const { data: catalogoMotivos } = useLossReasons(false);
+
+  const porId = useMemo(() => ({
+    etapa: indexarPorId(stages), pessoa: indexarPorId(members), empresa: indexarPorId(companies), motivo: indexarPorId(catalogoMotivos),
+  }), [stages, members, companies, catalogoMotivos]);
+  const nomeDaPessoa = (id: string | null) => { const m = id ? porId.pessoa.get(id) : undefined; return m ? m.name || m.email || "—" : null; };
+  /** O rótulo do catálogo e, nos negócios perdidos antes dele existir, o texto livre de então. */
+  const motivoDe = (d: Deal) => (d.loss_reason_id && porId.motivo.get(d.loss_reason_id)?.label) || d.loss_reason?.trim() || "Não informado";
+
+  const ganhos = useMemo(() => deals.filter((d) => d.status === "won"), [deals]);
+  const perdidos = useMemo(() => deals.filter((d) => d.status === "lost"), [deals]);
+  const abertos = deals.length - ganhos.length - perdidos.length;
+  const abertosHoje = useMemo(() => todos.filter((d) => d.status === "open"), [todos]);
+  const fechados = ganhos.length + perdidos.length;
+  const receita = soma(ganhos);
+
   /**
-   * Prefere o rótulo do catálogo (via FK); cai no texto legado para negócios
-   * perdidos antes da migração que criou `loss_reason_id` (nunca backfilled).
-   * Nenhum dos dois é descartado -- é a mesma regra de exibição de DealDetail.
+   * Da criação ao FECHAMENTO, que é o que o painel usa. `updated_at` anda a cada correção de
+   * cadastro e esticava o ciclo; negócio lançado depois de fechado conta zero, e não dias negativos.
    */
-  const rotuloMotivo = useMemo(() => {
-    const porId = new Map(catalogoMotivos.map((r) => [r.id, r.label]));
-    return (d: DealComMotivo) =>
-      (d.loss_reason_id && porId.get(d.loss_reason_id)) || d.loss_reason?.trim() || "Não informado";
-  }, [catalogoMotivos]);
-
-  const wonDeals = deals.filter((d) => d.status === "won");
-  const lostDeals = deals.filter((d) => d.status === "lost");
-  const openDeals = deals.filter((d) => d.status === "open");
-  const totalClosed = wonDeals.length + lostDeals.length;
-  const winRate = pct(wonDeals.length, totalClosed);
-  const wonValue = wonDeals.reduce((s, d) => s + (Number(d.value) || 0), 0);
-  const avgTicket = wonDeals.length > 0 ? wonValue / wonDeals.length : 0;
-
-  // Avg cycle
-  const avgCycle = useMemo(() => {
-    if (wonDeals.length === 0) return 0;
-    const total = wonDeals.reduce((s, d) => {
-      const c = new Date(d.created_at!); const u = d.updated_at ? new Date(d.updated_at) : new Date();
-      return s + Math.floor((u.getTime() - c.getTime()) / 86400000);
+  const ciclo = useMemo(() => {
+    if (ganhos.length === 0) return null;
+    const total = ganhos.reduce((s, d) => {
+      const fim = lerData(d.close_date ?? d.updated_at ?? new Date());
+      return s + Math.max(0, Math.floor((fim.getTime() - new Date(d.created_at ?? fim).getTime()) / 86_400_000));
     }, 0);
-    return Math.round(total / wonDeals.length);
-  }, [wonDeals]);
+    return Math.round(total / ganhos.length);
+  }, [ganhos]);
 
-  // Funnel
-  const funnelData = useMemo(() => stages.map((s, i) => {
-    const count = deals.filter((d) => d.stage_id === s.id && d.status === "open").length;
-    const val = deals.filter((d) => d.stage_id === s.id && d.status === "open").reduce((sum, d) => sum + (Number(d.value) || 0), 0);
-    return { name: s.name, count, value: val, color: s.color || `var(--stage-${Math.min(i + 1, 6)})` };
-  }), [stages, deals]);
+  const motivos = useMemo(() => {
+    const conta = new Map<string, number>();
+    for (const d of perdidos) { const m = motivoDe(d); conta.set(m, (conta.get(m) ?? 0) + 1); }
+    return [...conta].map(([nome, valor]) => ({ nome, valor })).sort((a, b) => b.valor - a.valor).slice(0, 8);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `motivoDe` só depende do catálogo
+  }, [perdidos, porId]);
 
-  // Waterfall
-  const waterfallData = useMemo(() => [
-    { name: "Abertos", value: openDeals.length, fill: "hsl(var(--primary))" },
-    { name: "Ganhos", value: wonDeals.length, fill: "hsl(var(--success))" },
-    { name: "Perdidos", value: lostDeals.length, fill: "hsl(var(--destructive))" },
-  ], [openDeals, wonDeals, lostDeals]);
+  const grupos = useMemo(() => {
+    const mapa = new Map<string, { rotulo: string; total: number; ganhos: number; perdidos: number; valor: number }>();
+    for (const d of deals) {
+      const mes = lerData(dataDoNegocio(d) ?? new Date());
+      const [chave, rotulo] =
+        groupBy === "stage" ? [d.stage_id, (d.stage_id && porId.etapa.get(d.stage_id)?.name) || "Sem etapa"]
+        : groupBy === "owner" ? [d.owner_id, nomeDaPessoa(d.owner_id) ?? "Sem responsável"]
+        : groupBy === "company" ? [d.company_id, (d.company_id && porId.empresa.get(d.company_id)?.name) || "Sem empresa"]
+        : [chaveDoDia(mes).slice(0, 7), `${MONTHS_PT[mes.getMonth()]} ${mes.getFullYear()}`];
+      const g = mapa.get(chave ?? "") ?? { rotulo, total: 0, ganhos: 0, perdidos: 0, valor: 0 };
+      g.total++;
+      if (d.status === "won") { g.ganhos++; g.valor += valorDe(d); }
+      if (d.status === "lost") g.perdidos++;
+      mapa.set(chave ?? "", g);
+    }
+    const linhas = [...mapa.entries()];
+    // Etapa segue o funil e mês segue o calendário; pessoa e empresa, quem vendeu mais.
+    if (groupBy === "stage") { const ordem = new Map(stages.map((s, i) => [s.id, i])); linhas.sort((a, b) => (ordem.get(a[0]) ?? 999) - (ordem.get(b[0]) ?? 999)); }
+    else if (groupBy === "month") linhas.sort((a, b) => b[0].localeCompare(a[0]));
+    else linhas.sort((a, b) => b[1].valor - a[1].valor || b[1].total - a[1].total);
+    return linhas.map(([, g]) => g);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `nomeDaPessoa` só depende de `porId`
+  }, [deals, groupBy, porId, stages]);
 
-  // Loss reasons -- agrupa pela CATEGORIA do catálogo, não pelo texto livre.
-  // Era o texto inteiro (categoria + nota concatenadas) que virava a chave do
-  // Map: cada observação digitada criava um grupo novo, e "por que perdemos?"
-  // não tinha resposta -- ver dealsApi.updateStatus.
-  const lossReasons = useMemo(() => {
-    const map = new Map<string, number>();
-    lostDeals.forEach((d) => { const r = rotuloMotivo(d); map.set(r, (map.get(r) || 0) + 1); });
-    return Array.from(map.entries()).map(([name, value]) => ({ name, value })).sort((a, b) => b.value - a.value).slice(0, 8);
-  }, [lostDeals, rotuloMotivo]);
+  const porPessoa = useMemo(() => {
+    const mapa = new Map<string, { nome: string; total: number; ganhos: number; perdidos: number; valor: number }>();
+    for (const d of deals) {
+      // O que não tem dono na equipe de hoje entra numa linha própria: sem ela a soma da tabela
+      // ficava menor que os números do topo.
+      const nome = nomeDaPessoa(d.owner_id);
+      const chave = nome ? d.owner_id! : "";
+      const p = mapa.get(chave) ?? { nome: nome ?? "Sem responsável", total: 0, ganhos: 0, perdidos: 0, valor: 0 };
+      p.total++;
+      if (d.status === "won") { p.ganhos++; p.valor += valorDe(d); }
+      if (d.status === "lost") p.perdidos++;
+      mapa.set(chave, p);
+    }
+    return [...mapa.values()].sort((a, b) => b.valor - a.valor || b.total - a.total);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `nomeDaPessoa` só depende de `porId`
+  }, [deals, porId]);
 
-  // Grouped table
-  const groupedData = useMemo(() => {
-    const groups: Record<string, { label: string; deals: Deal[]; won: number; lost: number; value: number }> = {};
-    deals.forEach((d) => {
-      let key: string;
-      let label: string;
-      if (groupBy === "stage") {
-        key = d.stage_id || "none";
-        label = stages.find((s) => s.id === d.stage_id)?.name || "Sem etapa";
-      } else if (groupBy === "owner") {
-        key = d.owner_id || "none";
-        label = members.find((m) => m.id === d.owner_id)?.name || members.find((m) => m.id === d.owner_id)?.email || "Sem dono";
-      } else if (groupBy === "company") {
-        key = d.company_id || "none";
-        label = companies.find((c) => c.id === d.company_id)?.name || "Sem empresa";
-      } else {
-        const date = d.created_at ? new Date(d.created_at) : new Date();
-        key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}`;
-        label = `${MONTHS_PT[date.getMonth()]}/${date.getFullYear()}`;
-      }
-      if (!groups[key]) groups[key] = { label, deals: [], won: 0, lost: 0, value: 0 };
-      groups[key].deals.push(d);
-      if (d.status === "won") { groups[key].won++; groups[key].value += Number(d.value) || 0; }
-      if (d.status === "lost") groups[key].lost++;
-    });
-    return Object.values(groups).sort((a, b) => b.value - a.value);
-  }, [deals, groupBy, stages, members, companies]);
-
-  // Owner performance
-  const ownerStats = useMemo(() =>
-    members.map((m) => {
-      const md = deals.filter((d) => d.owner_id === m.id);
-      const mw = md.filter((d) => d.status === "won");
-      const ml = md.filter((d) => d.status === "lost");
-      const mc = mw.length + ml.length;
+  /** Foto de hoje, etapa a etapa: quantos, quanto valem e há quantos dias estão nela. */
+  const porEtapa = useMemo(() => {
+    const mapa = new Map<string, Deal[]>();
+    for (const d of abertosHoje) if (d.stage_id) mapa.set(d.stage_id, [...(mapa.get(d.stage_id) ?? []), d]);
+    return stages.map((s) => {
+      const da = mapa.get(s.id) ?? [];
+      // `etapa_desde`: quando o negócio entrou na etapa em que está, e não quando foi criado.
+      const espera = da.filter((d) => d.etapa_desde).map((d) => Math.max(0, Math.floor((Date.now() - Date.parse(d.etapa_desde!)) / 86_400_000)));
       return {
-        name: m.name || m.email || "—", total: md.length, won: mw.length, lost: ml.length,
-        winRate: pct(mw.length, mc), value: mw.reduce((s, d) => s + (Number(d.value) || 0), 0),
+        nome: s.name, quantos: da.length, valor: soma(da),
+        dias: espera.length ? Math.round(espera.reduce((a, b) => a + b, 0) / espera.length) : null,
       };
-    }).filter((m) => m.total > 0).sort((a, b) => b.value - a.value),
-    [members, deals]
-  );
+    });
+  }, [stages, abertosHoje]);
 
-  // Conversion between stages
-  const stageConversion = useMemo(() => stages.map((s, i) => {
-    const count = deals.filter((d) => d.stage_id === s.id).length;
-    const prevCount = i > 0 ? deals.filter((d) => d.stage_id === stages[i - 1].id).length : count;
-    return { name: s.name, rate: i === 0 ? 100 : pct(count, prevCount) };
-  }), [stages, deals]);
+  /**
+   * Quantos CHEGARAM a cada etapa sobre quantos chegaram à anterior. Quem está em
+   * "Negociação" passou por "Proposta", e ganho passou por todas. Contar só quem
+   * está parado em cada etapa dava "conversão" de 300% numa etapa cheia.
+   */
+  const conversao = useMemo(() => {
+    const porFunil = new Map<string, Stage[]>();
+    for (const s of stages) porFunil.set(s.pipeline_id, [...(porFunil.get(s.pipeline_id) ?? []), s]);
+    return stages.map((s) => {
+      const doFunil = porFunil.get(s.pipeline_id)!;
+      const posicao = new Map(doFunil.map((e, k) => [e.id, k]));
+      const chegaram = (k: number) => deals.filter((d) => {
+        const onde = posicao.get(d.stage_id ?? "");
+        return onde !== undefined && (d.status === "won" || onde >= k);
+      }).length;
+      const i = posicao.get(s.id)!;
+      return { nome: s.name, valor: i === 0 ? (chegaram(0) > 0 ? 100 : 0) : pct(chegaram(i), chegaram(i - 1)) };
+    });
+  }, [stages, deals]);
 
-  // Avg time per stage
-  const avgTimePerStage = useMemo(() => stages.map((s) => {
-    const sd = deals.filter((d) => d.stage_id === s.id);
-    if (sd.length === 0) return { name: s.name, days: 0 };
-    const total = sd.reduce((sum, d) => {
-      const c = new Date(d.created_at!); const u = d.updated_at ? new Date(d.updated_at) : new Date();
-      return sum + Math.floor((u.getTime() - c.getTime()) / 86400000);
-    }, 0);
-    return { name: s.name, days: Math.round(total / sd.length) };
-  }), [stages, deals]);
+  const exportar = () => downloadCSV(deals.map((d) => ({
+    Título: d.title, Valor: d.value, Situação: SITUACAO[d.status ?? "open"] ?? d.status,
+    Etapa: (d.stage_id && porId.etapa.get(d.stage_id)?.name) || "", Responsável: nomeDaPessoa(d.owner_id) ?? "",
+    Empresa: (d.company_id && porId.empresa.get(d.company_id)?.name) || "",
+    "Chance (%)": d.probability, "Data de fechamento": d.close_date,
+    "Motivo da perda": d.status === "lost" ? motivoDe(d) : "", "Criado em": d.created_at ? chaveDoDia(d.created_at) : "",
+  })), "relatorio-vendas");
 
-  const exportDealsCSV = () => {
-    downloadCSV(deals.map((d) => ({
-      Título: d.title, Valor: d.value, Status: d.status,
-      Etapa: stages.find((s) => s.id === d.stage_id)?.name || "",
-      Dono: members.find((m) => m.id === d.owner_id)?.name || "",
-      Probabilidade: d.probability, "Data Fechamento": d.close_date,
-      "Motivo Perda": d.status === "lost" ? rotuloMotivo(d) : "", Criado: d.created_at,
-    })), "relatorio-vendas");
-    toast({ title: "CSV exportado!" });
-  };
+  const maiorValor = Math.max(1, ...porEtapa.map((e) => e.valor));
 
   return (
     <div className="min-w-0 space-y-4">
-      <FaixaDeIndicadores>
-        <Indicador rotulo="Taxa de ganho" valor={`${winRate}%`} apoio={`${totalClosed} ${totalClosed === 1 ? "fechado" : "fechados"}`} />
-        <Indicador rotulo="Ganhos" valor={wonDeals.length} apoio={fmt(wonValue)} tom={wonDeals.length > 0 ? "sucesso" : undefined} />
-        <Indicador rotulo="Perdidos" valor={lostDeals.length} apoio={`${pct(lostDeals.length, totalClosed)}% dos fechados`} />
-        <Indicador rotulo="Ticket médio" valor={fmt(avgTicket)} apoio="por negócio ganho" />
-        <Indicador rotulo="Ciclo médio" valor={`${avgCycle} dias`} apoio="da criação ao ganho" />
-      </FaixaDeIndicadores>
+      <GradeDeIndicadores>
+        <CartaoDeIndicador rotulo="Receita ganha" valor={fmt(receita)} subtexto={`${ganhos.length} ${pluralizar(ganhos.length, "negócio ganho", "negócios ganhos")}`} />
+        <CartaoDeIndicador rotulo="Taxa de ganho" valor={taxa(ganhos.length, fechados)} subtexto={`${ganhos.length} de ${fechados} ${pluralizar(fechados, "fechado")}`} />
+        <CartaoDeIndicador rotulo="Perdidos" valor={formatarNumero(perdidos.length)} subtexto={fmt(soma(perdidos))} />
+        <CartaoDeIndicador rotulo="Ticket médio" valor={ganhos.length ? fmt(receita / ganhos.length) : "—"} subtexto="Por negócio ganho" />
+        <CartaoDeIndicador rotulo="Ciclo médio" valor={ciclo === null ? "—" : dias(ciclo)} subtexto="Da criação ao ganho" />
+      </GradeDeIndicadores>
 
       <GradeDeRelatorio>
         <CartaoDeRelatorio
-          titulo="Negócios agrupados"
-          rente
-          acoes={<>
+          titulo="Negócios do período" rente
+          acoes={<div className="vx-nao-imprime flex gap-2">
             <Select value={groupBy} onValueChange={(v) => setGroupBy(v as Agrupamento)}>
-              <SelectTrigger aria-label="Agrupar por" className="h-8 w-36 text-xs"><SelectValue /></SelectTrigger>
+              <SelectTrigger aria-label="Agrupar por" className="w-40"><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="stage">Por etapa</SelectItem>
-                <SelectItem value="owner">Por responsável</SelectItem>
-                <SelectItem value="company">Por empresa</SelectItem>
-                <SelectItem value="month">Por mês</SelectItem>
+                {Object.entries(AGRUPAMENTOS).map(([v, rotulo]) => <SelectItem key={v} value={v}>{rotulo}</SelectItem>)}
               </SelectContent>
             </Select>
-            <Button variant="outline" size="sm" onClick={exportDealsCSV}>
-              <Download aria-hidden />Exportar CSV
-            </Button>
-          </>}
+            <Button variant="outline" size="sm" onClick={exportar} disabled={deals.length === 0}><Download aria-hidden="true" />Exportar CSV</Button>
+          </div>}
         >
-          <div className="vx-table rounded-none border-x-0 border-b-0">
+          <TabelaDeResultados linhas={grupos} rotulo={groupBy === "owner" ? "Responsável" : groupBy === "company" ? "Empresa" : groupBy === "month" ? "Mês" : "Etapa"}
+            vazio="Nenhum negócio no período." />
+        </CartaoDeRelatorio>
+
+        <CartaoDeRelatorio titulo="Situação" descricao="Fechados pela data de fechamento, abertos pela criação">
+          {/* A cor pertence à LINHA: ganho é verde, perdido é vermelho, aberto é a cor de destaque. */}
+          <BarrasAgrupadas
+            linhas={[
+              { nome: "Em aberto", valor: abertos, cor: "hsl(var(--primary))" },
+              { nome: "Ganhos", valor: ganhos.length, cor: "hsl(var(--success-fill))" },
+              { nome: "Perdidos", valor: perdidos.length, cor: "hsl(var(--destructive-fill))" },
+            ]}
+            rotulo={(l) => l.nome}
+            formatar={formatarNumero}
+            vazio="Nenhum negócio no período."
+            series={[{ nome: "Negócios", cor: (l) => l.cor, valor: (l) => l.valor }]}
+          />
+        </CartaoDeRelatorio>
+
+        <CartaoDeRelatorio titulo="Em aberto por etapa" descricao="Hoje, sem recorte de período" rente>
+          <div className="vx-table rounded-none border-0 shadow-none">
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>Grupo</TableHead>
-                  <TableHead className="text-right">Total</TableHead>
-                  <TableHead className="text-right">Ganhos</TableHead>
-                  <TableHead className="text-right">Perdidos</TableHead>
-                  <TableHead className="text-right">Taxa de ganho</TableHead>
-                  <TableHead className="text-right">Valor ganho</TableHead>
+                  <TableHead>Etapa</TableHead>
+                  <TableHead className="w-24 text-right">Negócios</TableHead>
+                  <TableHead className="hidden w-[24%] sm:table-cell"><span className="sr-only">Comparação do valor</span></TableHead>
+                  <TableHead className="w-32 text-right">Valor</TableHead>
+                  <TableHead className="hidden w-32 text-right sm:table-cell">Tempo na etapa</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {groupedData.length === 0 && (
-                  <TableRow><TableCell colSpan={6} className="text-xs text-muted-foreground">Nenhum negócio no período.</TableCell></TableRow>
-                )}
-                {groupedData.map((g) => {
-                  const taxa = pct(g.won, g.won + g.lost);
-                  return (
-                    <TableRow key={g.label}>
-                      <TableCell className="text-xs font-medium">{g.label}</TableCell>
-                      <TableCell className="text-right text-xs">{g.deals.length}</TableCell>
-                      <TableCell className="text-right text-xs text-success">{g.won}</TableCell>
-                      <TableCell className="text-right text-xs text-destructive">{g.lost}</TableCell>
-                      <TableCell className="text-right text-xs">
-                        <Badge variant={taxa >= 50 ? "success" : "neutral"}>{taxa}%</Badge>
-                      </TableCell>
-                      <TableCell className="text-right text-xs font-semibold">{fmt(g.value)}</TableCell>
-                    </TableRow>
-                  );
-                })}
-              </TableBody>
-            </Table>
-          </div>
-        </CartaoDeRelatorio>
-
-        <CartaoDeRelatorio titulo="Situação dos negócios" descricao="Quantidade por desfecho">
-          {/* A cor pertence à LINHA aqui, não à série: ganho é verde,
-              perdido é vermelho, aberto é a cor de destaque. */}
-          <BarrasAgrupadas
-            linhas={waterfallData}
-            rotulo={(w) => w.name}
-            formatar={(v) => String(v)}
-            vazio="Nenhum negócio no período"
-            series={[{ nome: "Negócios", cor: (w) => w.fill, valor: (w) => w.value }]}
-          />
-        </CartaoDeRelatorio>
-
-        <CartaoDeRelatorio titulo="Negócios por etapa" descricao="Em aberto: quantidade e valor">
-          {funnelData.length === 0 ? (
-            <VazioDoBloco>Nenhuma etapa configurada.</VazioDoBloco>
-          ) : (
-            <ol className="space-y-3">
-              {funnelData.map((s) => {
-                const max = Math.max(...funnelData.map((f) => f.value), 1);
-                return (
-                  <li key={s.name} className="grid grid-cols-[minmax(0,8rem)_minmax(0,1fr)_auto] items-center gap-3">
-                    <span className="truncate text-xs font-medium">{s.name}</span>
-                    {/* A cor é DADO, não tema: é a que o usuário escolheu para a
-                        etapa em Configurações. Trilho em surface-2 porque
-                        `bg-muted` some sobre o cartão no tema claro. */}
-                    <div className="h-5 overflow-hidden rounded bg-surface-2">
-                      <div className="h-full rounded" style={{ width: `${Math.max((s.value / max) * 100, 2)}%`, backgroundColor: s.color }} />
-                    </div>
-                    <span className="whitespace-nowrap text-right text-xs tabular-nums">
-                      <span className="font-semibold">{s.count}</span>
-                      <span className="text-muted-foreground"> · {fmt(s.value)}</span>
-                    </span>
-                  </li>
-                );
-              })}
-            </ol>
-          )}
-        </CartaoDeRelatorio>
-
-        <CartaoDeRelatorio titulo="Motivos de perda">
-          {lossReasons.length > 0 ? (
-            <RoscaComLegenda
-              tamanho={140}
-              fatias={lossReasons.map((l, i) => ({
-                nome: l.name,
-                valor: l.value,
-                cor: CHART_COLORS[i % CHART_COLORS.length],
-              }))}
-            />
-          ) : <VazioDoBloco>Nenhuma perda registrada.</VazioDoBloco>}
-        </CartaoDeRelatorio>
-
-        <CartaoDeRelatorio titulo="Taxa de conversão por etapa" descricao="Negócios numa etapa sobre os da etapa anterior">
-          <BarrasAgrupadas
-            linhas={stageConversion}
-            rotulo={(e) => e.name}
-            formatar={(v) => `${v}%`}
-            vazio="Nenhuma etapa com movimento"
-            series={[{ nome: "Conversão", cor: CHART_COLORS[0], valor: (e) => e.rate }]}
-          />
-        </CartaoDeRelatorio>
-
-        <CartaoDeRelatorio titulo="Tempo médio por etapa" descricao="Em dias">
-          {/* Este já era `layout="vertical"` no recharts, ou seja, barras
-              horizontais -- a troca não muda nada aqui. */}
-          <BarrasAgrupadas
-            linhas={avgTimePerStage}
-            rotulo={(e) => e.name}
-            formatar={(v) => `${v} d`}
-            vazio="Sem tempo de permanência registrado"
-            series={[{ nome: "Dias", cor: "hsl(var(--chart-3))", valor: (e) => e.days }]}
-          />
-        </CartaoDeRelatorio>
-      </GradeDeRelatorio>
-
-      {ownerStats.length > 0 && (
-        <CartaoDeRelatorio titulo="Desempenho por responsável" rente>
-          <div className="vx-table rounded-none border-x-0 border-b-0">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Responsável</TableHead>
-                  <TableHead className="text-right">Total</TableHead>
-                  <TableHead className="text-right">Ganhos</TableHead>
-                  <TableHead className="text-right">Perdidos</TableHead>
-                  <TableHead className="text-right">Taxa de ganho</TableHead>
-                  <TableHead className="text-right">Receita</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {ownerStats.map((o) => (
-                  <TableRow key={o.name}>
-                    <TableCell className="text-xs">
-                      <span className="flex items-center gap-2 font-medium">
-                        <Iniciais nome={o.name} tamanho="sm" />{o.name}
-                      </span>
+                {porEtapa.length === 0 && <TableRow><TableCell colSpan={5} className="text-muted-foreground">Nenhuma etapa configurada.</TableCell></TableRow>}
+                {porEtapa.map((e, n) => (
+                  <TableRow key={n}>
+                    <TableCell className="max-w-0 truncate" title={e.nome}>{e.nome}</TableCell>
+                    <CelulaDeNumero valor={e.quantos} />
+                    <TableCell className="hidden sm:table-cell">
+                      <div aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-muted">
+                        <div className="h-full rounded-full bg-primary" style={{ width: `${(e.valor / maiorValor) * 100}%` }} />
+                      </div>
                     </TableCell>
-                    <TableCell className="text-right text-xs">{o.total}</TableCell>
-                    <TableCell className="text-right text-xs text-success">{o.won}</TableCell>
-                    <TableCell className="text-right text-xs text-destructive">{o.lost}</TableCell>
-                    <TableCell className="text-right text-xs">
-                      <Badge variant={o.winRate >= 50 ? "success" : "neutral"}>{o.winRate}%</Badge>
-                    </TableCell>
-                    <TableCell className="text-right text-xs font-semibold">{fmt(o.value)}</TableCell>
+                    <CelulaDeNumero valor={e.valor} formatar={fmt} forte />
+                    <TableCell className="hidden whitespace-nowrap text-right text-muted-foreground sm:table-cell">{e.dias === null ? "—" : e.dias === 0 ? "Hoje" : dias(e.dias)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
             </Table>
           </div>
         </CartaoDeRelatorio>
-      )}
+
+        <CartaoDeRelatorio titulo="Avanço entre etapas" descricao="Dos que chegaram à etapa anterior, quantos seguiram">
+          {conversao.some((c) => c.valor > 0)
+            ? <RankingEmBarras itens={conversao} formatar={(v) => `${v}%`} />
+            : <VazioDoBloco>Nenhum negócio no período.</VazioDoBloco>}
+        </CartaoDeRelatorio>
+
+        <CartaoDeRelatorio titulo="Por responsável" rente>
+          <TabelaDeResultados linhas={porPessoa.map((p) => ({ ...p, rotulo: p.nome }))} rotulo="Responsável" pessoas vazio="Nenhum negócio no período." />
+        </CartaoDeRelatorio>
+
+        <CartaoDeRelatorio titulo="Motivos de perda" descricao="Dos perdidos no período">
+          {motivos.length > 0
+            ? <RankingEmBarras itens={motivos} parte />
+            : <VazioDoBloco>Nenhuma perda no período.</VazioDoBloco>}
+        </CartaoDeRelatorio>
+      </GradeDeRelatorio>
+    </div>
+  );
+}
+
+/** A mesma tabela para etapa, pessoa, empresa e mês: total, ganhos, perdidos, taxa e receita. */
+function TabelaDeResultados({ linhas, rotulo, vazio, pessoas = false }: {
+  linhas: { rotulo: string; total: number; ganhos: number; perdidos: number; valor: number }[];
+  rotulo: string; vazio: string; pessoas?: boolean;
+}) {
+  return (
+    <div className="vx-table max-h-[460px] overflow-y-auto rounded-none border-0 shadow-none">
+      <Table containerClassName="overflow-visible">
+        <TableHeader>
+          <TableRow>
+            <TableHead>{rotulo}</TableHead>
+            <TableHead className="w-16 text-right">Total</TableHead>
+            <TableHead className="hidden w-20 text-right sm:table-cell">Ganhos</TableHead>
+            <TableHead className="hidden w-20 text-right sm:table-cell">Perdidos</TableHead>
+            <TableHead className="hidden w-28 text-right md:table-cell">Taxa de ganho</TableHead>
+            <TableHead className="w-32 text-right">Receita ganha</TableHead>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          {linhas.length === 0 && <TableRow><TableCell colSpan={6} className="text-muted-foreground">{vazio}</TableCell></TableRow>}
+          {linhas.map((l, n) => (
+            <TableRow key={n}>
+              <TableCell className="max-w-0">
+                <span className="flex min-w-0 items-center gap-2">
+                  {pessoas && <Iniciais nome={l.rotulo} tamanho="sm" />}
+                  <span className="truncate" title={l.rotulo}>{l.rotulo}</span>
+                </span>
+              </TableCell>
+              <CelulaDeNumero valor={l.total} />
+              <CelulaDeNumero valor={l.ganhos} className="hidden sm:table-cell" />
+              <CelulaDeNumero valor={l.perdidos} className="hidden sm:table-cell" />
+              <TableCell className="hidden text-right md:table-cell">{taxa(l.ganhos, l.ganhos + l.perdidos)}</TableCell>
+              <CelulaDeNumero valor={l.valor} formatar={fmt} forte />
+            </TableRow>
+          ))}
+        </TableBody>
+      </Table>
     </div>
   );
 }

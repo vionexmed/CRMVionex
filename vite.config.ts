@@ -11,7 +11,8 @@ export default defineConfig(({ mode }) => {
 
   return {
     server: {
-      host: "::",
+      // `true` e não "::": em máquina sem IPv6 o "::" derruba o dev (EAFNOSUPPORT).
+      host: true,
       port: 8080,
       hmr: { overlay: false },
     },
@@ -54,12 +55,10 @@ export default defineConfig(({ mode }) => {
         "react-router-dom",
         "@tanstack/react-query",
         "@supabase/supabase-js",
-        "lucide-react",
         "date-fns",
         "date-fns/locale",
         "cmdk",
         "react-markdown",
-        "canvas-confetti",
         "libphonenumber-js",
         "dompurify",
         "class-variance-authority",
@@ -69,10 +68,10 @@ export default defineConfig(({ mode }) => {
         // Radix: cada primitivo é um pacote, e cada um descoberto tarde
         // dispara uma re-otimização.
         "@radix-ui/react-avatar", "@radix-ui/react-checkbox", "@radix-ui/react-dialog",
-        "@radix-ui/react-dropdown-menu", "@radix-ui/react-hover-card", "@radix-ui/react-label",
+        "@radix-ui/react-dropdown-menu", "@radix-ui/react-label",
         "@radix-ui/react-popover",
         "@radix-ui/react-progress", "@radix-ui/react-scroll-area", "@radix-ui/react-select",
-        "@radix-ui/react-separator", "@radix-ui/react-slot", "@radix-ui/react-switch",
+        "@radix-ui/react-slot", "@radix-ui/react-switch",
         "@radix-ui/react-tabs", "@radix-ui/react-toast", "@radix-ui/react-tooltip",
       ],
     },
@@ -132,13 +131,13 @@ export default defineConfig(({ mode }) => {
             //
             // Todas caíam no `vendor`, e o `vendor` é pré-carregado inteiro na
             // entrada -- então a tela de LOGIN baixava validação de telefone,
-            // renderizador de markdown, paleta de comandos, sanitizador de HTML
-            // e confete. Nenhum deles é usado ali.
+            // renderizador de markdown, paleta de comandos, sanitizador de HTML.
+            // Nenhum deles é usado ali.
             //
             // Separadas, o navegador só as busca quando o módulo que as importa
             // é carregado. Medido: libphonenumber 156 KB, react-markdown 117 KB,
-            // cmdk 44 KB, dompurify 26 KB, canvas-confetti 11 KB -- 87% do
-            // vendor em cinco pacotes com um ou dois importadores cada.
+            // cmdk 44 KB, dompurify 26 KB -- quase todo o
+            // vendor em quatro pacotes com um ou dois importadores cada.
             if (id.includes("libphonenumber")) return "telefone";
             // Leitor de xlsx: UM importador, e dinâmico. Sem regra própria ele
             // cai no catch-all `vendor`, que é pré-carregado na entrada -- e a
@@ -184,7 +183,6 @@ export default defineConfig(({ mode }) => {
             }
             if (id.includes("/cmdk")) return "paleta";
             if (id.includes("dompurify")) return "sanitizador";
-            if (id.includes("canvas-confetti")) return "confete";
             if (id.includes("date-fns")) return "datas";
 
             // Resto do node_modules num chunk só. Sem esta linha eu devolvia

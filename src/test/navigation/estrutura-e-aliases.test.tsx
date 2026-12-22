@@ -30,13 +30,8 @@ describe("catálogo da navegação aprovada", () => {
     ]);
   });
 
-  it("oculta módulos administrativos de membros sem perder os públicos", () => {
-    const member = navigation.getVisibleNavigation(false).flatMap((section) => section.items);
-    const admin = navigation.getVisibleNavigation(true).flatMap((section) => section.items);
-    expect(member.some((item) => item.adminOnly)).toBe(false);
-    expect(admin.filter((item) => item.adminOnly).map((item) => item.path)).toEqual(expect.arrayContaining([
-      "/marketing/visao-geral",
-    ]));
+  it("nada que seja só de administrador chega ao menu de quem não é", () => {
+    expect(navigation.getVisibleNavigation(false).flatMap((section) => section.items).some((item) => item.adminOnly)).toBe(false);
   });
 
   it.each([
@@ -64,7 +59,7 @@ describe("catálogo da navegação aprovada", () => {
     for (const section of navigation.getVisibleNavigation(isAdmin)) {
       for (const item of section.items) expect(accessible.has(item.path), item.path).toBe(true);
     }
-    expect(navigation.ABAS_CELULAR.map((item) => item.title)).toEqual(["Painel", "Clientes", "Negócios", "Comunicação"]);
+    expect(navigation.ABAS_CELULAR.map((item) => item.title)).toEqual(["Painel", "Contatos", "Pipeline", "Atendimento"]);
     expect(navigation.gruposDoMenuMais(isAdmin).flatMap((group) => group.items).some((item) => item.adminOnly && !isAdmin)).toBe(false);
   });
 });
@@ -96,19 +91,6 @@ describe("sidebar primária: lista plana, sem subpáginas", () => {
     expect(nav.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
   });
 
-  it("o menu da engrenagem esconde Integrações e Segurança de membro e mostra a admin", async () => {
-    for (const isAdmin of [false, true]) {
-      auth.isAdmin = isAdmin;
-      sidebar("/dashboard");
-      fireEvent.keyDown(screen.getByRole("button", { name: "Configurações" }), { key: "Enter" });
-      const nomes = within(await screen.findByRole("menu")).getAllByRole("menuitem").map((i) => i.textContent);
-      expect(nomes.includes("Integrações")).toBe(isAdmin);
-      expect(nomes.includes("Segurança")).toBe(isAdmin);
-      expect(nomes).toEqual(expect.arrayContaining(["Equipe", "Sair"]));
-      cleanup();
-    }
-  });
-
   it.each([
     ["/deals", "Pipeline"], ["/deals/registro-id", "Pipeline"], ["/orcamentos", "Orçamentos"], ["/leads", "Contatos"],
     ["/companies", "Empresas"], ["/tasks", "Atividades"], ["/inbox", "Atendimento"], ["/instagram", "Atendimento"], ["/reports", "Relatórios"],
@@ -117,7 +99,7 @@ describe("sidebar primária: lista plana, sem subpáginas", () => {
     expect(screen.getByRole("link", { name: nome })).toHaveAttribute("aria-current", "page");
   });
 
-  it("todo destino permitido está na lista e o que é de admin some para membro", () => {
+  it("todo destino permitido está na lista", () => {
     for (const isAdmin of [false, true]) {
       auth.isAdmin = isAdmin;
       sidebar("/dashboard");
@@ -125,7 +107,6 @@ describe("sidebar primária: lista plana, sem subpáginas", () => {
       const hrefs = linksDaLista(nav).map((l) => l.getAttribute("href"));
       const permitidos = navigation.getVisibleNavigation(isAdmin).flatMap((section) => section.items.map((item) => item.path));
       expect(hrefs).toEqual(permitidos);
-      expect(hrefs.includes("/marketing/visao-geral")).toBe(isAdmin);
       cleanup();
     }
   });
@@ -164,31 +145,30 @@ describe("onde estou e navegação interna", () => {
   it("identifica área e tela ao abrir Atendimento diretamente", () => {
     sidebar("/atendimento?canal=instagram");
     expect(screen.getByRole("link", { name: "Atendimento" })).toHaveAttribute("aria-current", "page");
-    cleanup();
-    render(<MemoryRouter initialEntries={["/atendimento?canal=instagram"]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><SidebarProvider><AppHeader onOpenSearch={vi.fn()} /></SidebarProvider></MemoryRouter>);
-    expect(screen.getByRole("banner")).toHaveTextContent("Atendimento");
   });
 
-  it("a caixa de e-mail completa se nomeia na barra do celular, dentro de Comunicação", () => {
+  it("a caixa de e-mail mantém Atendimento aceso", () => {
     sidebar("/inbox");
     expect(screen.getByRole("link", { name: "Atendimento" })).toHaveAttribute("aria-current", "page");
-    cleanup();
-    render(<MemoryRouter initialEntries={["/inbox"]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><SidebarProvider><AppHeader onOpenSearch={vi.fn()} /></SidebarProvider></MemoryRouter>);
-    expect(screen.getByRole("banner")).toHaveTextContent("Caixa de e-mail");
   });
 
-  it("mobile mantém Clientes ativo dentro de Empresas", () => {
-    render(<MemoryRouter initialEntries={["/companies"]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><MobileBottomNav /></MemoryRouter>);
-    expect(screen.getByRole("link", { name: "Clientes" })).toHaveAttribute("aria-current", "page");
+  it("no celular, a aba acesa é a da tela aberta; o que não tem aba acende o Mais", () => {
+    const barra = (rota: string) => render(<MemoryRouter initialEntries={[rota]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><MobileBottomNav /></MemoryRouter>);
+    barra("/deals/123");
+    expect(screen.getByRole("link", { name: "Pipeline" })).toHaveAttribute("aria-current", "page");
+    cleanup();
+    barra("/companies");
+    for (const aba of screen.getAllByRole("link")) expect(aba).not.toHaveAttribute("aria-current");
+    expect(screen.getByRole("button", { name: "Mais opções de navegação" })).toHaveClass("text-primary");
   });
 
   // Os canais viraram FILTRO dentro de Atendimento (uma tela só): a área tem
   // um módulo, e a casca não desenha uma faixa de módulos de um item.
   it("Comunicação é um destino só, sem faixa de canais na casca", async () => {
     const { CommunicationLayout } = await vi.importActual<typeof import("@/components/layout/CommunicationLayout")>("@/components/layout/CommunicationLayout");
-    render(<MemoryRouter initialEntries={["/atendimento"]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><Routes><Route element={<CommunicationLayout />}>
+    render(comConsultas(<MemoryRouter initialEntries={["/atendimento"]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><Routes><Route element={<CommunicationLayout />}>
       <Route path="/atendimento" element={<p>Fila de atendimento</p>} />
-    </Route></Routes></MemoryRouter>);
+    </Route></Routes></MemoryRouter>));
     expect(screen.getByText("Fila de atendimento")).toBeVisible();
     expect(screen.queryByRole("navigation", { name: "Módulos de Comunicação" })).toBeNull();
     expect(navigation.getVisibleNavigation(true).find((section) => section.id === "comunicacao")!.items.map((item) => item.path))
@@ -254,20 +234,18 @@ describe("casca, preferência e busca compartilhada", () => {
     expect(screen.getByRole("link", { name: "Empresas" })).toBeVisible();
   });
 
-  it("no desktop Ctrl+K e Buscar abrem a busca DENTRO da lateral; o diálogo fica para o celular", async () => {
+  it("no desktop Ctrl+K leva ao campo da barra superior; o diálogo fica para o celular", async () => {
     appShell();
-    expect(screen.queryByRole("combobox", { name: "Buscar no CRM" })).toBeNull();
-    fireEvent.click(screen.getByRole("button", { name: /Buscar no CRM/ }));
-    const campo = await screen.findByRole("combobox", { name: "Buscar no CRM" });
-    expect(campo).toHaveFocus();
-    expect(screen.queryByRole("dialog", { name: "Busca compartilhada" })).toBeNull();
-    // A lista de navegação dá lugar ao painel; Esc (campo vazio) fecha e devolve o foco.
-    expect(screen.queryByRole("navigation", { name: "Navegação principal" })).toBeNull();
-    fireEvent.keyDown(campo, { key: "Escape" });
-    await waitFor(() => expect(screen.getByRole("navigation", { name: "Navegação principal" })).toBeVisible());
-    expect(screen.getByRole("button", { name: /Buscar no CRM/ })).toHaveFocus();
+    const campo = screen.getByRole("combobox", { name: "Buscar no CRM" });
+    expect(screen.queryByRole("listbox", { name: "Resultados da busca" })).toBeNull();
     fireEvent.keyDown(document, { key: "k", ctrlKey: true });
-    expect(await screen.findByRole("combobox", { name: "Buscar no CRM" })).toBeVisible();
+    await waitFor(() => expect(campo).toHaveFocus());
+    expect(screen.getByRole("listbox", { name: "Resultados da busca" })).toBeVisible();
+    expect(screen.queryByRole("dialog", { name: "Busca compartilhada" })).toBeNull();
+    // A navegação continua no lugar enquanto se busca.
+    expect(screen.getByRole("navigation", { name: "Navegação principal" })).toBeVisible();
+    fireEvent.keyDown(campo, { key: "Escape" });
+    await waitFor(() => expect(screen.queryByRole("listbox", { name: "Resultados da busca" })).toBeNull());
   });
 
   it("no celular a barra abre o diálogo compartilhado", async () => {

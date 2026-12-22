@@ -1,61 +1,25 @@
-import { useAuth } from "@/contexts/AuthContext";
-import { useOrg } from "@/hooks/useOrg";
-import { useAbaNaUrl } from "@/hooks/useAbaNaUrl";
-import { Tabs, TabsContent } from "@/components/ui/tabs";
-import { IntegrationsTab } from "@/components/integrations/IntegrationsTab";
-import { WebhooksTab } from "@/components/integrations/WebhooksTab";
+import type { ReactNode } from "react";
 import { ApiKeysTab } from "@/components/integrations/ApiKeysTab";
+import { ImportExportTab } from "@/components/integrations/ImportExportTab";
+import { IntegrationsTab } from "@/components/integrations/IntegrationsTab";
 import { LeadCaptureTab } from "@/components/integrations/LeadCaptureTab";
 import { TrackingTab } from "@/components/integrations/TrackingTab";
-import { ImportExportTab } from "@/components/integrations/ImportExportTab";
-import { PageTabs } from "@/components/layout/PageTabs";
-import { ArrowLeftRight, KeyRound, Magnet as MagnetIcon, Plug, Radar, Webhook } from "lucide-react";
-import { PageShell } from "@/components/layout/PageShell";
+import { WebhooksTab } from "@/components/integrations/WebhooksTab";
+import { TelaDaSecao, useSecaoAberta } from "@/components/settings/ConfiguracoesLayout";
+import { useAuth } from "@/contexts/AuthContext";
+import { useOrg } from "@/hooks/useOrg";
 
-const ABAS = ["integrations", "webhooks", "api", "lead-capture", "tracking", "import-export"] as const;
-
+/** O grupo "Integrações" das Configurações. Cada seção do menu é um `?aba=` daqui. */
 export default function Integrations() {
   const { user } = useAuth();
   const { orgId } = useOrg();
-  const [aba, setAba] = useAbaNaUrl("aba", "integrations", ABAS);
-
-  return (
-    <PageShell
-      title="Integrações e API"
-      description="Conecte ferramentas externas e gerencie suas chaves"
-    >
-
-      <Tabs value={aba} onValueChange={setAba}>
-        <PageTabs
-          abas={[
-            { valor: "integrations", rotulo: "Integrações", icone: Plug, rotuloCurto: "Integr." },
-            { valor: "webhooks", rotulo: "Webhooks", icone: Webhook },
-            { valor: "api", rotulo: "Chaves de API", icone: KeyRound, rotuloCurto: "Chaves" },
-            { valor: "lead-capture", rotulo: "Captação de leads", icone: MagnetIcon, rotuloCurto: "Captação" },
-            { valor: "tracking", rotulo: "Rastreamento", icone: Radar, rotuloCurto: "Rastreio" },
-            { valor: "import-export", rotulo: "Importar e exportar", icone: ArrowLeftRight, rotuloCurto: "Import." },
-          ]}
-        />
-
-        <TabsContent value="integrations" className="mt-4">
-          <IntegrationsTab orgId={orgId} userId={user?.id} />
-        </TabsContent>
-        <TabsContent value="webhooks" className="mt-4">
-          <WebhooksTab orgId={orgId} />
-        </TabsContent>
-        <TabsContent value="api" className="mt-4">
-          <ApiKeysTab orgId={orgId} userId={user?.id} />
-        </TabsContent>
-        <TabsContent value="lead-capture" className="mt-4">
-          <LeadCaptureTab orgId={orgId} />
-        </TabsContent>
-        <TabsContent value="tracking" className="mt-4">
-          <TrackingTab orgId={orgId} />
-        </TabsContent>
-        <TabsContent value="import-export" className="mt-4">
-          <ImportExportTab orgId={orgId} />
-        </TabsContent>
-      </Tabs>
-    </PageShell>
-  );
+  const { aba = "integrations" } = useSecaoAberta();
+  const telas: Record<string, ReactNode> = {
+    integrations: <IntegrationsTab />,
+    "lead-capture": <LeadCaptureTab orgId={orgId} />,
+    tracking: <TrackingTab orgId={orgId} />,
+    api: <><ApiKeysTab orgId={orgId} userId={user?.id} /><WebhooksTab orgId={orgId} /></>,
+    "import-export": <ImportExportTab orgId={orgId} />,
+  };
+  return <TelaDaSecao>{telas[aba]}</TelaDaSecao>;
 }

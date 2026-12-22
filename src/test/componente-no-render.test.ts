@@ -64,13 +64,12 @@ describe("os sete que foram içados continuam fora do render", () => {
     ["src/components/crm/AtRiskPanel.tsx", "RiskCard"],
     ["src/components/crm/AtRiskPanel.tsx", "metricIcon"],
     ["src/components/crm/ContactDrawer.tsx", "EstadoLista"],
-    ["src/components/settings/NotificationsTab.tsx", "Toggle"],
-    ["src/components/integrations/LeadCaptureTab.tsx", "CodeBlock"],
+    ["src/components/integrations/BlocoDeCodigo.tsx", "BlocoDeCodigo"],
   ];
 
   it.each(casos)("%s: %s no escopo do módulo", (arquivo, nome) => {
     const src = readFileSync(arquivo, "utf8");
-    expect(src).toMatch(new RegExp(`^function ${nome}\\(`, "m"));
+    expect(src).toMatch(new RegExp(`^(export )?function ${nome}\\(`, "m"));
   });
 
   /**
@@ -84,7 +83,8 @@ describe("os sete que foram içados continuam fora do render", () => {
   ])("%s usa o SortHeader compartilhado", (arquivo) => {
     const src = readFileSync(arquivo, "utf8");
     expect(src).toContain('from "@/components/layout/SortHeader"');
-    expect(src).toMatch(/useOrdenacao<SortKey>/);
+    // Contatos e Empresas ordenam no cliente; a lista de negócios, no servidor.
+    expect(src).toMatch(/useOrdenacao<SortKey>|onOrdenar/);
     expect(src).not.toMatch(/^\s+const SortHeader/m);
   });
 });

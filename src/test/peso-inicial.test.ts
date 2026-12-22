@@ -34,7 +34,6 @@ describe("as bibliotecas pesadas têm chunk próprio", () => {
     ["react-markdown", "markdown"],
     ["/cmdk", "paleta"],
     ["dompurify", "sanitizador"],
-    ["canvas-confetti", "confete"],
     ["date-fns", "datas"],
     ["read-excel-file", "planilha"],
   ];
@@ -90,7 +89,7 @@ describe("as sobreposições globais não entram no primeiro acesso", () => {
    * tela de login, onde nenhuma delas existe.
    */
   // `AICopilot` saiu da lista com o próprio componente: ele puxava 117 kB de
-  // react-markdown e dependia de uma chave da Lovable que este projeto não usa.
+  // react-markdown e dependia de uma chave que este projeto não tem.
   const adiadas = ["CommandPalette", "OnboardingModal"];
 
   it.each(adiadas)("%s é carregado sob demanda", (nome) => {
@@ -122,7 +121,6 @@ describe("as dependências mortas não voltam", () => {
     "@dnd-kit/sortable",
     "@dnd-kit/utilities",
     "@types/dompurify",
-    "lovable-tagger",
     "@playwright/test",
   ])("%s continua fora", (nome) => {
     expect(todas).not.toHaveProperty(nome);
@@ -133,27 +131,22 @@ describe("as fontes pedem só os pesos usados", () => {
   const HTML = readFileSync("index.html", "utf8");
 
   /**
-   * O `<link>` do Google Fonts é BLOQUEANTE de renderização: cada peso a mais é
-   * uma requisição a mais no caminho crítico. Eram 12 pedidos e 8 usados.
+   * NENHUM <link> DE FONTE. O do Google era BLOQUEANTE de renderização, com seis
+   * arquivos no caminho crítico. O padrão agora é a Segoe UI do próprio Windows;
+   * fora dele, a Selawik (mesmas medidas, licença aberta) vem do nosso domínio,
+   * em dois pesos. A Inter só é pedida por quem a escolhe em Aparência.
    */
-  /**
-   * O TEXTO USA A FONTE DO SISTEMA, e o <link> não pede família de texto.
-   *
-   * Foram Nunito e Poppins, depois Plus Jakarta Sans, depois Roboto. O Visual 01
-   * usa a fonte do sistema (SF Pro no Mac, Segoe UI no Windows): nada a baixar
-   * no caminho crítico, e nenhum peso pedido que ninguém usa. O <link> fica só
-   * com a monoespaçada dos números.
-   */
-  /**
-   * O padrão da plataforma usa INTER. Ela vem no MESMO <link> da monoespaçada
-   * (um pedido só), com `display=swap` -- o texto aparece na fonte do sistema
-   * enquanto a Inter chega -- e só nos quatro pesos praticados.
-   */
-  it("o <link> pede Inter e a monoespaçada, nos pesos usados", () => {
-    const familias = [...HTML.matchAll(/family=([A-Za-z+]+):/g)].map((m) => m[1]);
-    expect(familias).toEqual(["Inter", "JetBrains+Mono"]);
-    expect(HTML).toMatch(/family=Inter:wght@400;500;600;700&/);
-    expect(HTML).toMatch(/display=swap/);
+  it("o index.html não pede fonte nenhuma", () => {
+    expect(HTML).not.toContain("fonts.googleapis.com");
+    expect(HTML).not.toContain("fonts.gstatic.com");
+  });
+
+  it("a Selawik vem empacotada, só nos dois pesos do Fluent", () => {
+    const main = readFileSync("src/main.tsx", "utf8");
+    const pesos = [...main.matchAll(/@fontsource\/selawik\/latin-(\d+)\.css/g)].map((m) => m[1]);
+    expect(pesos).toEqual(["400", "600"]);
+    // Um peso pedido que não existe vira negrito sintético, em silêncio.
+    expect(readFileSync("tailwind.config.ts", "utf8")).toMatch(/fontWeight: \{ medium: "600", bold: "600" \}/);
   });
 
   it("as famílias antigas não voltam pelo <link>", () => {
@@ -166,35 +159,29 @@ describe("as fontes pedem só os pesos usados", () => {
 
   /**
    * CSS e Tailwind declaram a família em lugares diferentes, e discordar não
-   * dá erro: metade da tela sairia numa fonte e metade na outra. Os dois começam
-   * pela pilha do sistema.
+   * dá erro: metade da tela sairia numa fonte e metade na outra.
    */
-  it("o CSS e o Tailwind usam a mesma pilha do sistema", () => {
+  it("o CSS e o Tailwind usam a mesma pilha", () => {
     const CSS = readFileSync("src/index.css", "utf8");
     const TW = readFileSync("tailwind.config.ts", "utf8");
     // A família agora vem de UM token, `--font-ui` (o ThemeContext o troca entre
-    // Sistema e Inter). O CSS e o Tailwind apontam para ele; a pilha do sistema
+    // Fluent, Sistema e Inter). O CSS e o Tailwind apontam para ele; a pilha padrão
     // mora no :root e no ThemeContext, e as duas têm de ser a mesma.
     const declaradas = [...CSS.matchAll(/font-family: ([^;]+);/g)].map((m) => m[1].trim())
       .filter((f) => !f.startsWith("'JetBrains Mono'"));
     expect(declaradas.length).toBeGreaterThan(0);
     for (const f of declaradas) expect(f, f).toBe("var(--font-ui)");
     const raiz = CSS.match(/--font-ui: ([^;]+);/)?.[1].trim() ?? "";
-    // Inter primeiro, a pilha do sistema logo atrás como reserva.
-    expect(raiz.startsWith("Inter, -apple-system, BlinkMacSystemFont")).toBe(true);
+    // A letra do sistema de cada um (San Francisco no Mac, Segoe no Windows); Selawik para quem não tem nenhuma.
+    expect(raiz).toMatch(/^-apple-system, BlinkMacSystemFont, 'Segoe UI Variable Text', .*Selawik/);
     const TEMA = readFileSync("src/contexts/ThemeContext.tsx", "utf8");
     expect(TEMA).toContain(raiz);
-    expect(TEMA).toContain("-apple-system, BlinkMacSystemFont, 'SF Pro Text'");
     expect(TW).toContain("sans: ['var(--font-ui)']");
-    expect(TW).toContain("heading: ['var(--font-ui)']");
-    // Inter vem do <link> com o id que o ThemeContext reconhece, para não
-    // pedi-la duas vezes.
-    expect(HTML).toContain('id="fc-font-inter"');
+    expect(TW).toContain("heading: ['var(--font-display)']");
+    // O título usa o corte grande da mesma família do sistema, declarado ao lado da pilha do corpo.
+    expect(CSS).toMatch(/--font-display: -apple-system/);
   });
 
-  it("JetBrains não pede o peso 600", () => {
-    expect(HTML).toMatch(/JetBrains\+Mono:wght@400;500(&|")/);
-  });
 });
 
 describe("a suíte não monta DOM onde não precisa", () => {
@@ -296,24 +283,11 @@ describe("os primitivos de gráfico cobrem o que o recharts fazia", () => {
     expect(readFileSync(arquivo, "utf8").length).toBeGreaterThan(0);
   });
 
-  /**
-   * Havia UM gradiente, com a cor da primeira série: duas séries preenchidas
-   * ficavam com o mesmo fundo, e a segunda parecia pertencer à primeira. O
-   * gráfico de Meta contra Google no Marketing é exatamente esse caso.
-   */
-  it("cada série tem gradiente próprio", () => {
+  /** Com dois eixos, o cruzamento entre "reais" e "leads" parece dizer algo e não diz nada. */
+  it("uma escala só por gráfico", () => {
     const src = readFileSync("src/components/dashboard/svg/AreaSeries.tsx", "utf8");
-    expect(src).toMatch(/id=\{`g-\$\{idGrad\}-\$\{i\}`\}/);
-  });
-
-  /**
-   * Séries de grandezas diferentes -- reais e contagem -- precisam de escalas
-   * separadas. Numa escala comum a contagem vira uma linha colada no zero.
-   */
-  it("o eixo direito tem escala própria", () => {
-    const src = readFileSync("src/components/dashboard/svg/AreaSeries.tsx", "utf8");
-    expect(src).toContain("eixoDireito");
-    expect(src).toMatch(/const maxDir = /);
+    expect(src.match(/tetoDoEixo\(/g)).toHaveLength(1);
+    expect(src).not.toMatch(/eixoDireito|maxDir/);
   });
 
   /**
@@ -322,6 +296,6 @@ describe("os primitivos de gráfico cobrem o que o recharts fazia", () => {
    */
   it("as barras compartilham a escala entre linhas", () => {
     const src = readFileSync("src/components/dashboard/svg/BarrasAgrupadas.tsx", "utf8");
-    expect(src).toMatch(/const max = Math\.max\(1, \.\.\.linhas\.flatMap/);
+    expect(src).toContain("const max = Math.max(1, ...comMovimento.map(totalDe));");
   });
 });

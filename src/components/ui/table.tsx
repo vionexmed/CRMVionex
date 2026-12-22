@@ -38,7 +38,7 @@ const TableRow = React.forwardRef<HTMLTableRowElement, React.HTMLAttributes<HTML
   ({ className, ...props }, ref) => (
     <tr
       ref={ref}
-      className={cn("border-b transition-colors data-[state=selected]:bg-muted hover:bg-muted/50", className)}
+      className={cn("border-b transition-colors data-[state=selected]:bg-accent hover:bg-surface-2", className)}
       {...props}
     />
   ),
@@ -50,11 +50,9 @@ const TableHead = React.forwardRef<HTMLTableCellElement, React.ThHTMLAttributes<
     <th
       ref={ref}
       className={cn(
-        // `h-12` (48px) era o default do shadcn, calibrado para base 16px. Aqui
-        // a base é 13px e o cabeçalho fica desproporcional -- quase o dobro da
-        // altura da linha de dado. `.vx-table` já define padding próprio para
-        // as 18 tabelas do projeto; esta altura é o piso para quem não usa.
-        "h-10 px-3 text-xs text-left align-middle font-medium text-muted-foreground [&:has([role=checkbox])]:pr-0",
+        // Cabeçalho do DataGrid: mais baixo que a linha de dado (44px), em
+        // semibold. `.vx-table` define o mesmo; isto é o piso para quem não usa.
+        "h-9 px-3 text-xs text-left align-middle font-normal text-muted-foreground [&:has([role=checkbox])]:pr-0",
         className,
       )}
       {...props}
@@ -65,7 +63,7 @@ TableHead.displayName = "TableHead";
 
 const TableCell = React.forwardRef<HTMLTableCellElement, React.TdHTMLAttributes<HTMLTableCellElement>>(
   ({ className, ...props }, ref) => (
-    <td ref={ref} className={cn("px-3 py-3 align-middle [&:has([role=checkbox])]:pr-0", className)} {...props} />
+    <td ref={ref} className={cn("px-3 py-2.5 align-middle [&:has([role=checkbox])]:pr-0", className)} {...props} />
   ),
 );
 TableCell.displayName = "TableCell";

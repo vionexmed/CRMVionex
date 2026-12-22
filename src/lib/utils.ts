@@ -1,22 +1,25 @@
 import { clsx, type ClassValue } from "clsx";
-import { twMerge } from "tailwind-merge";
+import { extendTailwindMerge } from "tailwind-merge";
+
+/**
+ * O tailwind-merge só conhece os nomes de fábrica. Sem estes, `h-10` por cima de
+ * `h-control` deixava as DUAS classes no elemento, e quem ganhava era a ordem da
+ * folha de estilo: a altura pedida na tela era ignorada em silêncio.
+ * Token novo em tailwind.config.ts nessas famílias entra aqui também.
+ */
+const twMerge = extendTailwindMerge({
+  extend: {
+    classGroups: {
+      h: [{ h: ["control", "row"] }],
+      "min-h": [{ "min-h": ["control", "row"] }],
+      rounded: [{ rounded: ["menu"] }],
+      shadow: [{ shadow: ["card", "card-hover", "pop", "janela"] }],
+    },
+  },
+});
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
-}
-
-/**
- * Iniciais para avatar, a partir de um nome já montado.
- *
- * Duas letras quando há nome e sobrenome, uma quando há só um termo, "?" quando
- * não há nada aproveitável. Ignora termo vazio, então "  Ana   Prado " e
- * "Ana Prado" dão o mesmo resultado.
- */
-export function initials(name?: string | null): string {
-  const termos = (name ?? "").trim().split(/\s+/).filter(Boolean);
-  if (termos.length === 0) return "?";
-  if (termos.length === 1) return termos[0].charAt(0).toUpperCase();
-  return (termos[0].charAt(0) + termos[termos.length - 1].charAt(0)).toUpperCase();
 }
 
 /**
@@ -39,9 +42,3 @@ export function indexarPorId<T extends { id: string }>(itens: readonly T[] | nul
   return indice;
 }
 
-/** Como `indexarPorId`, mas para chave que não se chama `id`. */
-export function indexarPor<T, K>(itens: readonly T[] | null | undefined, chave: (item: T) => K): Map<K, T> {
-  const indice = new Map<K, T>();
-  for (const item of itens ?? []) indice.set(chave(item), item);
-  return indice;
-}

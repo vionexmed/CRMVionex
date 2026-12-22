@@ -13,11 +13,14 @@ export function Donut({
   tamanho = 168,
   espessura = 26,
   formatar = (v: number) => String(v),
+  rotulo = "Distribuição",
 }: {
   fatias: Fatia[];
   tamanho?: number;
   espessura?: number;
   formatar?: (v: number) => string;
+  /** O que a rosca mostra, para leitor de tela. */
+  rotulo?: string;
 }) {
   const { indice, apontar, limpar } = useHoverIndex();
   const total = fatias.reduce((s, f) => s + f.valor, 0);
@@ -38,10 +41,10 @@ export function Donut({
 
   return (
     <div className="relative shrink-0" style={{ width: tamanho, height: tamanho }}>
-      <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90" role="img" aria-label="Distribuição por canal">
+      <svg viewBox="0 0 100 100" className="h-full w-full -rotate-90" role="img" aria-label={rotulo}>
         {arcos.map((a) => (
           <circle
-            key={a.nome}
+            key={a.i}
             cx="50" cy="50" r={r}
             fill="none"
             // Cor em `style`, não em atributo: a paleta é `hsl(var(--chart-N))`, e
@@ -63,19 +66,19 @@ export function Donut({
       <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
         {emFoco ? (
           <>
-            <span className="font-heading text-lg font-bold tabular-nums leading-none">
+            <span className="text-xl font-semibold tabular-nums leading-none">
               {Math.round(emFoco.fracao * 100)}%
             </span>
-            <span className="mt-0.5 max-w-[72%] truncate text-label text-muted-foreground">
+            <span className="mt-0.5 max-w-[72%] truncate text-xs text-muted-foreground">
               {emFoco.nome}
             </span>
           </>
         ) : (
           <>
-            <span className="font-heading text-lg font-bold tabular-nums leading-none">
+            <span className="text-xl font-semibold tabular-nums leading-none">
               {formatar(total)}
             </span>
-            <span className="mt-0.5 text-label text-muted-foreground">no total</span>
+            <span className="mt-0.5 text-xs text-muted-foreground">no total</span>
           </>
         )}
       </div>

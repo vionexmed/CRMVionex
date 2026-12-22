@@ -1,234 +1,218 @@
-import { useState, useMemo, useEffect } from "react";
+import { useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Download, Trash2 } from "@/components/icones";
+import { BarraDeMensagem, BotaoDeIcone, ConfirmarExclusao } from "@/components/padrao";
+import { CartaoDeRelatorio, VazioDoBloco } from "@/components/reports/CartaoDeRelatorio";
+import {
+  downloadCSV, fmt, type ActivityRow, type Company, type Contact, type Deal, type Profile, type Stage,
+} from "@/components/reports/types";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from "@/components/ui/select";
-import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
-} from "@/components/ui/table";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useLossReasons } from "@/hooks/queries/useLossReasons";
+import { useAcao } from "@/hooks/useAcao";
 import { supabase } from "@/integrations/supabase/client";
-import { useToast } from "@/hooks/use-toast";
-import { Download } from "lucide-react";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { CartaoDeRelatorio } from "@/components/reports/CartaoDeRelatorio";
-import { LIFECYCLE_LABELS, type LifecycleStage } from "@/lib/contact-options";
 import { ATIVIDADE_ROTULO, type ActivityType } from "@/lib/atividade-tipos";
-import {
-  Deal, Contact, ActivityRow, Stage, Profile,
-  fmt, downloadCSV,
-} from "@/components/reports/types";
+import { LIFECYCLE_LABELS, type LifecycleStage } from "@/lib/contact-options";
+import { gravar } from "@/lib/erro-supabase";
+import { formatarData, pluralizar } from "@/lib/formato";
+import { cn, indexarPorId } from "@/lib/utils";
 
-const STATUS_DO_NEGOCIO: Record<string, string> = { open: "Em aberto", won: "Ganho", lost: "Perdido" };
+type Dados = "deals" | "contacts" | "activities";
+type Valor = string | number | null;
+/** `mostrar` é só da tela: no CSV o número vai cru, para a planilha somar. */
+type Campo<T> = { chave: string; rotulo: string; ler: (linha: T) => Valor; mostrar?: (v: Valor) => string; numero?: boolean };
+type Tabela = { campos: Campo<unknown>[]; linhas: unknown[] };
+type Salvo = { id: string; name: string; dados: Dados; campos: string[] };
 
-export function CustomReportBuilder({ deals, contacts, activities, stages, members, orgId }: {
-  deals: Deal[]; contacts: Contact[]; activities: ActivityRow[]; stages: Stage[]; members: Profile[]; orgId: string;
+const NOME_DOS_DADOS: Record<Dados, string> = { deals: "Negócios", contacts: "Contatos", activities: "Atividades" };
+const SITUACAO: Record<string, string> = { open: "Em aberto", won: "Ganho", lost: "Perdido" };
+const NA_PREVIA = 100;
+const dia = (v: string | null) => (v ? formatarData(v) : null);
+const reais = (v: Valor) => (v === null ? "—" : fmt(Number(v)));
+const porcento = (v: Valor) => (v === null ? "—" : `${v}%`);
+
+/** Relatório salvo mora em `segments`, marcado com `type: "custom_report"`. */
+async function buscarSalvos(orgId: string): Promise<Salvo[]> {
+  const { data } = await supabase.from("segments").select("id, name, filters").eq("org_id", orgId).order("name").throwOnError();
+  return (data ?? []).flatMap((s) => {
+    const f = s.filters as { type?: string; entity?: string; fields?: string[] } | null;
+    if (f?.type !== "custom_report") return [];
+    return [{ id: s.id, name: s.name, dados: (f.entity && f.entity in NOME_DOS_DADOS ? f.entity : "deals") as Dados, campos: f.fields ?? [] }];
+  });
+}
+
+/** Monta uma tabela própria: escolhe os dados e as colunas, vê a prévia, salva ou exporta. */
+export function CustomReportBuilder({ deals, contacts, activities, stages, members, companies, orgId }: {
+  deals: Deal[]; contacts: Contact[]; activities: ActivityRow[]; stages: Stage[]; members: Profile[]; companies: Company[]; orgId: string;
 }) {
-  const { toast } = useToast();
-  const [entity, setEntity] = useState<"deals" | "contacts" | "activities">("deals");
-  const [savedReports, setSavedReports] = useState<{ id: string; name: string; entity: string; fields: string[]; filters: any }[]>([]);
-  const [reportName, setReportName] = useState("");
+  const agir = useAcao();
+  const queryClient = useQueryClient();
+  const { data: motivos } = useLossReasons(false);
+  const salvos = useQuery({ queryKey: ["relatorios-salvos", orgId], queryFn: () => buscarSalvos(orgId) });
 
-  const fieldOptions: Record<string, { key: string; label: string }[]> = {
-    deals: [
-      { key: "title", label: "Título" }, { key: "value", label: "Valor" }, { key: "status", label: "Status" },
-      { key: "stage", label: "Etapa" }, { key: "owner", label: "Dono" }, { key: "probability", label: "Prob %" },
-      { key: "close_date", label: "Data Fechamento" }, { key: "loss_reason", label: "Motivo Perda" },
-      { key: "created_at", label: "Criado em" },
-    ],
-    contacts: [
-      { key: "name", label: "Nome" }, { key: "estagio", label: "Ciclo de vida" }, { key: "lead_score", label: "Score" },
-      { key: "owner", label: "Dono" }, { key: "created_at", label: "Criado em" },
-    ],
-    activities: [
-      { key: "title", label: "Título" }, { key: "type", label: "Tipo" }, { key: "user", label: "Responsável" },
-      { key: "completed", label: "Concluída" }, { key: "created_at", label: "Criado em" },
-    ],
+  const [dados, setDados] = useState<Dados>("deals");
+  /** `null` é "todos": trocar de Negócios para Contatos começa com tudo marcado. */
+  const [escolhidos, setEscolhidos] = useState<string[] | null>(null);
+  const [nome, setNome] = useState("");
+  const [excluindo, setExcluindo] = useState<Salvo | null>(null);
+
+  const tabela = useMemo<Tabela>(() => {
+    const pessoas = indexarPorId(members);
+    const etapas = indexarPorId(stages);
+    const empresas = indexarPorId(companies);
+    const catalogo = indexarPorId(motivos);
+    const pessoa = (id: string | null) => { const m = id ? pessoas.get(id) : undefined; return m ? m.name || m.email : null; };
+    const montar = <T,>(linhas: T[], campos: Campo<T>[]) => ({ linhas, campos }) as unknown as Tabela;
+
+    if (dados === "deals") return montar<Deal>(deals, [
+      { chave: "title", rotulo: "Título", ler: (d) => d.title },
+      { chave: "company", rotulo: "Empresa", ler: (d) => (d.company_id && empresas.get(d.company_id)?.name) || null },
+      { chave: "value", rotulo: "Valor", ler: (d) => Number(d.value) || 0, mostrar: reais, numero: true },
+      { chave: "status", rotulo: "Situação", ler: (d) => SITUACAO[d.status ?? "open"] ?? d.status },
+      { chave: "stage", rotulo: "Etapa", ler: (d) => (d.stage_id && etapas.get(d.stage_id)?.name) || null },
+      { chave: "owner", rotulo: "Responsável", ler: (d) => pessoa(d.owner_id) },
+      { chave: "probability", rotulo: "Chance", ler: (d) => d.probability, mostrar: porcento, numero: true },
+      { chave: "close_date", rotulo: "Fechamento", ler: (d) => dia(d.close_date) },
+      { chave: "loss_reason", rotulo: "Motivo da perda",
+        ler: (d) => (d.status === "lost" ? (d.loss_reason_id && catalogo.get(d.loss_reason_id)?.label) || d.loss_reason || "Não informado" : null) },
+      { chave: "created_at", rotulo: "Criado em", ler: (d) => dia(d.created_at) },
+    ]);
+    if (dados === "contacts") return montar<Contact>(contacts, [
+      { chave: "name", rotulo: "Nome", ler: (c) => `${c.first_name} ${c.last_name || ""}`.trim() },
+      { chave: "estagio", rotulo: "Ciclo de vida", ler: (c) => LIFECYCLE_LABELS[(c.lifecycle_stage || "lead") as LifecycleStage] },
+      { chave: "lead_score", rotulo: "Pontuação", ler: (c) => c.lead_score ?? 0, numero: true },
+      { chave: "owner", rotulo: "Responsável", ler: (c) => pessoa(c.owner_id) },
+      { chave: "created_at", rotulo: "Criado em", ler: (c) => dia(c.created_at) },
+    ]);
+    return montar<ActivityRow>(activities, [
+      { chave: "title", rotulo: "Título", ler: (a) => a.title },
+      { chave: "type", rotulo: "Tipo", ler: (a) => ATIVIDADE_ROTULO[a.type as ActivityType] ?? a.type },
+      { chave: "user", rotulo: "Responsável", ler: (a) => pessoa(a.user_id) },
+      { chave: "due_date", rotulo: "Prazo", ler: (a) => dia(a.due_date) },
+      { chave: "completed", rotulo: "Concluída", ler: (a) => (a.completed_at ? "Sim" : "Não") },
+      { chave: "created_at", rotulo: "Criado em", ler: (a) => dia(a.created_at) },
+    ]);
+  }, [dados, deals, contacts, activities, stages, members, companies, motivos]);
+
+  // Sempre na ordem da lista, e não na dos cliques: a tabela não embaralha ao desmarcar e marcar.
+  const colunas = tabela.campos.filter((c) => !escolhidos || escolhidos.includes(c.chave));
+  const marcar = (chave: string, sim: boolean) => {
+    const atuais = colunas.map((c) => c.chave);
+    setEscolhidos(sim ? [...atuais, chave] : atuais.filter((c) => c !== chave));
   };
 
-  const [selectedFields, setSelectedFields] = useState<string[]>(fieldOptions.deals.map((f) => f.key));
+  const exportar = () => downloadCSV(
+    tabela.linhas.map((l) => Object.fromEntries(colunas.map((c) => [c.rotulo, c.ler(l)]))),
+    `relatorio-${NOME_DOS_DADOS[dados].normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase()}`,
+  );
 
-  const toggleField = (key: string) => {
-    setSelectedFields((prev) => prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]);
-  };
-
-  useEffect(() => {
-    setSelectedFields(fieldOptions[entity].map((f) => f.key));
-  }, [entity]);
-
-  // Load saved reports
-  useEffect(() => {
-    supabase.from("segments").select("*").eq("org_id", orgId).then(({ data }) => {
-      // Reuse segments table with a convention
-      const reports = (data || []).filter((s: any) => {
-        try { return JSON.parse(JSON.stringify(s.filters))?.type === "custom_report"; } catch { return false; }
-      }).map((s: any) => ({
-        id: s.id, name: s.name,
-        entity: (s.filters as any)?.entity || "deals",
-        fields: (s.filters as any)?.fields || [],
-        filters: s.filters,
-      }));
-      setSavedReports(reports);
-    });
-  }, [orgId]);
-
-  // Generate table data
-  const tableData = useMemo(() => {
-    if (entity === "deals") {
-      return deals.map((d) => ({
-        // O valor cru ("won", "lost") vazava em inglês para a prévia e o CSV.
-        title: d.title, value: fmt(Number(d.value) || 0), status: STATUS_DO_NEGOCIO[d.status ?? ""] ?? d.status ?? "—",
-        stage: stages.find((s) => s.id === d.stage_id)?.name || "—",
-        owner: members.find((m) => m.id === d.owner_id)?.name || "—",
-        probability: `${d.probability || 0}%`, close_date: d.close_date || "—",
-        loss_reason: d.loss_reason || "—", created_at: d.created_at?.slice(0, 10) || "—",
-      }));
-    } else if (entity === "contacts") {
-      return contacts.map((c) => ({
-        name: `${c.first_name} ${c.last_name || ""}`.trim(),
-        // Estágio do ciclo de vida, com o rótulo que a interface usa. Lia a
-        // coluna legada `status`, que mostra 4 grupos onde existem 6, e ainda
-        // imprimia o valor cru em inglês.
-        estagio: LIFECYCLE_LABELS[(c.lifecycle_stage || "lead") as LifecycleStage],
-        lead_score: String(c.lead_score || 0),
-        owner: members.find((m) => m.id === c.owner_id)?.name || "—",
-        created_at: c.created_at?.slice(0, 10) || "—",
-      }));
-    } else {
-      return activities.map((a) => ({
-        title: a.title, type: ATIVIDADE_ROTULO[a.type as ActivityType] || a.type,
-        user: members.find((m) => m.id === a.user_id)?.name || "—",
-        completed: a.completed_at ? "Sim" : "Não",
-        created_at: a.created_at?.slice(0, 10) || "—",
-      }));
+  const recarregar = () => queryClient.invalidateQueries({ queryKey: ["relatorios-salvos", orgId] });
+  const salvar = useMutation({
+    mutationFn: () => agir(() => gravar(supabase.from("segments").insert({
+      org_id: orgId, name: nome.trim(), filters: { type: "custom_report", entity: dados, fields: colunas.map((c) => c.chave) },
+    })), { ok: "Relatório salvo", erro: "Não foi possível salvar o relatório" }),
+    onSuccess: (ok) => { if (ok) { setNome(""); void recarregar(); } },
+  });
+  const excluir = async () => {
+    const alvo = excluindo!;
+    if (await agir(() => gravar(supabase.from("segments").delete().eq("id", alvo.id)), { ok: "Relatório excluído", erro: "Não foi possível excluir o relatório" })) {
+      setExcluindo(null);
+      void recarregar();
     }
-  }, [entity, deals, contacts, activities, stages, members, selectedFields]);
-
-  const exportCSV = () => {
-    const filtered = tableData.map((row) => {
-      const obj: Record<string, any> = {};
-      selectedFields.forEach((f) => { obj[fieldOptions[entity].find((fo) => fo.key === f)?.label || f] = (row as any)[f]; });
-      return obj;
-    });
-    downloadCSV(filtered, `relatorio-${entity}`);
-    toast({ title: "CSV exportado!" });
-  };
-
-  const saveReport = async () => {
-    if (!reportName.trim()) { toast({ title: "Informe um nome", variant: "destructive" }); return; }
-    const { error } = await supabase.from("segments").insert({
-      org_id: orgId, name: reportName,
-      filters: { type: "custom_report", entity, fields: selectedFields } as any,
-    });
-    if (error) { toast({ title: "Erro", description: error.message, variant: "destructive" }); return; }
-    toast({ title: "Relatório salvo!" });
-    setReportName("");
-  };
-
-  const loadReport = (r: typeof savedReports[0]) => {
-    setEntity(r.entity as any);
-    setSelectedFields(r.fields);
   };
 
   return (
-    <div className="grid min-w-0 gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
-      <Card className="min-w-0 self-start">
-        <CardHeader>
-          <CardTitle>Montar relatório</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-5">
-          <div className="space-y-1.5">
-            <Label htmlFor="relatorio-entidade" className="text-xs">Entidade</Label>
-            <Select value={entity} onValueChange={(v) => setEntity(v as typeof entity)}>
-              <SelectTrigger id="relatorio-entidade" className="w-full"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="deals">Negócios</SelectItem>
-                <SelectItem value="contacts">Contatos</SelectItem>
-                <SelectItem value="activities">Atividades</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
+    <div className="grid min-w-0 grid-cols-1 gap-4 lg:grid-cols-[280px_minmax(0,1fr)]">
+      <div className="vx-nao-imprime min-w-0 space-y-4">
+        <CartaoDeRelatorio titulo="Montar relatório">
+          <div className="space-y-5">
+            <div className="space-y-1.5">
+              <Label htmlFor="relatorio-dados">Dados</Label>
+              <Select value={dados} onValueChange={(v) => { setDados(v as Dados); setEscolhidos(null); }}>
+                <SelectTrigger id="relatorio-dados" className="w-full"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {Object.entries(NOME_DOS_DADOS).map(([v, rotulo]) => <SelectItem key={v} value={v}>{rotulo}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
 
-          <div className="space-y-1.5">
-            <p className="text-xs font-medium">Campos</p>
-            <div className="flex flex-wrap gap-1.5">
-              {fieldOptions[entity].map((f) => (
-                <Button
-                  type="button" size="sm" aria-pressed={selectedFields.includes(f.key)}
-                  key={f.key}
-                  variant={selectedFields.includes(f.key) ? "default" : "outline"}
-                  className="h-auto min-h-8 whitespace-normal text-left"
-                  onClick={() => toggleField(f.key)}
-                >
-                  {f.label}
-                </Button>
+            <fieldset>
+              <legend className="mb-1 text-sm">Colunas</legend>
+              {tabela.campos.map((c) => (
+                <label key={c.chave} className="flex min-h-8 cursor-pointer items-center gap-2 text-sm">
+                  <Checkbox checked={colunas.includes(c)} onCheckedChange={(v) => marcar(c.chave, v === true)} />{c.rotulo}
+                </label>
               ))}
-            </div>
-          </div>
+            </fieldset>
 
-          <div className="space-y-2 border-t border-border pt-4">
-            <Input
-              aria-label="Nome do relatório"
-              placeholder="Nome do relatório"
-              value={reportName}
-              onChange={(e) => setReportName(e.target.value)}
-            />
-            <div className="flex flex-wrap gap-2">
-              <Button size="sm" onClick={saveReport}>Salvar</Button>
-              <Button variant="outline" size="sm" onClick={exportCSV}>
-                <Download aria-hidden />Exportar CSV
-              </Button>
-            </div>
-          </div>
-
-          {savedReports.length > 0 && (
-            <div className="space-y-1.5 border-t border-border pt-4">
-              <p className="text-xs font-medium text-muted-foreground">Salvos</p>
-              <div className="flex flex-wrap gap-1">
-                {savedReports.map((r) => (
-                  <Button type="button" size="sm" key={r.id} variant="ghost" className="h-auto min-h-8 whitespace-normal text-left" onClick={() => loadReport(r)}>
-                    {r.name}
-                  </Button>
-                ))}
+            <form className="space-y-1.5 border-t border-border pt-4" onSubmit={(e) => { e.preventDefault(); if (nome.trim() && !salvar.isPending) salvar.mutate(); }}>
+              <Label htmlFor="relatorio-nome">Salvar este modelo</Label>
+              <div className="flex gap-2">
+                <Input id="relatorio-nome" placeholder="Nome do relatório" maxLength={80} value={nome} onChange={(e) => setNome(e.target.value)} />
+                <Button type="submit" variant="outline" disabled={!nome.trim() || colunas.length === 0 || salvar.isPending}>Salvar</Button>
               </div>
-            </div>
-          )}
-        </CardContent>
-      </Card>
+            </form>
+          </div>
+        </CartaoDeRelatorio>
+
+        {salvos.isError && (
+          <BarraDeMensagem tom="atencao" acao={<Button variant="ghost" size="sm" onClick={() => void salvos.refetch()}>Tentar de novo</Button>}>
+            Não foi possível carregar os relatórios salvos.
+          </BarraDeMensagem>
+        )}
+        {(salvos.data ?? []).length > 0 && (
+          <CartaoDeRelatorio titulo="Salvos" rente>
+            <ul className="px-1 pb-1">
+              {salvos.data!.map((r) => (
+                <li key={r.id} className="flex items-center rounded-md hover:bg-surface-2">
+                  <button type="button" onClick={() => { setDados(r.dados); setEscolhidos(r.campos); }}
+                    className="min-w-0 flex-1 rounded-md px-3 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+                    <span className="block truncate text-sm">{r.name}</span>
+                    <span className="block text-xs text-muted-foreground">{NOME_DOS_DADOS[r.dados]} · {r.campos.length} {pluralizar(r.campos.length, "coluna")}</span>
+                  </button>
+                  <BotaoDeIcone aria-label={`Excluir ${r.name}`} icone={<Trash2 aria-hidden="true" />} onClick={() => setExcluindo(r)} />
+                </li>
+              ))}
+            </ul>
+          </CartaoDeRelatorio>
+        )}
+      </div>
 
       <CartaoDeRelatorio
-        titulo="Prévia do relatório"
-        descricao={`${tableData.length} registros · ${selectedFields.length} campos selecionados`}
-        rente
+        className="self-start" rente
+        titulo={NOME_DOS_DADOS[dados]}
+        descricao={`${tabela.linhas.length} ${pluralizar(tabela.linhas.length, "registro")} no período${tabela.linhas.length > NA_PREVIA ? `, os primeiros ${NA_PREVIA} na prévia` : ""}`}
+        acoes={<Button variant="outline" size="sm" className="vx-nao-imprime" onClick={exportar} disabled={tabela.linhas.length === 0 || colunas.length === 0}><Download aria-hidden="true" />Exportar CSV</Button>}
       >
-        <div className="vx-table max-h-[500px] rounded-none border-x-0 border-b-0">
-          <Table>
-            <TableHeader>
-              <TableRow>
-                {selectedFields.map((f) => (
-                  <TableHead key={f} className="whitespace-nowrap">
-                    {fieldOptions[entity].find((fo) => fo.key === f)?.label || f}
-                  </TableHead>
+        {colunas.length === 0 ? <VazioDoBloco>Marque ao menos uma coluna.</VazioDoBloco> : (
+          <div className="vx-table max-h-[560px] rounded-none border-0 shadow-none">
+            <Table containerClassName="overflow-visible">
+              <TableHeader>
+                <TableRow>{colunas.map((c) => <TableHead key={c.chave} className={cn("sticky top-0 z-10 whitespace-nowrap", c.numero && "text-right")}>{c.rotulo}</TableHead>)}</TableRow>
+              </TableHeader>
+              <TableBody>
+                {tabela.linhas.length === 0 && <TableRow><TableCell colSpan={colunas.length} className="text-muted-foreground">Nenhum registro no período.</TableCell></TableRow>}
+                {tabela.linhas.slice(0, NA_PREVIA).map((l, i) => (
+                  <TableRow key={i}>
+                    {colunas.map((c) => {
+                      const v = c.ler(l);
+                      return <TableCell key={c.chave} className={cn("max-w-72 truncate whitespace-nowrap", c.numero && "text-right")}>{c.mostrar ? c.mostrar(v) : v ?? "—"}</TableCell>;
+                    })}
+                  </TableRow>
                 ))}
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {tableData.length === 0 && <TableRow><TableCell colSpan={Math.max(1, selectedFields.length)} className="text-xs text-muted-foreground">Nenhum registro para esta entidade.</TableCell></TableRow>}
-              {tableData.slice(0, 100).map((row, i) => (
-                <TableRow key={i}>
-                  {selectedFields.map((f) => (
-                    <TableCell key={f} className="whitespace-nowrap text-xs">{(row as any)[f]}</TableCell>
-                  ))}
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
-        {tableData.length > 100 && (
-          <p className="border-t border-border py-2 text-center text-xs text-muted-foreground">Mostrando 100 de {tableData.length} registros. Exporte o CSV para ver todos.</p>
+              </TableBody>
+            </Table>
+          </div>
         )}
       </CartaoDeRelatorio>
+
+      <ConfirmarExclusao aberto={!!excluindo} titulo={`Excluir o relatório "${excluindo?.name ?? ""}"?`} onConfirmar={excluir} onFechar={() => setExcluindo(null)}>
+        Só o modelo salvo é apagado. Os dados do CRM não mudam.
+      </ConfirmarExclusao>
     </div>
   );
 }

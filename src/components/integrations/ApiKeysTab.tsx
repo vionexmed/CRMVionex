@@ -1,237 +1,166 @@
-import { useState, useEffect, useCallback } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { useState, type FormEvent } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { KeyRound, MoreHorizontal } from "@/components/icones";
+import { BlocoDeCodigo, LinhaParaCopiar } from "@/components/integrations/BlocoDeCodigo";
+import { ErrorState } from "@/components/layout/EstadoDaLista";
+import { SeloComPonto } from "@/components/layout/ListaV1";
+import { BarraDeMensagem, ConfirmarExclusao } from "@/components/padrao";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter,
-} from "@/components/ui/dialog";
-import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
-} from "@/components/ui/table";
-import { Key, Copy, EyeOff, Eye, Trash2 } from "lucide-react";
-import { useToast } from "@/hooks/use-toast";
-import { formatarData } from "@/lib/formato";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
+import { useAcao } from "@/hooks/useAcao";
+import { supabase } from "@/integrations/supabase/client";
+import { gravar } from "@/lib/erro-supabase";
+import { formatarData, formatarNumero, formatarTempoRelativo, pluralizar } from "@/lib/formato";
 
-type ApiKey = {
-  id: string; org_id: string; name: string; key_prefix: string; key_hash: string;
-  created_at: string | null; last_used_at: string | null; is_active: boolean; request_count: number;
+type Chave = {
+  id: string; name: string; key_prefix: string; created_at: string | null;
+  last_used_at: string | null; is_active: boolean | null; request_count: number | null;
 };
 
+export const chavesKey = (orgId: string | null) => ["api-keys", orgId] as const;
+
+export function useChavesDeApi(orgId: string | null) {
+  return useQuery({
+    queryKey: chavesKey(orgId),
+    enabled: !!orgId,
+    // `key_hash` fica de fora de propósito: a tela não precisa dele, então ele não vem ao navegador.
+    queryFn: async () => (await supabase.from("api_keys")
+      .select("id, name, key_prefix, created_at, last_used_at, is_active, request_count")
+      .eq("org_id", orgId!).order("created_at", { ascending: false }).throwOnError()).data as Chave[],
+  });
+}
+
+const API = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/public-api`;
+
+/** Chaves de acesso à API. A chave inteira só existe na tela, uma vez: o banco guarda o resumo dela. */
 export function ApiKeysTab({ orgId, userId }: { orgId: string | null; userId?: string }) {
-  const { toast } = useToast();
-  const [keys, setKeys] = useState<ApiKey[]>([]);
-  const [newKeyName, setNewKeyName] = useState("Default");
-  const [generatedKey, setGeneratedKey] = useState<string | null>(null);
-  const [showKey, setShowKey] = useState(false);
-  // Apagava direto no clique -- diferente de revogar, apagar não tem volta:
-  // qualquer integração ainda usando a chave passa a falhar sem aviso prévio.
-  const [keyParaExcluir, setKeyParaExcluir] = useState<ApiKey | null>(null);
+  const agir = useAcao();
+  const cache = useQueryClient();
+  const { data: chaves = [], isPending, isError, refetch } = useChavesDeApi(orgId);
+  const [nome, setNome] = useState("");
+  const [nova, setNova] = useState<string | null>(null);
+  const [ocupado, setOcupado] = useState(false);
+  const [excluindo, setExcluindo] = useState<Chave | null>(null);
+  const reler = () => cache.invalidateQueries({ queryKey: chavesKey(orgId) });
 
-  const fetchKeys = useCallback(async () => {
-    if (!orgId) return;
-    const { data } = await supabase.from("api_keys").select("*").eq("org_id", orgId) as any;
-    setKeys(data || []);
-  }, [orgId]);
-
-  useEffect(() => { fetchKeys(); }, [fetchKeys]);
-
-  const generateKey = async () => {
-    if (!orgId) return;
-    // Generate a random API key
-    const rawKey = `fc_${crypto.randomUUID().replace(/-/g, "")}`;
-    const prefix = rawKey.slice(0, 8);
-    // Hash it (simplified — in production use edge function)
-    const encoder = new TextEncoder();
-    const data = encoder.encode(rawKey);
-    const hashBuffer = await crypto.subtle.digest("SHA-256", data);
-    const hashArray = Array.from(new Uint8Array(hashBuffer));
-    const hashHex = hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
-
-    const { error } = await supabase.from("api_keys").insert({
-      org_id: orgId, name: newKeyName, key_hash: hashHex, key_prefix: prefix, created_by: userId,
-    } as any);
-
-    if (error) {
-      const msg = error.message.includes("policy") || error.code === "42501"
-        ? "Sem permissão. Apenas Owners e Admins podem gerar API keys."
-        : error.message;
-      toast({ title: "Erro ao gerar chave", description: msg, variant: "destructive" });
-      return;
-    }
-    setGeneratedKey(rawKey);
-    setShowKey(true);
-    fetchKeys();
-    toast({ title: "API Key gerada" });
+  const gerar = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!orgId || !nome.trim() || ocupado) return;
+    setOcupado(true);
+    const chave = `vx_${crypto.randomUUID().replace(/-/g, "")}`;
+    const ok = await agir(async () => {
+      const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(chave)));
+      await gravar(supabase.from("api_keys").insert({
+        org_id: orgId, name: nome.trim(), key_prefix: chave.slice(0, 8), created_by: userId,
+        key_hash: Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join(""),
+      }));
+    }, { erro: "Não foi possível gerar a chave" });
+    setOcupado(false);
+    if (!ok) return;
+    setNova(chave);
+    setNome("");
+    void reler();
   };
 
-  const revokeKey = async (id: string) => {
-    await supabase.from("api_keys").update({ is_active: false } as any).eq("id", id);
-    toast({ title: "Chave revogada", description: "Você pode reativá-la a qualquer momento." });
-    fetchKeys();
+  const mudar = async (c: Chave, ativa: boolean) => {
+    await agir(() => gravar(supabase.from("api_keys").update({ is_active: ativa }).eq("id", c.id)), ativa
+      ? { ok: "Chave reativada", erro: "Não foi possível reativar a chave" }
+      : { ok: "Chave desativada", detalhe: "Você pode reativá-la quando quiser.", erro: "Não foi possível desativar a chave" });
+    void reler();
   };
 
-  const reactivateKey = async (id: string) => {
-    // Reativa uma chave revogada — o hash foi preservado, então a mesma
-    // chave volta a valer sem precisar reconfigurar quem já a usa
-    await supabase.from("api_keys").update({ is_active: true } as any).eq("id", id);
-    toast({ title: "Chave reativada" });
-    fetchKeys();
-  };
-
-  const deleteKey = async (id: string) => {
-    await supabase.from("api_keys").delete().eq("id", id);
-    toast({ title: "Chave excluída" });
-    fetchKeys();
-  };
-
-  const confirmarExclusaoKey = async () => {
-    if (!keyParaExcluir) return;
-    await deleteKey(keyParaExcluir.id);
-    setKeyParaExcluir(null);
+  const excluir = async () => {
+    if (!excluindo) return;
+    await agir(() => gravar(supabase.from("api_keys").delete().eq("id", excluindo.id)), { ok: "Chave excluída", erro: "Não foi possível excluir a chave" });
+    setExcluindo(null);
+    void reler();
   };
 
   return (
-    <div className="space-y-4">
+    <>
       <Card>
         <CardHeader>
-          <div className="flex items-center justify-between">
-            <div>
-              <CardTitle className="vx-titulo-secao">API Keys</CardTitle>
-              <CardDescription>
-                Gere chaves para acessar a API REST do CRM. Rate limit: 1000 req/hora.
-              </CardDescription>
-            </div>
-          </div>
+          <CardTitle>Chaves de acesso</CardTitle>
+          <CardDescription>Uma por sistema, para desligar um sem parar os outros. O formulário do site usa uma destas.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="flex gap-2">
-            <Input value={newKeyName} onChange={(e) => setNewKeyName(e.target.value)}
-              placeholder="Nome da chave" className="h-8 text-xs flex-1" />
-            <Button size="sm" className="h-8 text-xs" onClick={generateKey}>
-              <Key className="mr-1 h-3 w-3" />Gerar Chave
-            </Button>
-          </div>
+          <form onSubmit={gerar} className="flex gap-2">
+            <Input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome, por exemplo: site" aria-label="Nome da chave" className="flex-1" />
+            <Button type="submit" variant="outline" disabled={!nome.trim() || ocupado}><KeyRound aria-hidden="true" />Gerar chave</Button>
+          </form>
 
-          {generatedKey && showKey && (
-            <div className="rounded-md border border-warning/30 bg-warning/5 p-3 space-y-2">
-              <p className="text-label font-medium text-warning">⚠️ Copie esta chave agora — ela não será exibida novamente</p>
-              <div className="flex gap-2">
-                <Input value={generatedKey} readOnly className="h-8 text-label font-mono" />
-                <Button variant="outline" size="sm" className="h-8"
-                  onClick={() => { navigator.clipboard.writeText(generatedKey); toast({ title: "Copiado!" }); }}>
-                  <Copy className="h-3 w-3" />
-                </Button>
-              </div>
-              <Button variant="ghost" size="sm" className="h-6 text-label"
-                onClick={() => { setShowKey(false); setGeneratedKey(null); }}>
-                Esconder
-              </Button>
+          {nova && (
+            <div className="space-y-2">
+              <BarraDeMensagem tom="atencao" acao={<Button variant="ghost" size="sm" onClick={() => setNova(null)}>Já copiei</Button>}>
+                Copie agora. Por segurança, esta chave não aparece de novo.
+              </BarraDeMensagem>
+              <LinhaParaCopiar texto={nova} oQue="Chave nova" />
             </div>
           )}
 
-          {keys.length > 0 && (
-            <div className="vx-table">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead className="text-label">Nome</TableHead>
-                    <TableHead className="text-label">Prefixo</TableHead>
-                    <TableHead className="text-label">Status</TableHead>
-                    <TableHead className="text-label">Requests</TableHead>
-                    <TableHead className="text-label">Criada</TableHead>
-                    <TableHead className="text-label" />
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {keys.map((k) => (
-                    <TableRow key={k.id}>
-                      <TableCell className="text-xs">{k.name}</TableCell>
-                      <TableCell className="text-xs font-mono">{k.key_prefix}...</TableCell>
-                      <TableCell>
-                        <Badge variant={k.is_active ? "default" : "destructive"} className="text-label">
-                          {k.is_active ? "Ativa" : "Revogada"}
-                        </Badge>
-                      </TableCell>
-                      <TableCell className="text-xs">{k.request_count}</TableCell>
-                      <TableCell className="text-xs">{k.created_at ? formatarData(k.created_at) : "—"}</TableCell>
-                      <TableCell>
-                        <div className="flex gap-1">
-                          {k.is_active ? (
-                            <Button variant="ghost" size="icon" className="h-6 w-6" title="Revogar" onClick={() => revokeKey(k.id)}>
-                              <EyeOff className="h-3 w-3" />
-                            </Button>
-                          ) : (
-                            <Button variant="ghost" size="icon" className="h-6 w-6 text-emerald-600" title="Reativar" onClick={() => reactivateKey(k.id)}>
-                              <Eye className="h-3 w-3" />
-                            </Button>
-                          )}
-                          <Button variant="ghost" size="icon" className="h-6 w-6" title="Excluir" onClick={() => setKeyParaExcluir(k)}>
-                            <Trash2 className="h-3 w-3" />
-                          </Button>
-                        </div>
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
-          )}
+          {isError ? <ErrorState titulo="Não foi possível carregar as chaves" onTentarNovamente={() => void refetch()} />
+            : isPending ? null
+            : chaves.length === 0 ? <p className="py-2 text-sm text-muted-foreground">Nenhuma chave gerada ainda.</p>
+            : (
+              <ul className="divide-y divide-border">
+                {chaves.map((c) => (
+                  <li key={c.id} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-sm font-semibold">{c.name}</p>
+                      <p className="text-xs text-muted-foreground">
+                        <span className="font-mono">{c.key_prefix}…</span> · criada em {formatarData(c.created_at)}
+                        {c.last_used_at ? ` · usada ${formatarTempoRelativo(c.last_used_at)}` : " · nunca usada"}
+                        {c.request_count ? ` · ${formatarNumero(c.request_count)} ${pluralizar(c.request_count, "chamada")}` : ""}
+                      </p>
+                    </div>
+                    <SeloComPonto tom={c.is_active ? "sucesso" : "neutro"}>{c.is_active ? "Ativa" : "Desativada"}</SeloComPonto>
+                    <DropdownMenu>
+                      <DropdownMenuTrigger asChild><Button variant="ghost" size="icon" aria-label={`Ações da chave ${c.name}`}><MoreHorizontal aria-hidden="true" /></Button></DropdownMenuTrigger>
+                      <DropdownMenuContent align="end">
+                        <DropdownMenuItem onSelect={() => void mudar(c, !c.is_active)}>{c.is_active ? "Desativar" : "Reativar"}</DropdownMenuItem>
+                        <DropdownMenuItem className="text-destructive" onSelect={() => setExcluindo(c)}>Excluir</DropdownMenuItem>
+                      </DropdownMenuContent>
+                    </DropdownMenu>
+                  </li>
+                ))}
+              </ul>
+            )}
         </CardContent>
       </Card>
 
-      {/* API Docs link */}
       <Card>
         <CardHeader>
-          <CardTitle className="vx-titulo-secao">Documentação da API</CardTitle>
-          <CardDescription>
-            Endpoints REST disponíveis: contacts, companies, deals, activities
-          </CardDescription>
+          <CardTitle>Como chamar a API</CardTitle>
+          <CardDescription>Zapier, Make ou o seu próprio sistema leem e gravam por este endereço, com a chave no cabeçalho.</CardDescription>
         </CardHeader>
-        <CardContent>
-          <div className="rounded-md bg-muted p-4 space-y-3">
-            <p className="text-label font-medium">Base URL</p>
-            <code className="text-label font-mono bg-background px-2 py-1 rounded">
-              {import.meta.env.VITE_SUPABASE_URL}/functions/v1/public-api
-            </code>
-
-            <div className="grid gap-2 mt-3">
-              {["GET /contacts", "POST /contacts", "PUT /contacts/:id", "DELETE /contacts/:id",
-                "GET /companies", "POST /companies", "GET /deals", "POST /deals",
-                "GET /activities", "POST /activities"].map((endpoint) => (
-                <div key={endpoint} className="flex items-center gap-2">
-                  <Badge variant="outline" className="text-label w-12 justify-center">
-                    {endpoint.split(" ")[0]}
-                  </Badge>
-                  <code className="text-label font-mono text-muted-foreground">{endpoint.split(" ")[1]}</code>
-                </div>
-              ))}
-            </div>
-
-            <p className="text-label text-muted-foreground mt-2">
-              Headers: <code className="bg-background px-1 rounded">Authorization: Bearer fc_xxx</code>
-            </p>
-          </div>
+        <CardContent className="space-y-4">
+          <LinhaParaCopiar texto={API} oQue="Endereço da API" />
+          <BlocoDeCodigo oQue="Exemplo de chamada" codigo={`curl -X POST "${API}/contacts" \\
+  -H "Authorization: Bearer vx_SUA_CHAVE" \\
+  -H "Content-Type: application/json" \\
+  -d '{ "first_name": "João", "email": "joao@empresa.com" }'`} />
+          <dl className="grid gap-x-6 gap-y-2 text-sm sm:grid-cols-[auto_1fr]">
+            {[
+              ["Registros", "contacts, companies, deals, activities"],
+              ["Ler", "GET /contacts ou GET /contacts/:id, até 200 por vez com limit e offset"],
+              ["Criar", "POST /contacts"],
+              ["Alterar", "PUT /contacts/:id"],
+              ["Excluir", "DELETE /contacts/:id"],
+            ].map(([nome, valor]) => (
+              <div key={nome} className="contents">
+                <dt className="font-semibold">{nome}</dt>
+                <dd className="font-mono text-xs leading-5 text-muted-foreground max-sm:mb-2">{valor}</dd>
+              </div>
+            ))}
+          </dl>
         </CardContent>
       </Card>
 
-      {/* Confirmação de exclusão */}
-      <Dialog open={!!keyParaExcluir} onOpenChange={(aberto) => { if (!aberto) setKeyParaExcluir(null); }}>
-        <DialogContent className="sm:max-w-md">
-          <DialogHeader>
-            <DialogTitle className="text-sm">Excluir a chave "{keyParaExcluir?.name}"?</DialogTitle>
-          </DialogHeader>
-          <p className="text-xs text-muted-foreground">
-            É irreversível. Qualquer integração ao vivo que ainda use esta chave passa a receber
-            401 na próxima chamada — revogar em vez de excluir permite reativar depois.
-          </p>
-          <DialogFooter>
-            <Button variant="outline" size="sm" onClick={() => setKeyParaExcluir(null)}>Cancelar</Button>
-            <Button variant="destructive" size="sm" onClick={confirmarExclusaoKey}>Excluir</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-    </div>
+      <ConfirmarExclusao aberto={!!excluindo} titulo={`Excluir a chave “${excluindo?.name ?? ""}”?`} onConfirmar={excluir} onFechar={() => setExcluindo(null)}>
+        O sistema que ainda usa esta chave perde o acesso na hora. Não dá para desfazer; se quiser só pausar, desative.
+      </ConfirmarExclusao>
+    </>
   );
 }

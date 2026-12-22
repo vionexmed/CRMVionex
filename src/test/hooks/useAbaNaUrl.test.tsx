@@ -7,7 +7,6 @@
  * e conferem que as duas páginas realmente o usam.
  */
 import { describe, it, expect } from "vitest";
-import { readFileSync } from "node:fs";
 import { renderHook, act } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router-dom";
 import type { ReactNode } from "react";
@@ -46,14 +45,5 @@ describe("useAbaNaUrl", () => {
     expect(result.current.local.search).toContain("foo=1");
     act(() => result.current.aba[1]("a"));
     expect(result.current.local.search).toBe("?foo=1");
-  });
-});
-
-describe("páginas usam o hook", () => {
-  it.each(["Settings", "Integrations"])("%s não usa mais defaultValue", (nome) => {
-    const src = readFileSync(`src/pages/${nome}.tsx`, "utf8")
-      .replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
-    expect(src).toContain("useAbaNaUrl(");
-    expect(src).not.toMatch(/<Tabs defaultValue/);
   });
 });

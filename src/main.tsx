@@ -1,6 +1,9 @@
 import * as Sentry from "@sentry/react";
 import { createRoot } from "react-dom/client";
 import App from "./App.tsx";
+// Selawik (OFL): a irmã aberta da Segoe UI, para quem não está no Windows.
+import "@fontsource/selawik/latin-400.css";
+import "@fontsource/selawik/latin-600.css";
 import "./index.css";
 
 // Sentry: ativo somente quando VITE_SENTRY_DSN estiver definido

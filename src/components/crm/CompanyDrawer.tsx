@@ -1,267 +1,202 @@
-import { useEffect, useState, useCallback } from "react";
-import { supabase } from "@/integrations/supabase/client";
-import { useIndustries } from "@/hooks/useIndustries";
-import { Sheet, SheetContent } from "@/components/ui/sheet";
-import { Tabs, TabsContent } from "@/components/ui/tabs";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Badge } from "@/components/ui/badge";
+import { useEffect, useState, type FormEvent } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router-dom";
+import { CamposDaEmpresa, dadosDaEmpresa, paraGravar, type DadosDaEmpresa } from "@/components/crm/CamposDaEmpresa";
+import { CamposExtras } from "@/components/crm/CamposExtras";
+import { BlocoDeDados, LinhaDeNegocio } from "@/components/crm/Ficha";
+import { Edit2, Loader2 } from "@/components/icones";
+import { ErrorState, LoadingState } from "@/components/layout/EstadoDaLista";
 import { Iniciais } from "@/components/layout/ListaV1";
-import { Card, CardContent} from "@/components/ui/card";
-import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from "@/components/ui/select";
-import { Edit2, X, Save, Users } from "lucide-react";
-import { useToast } from "@/hooks/use-toast";
-import type { Database } from "@/integrations/supabase/types";
 import { PageTabs } from "@/components/layout/PageTabs";
-import { Handshake, LayoutList } from "lucide-react";
-import { formatarData, formatarMoeda } from "@/lib/formato";
-import { SeloDeNegocio } from "@/components/crm/SeloDeNegocio";
+import { Button } from "@/components/ui/button";
+import { Sheet, SheetContent, SheetFooter, SheetTitle } from "@/components/ui/sheet";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { useCamposPersonalizados } from "@/hooks/queries/useCamposPersonalizados";
+import { companiesKeys, useUpdateCompany } from "@/hooks/queries/useCompanies";
+import { useAcao } from "@/hooks/useAcao";
+import { useToast } from "@/hooks/use-toast";
+import { supabase } from "@/integrations/supabase/client";
+import type { Database, Json } from "@/integrations/supabase/types";
+import { obrigatorioFaltando, textoDoCampo, valoresDe, type ValoresExtras } from "@/lib/campos-extras";
+import { nomeDoContato } from "@/lib/contato-formato";
+import { formatarData, formatarMoedaInteira, pluralizar } from "@/lib/formato";
 
 type Company = Database["public"]["Tables"]["companies"]["Row"];
-type Contact = Database["public"]["Tables"]["contacts"]["Row"];
 
 /**
- * Quantas pessoas a ficha lista antes de dizer "e mais N".
- *
- * Existe como constante e não como número solto no `slice` porque o valor
- * aparece em DOIS lugares -- o corte e o aviso -- e divergir faria a tela dizer
- * "+ 3 não mostradas" mostrando 20 de 25.
+ * Quantas pessoas a ficha lista antes de dizer "e mais N". Constante porque aparece em DOIS
+ * lugares, o corte e o aviso: divergir faria a tela dizer "mais 3" mostrando 20 de 25.
  */
 const LIMITE_CONTATOS = 20;
-type Deal = Database["public"]["Tables"]["deals"]["Row"];
-type Stage = Database["public"]["Tables"]["pipeline_stages"]["Row"];
 
+/** Uma empresa grande pode ter centenas; a ficha lê as mais recentes. */
+const TETO = 500;
 
-interface CompanyDrawerProps {
-  company: Company | null;
-  onClose: () => void;
-  onUpdate: () => void;
+async function lerLigados(id: string, orgId: string) {
+  const [contatos, negocios, etapas] = await Promise.all([
+    supabase.from("contacts").select("id, first_name, last_name, email, title").eq("company_id", id)
+      .order("created_at", { ascending: false }).limit(TETO).throwOnError(),
+    supabase.from("deals").select("id, title, status, stage_id, value, currency").eq("company_id", id)
+      .order("created_at", { ascending: false }).limit(TETO).throwOnError(),
+    supabase.from("pipeline_stages").select("id, name").eq("org_id", orgId).throwOnError(),
+  ]);
+  return { contatos: contatos.data ?? [], negocios: negocios.data ?? [], etapas: etapas.data ?? [] };
 }
 
-export function CompanyDrawer({ company, onClose, onUpdate }: CompanyDrawerProps) {
+export function CompanyDrawer({ company: recebida, onClose, onUpdate }: { company: Company | null; onClose: () => void; onUpdate: () => void }) {
   const { toast } = useToast();
-  const { industries } = useIndustries();
+  const agir = useAcao();
+  const campos = useCamposPersonalizados("companies");
+  const { mutateAsync: atualizar } = useUpdateCompany();
+
+  /** O que acabou de ser gravado: quem abre pelo negócio passa uma cópia que não se atualiza. */
+  const [salva, setSalva] = useState<Company | null>(null);
+  useEffect(() => setSalva(null), [recebida]);
+  const company = salva ?? recebida;
 
   const [editing, setEditing] = useState(false);
-  const [form, setForm] = useState<Partial<Company>>({});
-  const [contacts, setContacts] = useState<Contact[]>([]);
-  const [deals, setDeals] = useState<Deal[]>([]);
-  const [stages, setStages] = useState<Stage[]>([]);
+  const [saving, setSaving] = useState(false);
+  const [dados, setDados] = useState<DadosDaEmpresa>(() => dadosDaEmpresa());
+  const [extras, setExtras] = useState<ValoresExtras>({});
+  useEffect(() => setEditing(false), [recebida?.id]);
 
-  const fetchRelated = useCallback(async () => {
-    if (!company) return;
-    const [cRes, dRes, sRes] = await Promise.all([
-            // Uma empresa grande pode ter centenas de contatos e negócios. A gaveta
-      // mostra os mais recentes, então o teto não esconde nada que estivesse
-      // visível -- e sem ele o corte de 1000 aconteceria de qualquer forma, em
-      // ordem arbitrária.
-      supabase.from("contacts").select("*").eq("company_id", company.id)
-        .order("created_at", { ascending: false }).limit(500),
-      supabase.from("deals").select("*").eq("company_id", company.id)
-        .order("created_at", { ascending: false }).limit(500),
-      supabase.from("pipeline_stages").select("*").eq("org_id", company.org_id).order("order"),
-    ]);
-    setContacts(cRes.data || []);
-    setDeals(dRes.data || []);
-    setStages(sRes.data || []);
-  }, [company]);
-
-  useEffect(() => {
-    if (company) { setForm(company); setEditing(false); fetchRelated(); }
-  }, [company, fetchRelated]);
-
-  const handleSave = async () => {
-    if (!company) return;
-    const { error } = await supabase.from("companies").update({
-      name: form.name, domain: form.domain, industry: form.industry,
-      size: form.size, revenue: form.revenue ? Number(form.revenue) : null,
-      website: form.website, linkedin_url: form.linkedin_url,
-    }).eq("id", company.id);
-    if (error) { toast({ title: "Erro", description: error.message, variant: "destructive" }); return; }
-    setEditing(false); onUpdate();
-    toast({ title: "Empresa atualizada" });
-  };
+  const ligados = useQuery({
+    queryKey: [...companiesKeys.all(recebida?.org_id ?? ""), "ligados", recebida?.id],
+    enabled: !!recebida,
+    refetchOnMount: "always",
+    queryFn: () => lerLigados(recebida!.id, recebida!.org_id),
+  });
 
   if (!company) return null;
 
-  const totalDeals = deals.length;
-  const totalValue = deals.reduce((s, d) => s + (Number(d.value) || 0), 0);
-  const wonDeals = deals.filter((d) => d.status === "won");
-  const wonValue = wonDeals.reduce((s, d) => s + (Number(d.value) || 0), 0);
+  const valores = valoresDe(company.campos_extras);
+  const { contatos = [], negocios = [], etapas = [] } = ligados.data ?? {};
+  const soma = (situacao: string) => negocios.filter((d) => (d.status ?? "open") === situacao).reduce((s, d) => s + (Number(d.value) || 0), 0);
+  const semResposta = ligados.isError
+    ? <ErrorState descricao="" onTentarNovamente={() => void ligados.refetch()} className="py-6" />
+    : ligados.isPending ? <LoadingState linhas={2} /> : null;
+
+  const editar = () => { setDados(dadosDaEmpresa(company)); setExtras(valores); setEditing(true); };
+
+  const salvar = async (e: FormEvent) => {
+    e.preventDefault();
+    if (saving) return;
+    if (!dados.name.trim()) { toast({ title: "O nome não pode ficar vazio", variant: "destructive" }); return; }
+    const faltando = obrigatorioFaltando(campos, extras);
+    if (faltando) {
+      toast({ title: `Preencha “${faltando.field_label}”`, description: "O campo é obrigatório.", variant: "destructive" });
+      return;
+    }
+    setSaving(true);
+    const ok = await agir(async () => {
+      setSalva(await atualizar({ id: company.id, company: { ...paraGravar(dados), ...(campos.length > 0 ? { campos_extras: extras as Json } : {}) } }));
+    }, { ok: "Empresa atualizada", erro: "Não foi possível salvar a empresa" });
+    setSaving(false);
+    if (!ok) return;
+    setEditing(false);
+    onUpdate();
+  };
 
   return (
-    <Sheet open={!!company} onOpenChange={(open) => !open && onClose()}>
-      <SheetContent className="w-[520px] sm:max-w-[520px] overflow-y-auto p-0">
-        {/* Header */}
-        <div className="border-b border-border p-6">
-          <div className="flex items-start gap-4">
-            <Iniciais nome={company.name} forma="empresa" tamanho="lg" className="h-12 w-12 text-sm" />
-            <div className="flex-1">
-              <h2 className="vx-titulo-painel">{company.name}</h2>
-              {company.industry && <p className="text-sm text-muted-foreground">{company.industry}</p>}
-              {company.domain && <p className="text-xs text-muted-foreground">{company.domain}</p>}
-            </div>
-            <Button variant="outline" size="sm" onClick={() => setEditing(!editing)} aria-label={editing ? "Cancelar edição" : "Editar empresa"}>
-              {editing ? <X className="h-4 w-4" /> : <Edit2 className="h-4 w-4" />}
-            </Button>
-          </div>
-
-          {/* Metrics */}
-          <div className="mt-4 grid grid-cols-3 divide-x divide-border overflow-hidden rounded-lg border border-border bg-card">
-            <div className="p-3">
-              <p className="text-xs text-muted-foreground">Negócios</p>
-              <p className="mt-1 text-lg font-bold tabular-nums">{totalDeals}</p>
-            </div>
-            <div className="p-3">
-              <p className="text-xs text-muted-foreground">Valor total</p>
-              <p className="mt-1 text-lg font-bold tabular-nums">{formatarMoeda(totalValue)}</p>
-            </div>
-            <div className="p-3">
-              <p className="text-xs text-muted-foreground">Ganhos</p>
-              <p className="mt-1 text-lg font-bold tabular-nums text-success">{formatarMoeda(wonValue)}</p>
+    <Sheet open onOpenChange={(open) => !open && !saving && onClose()}>
+      <SheetContent aria-describedby={undefined} className="p-0 sm:max-w-[520px] sm:p-0">
+        <div className="border-b border-border px-6 pb-4 pt-6">
+          <div className="flex items-start gap-3 pr-10">
+            <Iniciais nome={company.name} forma="empresa" tamanho="lg" />
+            <div className="min-w-0 flex-1">
+              <SheetTitle className="break-words">{company.name}</SheetTitle>
+              {(company.industry || company.domain) && <p className="text-sm text-muted-foreground">{[company.industry, company.domain].filter(Boolean).join(" · ")}</p>}
             </div>
           </div>
+          {!editing && (
+            <>
+              <Button variant="outline" className="mt-4" onClick={editar}><Edit2 aria-hidden="true" />Editar</Button>
+              <dl className="mt-4 grid grid-cols-3 gap-4">
+                {[["Negócios", String(negocios.length)], ["Em aberto", formatarMoedaInteira(soma("open"))], ["Ganho", formatarMoedaInteira(soma("won"))]].map(([rotulo, valor]) => (
+                  <div key={rotulo} className="min-w-0">
+                    <dt className="text-xs text-muted-foreground">{rotulo}</dt>
+                    <dd className="truncate text-base font-semibold tabular-nums">{ligados.data ? valor : "—"}</dd>
+                  </div>
+                ))}
+              </dl>
+            </>
+          )}
         </div>
 
-        <Tabs defaultValue="overview" className="p-4">
-          <PageTabs
-            abas={[
-              { valor: "overview", rotulo: "Visão geral", icone: LayoutList, rotuloCurto: "Visão" },
-              { valor: "contacts", rotulo: "Contatos", icone: Users },
-              { valor: "deals", rotulo: "Negócios", icone: Handshake },
-            ]}
-          />
+        {editing ? (
+          <form onSubmit={salvar} className="flex flex-1 flex-col px-6 pt-5">
+            <div className="space-y-3">
+              <CamposDaEmpresa dados={dados} mudar={(p) => setDados((d) => ({ ...d, ...p }))} />
+              <CamposExtras campos={campos} valores={extras} onChange={(k, v) => setExtras((e) => ({ ...e, [k]: v }))} />
+            </div>
+            <SheetFooter className="mt-auto pb-4">
+              <Button type="button" variant="outline" onClick={() => setEditing(false)} disabled={saving}>Cancelar</Button>
+              <Button type="submit" disabled={saving}>{saving && <Loader2 aria-hidden="true" className="animate-spin" />}Salvar</Button>
+            </SheetFooter>
+          </form>
+        ) : (
+          <Tabs defaultValue="overview" className="px-6 pb-6 pt-2">
+            <PageTabs abas={[
+              { valor: "overview", rotulo: "Visão geral" },
+              { valor: "contacts", rotulo: "Contatos" },
+              { valor: "deals", rotulo: "Negócios" },
+            ]} />
 
-          <TabsContent value="overview" className="mt-4 space-y-4">
-            {editing ? (
-              <div className="space-y-3">
-                <div className="space-y-1"><Label className="text-xs">Nome</Label>
-                  <Input value={form.name || ""} onChange={(e) => setForm({ ...form, name: e.target.value })} /></div>
-                <div className="space-y-1"><Label className="text-xs">Domínio</Label>
-                  <Input value={form.domain || ""} onChange={(e) => setForm({ ...form, domain: e.target.value })} /></div>
-                <div className="space-y-1"><Label className="text-xs">Indústria</Label>
-                  <Select value={form.industry || ""} onValueChange={(v) => setForm({ ...form, industry: v })}>
-                    <SelectTrigger><SelectValue placeholder="Selecionar indústria" /></SelectTrigger>
-                    <SelectContent>
-                      {industries.map((ind) => (
-                        <SelectItem key={ind} value={ind}>{ind}</SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-1">
-                  <Label className="text-xs">Tamanho</Label>
-                  <Select value={form.size || ""} onValueChange={(v) => setForm({ ...form, size: v })}>
-                    <SelectTrigger><SelectValue placeholder="Selecionar" /></SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="1-10">1-10</SelectItem>
-                      <SelectItem value="11-50">11-50</SelectItem>
-                      <SelectItem value="51-200">51-200</SelectItem>
-                      <SelectItem value="201-500">201-500</SelectItem>
-                      <SelectItem value="500+">500+</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-                <div className="space-y-1"><Label className="text-xs">Receita anual</Label>
-                  <Input type="number" value={form.revenue ?? ""} onChange={(e) => setForm({ ...form, revenue: e.target.value ? Number(e.target.value) : null })} /></div>
-                <div className="space-y-1"><Label className="text-xs">Website</Label>
-                  <Input value={form.website || ""} onChange={(e) => setForm({ ...form, website: e.target.value })} /></div>
-                <div className="space-y-1"><Label className="text-xs">LinkedIn</Label>
-                  <Input value={form.linkedin_url || ""} onChange={(e) => setForm({ ...form, linkedin_url: e.target.value })} /></div>
-                <Button onClick={handleSave} className="w-full"><Save className="mr-2 h-4 w-4" />Salvar</Button>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                <h3 className="vx-titulo-secao">Dados da empresa</h3>
-                <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
-                  {company.website && (
-                    <div className="min-w-0">
-                      <dt className="text-xs text-muted-foreground">Website</dt>
-                      <dd className="truncate"><a href={company.website.startsWith("http") ? company.website : `https://${company.website}`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">{company.website}</a></dd>
-                    </div>
-                  )}
-                  {company.size && (
-                    <div>
-                      <dt className="text-xs text-muted-foreground">Funcionários</dt>
-                      <dd>{company.size}</dd>
-                    </div>
-                  )}
-                  {company.revenue && (
-                    <div>
-                      <dt className="text-xs text-muted-foreground">Receita</dt>
-                      <dd>{formatarMoeda(Number(company.revenue))}</dd>
-                    </div>
-                  )}
-                  <div>
-                    <dt className="text-xs text-muted-foreground">Criado em</dt>
-                    <dd>{company.created_at ? formatarData(company.created_at) : "—"}</dd>
-                  </div>
-                </dl>
-              </div>
-            )}
-          </TabsContent>
+            <TabsContent value="overview" className="mt-5">
+              <BlocoDeDados titulo="Dados da empresa" itens={[
+                ["Segmento", company.industry],
+                ["Funcionários", company.size?.replace("-", " a ")],
+                ["Receita anual", company.revenue && formatarMoedaInteira(Number(company.revenue))],
+                ["Site", company.website && <Externo url={company.website}>{company.website}</Externo>],
+                ["LinkedIn", company.linkedin_url && <Externo url={company.linkedin_url}>Abrir página</Externo>],
+                ...campos.map((c): [string, string] => [c.field_label, textoDoCampo(c, valores[c.field_key])]),
+                ["Criada em", company.created_at && formatarData(company.created_at)],
+              ]} />
+            </TabsContent>
 
-          <TabsContent value="contacts" className="mt-4 space-y-2">
-            {contacts.length === 0 ? (
-              <p className="text-center text-sm text-muted-foreground py-6">Nenhum contato vinculado</p>
-            ) : (
-              <>
-              {/* QUANTAS pessoas, antes da lista.
-                  A lista era cortada em 20 EM SILÊNCIO -- e com uma planilha de
-                  centenas de leads da mesma instituição, o resto ficava
-                  invisível sem nada na tela sugerindo que havia mais. */}
-              <p className="vx-titulo-secao pb-1">
-                {contacts.length} {contacts.length === 1 ? "pessoa vinculada" : "pessoas vinculadas"}
-              </p>
-              {contacts.slice(0, LIMITE_CONTATOS).map((c) => (
-                <div key={c.id} className="flex items-center gap-3 rounded-lg border border-border p-3">
-                  <Iniciais nome={`${c.first_name} ${c.last_name ?? ""}`} />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-semibold truncate">{c.first_name} {c.last_name}</p>
-                    {c.email && <p className="text-xs text-muted-foreground truncate">{c.email}</p>}
-                  </div>
-                  {c.title && <span className="text-xs text-muted-foreground">{c.title}</span>}
-                </div>
+            <TabsContent value="contacts" className="-mx-2 mt-3">
+              {semResposta ?? (contatos.length === 0 ? <Vazio>Nenhum contato vinculado</Vazio> : (
+                <>
+                  {contatos.slice(0, LIMITE_CONTATOS).map((c) => {
+                    const nome = nomeDoContato(c.first_name, c.last_name);
+                    const detalhe = [c.title, c.email].filter(Boolean).join(" · ");
+                    return (
+                      <Link key={c.id} to={`/contacts?id=${c.id}`}
+                        className="flex min-h-row items-center gap-3 rounded-md px-2 py-2 hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                        <Iniciais nome={nome} />
+                        <span className="min-w-0 flex-1">
+                          <span className="block truncate text-sm font-semibold">{nome}</span>
+                          {detalhe && <span className="block truncate text-xs text-muted-foreground">{detalhe}</span>}
+                        </span>
+                      </Link>
+                    );
+                  })}
+                  {contatos.length > LIMITE_CONTATOS && (
+                    <Button variant="link" asChild className="mt-1 px-2">
+                      <Link to={`/contacts?empresa=${company.id}`}>
+                        Ver {contatos.length === TETO ? "todos os contatos" : `mais ${contatos.length - LIMITE_CONTATOS} ${pluralizar(contatos.length - LIMITE_CONTATOS, "contato")}`}
+                      </Link>
+                    </Button>
+                  )}
+                </>
               ))}
-              {contacts.length > LIMITE_CONTATOS && (
-                /* Dizer quantas sobraram, e onde vê-las. Um corte calado lê-se
-                   como "a empresa tem 20 pessoas". */
-                <p className="pt-1 text-center text-label text-muted-foreground">
-                  + {contacts.length - LIMITE_CONTATOS} não mostradas aqui — veja todas em
-                  Contatos, filtrando por esta empresa.
-                </p>
-              )}
-              </>
-            )}
-          </TabsContent>
+            </TabsContent>
 
-          <TabsContent value="deals" className="mt-4 space-y-2">
-            {deals.map((d) => {
-              const stage = stages.find((s) => s.id === d.stage_id);
-              return (
-                <Card key={d.id}>
-                  <CardContent className="p-3">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <p className="text-sm font-medium">{d.title}</p>
-                        <div className="flex items-center gap-2 mt-1">
-                          {stage && <Badge variant="secondary" className="text-label">{stage.name}</Badge>}
-                          <SeloDeNegocio status={d.status} />
-                        </div>
-                      </div>
-                      <span className="text-sm font-bold text-primary">{formatarMoeda(Number(d.value) || 0, d.currency || "BRL")}</span>
-                    </div>
-                  </CardContent>
-                </Card>
-              );
-            })}
-            {deals.length === 0 && <p className="text-center text-sm text-muted-foreground py-6">Nenhum negócio</p>}
-          </TabsContent>
-        </Tabs>
+            <TabsContent value="deals" className="-mx-2 mt-3">
+              {semResposta ?? (negocios.length === 0 ? <Vazio>Nenhum negócio vinculado</Vazio>
+                : negocios.map((d) => <LinhaDeNegocio key={d.id} negocio={d} etapas={etapas} />))}
+            </TabsContent>
+          </Tabs>
+        )}
       </SheetContent>
     </Sheet>
   );
+}
+
+function Externo({ url, children }: { url: string; children: React.ReactNode }) {
+  return <a href={/^https?:/i.test(url) ? url : `https://${url}`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">{children}</a>;
+}
+
+function Vazio({ children }: { children: React.ReactNode }) {
+  return <p className="py-6 text-center text-sm text-muted-foreground">{children}</p>;
 }

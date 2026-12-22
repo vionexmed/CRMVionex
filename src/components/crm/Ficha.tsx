@@ -1,0 +1,82 @@
+import { Fragment, type ReactNode } from "react";
+import { Link, useLocation } from "react-router-dom";
+import { SeloDeNegocio } from "@/components/crm/SeloDeNegocio";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import type { Database } from "@/integrations/supabase/types";
+import { formatarMoedaInteira } from "@/lib/formato";
+
+/** O que as fichas de contato e de empresa têm em comum. */
+
+const NENHUM = "__none__";
+
+/** Lista em que "nada escolhido" é uma resposta: o Radix não aceita item com valor vazio. */
+export function Escolher({ valor, aoMudar, opcoes, vazio = "Não informado", ...props }: {
+  valor: string | null | undefined;
+  aoMudar: (valor: string) => void;
+  opcoes: readonly (readonly [valor: string, rotulo: string])[];
+  /** `null` quando sempre há uma escolha. */
+  vazio?: string | null;
+  id?: string;
+}) {
+  return (
+    <Select value={valor || (vazio === null ? "" : NENHUM)} onValueChange={(v) => aoMudar(v === NENHUM ? "" : v)}>
+      <SelectTrigger {...props}><SelectValue /></SelectTrigger>
+      <SelectContent>
+        {vazio !== null && <SelectItem value={NENHUM}>{vazio}</SelectItem>}
+        {opcoes.map(([v, r]) => <SelectItem key={v} value={v}>{r}</SelectItem>)}
+      </SelectContent>
+    </Select>
+  );
+}
+
+/** Um bloco da ficha. Os itens sem valor não aparecem; sem nenhum, o bloco some. */
+export function BlocoDeDados({ titulo, itens }: { titulo: string; itens: [rotulo: string, valor: ReactNode][] }) {
+  const preenchidos = itens.filter(([, v]) => v !== null && v !== undefined && v !== "" && v !== false);
+  if (preenchidos.length === 0) return null;
+  return (
+    <section>
+      <h3 className="vx-titulo-secao">{titulo}</h3>
+      <dl className="mt-3 grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-x-4 gap-y-2.5 text-sm">
+        {preenchidos.map(([rotulo, valor]) => (
+          <Fragment key={rotulo}>
+            <dt className="text-muted-foreground">{rotulo}</dt>
+            <dd className="min-w-0 break-words">{valor}</dd>
+          </Fragment>
+        ))}
+      </dl>
+    </section>
+  );
+}
+
+/** Um grupo do formulário de edição. */
+export function GrupoDeCampos({ titulo, children }: { titulo: string; children: ReactNode }) {
+  return (
+    <section className="space-y-3">
+      <h3 className="vx-titulo-secao">{titulo}</h3>
+      {children}
+    </section>
+  );
+}
+
+type Negocio = Pick<Database["public"]["Tables"]["deals"]["Row"], "id" | "title" | "status" | "stage_id" | "value" | "currency">;
+type Etapa = Pick<Database["public"]["Tables"]["pipeline_stages"]["Row"], "id" | "name">;
+
+/**
+ * Um negócio na ficha, que abre a página dele. Eram cartões parados: para ver o negócio era
+ * preciso fechar a ficha e procurá-lo no Pipeline.
+ */
+export function LinhaDeNegocio({ negocio: n, etapas }: { negocio: Negocio; etapas: Etapa[] }) {
+  const { pathname, search } = useLocation();
+  const etapa = etapas.find((e) => e.id === n.stage_id)?.name;
+  return (
+    <Link to={`/deals/${n.id}`} state={{ voltar: pathname + search }}
+      className="flex min-h-row items-center gap-3 rounded-md px-2 py-2 hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-sm font-semibold">{n.title}</span>
+        {etapa && <span className="block truncate text-xs text-muted-foreground">{etapa}</span>}
+      </span>
+      {(n.status ?? "open") !== "open" && <SeloDeNegocio status={n.status} />}
+      <span className="shrink-0 text-sm tabular-nums">{formatarMoedaInteira(Number(n.value) || 0, n.currency || "BRL")}</span>
+    </Link>
+  );
+}

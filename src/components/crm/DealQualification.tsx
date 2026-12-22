@@ -1,191 +1,120 @@
-import { useState} from "react";
+import { useEffect, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
+import type { Database, Json } from "@/integrations/supabase/types";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { useToast } from "@/hooks/use-toast";
-import { Shield, CheckCircle2, XCircle, HelpCircle } from "lucide-react";
+import { useAcao } from "@/hooks/useAcao";
+import { gravar } from "@/lib/erro-supabase";
+import { cn } from "@/lib/utils";
 
-interface BANTData {
-  budget: boolean | null;
-  authority: boolean | null;
-  need: boolean | null;
-  timeline: boolean | null;
-  budget_notes: string;
-  authority_notes: string;
-  need_notes: string;
-  timeline_notes: string;
-}
+const CRITERIOS = [
+  { chave: "budget", rotulo: "Orçamento", pergunta: "O cliente tem verba para isto?" },
+  { chave: "authority", rotulo: "Decisor", pergunta: "Falamos com quem decide?" },
+  { chave: "need", rotulo: "Necessidade", pergunta: "Existe um problema real a resolver?" },
+  { chave: "timeline", rotulo: "Prazo", pergunta: "Há data para a decisão?" },
+] as const;
+type Chave = (typeof CRITERIOS)[number]["chave"];
 
-const bantCriteria = [
-  { key: "budget" as const, label: "Budget", description: "O prospect tem orçamento disponível?", icon: "💰" },
-  { key: "authority" as const, label: "Authority", description: "Estamos falando com o decisor?", icon: "👤" },
-  { key: "need" as const, label: "Need", description: "Existe uma necessidade real e urgente?", icon: "🎯" },
-  { key: "timeline" as const, label: "Timeline", description: "Há um prazo definido para decisão?", icon: "⏰" },
-];
+/** Os nomes são os da coluna `deals.qualification`: mudá-los perderia o que já foi respondido. */
+type Respostas = Record<Chave, boolean | null> & Record<`${Chave}_notes`, string>;
 
-function calcQualScore(data: BANTData): number {
-  let score = 0;
-  // `total` era acumulado aqui e nunca lido -- os quatro critérios BANT valem
-  // 25 cada, então o total é sempre 100 e a variável só existia para parecer
-  // uma média. O lint só acusou depois que a regra foi ligada.
-  bantCriteria.forEach(({ key }) => {
-    if (data[key] === true) score += 25;
-    else if (data[key] === null) score += 0;
-  });
-  return score;
-}
+const VAZIAS: Respostas = {
+  budget: null, authority: null, need: null, timeline: null,
+  budget_notes: "", authority_notes: "", need_notes: "", timeline_notes: "",
+};
 
-function getScoreColor(score: number) {
-  if (score >= 75) return "text-success";
-  if (score >= 50) return "text-warning";
-  if (score >= 25) return "text-primary";
-  return "text-muted-foreground";
-}
+/** Os quatro critérios valem 25 cada. */
+const pontuacao = (r: Respostas) => CRITERIOS.filter(({ chave }) => r[chave] === true).length * 25;
 
-function getProgressColor(score: number) {
-  if (score >= 75) return "bg-success";
-  if (score >= 50) return "bg-warning";
-  if (score >= 25) return "bg-primary";
-  return "bg-muted-foreground";
-}
-
-interface Props {
+/**
+ * As quatro perguntas que dizem se o negócio merece tempo.
+ *
+ * Cada resposta grava na hora, como um ajuste do sistema: havia um modo de edição com
+ * Salvar e Cancelar para marcar "sim" em uma linha. Se a gravação falhar, a resposta volta
+ * ao que era. Tocar na resposta marcada limpa.
+ */
+export function DealQualification({ dealId, qualification, onUpdate }: {
   dealId: string;
-  qualification: any;
+  qualification: Json | null | undefined;
   onUpdate: () => void;
-}
+}) {
+  const agir = useAcao();
+  const gravadas = { ...VAZIAS, ...((qualification as Partial<Respostas> | null) ?? {}) } as Respostas;
+  const [respostas, setRespostas] = useState<Respostas>(gravadas);
+  const [comNota, setComNota] = useState<Set<Chave>>(new Set());
+  const assinatura = JSON.stringify(gravadas);
+  useEffect(() => { setRespostas(JSON.parse(assinatura) as Respostas); }, [assinatura, dealId]);
 
-export function DealQualification({ dealId, qualification, onUpdate }: Props) {
-  const { toast } = useToast();
-  const [bant, setBant] = useState<BANTData>({
-    budget: null, authority: null, need: null, timeline: null,
-    budget_notes: "", authority_notes: "", need_notes: "", timeline_notes: "",
-    ...(qualification || {}),
-  });
-  const [editing, setEditing] = useState(false);
-
-  const score = calcQualScore(bant);
-
-  const save = async () => {
-    await supabase.from("deals").update({
-      qualification: bant as any,
-      qualification_score: score,
-    } as any).eq("id", dealId);
-    setEditing(false);
-    onUpdate();
-    toast({ title: "Qualificação atualizada" });
+  const salvar = async (novas: Respostas) => {
+    const antes = respostas;
+    setRespostas(novas);
+    const mudanca: Database["public"]["Tables"]["deals"]["Update"] = {
+      qualification: novas as unknown as Json, qualification_score: pontuacao(novas),
+    };
+    const ok = await agir(() => gravar(supabase.from("deals").update(mudanca).eq("id", dealId)), { erro: "Não foi possível salvar a qualificação" });
+    if (ok) onUpdate(); else setRespostas(antes);
   };
 
-  const toggleCriteria = (key: keyof BANTData) => {
-    if (typeof bant[key] === "string") return; // notes field
-    const current = bant[key] as boolean | null;
-    const next = current === null ? true : current === true ? false : null;
-    setBant({ ...bant, [key]: next });
-  };
+  const confirmados = CRITERIOS.filter(({ chave }) => respostas[chave] === true).length;
 
   return (
     <Card>
       <CardHeader>
-        <div className="flex items-center justify-between">
-          <CardTitle className="flex items-center gap-2 font-medium">
-            <Shield className="h-4 w-4 text-primary" />Qualificação BANT
-          </CardTitle>
-          <div className="flex items-center gap-2">
-            <span className={`text-lg font-bold ${getScoreColor(score)}`}>{score}%</span>
-            {!editing && (
-              <Button variant="ghost" size="sm" onClick={() => setEditing(true)}>Editar</Button>
-            )}
-          </div>
+        <div className="flex items-baseline justify-between gap-3">
+          <CardTitle>Qualificação</CardTitle>
+          <span className="text-sm tabular-nums text-muted-foreground">{confirmados} de 4</span>
         </div>
       </CardHeader>
-      <CardContent className="space-y-3">
-        {/* Progress bar */}
-        <div className="h-2 rounded-full bg-muted overflow-hidden">
-          <div className={`h-full rounded-full transition-all ${getProgressColor(score)}`} style={{ width: `${score}%` }} />
+      <CardContent className="space-y-1">
+        <div aria-hidden="true" className="mb-3 grid grid-cols-4 gap-1">
+          {CRITERIOS.map(({ chave }) => (
+            <span key={chave} className={cn("h-1 rounded-full", respostas[chave] === true ? "bg-primary" : respostas[chave] === false ? "bg-muted-foreground/60" : "bg-pressionado")} />
+          ))}
         </div>
-
-        {/* Criteria */}
-        <div className="space-y-2">
-          {bantCriteria.map(({ key, label, description, icon }) => {
-            const val = bant[key] as boolean | null;
-            const notesKey = `${key}_notes` as keyof BANTData;
-            return (
-              <div key={key} className={`rounded-md border border-border p-2.5 transition-colors ${val === true ? "border-success/30 bg-success-soft" : val === false ? "border-destructive/30 bg-destructive-soft" : ""}`}>
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center gap-2">
-                    <span className="text-sm">{icon}</span>
-                    <div>
-                      <p className="text-xs font-semibold">{label}</p>
-                      <p className="text-label text-muted-foreground">{description}</p>
-                    </div>
-                  </div>
-                  {editing ? (
-                    <button onClick={() => toggleCriteria(key)} className="min-h-8 rounded-md px-2 py-1 text-xs font-medium transition-colors hover:bg-accent">
-                      {val === true ? (
-                        <span className="flex items-center gap-1 text-success"><CheckCircle2 className="h-3.5 w-3.5" />Sim</span>
-                      ) : val === false ? (
-                        <span className="flex items-center gap-1 text-destructive"><XCircle className="h-3.5 w-3.5" />Não</span>
-                      ) : (
-                        <span className="flex items-center gap-1 text-muted-foreground"><HelpCircle className="h-3.5 w-3.5" />N/A</span>
-                      )}
-                    </button>
-                  ) : (
-                    <span>
-                      {val === true ? <CheckCircle2 className="h-4 w-4 text-success" /> : val === false ? <XCircle className="h-4 w-4 text-destructive" /> : <HelpCircle className="h-4 w-4 text-muted-foreground" />}
-                    </span>
-                  )}
+        {CRITERIOS.map(({ chave, rotulo, pergunta }) => {
+          const nota = respostas[`${chave}_notes`];
+          return (
+            <div key={chave} className="py-1.5">
+              <div className="flex items-center gap-3">
+                <div className="min-w-0 flex-1">
+                  <p className="text-sm font-semibold">{rotulo}</p>
+                  <p className="text-xs text-muted-foreground">{pergunta}</p>
                 </div>
-                {editing && (
-                  <Input
-                    className="mt-1.5 h-8 text-label"
-                    placeholder="Notas..."
-                    value={(bant[notesKey] as string) || ""}
-                    onChange={(e) => setBant({ ...bant, [notesKey]: e.target.value })}
-                  />
-                )}
-                {!editing && bant[notesKey] && (
-                  <p className="mt-1 text-label text-muted-foreground italic">{bant[notesKey] as string}</p>
-                )}
+                <div role="group" aria-label={rotulo} className="flex h-control shrink-0 rounded-md bg-muted p-0.5 max-md:h-10">
+                  {([[true, "Sim"], [false, "Não"]] as const).map(([valor, texto]) => {
+                    const marcada = respostas[chave] === valor;
+                    return (
+                      <button key={texto} type="button" aria-pressed={marcada}
+                        onClick={() => void salvar({ ...respostas, [chave]: marcada ? null : valor })}
+                        className={cn(
+                          "h-full min-w-10 rounded px-2 text-xs outline-none transition-colors focus-visible:ring-2 focus-visible:ring-ring max-md:min-w-12",
+                          marcada ? "bg-card font-semibold text-foreground shadow-sm" : "text-muted-foreground hover:text-foreground",
+                        )}>
+                        {texto}
+                      </button>
+                    );
+                  })}
+                </div>
               </div>
-            );
-          })}
-        </div>
-
-        {editing && (
-          <div className="flex gap-2 justify-end">
-            <Button variant="outline" size="sm" onClick={() => setEditing(false)}>Cancelar</Button>
-            <Button size="sm" onClick={save}>Salvar</Button>
-          </div>
-        )}
+              {nota || comNota.has(chave) ? (
+                <Input aria-label={`Observação sobre ${rotulo.toLowerCase()}`} placeholder="Observação" defaultValue={nota} key={nota} className="mt-1.5"
+                  autoFocus={!nota}
+                  onBlur={(e) => {
+                    const texto = e.target.value.trim();
+                    if (texto !== nota) void salvar({ ...respostas, [`${chave}_notes`]: texto });
+                    if (!texto) setComNota((s) => new Set([...s].filter((c) => c !== chave)));
+                  }}
+                  onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
+              ) : respostas[chave] !== null && (
+                <button type="button" onClick={() => setComNota((s) => new Set(s).add(chave))}
+                  className="text-xs text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring max-md:min-h-8">
+                  Adicionar observação
+                </button>
+              )}
+            </div>
+          );
+        })}
       </CardContent>
     </Card>
-  );
-}
-
-// Score badge component for use in tables/cards
-export function LeadScoreBadge({ score }: { score: number }) {
-  const color = score >= 80 ? "bg-success/10 text-success border-success/30"
-    : score >= 60 ? "bg-warning/10 text-warning border-warning/30"
-    : score >= 30 ? "bg-primary/10 text-primary border-primary/30"
-    : "bg-muted text-muted-foreground";
-
-  return (
-    <div className={`inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-label font-bold ${color}`}>
-      <div className="h-1.5 w-1.5 rounded-full bg-current" />
-      {score}
-    </div>
-  );
-}
-
-// Qualification mini-bar for deal cards/lists
-export function QualificationBar({ score }: { score: number }) {
-  return (
-    <div className="flex items-center gap-1.5">
-      <div className="h-1.5 w-16 rounded-full bg-muted overflow-hidden">
-        <div className={`h-full rounded-full ${getProgressColor(score)}`} style={{ width: `${score}%` }} />
-      </div>
-      <span className={`text-label font-bold ${getScoreColor(score)}`}>{score}%</span>
-    </div>
   );
 }

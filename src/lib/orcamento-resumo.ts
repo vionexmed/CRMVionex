@@ -1,15 +1,9 @@
 import { estadoDoOrcamento, totaisDoOrcamento } from "@/lib/orcamento-calculo";
 import { nomeDoContato } from "@/lib/contato-formato";
+import { normalizarBusca } from "@/lib/formato";
 import type { OrcamentoComRelacoes } from "@/lib/api/orcamentos";
 
-/**
- * O PostgREST corta em 1000 linhas sem avisar (ver CLAUDE.md), e `orcamentosApi.list`
- * não pagina. Com 1000 linhas na mão, o resumo pode estar incompleto -- e um
- * total que parece exato mas está cortado é pior que nenhum.
- */
-export const LIMITE_DA_LISTA = 1000;
-
-/** Vence hoje ou amanhã: é o que a faixa chama de "Expiram amanhã" e pede ação já. */
+/** Vence hoje ou amanhã: é o que pede ação já. */
 export const DIAS_DE_AVISO = 1;
 
 export type ValorPorMoeda = Record<string, number>;
@@ -32,7 +26,6 @@ export type ResumoDeOrcamentos = {
   aceitosSobreEnviados: number | null;
   /** Enviados ainda válidos que vencem em até `DIAS_DE_AVISO` dias. */
   expiramEmBreve: { quantidade: number; valor: ValorPorMoeda };
-  possivelmenteCortado: boolean;
 };
 
 /** Total do orçamento, recalculado dos itens -- a mesma conta da linha da lista. */
@@ -121,23 +114,58 @@ export function resumirOrcamentos(
     aceitosSobreEnviados:
       enviadosNoMes.quantidade === 0 ? null : aprovadosDosEnviadosNoMes / enviadosNoMes.quantidade,
     expiramEmBreve,
-    possivelmenteCortado: lista.length >= LIMITE_DA_LISTA,
   };
 }
 
-/** Ordenação da lista: `data` = mais recentes primeiro, `valor` = maiores primeiro. */
-export type OrdemDeOrcamento = "data" | "valor";
+/** A situação como a lista a mostra. */
+export type Situacao = "rascunho" | "enviado" | "aprovado" | "recusado" | "expirado";
 
+/** Rascunho com a data passada continua rascunho: ninguém o recebeu para ele "vencer". */
+export function situacaoDe(o: { status: string; valido_ate: string | null }): Situacao {
+  return (o.status === "rascunho" ? "rascunho" : estadoDoOrcamento(o)) as Situacao;
+}
+
+export type FiltroDeOrcamento = "todos" | Situacao;
+export const FILTROS_DE_ORCAMENTO: readonly FiltroDeOrcamento[] = ["todos", "rascunho", "enviado", "aprovado", "recusado", "expirado"];
+
+export const passaNoFiltro = (o: OrcamentoComRelacoes, f: FiltroDeOrcamento) => f === "todos" || situacaoDe(o) === f;
+
+/** Quantos cada aba traz, pela MESMA função que filtra a lista. */
+export function contarPorSituacao(lista: OrcamentoComRelacoes[]): Record<FiltroDeOrcamento, number> {
+  const c = Object.fromEntries(FILTROS_DE_ORCAMENTO.map((f) => [f, 0])) as Record<FiltroDeOrcamento, number>;
+  for (const o of lista) { c.todos++; c[situacaoDe(o)]++; }
+  return c;
+}
+
+/** Busca por número ("142", "ORC-0142"), cliente, empresa, título e item; cada palavra precisa aparecer. */
+export function casaComBusca(o: OrcamentoComRelacoes, termo: string): boolean {
+  const palavras = normalizarBusca(termo).split(/\s+/).filter(Boolean);
+  if (palavras.length === 0) return true;
+  const texto = normalizarBusca([
+    codigoDoOrcamento(o.numero), o.titulo, o.company?.name,
+    o.contact && nomeDoContato(o.contact.first_name, o.contact.last_name),
+    ...(o.itens ?? []).map((i) => i.nome),
+  ].filter(Boolean).join(" "));
+  return palavras.every((p) => texto.includes(p));
+}
+
+export type OrdemDeOrcamento = "numero" | "cliente" | "validade" | "valor";
+
+/** Sem validade vai para o fim nos dois sentidos: não vence nem antes nem depois de ninguém. */
 export function ordenarOrcamentos(
-  lista: OrcamentoComRelacoes[],
-  ordem: OrdemDeOrcamento,
+  lista: OrcamentoComRelacoes[], ordem: OrdemDeOrcamento, sentido: "asc" | "desc",
 ): OrcamentoComRelacoes[] {
-  const copia = lista.slice();
-  if (ordem === "valor") {
-    return copia.sort((a, b) => totalDe(b) - totalDe(a) || b.numero - a.numero);
-  }
-  // `numero` é sequencial por criação; desempata `created_at` igual.
-  return copia.sort((a, b) => b.created_at.localeCompare(a.created_at) || b.numero - a.numero);
+  const s = sentido === "asc" ? 1 : -1;
+  const valores = ordem === "valor" ? new Map(lista.map((o) => [o.id, totalDe(o)])) : null;
+  return lista.slice().sort((a, b) => {
+    if (ordem === "valor") return s * (valores!.get(a.id)! - valores!.get(b.id)!) || b.numero - a.numero;
+    if (ordem === "cliente") return s * clienteDoOrcamento(a).nome.localeCompare(clienteDoOrcamento(b).nome, "pt-BR") || b.numero - a.numero;
+    if (ordem === "validade") {
+      if (!a.valido_ate || !b.valido_ate) return a.valido_ate ? -1 : b.valido_ate ? 1 : b.numero - a.numero;
+      return s * a.valido_ate.localeCompare(b.valido_ate) || b.numero - a.numero;
+    }
+    return s * (a.numero - b.numero);
+  });
 }
 
 /** "ORC-0142": o número sequencial no formato que se fala ao telefone. */
@@ -192,10 +220,4 @@ export function resumoDeVisualizacoes(
   const quando = quandoFoiVisto(ultima, agora);
   if (!quando) return vezes;
   return n > 1 ? `${vezes} · a última ${quando}` : `${vezes} · ${quando}`;
-}
-
-/** "30 out": dia e mês abreviado sem ponto, como a tabela de orçamentos mostra. */
-export function dataCurtaSemPonto(yyyyMmDd: string): string {
-  const d = new Date(`${yyyyMmDd.slice(0, 10)}T00:00:00`);
-  return isNaN(d.getTime()) ? "—" : `${d.getDate()} ${MESES[d.getMonth()]}`;
 }

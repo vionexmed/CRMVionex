@@ -109,30 +109,21 @@ describe("o contato é opcional, e a consequência está tratada", () => {
 });
 
 describe("os campos numéricos aceitam decimal", () => {
-  const CONSTRUTOR = semComentarios(ler("src/components/orcamentos/ConstrutorDeOrcamento.tsx"));
-
   /**
-   * O DEFEITO QUE ISTO TRANCA, e ele era real: os campos guardavam `number` e
-   * convertiam a cada tecla com `Number(v.replace(",", ".")) || 0`. Digitar
-   * "1,5" mostrava "1" no instante em que a vírgula era digitada, e apagar o
-   * campo travava em "0" — não dava para limpar e recomeçar.
-   *
-   * O formulário de produto já documentava esse cuidado; o construtor repetia o
-   * erro que aquele evitava.
+   * Os campos guardavam `number` e convertiam a cada tecla: digitar "1,5" mostrava "1" no
+   * instante da vírgula, e apagar o campo travava em "0". O `CampoDeValor` guarda o texto
+   * enquanto se digita (ver `padrao/componentes.test.tsx`), e o editor não converte por conta.
    */
-  it("o item guarda os números como texto enquanto se digita", () => {
-    expect(CONSTRUTOR).toMatch(/preco_unit: string/);
-    expect(CONSTRUTOR).toMatch(/quantidade: string/);
-    expect(CONSTRUTOR).toMatch(/desconto: string/);
-    // A conversão a cada tecla é justamente o que não pode voltar.
-    expect(CONSTRUTOR, "converter no onChange quebra a digitação de decimal")
-      .not.toMatch(/onChange=\{\(e\) => mudarItem\(i, \{ \w+: Number\(/);
+  const EDITOR = semComentarios(ler("src/components/orcamentos/EditorDeItens.tsx"));
+
+  it("campo vazio é vazio, e não um zero para apagar", () => {
+    for (const campo of ["preco_unit", "quantidade", "desconto"]) expect(EDITOR).toContain(`${campo}: number | null;`);
+    expect(EDITOR).not.toMatch(/Number\(e\.target\.value/);
+    expect(EDITOR).not.toMatch(/parseFloat/);
   });
 
-  /** O desconto por linha existia no banco e em `totalDoItem` desde o início, e
-   *  não tinha campo: dar desconto num item só era impossível. */
   it("existe entrada de desconto por item", () => {
-    expect(CONSTRUTOR).toMatch(/aria-label=\{`Desconto do item \$\{i \+ 1\}`\}/);
+    expect(EDITOR).toMatch(/mudar\(item\.chave, \{ desconto/);
   });
 });
 
@@ -257,13 +248,12 @@ describe("o total é calculado num lugar só", () => {
 
   /** A tela não pode recalcular por conta: é assim que duas somas divergem. */
   it("as telas usam a função compartilhada", () => {
-    for (const arquivo of [
-      "src/components/orcamentos/ConstrutorDeOrcamento.tsx",
-      "src/components/orcamentos/LinhaDeOrcamento.tsx",
-      "src/components/orcamentos/PainelDeOrcamento.tsx",
-    ]) {
-      expect(semComentarios(ler(arquivo)), arquivo).toContain("totaisDoOrcamento");
+    for (const arquivo of ["ConstrutorDeOrcamento", "LinhaDeOrcamento", "PainelDeOrcamento", "ModelosDeOrcamento", "TabelaDeOrcamentos"]) {
+      const src = semComentarios(ler(`src/components/orcamentos/${arquivo}.tsx`));
+      expect(src, arquivo).toMatch(/totaisDoOrcamento|totalDe\(/);
+      expect(src, `${arquivo} soma por conta própria`).not.toMatch(/reduce\([^)]*preco_unit/);
     }
+    expect(semComentarios(ler("src/lib/orcamento-resumo.ts"))).toContain("totaisDoOrcamento(");
   });
 });
 

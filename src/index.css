@@ -3,116 +3,149 @@
 @tailwind utilities;
 
 @layer base {
+  /* `.vx-claro` repete o tema claro num trecho da página: as telas de acesso são
+     sempre claras, mesmo para quem usa o CRM no escuro. */
+  .vx-claro,
   :root {
     /*
-     * A PALETA DA PLATAFORMA (gerada em OKLCH, gravada em HSL).
+     * A PALETA DE SISTEMA DO FLUENT 2.
      *
-     * Neutros frios de croma constante; UM azul de marca em escala; estado
-     * (verde, âmbar, vermelho, azul-info) que não briga com a marca; oito
-     * categorias de gráfico que variam em luminosidade; oito pastéis de avatar.
-     * Verde fica reservado para o que fechou (fim da escala do funil).
+     * Neutros, estados e a cor de destaque são os tokens do tema claro da Microsoft
+     * (`@fluentui/tokens`), convertidos para HSL e conferidos por teste. A marca
+     * Vionex aparece no logo; a interface usa o azul de sistema.
      *
-     * A cor de marca é trocável em tempo de execução: `ThemeContext` reescreve
-     * `--primary`, `--ring` e `--sidebar-primary`. Nada aqui crava o azul: tudo
-     * o que é "cor de destaque" deriva destes três tokens.
-     * `--background` e `--muted` têm valores diferentes (kanban de coluna cinza).
+     * A cor de destaque é trocável em tempo de execução: `ThemeContext` reescreve só
+     * a rampa `--marca-N`, e todo o resto aponta para ela. Nada aqui crava um azul.
      */
-    /* Neutros: matiz frio constante (~214°), croma mínimo. Degraus distintos entre si. */
-    --background: 214 47% 98%;          /* #F8FAFC */
-    --card: 0 0% 100%;                  /* #FFFFFF */
-    --card-foreground: 214 34% 12%;     /* #141D29 */
-    --popover: 0 0% 100%;               /* #FFFFFF */
-    --popover-foreground: 214 34% 12%;  /* #141D29 */
-    --surface-2: 214 29% 96%;           /* #F2F4F8 */
-    --secondary: 214 24% 94%;           /* #ECEFF3 */
-    --secondary-foreground: 214 34% 12%;/* #141D29 */
-    --muted: 214 20% 92%;               /* #E7EAEF */
-    --muted-foreground: 214 10% 41%;    /* #5E6773 */
-    --foreground: 214 34% 12%;          /* #141D29 */
-    --border: 214 20% 89%;              /* #DDE2E9 */
-    --input: 214 15% 83%;               /* #CDD3DA */
-    /* Marca: o azul, em escala. Hover e ativo escurecem (claro) ou clareiam (escuro) a cor de destaque em uso. */
-    --primary: 220 80% 50%;             /* #195EE6 */
-    --primary-foreground: 0 0% 100%;    /* #FFFFFF */
-    --ring: 220 80% 50%;                /* foco = marca */
-    --primary-hover: color-mix(in oklch, hsl(var(--primary)), black 12%);
-    --primary-active: color-mix(in oklch, hsl(var(--primary)), black 22%);
-    --accent: 218 99% 97%;              /* fundo suave da marca #F0F5FF */
-    --accent-foreground: 220 75% 40%;   /* texto sobre o suave #194DB3 */
-    /* Estado: texto/preenchimento, foreground, fundo suave, borda suave e preenchimento vivo (ponto, barra, anel; sem texto). */
-    --success: 153 98% 21%;             /* #016A3B */
-    --success-foreground: 0 0% 100%;    /* #FFFFFF */
-    --success-soft: 137 65% 94%;        /* #E6FAEB */
-    --success-border: 139 52% 83%;      /* #BDEACB */
-    --success-fill: 154 96% 33%;        /* #03A55F */
-    --warning: 41 99% 24%;              /* #7A5301 */
-    --warning-foreground: 0 0% 100%;    /* #FFFFFF */
-    --warning-soft: 40 85% 94%;         /* #FDF4E3 */
-    --warning-border: 40 70% 81%;       /* #F0DAAD */
-    --warning-fill: 42 97% 38%;         /* #BF8603 */
-    --destructive: 356 73% 42%;         /* #B91D27 */
-    --destructive-foreground: 0 0% 100%;/* #FFFFFF */
-    --destructive-soft: 4 99% 97%;      /* #FFF1F0 */
-    --destructive-border: 3 99% 90%;    /* #FFCFCC */
-    --destructive-fill: 359 86% 61%;    /* #F14649 */
-    --info: 199 98% 30%;                /* #026897 */
-    --info-foreground: 0 0% 100%;       /* #FFFFFF */
-    --info-soft: 205 100% 96%;          /* #EBF6FF */
-    --info-border: 204 100% 86%;        /* #B8E2FF */
-    --info-fill: 201 72% 47%;           /* #2292CE */
-    --alerta: 359 86% 61%;              /* vermelho vivo de aviso da casca; fundo, não texto */
-    --neutral: 214 13% 35%;             /* #4E5865 */
-    --neutral-soft: 214 37% 95%;        /* #EEF2F7 */
-    /* Gráfico: 1 = marca; 2-8 variam em luminosidade (leitura por daltonismo), não só em matiz. */
+    /* NEUTROS — tokens colorNeutral* do Fluent 2, sem ajuste. */
+    --background: 0 0% 98%;  /* #FAFAFA · colorNeutralBackground2 */
+    --card: 0 0% 100%;  /* #FFFFFF · colorNeutralBackground1 */
+    --card-foreground: 0 0% 14%;  /* #242424 */
+    --popover: 0 0% 100%;  /* #FFFFFF · colorNeutralBackground1 */
+    --popover-foreground: 0 0% 14%;  /* #242424 */
+    --surface-2: 0 0% 96%;  /* #F5F5F5 · colorNeutralBackground3 / Background1Hover */
+    --secondary: 0 0% 94%;  /* #F0F0F0 · colorNeutralBackground4 */
+    --secondary-foreground: 0 0% 14%;  /* #242424 */
+    --muted: 0 0% 92%;  /* #EBEBEB · colorNeutralBackground5 */
+    --muted-foreground: 0 0% 38%;  /* #616161 · colorNeutralForeground3 */
+    --foreground: 0 0% 14%;  /* #242424 · colorNeutralForeground1 */
+    --border: 0 0% 88%;  /* #E0E0E0 · colorNeutralStroke2 */
+    --input: 0 0% 82%;  /* #D1D1D1 · colorNeutralStroke1 */
+    --traco-forte: 0 0% 38%;  /* #616161 · colorNeutralStrokeAccessible */
+    --traco-campo: 0 0% 54%;  /* #8A8A8A · linha de baixo do campo, 3,4:1 */
+    --pressionado: 0 0% 88%;  /* #E0E0E0 · colorNeutralBackground1Pressed */
+    --desabilitado: 0 0% 74%;  /* #BDBDBD · colorNeutralForegroundDisabled */
+    --esqueleto-1: 0 0% 90%;  /* #E6E6E6 · colorNeutralStencil1 */
+    --esqueleto-2: 0 0% 98%;  /* #FAFAFA · colorNeutralStencil2 */
+    --vela: 0 0% 0% / 0.4;  /* colorBackgroundOverlay */
+    --foco: 0 0% 0%;  /* #000000 · colorStrokeFocus2 */
+    /* DESTAQUE — a rampa brandWeb do Fluent 2, o azul de sistema. */
+    --marca-20: 206.3 75% 12.5%;  /* #082338 */
+    --marca-40: 205.6 77.4% 20.8%;  /* #0C3B5E */
+    --marca-60: 206.9 80.6% 30.4%;  /* #0F548C */
+    --marca-70: 208.4 81.1% 35.3%;  /* #115EA3 */
+    --marca-80: 207.9 85.3% 40%;  /* #0F6CBD */
+    --marca-90: 209 73.4% 51.4%;  /* #2886DE */
+    --marca-100: 210 89.7% 62%;  /* #479EF5 */
+    --marca-110: 210.2 88% 67.3%;  /* #62ABF5 */
+    --marca-120: 210 88.9% 71.8%;  /* #77B7F7 */
+    --marca-140: 210.9 87.5% 84.3%;  /* #B4D6FA */
+    --marca-160: 211.8 73.9% 95.5%;  /* #EBF3FC */
+    --primary: var(--marca-80);  /* colorBrandForeground1 e colorCompoundBrandBackground */
+    --primary-fill: var(--marca-80);  /* colorBrandBackground: botão, balão, selo cheio */
+    --primary-hover: var(--marca-70);  /* colorBrandBackgroundHover */
+    --primary-active: var(--marca-40);  /* colorBrandBackgroundPressed */
+    --primary-foreground: 0 0% 100%;  /* #FFFFFF · colorNeutralForegroundOnBrand */
+    --primary-invertido: 0 0% 100%;  /* #FFFFFF · colorNeutralForegroundInverted: o tique da caixa marcada */
+    --ring: var(--marca-80);  /* colorCompoundBrandStroke */
+    --accent: var(--marca-160);  /* colorBrandBackground2 */
+    --accent-foreground: var(--marca-70);  /* colorBrandForeground2 */
+    /* ESTADO — colorStatus*: texto, texto sobre cheio, fundo suave, borda suave, preenchimento vivo. */
+    --success: 120 78% 25%;  /* #0E700E · colorStatusSuccessForeground1 */
+    --success-foreground: 0 0% 100%;  /* #FFFFFF */
+    --success-soft: 120 47% 96%;  /* #F1FAF1 */
+    --success-border: 120 42% 74%;  /* #9FD89F */
+    --success-fill: 120 77% 27%;  /* #107C10 */
+    --warning: 22 91% 39%;  /* #BC4B09 · colorStatusWarningForeground1 */
+    --warning-foreground: 0 0% 100%;  /* #FFFFFF */
+    --warning-soft: 24 100% 98%;  /* #FFF9F5 */
+    --warning-border: 22 95% 85%;  /* #FDCFB4 */
+    --warning-fill: 22 94% 51%;  /* #F7630C */
+    --destructive: 355 85% 37%;  /* #B10E1C · colorStatusDangerForeground1 */
+    --destructive-foreground: 0 0% 100%;  /* #FFFFFF */
+    --destructive-soft: 354 71% 97%;  /* #FDF3F4 */
+    --destructive-border: 355 66% 80%;  /* #EEACB2 */
+    --destructive-fill: 355 86% 42%;  /* #C50F1F */
+    --info: 208 85% 40%;  /* #0F6CBD */
+    --info-foreground: 0 0% 100%;  /* #FFFFFF */
+    --info-soft: 212 74% 95%;  /* #EBF3FC */
+    --info-border: 211 87% 84%;  /* #B4D6FA */
+    --info-fill: 208 85% 40%;  /* #0F6CBD */
+    --alerta: 355 86% 42%;  /* #C50F1F · aviso da casca; fundo, não texto */
+    --neutral: 0 0% 26%;  /* #424242 · colorNeutralForeground2 */
+    --neutral-soft: 0 0% 94%;  /* #F0F0F0 */
+    /* GRÁFICO — 1 é a cor de destaque; as demais são da paleta de visualização de dados
+       do Fluent, na ordem que separa melhor as vizinhas, inclusive para daltônicos. */
     --chart-1: var(--primary);
-    --chart-2: 25 87% 58%;              /* #F18437 */
-    --chart-3: 109 46% 40%;             /* #489537 */
-    --chart-4: 1 53% 40%;               /* #9C3230 */
-    --chart-5: 266 48% 42%;             /* #64389F */
-    --chart-6: 48 77% 58%;              /* #E6C541 */
-    --chart-7: 192 62% 54%;             /* #41B5D2 */
-    --chart-8: 214 13% 54%;             /* #7A8899 */
-    --stage-end: #038149;               /* fim da escala: verde de venda (OKLCH L/C iguais ao da marca) */
-    --stage-1: hsl(var(--primary));
-    --stage-2: color-mix(in oklch, hsl(var(--primary)) 80%, var(--stage-end));
-    --stage-3: color-mix(in oklch, hsl(var(--primary)) 60%, var(--stage-end));
-    --stage-4: color-mix(in oklch, hsl(var(--primary)) 40%, var(--stage-end));
-    --stage-5: color-mix(in oklch, hsl(var(--primary)) 20%, var(--stage-end));
-    --stage-6: var(--stage-end);
-    /* Pastéis (avatar, selo): fundo claro com texto escuro no mesmo matiz; no escuro, fundo profundo com texto claro. */
-    --pastel-1: 353 99% 95%;            /* #FFE6E9 */
-    --pastel-1-fg: 348 44% 31%;         /* #722C3A */
-    --pastel-2: 18 100% 93%;            /* #FFE6DB */
-    --pastel-2-fg: 21 74% 26%;          /* #733411 */
-    --pastel-3: 40 91% 89%;             /* #FCEBC9 */
-    --pastel-3-fg: 44 99% 18%;          /* #5B4300 */
-    --pastel-4: 109 63% 90%;            /* #DBF6D5 */
-    --pastel-4-fg: 109 51% 22%;         /* #26551B */
-    --pastel-5: 171 78% 88%;            /* #C9F8F1 */
-    --pastel-5-fg: 175 98% 17%;         /* #01564F */
-    --pastel-6: 203 100% 93%;           /* #DBF1FF */
-    --pastel-6-fg: 198 99% 22%;         /* #014E70 */
-    --pastel-7: 239 99% 96%;            /* #EBEBFF */
-    --pastel-7-fg: 245 33% 36%;         /* #433E7A */
-    --pastel-8: 316 99% 95%;            /* #FFE6F8 */
-    --pastel-8-fg: 311 37% 30%;         /* #69305E */
-    /* Lateral: branca no claro, a mais funda no escuro. O item ativo usa --sidebar-primary (a cor de destaque). */
-    --sidebar-background: 0 0% 100%;    /* #FFFFFF */
-    --sidebar-foreground: 214 27% 15%;  /* #1C2531 */
-    --sidebar-muted: 214 10% 41%;       /* #5E6773 */
-    --sidebar-primary: 220 80% 50%;     /* #195EE6 */
-    --sidebar-primary-foreground: 0 0% 100%;/* #FFFFFF */
-    --sidebar-accent: 214 24% 94%;      /* #ECEFF3 */
-    --sidebar-accent-foreground: 214 34% 12%;/* #141D29 */
-    --sidebar-border: 214 20% 89%;      /* #DDE2E9 */
-    --sidebar-ring: 220 80% 50%;        /* #195EE6 */
-    /* Cantos: cartão 8px, controle 6px, selo 4px. */
-    /* Fonte da interface: Inter (carregada no index.html, com `display=swap`) e a
-       pilha do sistema de reserva. O ThemeContext troca este valor (Inter × Sistema). */
-    --font-ui: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
-    --radius: 0.5rem;
+    --chart-2: 20.6 85.3% 42.7%;  /* #CA5010 · pumpkin */
+    --chart-3: 247.5 74.7% 64.3%;  /* #7160E8 · lavender */
+    --chart-4: 48.3 100% 34.1%;  /* #AE8C00 · gold */
+    --chart-5: 191.2 100% 36.9%;  /* #0099BC · cyan */
+    --chart-6: 322.9 100% 40%;  /* #CC007E · hotPink */
+    --chart-7: 84.7 65.4% 30.6%;  /* #57811B · lime */
+    --chart-8: 265 37.2% 55.7%;  /* #8764B8 · orchid */
+    /* FUNIL — ordem é uma cor só, do degrau claro ao escuro. */
+    --stage-1: hsl(var(--marca-120));
+    --stage-2: hsl(var(--marca-100));
+    --stage-3: hsl(var(--marca-90));
+    --stage-4: hsl(var(--marca-80));
+    --stage-5: hsl(var(--marca-60));
+    --stage-6: hsl(var(--marca-40));
+    /* PASTÉIS de avatar — paleta Persona do Fluent. */
+    --pastel-1: 354 66% 87%;  /* #F4C9CD · Cranberry */
+    --pastel-1-fg: 355 86% 23%;  /* #6E0811 */
+    --pastel-2: 21 68% 88%;  /* #F5D9CA · Pumpkin */
+    --pastel-2-fg: 21 85% 24%;  /* #712D09 */
+    --pastel-3: 42 86% 89%;  /* #FBECCA · Marigold */
+    --pastel-3-fg: 42 100% 20%;  /* #664700 */
+    --pastel-4: 87 44% 82%;  /* #D4E6BE · Forest */
+    --pastel-4-fg: 87 92% 15%;  /* #294903 */
+    --pastel-5: 183 66% 86%;  /* #C5F1F3 · LightTeal */
+    --pastel-5-fg: 184 100% 17%;  /* #005055 */
+    --pastel-6: 206 75% 87%;  /* #C7E2F7 · Blue */
+    --pastel-6-fg: 206 100% 23%;  /* #004377 */
+    --pastel-7: 249 74% 93%;  /* #E2DEFA · Lavender */
+    --pastel-7-fg: 247 41% 36%;  /* #3F3682 */
+    --pastel-8: 308 57% 89%;  /* #F3D3EF · Berry */
+    --pastel-8-fg: 307 55% 28%;  /* #6D2064 */
+    /* CASCA (barra superior e lateral) — a superfície do Nav do Fluent. O item clareia
+       sob o cursor e o aberto é branco, da mesma matéria da folha de conteúdo. */
+    --sidebar-background: 0 0% 94%;  /* #F0F0F0 · colorNeutralBackground4 */
+    --sidebar-foreground: 0 0% 26%;  /* #424242 · colorNeutralForeground2 */
+    --sidebar-muted: 0 0% 38%;  /* #616161 · colorNeutralForeground3 */
+    --sidebar-accent: 0 0% 98%;  /* #FAFAFA · colorNeutralBackground4Hover */
+    --sidebar-accent-foreground: 0 0% 14%;  /* #242424 · colorNeutralForeground1 */
+    --sidebar-border: 0 0% 88%;  /* #E0E0E0 · colorNeutralStroke2 */
+    --sidebar-ativo: 0 0% 100%;  /* #FFFFFF · colorNeutralBackground4Selected */
+    --sidebar-primary: var(--primary);
+    --sidebar-ring: var(--ring);
+    /* Fonte: a de cada sistema, como o próprio Fluent 2 manda. San Francisco no Mac
+       e no iPhone, Segoe UI Variable no Windows 11, Segoe UI no 10 e, no resto, a
+       Selawik (a irmã aberta da Segoe). O ThemeContext troca este valor. */
+    --font-ui: -apple-system, BlinkMacSystemFont, 'Segoe UI Variable Text', 'Segoe UI Variable', 'Segoe UI', Selawik, Roboto, 'Helvetica Neue', sans-serif;
+    /* A partir de 20px o Windows 11 usa o corte Display da mesma família (traço mais
+       fino, letras mais juntas). No Mac a San Francisco faz essa troca sozinha. */
+    --font-display: -apple-system, BlinkMacSystemFont, 'Segoe UI Variable Display', 'Segoe UI Variable', 'Segoe UI', Selawik, Roboto, 'Helvetica Neue', sans-serif;
+    /* Cantos: superfície borderRadius2XLarge (12px), menu borderRadiusXLarge (8px),
+       controle borderRadiusLarge (6px). O item do menu usa 4px: com 4px de respiro,
+       a curva de dentro acompanha a de fora. */
+    --radius: 0.75rem;
+    --radius-menu: 0.5rem;
     --radius-control: 0.375rem;
-    --motion-ease: cubic-bezier(.2,.8,.2,1);
+    /* Movimento: curveDecelerateMid para entrada, curveEasyEase para troca de estado.
+       Durações da escala do Fluent: 100ms estado, 200ms entrada, 400ms gráfico. */
+    --motion-ease: cubic-bezier(0, 0, 0, 1);
+    --motion-estado: cubic-bezier(0.33, 0, 0.67, 1);
 
     /*
      * O RESPIRO, POR DENSIDADE.
@@ -123,118 +156,143 @@
      */
     --respiro: 1rem;         /* 16px */
     /* Medidas do sistema: altura de controle e de linha de tabela. */
-    --control-h: 36px;
-    --row-h: 40px;
+    --control-h: 32px;       /* controle médio do Fluent */
+    --row-h: 44px;           /* linha média do DataGrid */
     /* Identidade de terceiros: não seguem tema nem cor de destaque. */
     --vx-purple: #5B21B6;
     --vx-meta: #1877F2;
     --vx-meta-bg: #EEF4FF;
     --vx-google: #EA4335;
     --vx-google-bg: #FDE8E8;
-    /* Sombras (tinta fria, a mesma dos neutros). As do cartão vêm logo abaixo. */
-    --shadow-xs: 0 1px 2px rgba(16, 24, 40, 0.05);
-    --shadow-sm: 0 1px 2px rgba(16, 24, 40, 0.05), 0 1px 3px rgba(16, 24, 40, 0.06);
-    --shadow-md: 0 12px 24px -6px rgba(16, 24, 40, 0.16), 0 4px 8px -4px rgba(16, 24, 40, 0.06);
-    --shadow-lg: 0 20px 40px -12px rgba(16, 24, 40, 0.22);
-    /* O PADRÃO DA PLATAFORMA: cartão branco SEM borda, separado do fundo por
-       uma sombra suave. `card-hover` é um degrau acima; `pop` é o que flutua. */
-    --shadow-card: 0 1px 3px rgba(16, 24, 40, 0.06), 0 1px 2px rgba(16, 24, 40, 0.04);
-    --shadow-card-hover: 0 4px 12px rgba(16, 24, 40, 0.08), 0 1px 3px rgba(16, 24, 40, 0.06);
-    --shadow-pop: 0 12px 32px -8px rgba(16, 24, 40, 0.16), 0 4px 10px -4px rgba(16, 24, 40, 0.08);
+    /* Trilho e pastilha do controle segmentado, e o leito da coluna do quadro. */
+    --segmento: 0 0% 92%;
+    --segmento-ativo: 0 0% 100%;
+    --coluna: 0 0% 95%;
+    /* Profundidade: um fio de 1px que desenha a borda e uma sombra quase só de
+       ambiente. A sombra dupla e escura em TODO cartão deixava a tela pesada. */
+    --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.05);
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.06);
+    --shadow-md: 0 0 0 1px rgba(0, 0, 0, 0.06), 0 8px 24px rgba(0, 0, 0, 0.12);
+    --shadow-lg: 0 0 0 1px rgba(0, 0, 0, 0.06), 0 16px 40px rgba(0, 0, 0, 0.14);
+    /* Cartão em repouso, cartão sob o cursor, menu e janela. */
+    --shadow-card: 0 0 0 1px rgba(0, 0, 0, 0.06), 0 1px 2px rgba(0, 0, 0, 0.04);
+    --shadow-card-hover: 0 0 0 1px rgba(0, 0, 0, 0.09), 0 4px 12px rgba(0, 0, 0, 0.08);
+    --shadow-pop: 0 0 0 1px rgba(0, 0, 0, 0.06), 0 8px 24px rgba(0, 0, 0, 0.12);
+    --shadow-janela: 0 0 0 1px rgba(0, 0, 0, 0.06), 0 24px 64px rgba(0, 0, 0, 0.2);
   }
 
   .dark {
-    /* Escuro: não é inversão. Fundo profundo levemente azulado; as superfícies sobem em luz; a marca clareia. */
-    /* Neutros: matiz frio constante (~214°), croma mínimo. Degraus distintos entre si. */
-    --background: 214 29% 6%;           /* #0B0F14 */
-    --card: 214 19% 11%;                /* #171B21 */
-    --card-foreground: 214 41% 95%;     /* #EDF2F7 */
-    --popover: 214 17% 14%;             /* #1E232A */
-    --popover-foreground: 214 41% 95%;  /* #EDF2F7 */
-    --surface-2: 214 18% 13%;           /* #1B2027 */
-    --secondary: 214 16% 16%;           /* #22282F */
-    --secondary-foreground: 214 41% 95%;/* #EDF2F7 */
-    --muted: 214 23% 9%;                /* #12161C */
-    --muted-foreground: 214 12% 63%;    /* #959FAC */
-    --foreground: 214 41% 95%;          /* #EDF2F7 */
-    --border: 214 14% 19%;              /* #2A3037 */
-    --input: 214 11% 26%;               /* #3B414A */
-    /* Marca: o azul, em escala. Hover e ativo escurecem (claro) ou clareiam (escuro) a cor de destaque em uso. */
-    --primary: 219 99% 70%;             /* #679CFE */
-    --primary-foreground: 215 79% 7%;   /* #040F20 */
-    --ring: 219 99% 70%;                /* foco = marca */
-    --primary-hover: color-mix(in oklch, hsl(var(--primary)), white 10%);
-    --primary-active: color-mix(in oklch, hsl(var(--primary)), white 18%);
-    --accent: 219 52% 19%;              /* fundo suave da marca #17294A */
-    --accent-foreground: 218 99% 86%;   /* texto sobre o suave #B8D2FF */
-    /* Estado: texto/preenchimento, foreground, fundo suave, borda suave e preenchimento vivo (ponto, barra, anel; sem texto). */
-    --success: 143 60% 67%;             /* #78DD9F */
-    --success-foreground: 143 77% 6%;   /* #041B0D */
-    --success-soft: 146 65% 11%;        /* #0A2E1A */
-    --success-border: 151 84% 17%;      /* #07502D */
-    --success-fill: 149 63% 48%;        /* #2DC878 */
-    --warning: 38 86% 65%;              /* #F3BA59 */
-    --warning-foreground: 39 100% 5%;   /* #1A1100 */
-    --warning-soft: 42 100% 10%;        /* #332400 */
-    --warning-border: 44 99% 17%;       /* #563F00 */
-    --warning-fill: 41 82% 48%;         /* #DF9F16 */
-    --destructive: 5 99% 82%;           /* #FFABA4 */
-    --destructive-foreground: 0 51% 9%; /* #230B0B */
-    --destructive-soft: 1 41% 17%;      /* #3D1A1A */
-    --destructive-border: 0 42% 29%;    /* #692B2B */
-    --destructive-fill: 3 99% 73%;      /* #FE7D76 */
-    --info: 203 100% 75%;               /* #80CEFF */
-    --info-foreground: 204 95% 7%;      /* #011523 */
-    --info-soft: 201 89% 13%;           /* #042A3F */
-    --info-border: 199 99% 21%;         /* #01496B */
-    --info-fill: 202 87% 63%;           /* #4FB7F3 */
-    --alerta: 359 86% 61%;              /* vermelho vivo de aviso da casca; fundo, não texto */
-    --neutral: 214 17% 75%;             /* #B4BECA */
-    --neutral-soft: 214 21% 15%;        /* #1E252E */
+    /* Escuro: os neutros do webDarkTheme. A superfície sobe em luz e o destaque clareia. */
+    /* NEUTROS — tokens colorNeutral* do Fluent 2, sem ajuste. */
+    --background: 0 0% 12%;  /* #1F1F1F · colorNeutralBackground2 */
+    --card: 0 0% 16%;  /* #292929 · colorNeutralBackground1 */
+    --card-foreground: 0 0% 100%;  /* #FFFFFF */
+    --popover: 0 0% 16%;  /* #292929 · colorNeutralBackground1 */
+    --popover-foreground: 0 0% 100%;  /* #FFFFFF */
+    --surface-2: 0 0% 20%;  /* #333333 · colorNeutralCardBackground */
+    --secondary: 0 0% 22%;  /* #383838 · colorSubtleBackgroundHover */
+    --secondary-foreground: 0 0% 100%;  /* #FFFFFF */
+    --muted: 0 0% 8%;  /* #141414 · colorNeutralBackground3 */
+    --muted-foreground: 0 0% 68%;  /* #ADADAD · colorNeutralForeground3 */
+    --foreground: 0 0% 100%;  /* #FFFFFF · colorNeutralForeground1 */
+    --border: 0 0% 24%;  /* #3D3D3D · colorNeutralStroke3 */
+    --input: 0 0% 40%;  /* #666666 · colorNeutralStroke1 */
+    --traco-forte: 0 0% 68%;  /* #ADADAD · colorNeutralStrokeAccessible */
+    --traco-campo: 0 0% 54%;  /* #8A8A8A */
+    --pressionado: 0 0% 12%;  /* #1F1F1F · colorNeutralBackground1Pressed */
+    --desabilitado: 0 0% 36%;  /* #5C5C5C · colorNeutralForegroundDisabled */
+    --esqueleto-1: 0 0% 34%;  /* #575757 · colorNeutralStencil1 */
+    --esqueleto-2: 0 0% 20%;  /* #333333 · colorNeutralStencil2 */
+    --vela: 0 0% 0% / 0.5;  /* colorBackgroundOverlay */
+    --foco: 0 0% 100%;  /* #FFFFFF · colorStrokeFocus2 */
+    /* DESTAQUE — os mesmos degraus, nos papéis do tema escuro. */
+    --primary: var(--marca-100);  /* colorBrandForeground1 e colorCompoundBrandBackground */
+    --primary-fill: var(--marca-70);  /* colorBrandBackground */
+    --primary-hover: var(--marca-80);  /* colorBrandBackgroundHover */
+    --primary-active: var(--marca-40);  /* colorBrandBackgroundPressed */
+    --primary-foreground: 0 0% 100%;  /* #FFFFFF · colorNeutralForegroundOnBrand */
+    --primary-invertido: 0 0% 14%;  /* #242424 · colorNeutralForegroundInverted */
+    --ring: var(--marca-100);  /* colorCompoundBrandStroke */
+    --accent: var(--marca-20);  /* colorBrandBackground2 */
+    --accent-foreground: var(--marca-110);  /* colorBrandForeground2 */
+    /* ESTADO — colorStatus*: texto, texto sobre cheio, fundo suave, borda suave, preenchimento vivo. */
+    --success: 120 37% 51%;  /* #54B054 · colorStatusSuccessForeground1 */
+    --success-foreground: 120 76% 8%;  /* #052505 */
+    --success-soft: 120 76% 8%;  /* #052505 */
+    --success-border: 120 77% 15%;  /* #094509 */
+    --success-fill: 120 37% 51%;  /* #54B054 */
+    --warning: 22 93% 70%;  /* #FAA06B · colorStatusWarningForeground1 */
+    --warning-foreground: 22 90% 15%;  /* #4A1E04 */
+    --warning-soft: 22 90% 15%;  /* #4A1E04 */
+    --warning-border: 22 90% 28%;  /* #8A3707 */
+    --warning-fill: 22 94% 62%;  /* #F98845 */
+    --destructive: 355 66% 80%;  /* #EEACB2 · colorStatusDangerForeground3 */
+    --destructive-foreground: 356 84% 13%;  /* #3B0509 */
+    --destructive-soft: 356 84% 13%;  /* #3B0509 */
+    --destructive-border: 355 86% 23%;  /* #6E0811 */
+    --destructive-fill: 355 64% 62%;  /* #DC626D */
+    --info: 210 88% 67%;  /* #62ABF5 */
+    --info-foreground: 206 71% 8%;  /* #061724 */
+    --info-soft: 206 75% 13%;  /* #082338 */
+    --info-border: 207 79% 26%;  /* #0E4775 */
+    --info-fill: 210 90% 62%;  /* #479EF5 */
+    --alerta: 355 86% 42%;  /* #C50F1F · aviso da casca; fundo, não texto */
+    --neutral: 0 0% 84%;  /* #D6D6D6 · colorNeutralForeground2 */
+    --neutral-soft: 0 0% 20%;  /* #333333 */
+    /* GRÁFICO — as mesmas cores, no passo que aparece sobre o cartão escuro. */
     --chart-1: var(--primary);
-    --chart-2: 23 100% 71%;             /* #FFA46B */
-    --chart-3: 109 43% 54%;             /* #6ABC57 */
-    --chart-4: 3 57% 60%;               /* #D3655F */
-    --chart-5: 264 57% 63%;             /* #966BD6 */
-    --chart-6: 48 91% 68%;              /* #F8DA63 */
-    --chart-7: 193 80% 69%;             /* #71D4EF */
-    --chart-8: 214 17% 63%;             /* #919FB1 */
-    --stage-end: #39D080;               /* fim da escala: verde de venda (OKLCH L/C iguais ao da marca) */
-    /* Pastéis (avatar, selo): fundo claro com texto escuro no mesmo matiz; no escuro, fundo profundo com texto claro. */
-    --pastel-1: 349 37% 21%;            /* #492229 */
-    --pastel-1-fg: 352 99% 88%;         /* #FFC2CA */
-    --pastel-2: 19 57% 18%;             /* #482414 */
-    --pastel-2-fg: 18 100% 84%;         /* #FFC6AD */
-    --pastel-3: 43 92% 12%;             /* #3B2B02 */
-    --pastel-3-fg: 40 73% 76%;          /* #EED195 */
-    --pastel-4: 109 38% 15%;            /* #1D3518 */
-    --pastel-4-fg: 109 48% 78%;         /* #B6E2AC */
-    --pastel-5: 175 100% 11%;           /* #003833 */
-    --pastel-5-fg: 172 64% 74%;         /* #92E7DC */
-    --pastel-6: 199 85% 15%;            /* #063247 */
-    --pastel-6-fg: 202 100% 82%;        /* #A3DDFF */
-    --pastel-7: 244 29% 23%;            /* #2C2A4C */
-    --pastel-7-fg: 240 99% 91%;         /* #D1D1FF */
-    --pastel-8: 312 31% 20%;            /* #43233C */
-    --pastel-8-fg: 314 81% 86%;         /* #F8BEEB */
-    /* Lateral: branca no claro, a mais funda no escuro. O item ativo usa --sidebar-primary (a cor de destaque). */
-    --sidebar-background: 217 40% 4%;   /* #06090E */
-    --sidebar-foreground: 214 14% 85%;  /* #D3D8DE */
-    --sidebar-muted: 214 7% 63%;        /* #9AA0A7 */
-    --sidebar-primary: 219 99% 70%;     /* #679CFE */
-    --sidebar-primary-foreground: 215 79% 7%;/* #040F20 */
-    --sidebar-accent: 214 22% 10%;      /* #14191F */
-    --sidebar-accent-foreground: 0 0% 100%;/* #FFFFFF */
-    --sidebar-border: 214 17% 13%;      /* #1C2027 */
-    --sidebar-ring: 219 99% 70%;        /* #679CFE */
-    --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.40);
-    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.40);
-    --shadow-md: 0 14px 28px rgba(0, 0, 0, 0.50);
-    --shadow-lg: 0 20px 40px rgba(0, 0, 0, 0.60);
-    /* No escuro o cartão já se separa pela luz; a sombra só assenta a borda. */
-    --shadow-card: 0 1px 3px rgba(0, 0, 0, 0.45), 0 1px 2px rgba(0, 0, 0, 0.30);
-    --shadow-card-hover: 0 6px 16px rgba(0, 0, 0, 0.50), 0 1px 3px rgba(0, 0, 0, 0.40);
-    --shadow-pop: 0 16px 40px -8px rgba(0, 0, 0, 0.65), 0 4px 12px -4px rgba(0, 0, 0, 0.45);
+    --chart-2: 20.6 85.3% 42.7%;  /* #CA5010 */
+    --chart-3: 247.5 74.7% 64.3%;  /* #7160E8 */
+    --chart-4: 48.3 100% 34.1%;  /* #AE8C00 */
+    --chart-5: 191 61.5% 49.4%;  /* #31AFCC */
+    --chart-6: 322.9 100% 44.5%;  /* #E3008C */
+    --chart-7: 84.3 65.4% 36.3%;  /* #689920 */
+    --chart-8: 264.9 39.3% 65.1%;  /* #A083C9 */
+    /* FUNIL — no escuro a ordem clareia. */
+    --stage-1: hsl(var(--marca-70));
+    --stage-2: hsl(var(--marca-90));
+    --stage-3: hsl(var(--marca-100));
+    --stage-4: hsl(var(--marca-120));
+    --stage-5: hsl(var(--marca-140));
+    --stage-6: hsl(var(--marca-160));
+    /* PASTÉIS de avatar — paleta Persona do Fluent. */
+    --pastel-1: 355 87% 17%;  /* #53060D · Cranberry */
+    --pastel-1-fg: 355 66% 80%;  /* #EEACB2 */
+    --pastel-2: 21 85% 18%;  /* #552207 · Pumpkin */
+    --pastel-2-fg: 21 67% 81%;  /* #EFC4AD */
+    --pastel-3: 42 100% 19%;  /* #624400 · Marigold */
+    --pastel-3-fg: 42 84% 85%;  /* #F9E6B8 */
+    --pastel-4: 87 93% 11%;  /* #1F3702 · Forest */
+    --pastel-4-fg: 87 45% 73%;  /* #BDD99B */
+    --pastel-5: 184 100% 16%;  /* #004D52 · LightTeal */
+    --pastel-5-fg: 184 66% 80%;  /* #ABEAEE */
+    --pastel-6: 206 100% 17%;  /* #003259 · Blue */
+    --pastel-6-fg: 205 74% 81%;  /* #A9D3F2 */
+    --pastel-7: 246 41% 27%;  /* #2F2962 · Lavender */
+    --pastel-7-fg: 248 76% 89%;  /* #D2CCF8 */
+    --pastel-8: 307 55% 21%;  /* #52184B · Berry */
+    --pastel-8-fg: 307 58% 83%;  /* #EDBBE7 */
+    /* CASCA (barra superior e lateral) — a superfície do Nav do Fluent. */
+    --sidebar-background: 0 0% 4%;  /* #0A0A0A · colorNeutralBackground4 */
+    --sidebar-foreground: 0 0% 84%;  /* #D6D6D6 · colorNeutralForeground2 */
+    --sidebar-muted: 0 0% 68%;  /* #ADADAD · colorNeutralForeground3 */
+    --sidebar-accent: 0 0% 12%;  /* #1F1F1F · colorNeutralBackground4Hover */
+    --sidebar-accent-foreground: 0 0% 100%;  /* #FFFFFF · colorNeutralForeground1 */
+    --sidebar-border: 0 0% 20%;  /* #333333 */
+    --sidebar-ativo: 0 0% 16%;  /* #292929 · item aberto */
+    --sidebar-primary: var(--primary);
+    --sidebar-ring: var(--ring);
+    --segmento: 0 0% 8%;
+    --segmento-ativo: 0 0% 26%;
+    --coluna: 0 0% 9%;
+    --shadow-xs: 0 1px 2px rgba(0, 0, 0, 0.3);
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+    --shadow-md: 0 0 0 1px rgba(255, 255, 255, 0.09), 0 8px 24px rgba(0, 0, 0, 0.5);
+    --shadow-lg: 0 0 0 1px rgba(255, 255, 255, 0.09), 0 16px 40px rgba(0, 0, 0, 0.55);
+    --shadow-card: 0 0 0 1px rgba(255, 255, 255, 0.07), 0 1px 2px rgba(0, 0, 0, 0.2);
+    --shadow-card-hover: 0 0 0 1px rgba(255, 255, 255, 0.13), 0 4px 12px rgba(0, 0, 0, 0.35);
+    --shadow-pop: 0 0 0 1px rgba(255, 255, 255, 0.09), 0 8px 24px rgba(0, 0, 0, 0.5);
+    --shadow-janela: 0 0 0 1px rgba(255, 255, 255, 0.09), 0 24px 64px rgba(0, 0, 0, 0.6);
 
     /* Os tokens --vx-* no tema escuro: texto clareia, fundo vira tom profundo. */
     --vx-purple: #A78BFA;
@@ -278,14 +336,12 @@
   }
   body {
     @apply bg-background text-foreground;
-    /* Fonte do SISTEMA: SF Pro no Mac, Segoe UI no Windows. Nada a baixar, e
-       é a família que o usuário já lê o dia inteiro. O espaçamento levemente
-       negativo é o que a SF pede em corpo pequeno. */
+    /* Body 1 do Fluent: 14/20, sem ajuste de espaçamento entre letras. */
     font-family: var(--font-ui);
-    letter-spacing: -0.006em;
+    font-size: 14px;
+    line-height: 20px;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-    font-size: 13px;
     overscroll-behavior: none;
   }
   /* Título usa o token de texto, não uma cor própria.
@@ -299,21 +355,17 @@
    * necessária. */
   h1, h2, h3, h4 {
     font-family: var(--font-ui);
-    letter-spacing: -0.015em;
     color: hsl(var(--foreground));
   }
 
   .font-mono, .tabular-nums { font-variant-numeric: tabular-nums; }
-  .num {
-    font-family: 'JetBrains Mono', ui-monospace, monospace;
-    font-variant-numeric: tabular-nums;
-    letter-spacing: -0.02em;
-  }
+  .num { font-variant-numeric: tabular-nums; }
 
-  /* Focus ring — mais expressivo */
+  /* Foco do Fluent: traço duplo, preto por fora e branco por dentro (o inverso
+     no escuro). Aparece sobre qualquer cor de fundo, inclusive a da marca. */
   :focus-visible {
-    outline: 2px solid hsl(var(--ring));
-    outline-offset: 2px;
+    outline: 2px solid hsl(var(--foco));
+    outline-offset: 1px;
   }
 
   @media (max-width: 767px) {
@@ -322,44 +374,54 @@
 }
 
 /* ============================================================
-   ONDA 1 — COMPONENTES GLOBAIS
+   COMPONENTES
    ============================================================ */
 
 @layer components {
 
-  /* Controles sólidos, sem elevação decorativa. */
+  /* Botão primário: repouso, sob o cursor e pressionado são três tons da rampa. */
   .vx-btn-primary {
-    background: hsl(var(--primary));
-    box-shadow: none;
-    transition: background 150ms var(--motion-ease);
+    background: hsl(var(--primary-fill));
+    box-shadow: var(--shadow-sm), inset 0 1px 0 rgba(255, 255, 255, 0.14);
+    transition: background 100ms var(--motion-estado);
   }
-  /* Mistura opaca: o texto mantém contraste independentemente da superfície atrás. */
-  .vx-btn-primary:hover { background: color-mix(in srgb, hsl(var(--primary)), black 8%); }
-  .vx-btn-primary:active { background: color-mix(in srgb, hsl(var(--primary)), black 12%); }
-  .dark .vx-btn-primary:hover { background: color-mix(in srgb, hsl(var(--primary)), white 8%); }
-  .dark .vx-btn-primary:active { background: color-mix(in srgb, hsl(var(--primary)), white 12%); }
+  .vx-btn-primary:hover { background: hsl(var(--primary-hover)); }
+  .vx-btn-primary:active { background: hsl(var(--primary-active)); }
+  /* Desabilitado é NEUTRO, como no Fluent: marca a 50% parecia um botão ligado. */
+  .vx-btn-primary:disabled, .vx-btn-primary[aria-disabled="true"] { background: hsl(var(--secondary)); box-shadow: none; }
   .vx-card { border: 1px solid transparent; box-shadow: var(--shadow-card); }
   .vx-card:hover { box-shadow: var(--shadow-card-hover); }
 
   /*
-   * CONTROLE SECUNDÁRIO DA BARRA DE FERRAMENTAS ("Visões", "Filtros",
-   * "Ordenação"): borda TRACEJADA na cor de campo, fundo transparente. Sob o
-   * cursor, borda e texto passam à cor de marca -- que é trocável, então nada
-   * aqui crava o azul.
+   * CONTROLE SECUNDÁRIO DA BARRA DE FERRAMENTAS ("Visões", "Filtros"): o botão
+   * SUTIL da Toolbar do Fluent. Sem borda em repouso, fundo neutro sob o cursor
+   * e mais nada.
    */
   .vx-tracejado {
-    border: 1px dashed hsl(var(--input));
+    border: 1px solid transparent;
     background: transparent;
     color: hsl(var(--foreground));
-    transition: border-color 150ms var(--motion-ease), color 150ms var(--motion-ease);
+    transition: background 100ms var(--motion-estado);
   }
-  .vx-tracejado:hover, .vx-tracejado[data-state="open"] {
-    border-color: hsl(var(--primary));
-    color: hsl(var(--primary));
-  }
+  .vx-tracejado:hover, .vx-tracejado[data-state="open"] { background: hsl(var(--secondary)); }
+  .vx-tracejado:active { background: hsl(var(--pressionado)); }
 
-  /* ── Badge Pills ──────────────────────────────────────── */
-  /* Override global .badge para pill */
+  /*
+   * ABA DO FLUENT (TabList). O traço de 2px fica DENTRO da aba, recuado e com as
+   * pontas arredondadas; sob o cursor aparece um traço neutro no mesmo lugar.
+   * Vale para o Tabs do Radix (`data-state`) e para as abas de visão (`aria-selected`).
+   */
+  .vx-aba { position: relative; color: hsl(var(--muted-foreground)); }
+  .vx-aba::after {
+    content: ""; position: absolute; inset: auto 2px 0; height: 2px; border-radius: 999px;
+    background: transparent; transition: background 100ms var(--motion-estado);
+  }
+  .vx-aba:hover { color: hsl(var(--foreground)); }
+  .vx-aba:hover::after { background: hsl(var(--input)); }
+  .vx-aba:is([aria-selected="true"], [aria-current="page"]) { color: hsl(var(--foreground)); font-weight: 600; }
+  .vx-aba:is([aria-selected="true"], [aria-current="page"])::after { background: hsl(var(--primary)); }
+  .vx-aba[aria-selected="true"] > svg { color: hsl(var(--primary)); }
+
   /* As classes `.vx-badge*` foram removidas.
    *
    * Eram nove -- `.vx-badge` mais oito variantes -- e tinham ZERO usos, com
@@ -368,33 +430,43 @@
    * `contacts.status`, que saiu do código; as outras três viraram o componente
    * `SeloDeNegocio`, que os quatro chamadores usam agora. */
 
-  /* ── Tabelas Estilo Linear ────────────────────────────── */
+  /* ── Tabela ───────────────────────────────────────────── */
   .vx-table table { border-collapse: separate; border-spacing: 0; }
-  /* Cabeçalho em faixa sobre a superfície 2, em caixa NORMAL: caixa alta em
-     cada coluna grita mais que o dado embaixo dela. Linha de 40px e divisória
-     mais clara que a borda da moldura. */
+  /* DataGrid do Fluent: cabeçalho no mesmo fundo das linhas e em peso regular. Quem
+     pesa é o dado; o nome da coluna só o identifica. */
   .vx-table thead th {
     height: 36px;
     font-size: 0.75rem;
-    font-weight: 500;
-    text-transform: none;
-    letter-spacing: 0;
+    font-weight: 400;
     color: hsl(var(--muted-foreground));
     padding: 0 12px;
-    background: hsl(var(--surface-2));
+    background: hsl(var(--card));
     border-bottom: 1px solid hsl(var(--border));
   }
   .vx-table tbody td {
     height: var(--row-h);
-    padding: 8px 12px;
-    border-bottom: 1px solid hsl(var(--border) / 70%);
+    padding: 6px 12px;
+    border-bottom: 1px solid hsl(var(--border));
     vertical-align: middle;
   }
   .vx-table tbody tr:last-child td { border-bottom: none; }
+  /* Tabela até a borda do cartão: a primeira coluna alinha com o título. */
+  .vx-rente .vx-table :is(th, td):first-child { padding-left: var(--respiro); }
+  .vx-rente .vx-table :is(th, td):last-child { padding-right: var(--respiro); }
   .vx-table tbody tr {
-    transition: background 0.12s ease;
+    transition: background 100ms var(--motion-estado);
   }
   .vx-table tbody tr:hover td { background: hsl(var(--surface-2)); }
+  .vx-table tbody tr[data-state="selected"] td { background: hsl(var(--accent)); }
+
+  /* CAIXA DE SELEÇÃO DA LINHA, a "subtle" do DataGrid: aparece sob o cursor, no foco ou
+     com alguma linha marcada (`data-selecionando` na tabela). A do cabeçalho fica sempre à
+     vista, para se saber que dá para selecionar. No toque não há cursor: todas aparecem. */
+  @media (hover: hover) and (pointer: fine) {
+    .vx-caixa-de-linha[data-state="unchecked"]:not(:focus-visible) { opacity: 0; }
+    :is(tr, [role="row"]):hover .vx-caixa-de-linha[data-state="unchecked"],
+    [data-selecionando] .vx-caixa-de-linha[data-state="unchecked"] { opacity: 1; }
+  }
   /* A moldura fica na PRÓPRIA classe, não num filho.
    *
    * Era `.vx-table > div { border… }`, que exigia exatamente um `<div>` como
@@ -409,40 +481,42 @@
     overflow-x: auto;
   }
 
-  /* ── Sidebar Active Pill ──────────────────────────────── */
-  /* O fundo vinha de `rgba(0, 164, 181, 0.14)` -- o teal CRAVADO. A cor de
-   * destaque é trocável em tempo de execução: o ThemeContext sobrescreve
-   * `--sidebar-primary` conforme a escolha do usuário. Com o hex fixo, escolher
-   * roxo deixava o item ativo teal, e ninguém entendia por quê. */
-  /* Fundo suave em vez de barra lateral colorida.
-   *
-   * A barra de 2px à esquerda funcionava contra o navy, onde o contraste era
-   * alto e o fundo suave quase não aparecia. Com a lateral clara ela vira um
-   * traço que compete com a linha de separação da coluna -- duas verticais
-   * paralelas a dois pixels de distância.
-   *
-   * O item ativo agora é uma pastilha: fundo na cor de destaque, texto na cor
-   * de destaque, sem traço. É o padrão do estilo escolhido. */
-  .vx-nav-active {
-    /*
-     * TEXTO E ÍCONE NA COR DE MARCA, SEM PREENCHIMENTO -- o padrão da
-     * plataforma. Deriva de `--sidebar-primary`, que a troca de cor de
-     * destaque reescreve.
-     */
-    background: transparent !important;
-    color: hsl(var(--sidebar-primary)) !important;
-    font-weight: 500;
+  /* ── Casca ────────────────────────────────────────────── */
+  /* A folha de conteúdo: apoiada sobre a casca, com um fio na borda e o canto superior
+     arredondado. No celular ela ocupa a tela toda e não tem canto nem fio. */
+  @media (min-width: 768px) {
+    .vx-folha {
+      border-top: 1px solid hsl(var(--sidebar-border)); border-left: 1px solid hsl(var(--sidebar-border));
+      border-top-left-radius: var(--radius);
+    }
   }
-  .vx-nav-active svg { color: hsl(var(--sidebar-primary)) !important; }
-  .vx-nav-item {
-    transition: background 0.15s ease, color 0.15s ease;
+  /* Item aberto: superfície clara, texto cheio e a barrinha à esquerda. A cor fica no
+     ícone e na barra; texto colorido sobre fundo cinza tinha cara de modelo pronto. */
+  .vx-nav-item { transition: background 100ms var(--motion-estado); }
+  .vx-nav-item:hover { background: hsl(var(--sidebar-accent)); color: hsl(var(--sidebar-accent-foreground)); }
+  .vx-nav-item svg { color: hsl(var(--sidebar-muted)); }
+  .vx-nav-active, .vx-nav-active:hover {
+    background: hsl(var(--sidebar-ativo)); color: hsl(var(--sidebar-accent-foreground));
+    font-weight: 600; box-shadow: var(--shadow-xs);
   }
-  /* Era `rgba(255,255,255,0.06)`: branco fixo, que assume barra lateral
-   * escura. No tema claro o realce simplesmente não aparecia. */
-  .vx-nav-item:hover { background: hsl(var(--sidebar-accent)) !important; color: hsl(var(--sidebar-accent-foreground)); }
-  .vx-nav-item svg { color: hsl(var(--sidebar-foreground)); }
+  .vx-nav-active::before {
+    content: ""; position: absolute; left: 0; top: 50%; width: 3px; height: 16px; margin-top: -8px;
+    border-radius: 999px; background: hsl(var(--sidebar-primary));
+  }
+  .vx-nav-active svg { color: hsl(var(--sidebar-primary)); }
+  /* O número de não lidos sobre o sino: o Caption 2 do Fluent (10px), o único texto
+     do sistema abaixo de 12px. */
+  .vx-contador {
+    display: flex; align-items: center; justify-content: center; min-width: 16px; height: 16px; padding: 0 4px;
+    border-radius: 999px; font-size: 0.625rem; line-height: 1; font-weight: 600; font-variant-numeric: tabular-nums;
+    background: hsl(var(--alerta)); color: #fff; box-shadow: 0 0 0 2px hsl(var(--sidebar-background));
+  }
 
-  /* ── KPI Card Variants ────────────────────────────────── */
+  /* Ícone do item de menu: 20px e neutro, como no MenuItem do Fluent. No item que apaga
+     ele acompanha a cor do texto. */
+  .vx-item-de-menu > svg { width: 20px; height: 20px; flex-shrink: 0; color: hsl(var(--muted-foreground)); }
+  .vx-item-de-menu[data-state="checked"] { font-weight: 600; }
+  .vx-item-de-menu.text-destructive > svg { color: currentColor; }
 
   /* ── Empty State ──────────────────────────────────────── */
   .vx-empty-state {
@@ -493,7 +567,7 @@
        a linha divisória parava 2px antes do canto de baixo. */
     padding: 14px;
     cursor: pointer;
-    transition: box-shadow 0.15s ease, border-color 0.15s ease;
+    transition: box-shadow 100ms var(--motion-estado), border-color 100ms var(--motion-estado);
     box-shadow: var(--shadow-card);
   }
   .vx-deal-card:hover {
@@ -507,87 +581,49 @@
     box-shadow: 0 0 0 1px hsl(var(--primary));
   }
 
-  /* ── Lateral: lista plana e busca que expande ───────────────────────────
-     Aditivo e só por token (`--sidebar-*`). Nada aqui usa `transform` em
-     ancestral de tela: o campo anima ALTURA e borda; o deslocamento de poucos
-     pixels é só nos itens (opção do painel e itens da lista ao voltar). */
-  .vx-lateral-rotulo {
-    padding: 0 10px; margin-bottom: 4px; height: 20px; display: flex; align-items: center;
-    font-size: 0.6875rem; font-weight: 600; letter-spacing: 0.08em;
-    text-transform: uppercase; color: hsl(var(--sidebar-muted));
+  /* ── Campo ────────────────────────────────────────────── */
+  /* A linha de baixo é mais escura, como no Input do Fluent: é ela que dá os 3:1 de
+     contraste que identificam o campo (WCAG 1.4.11) sem pesar os quatro lados. Ao
+     focar, o contorno inteiro vira a marca, com um halo suave em volta. */
+  .vx-campo {
+    border: 1px solid hsl(var(--input));
+    border-bottom-color: hsl(var(--traco-campo));
+    box-shadow: var(--shadow-xs);
+    transition: border-color 100ms var(--motion-estado), box-shadow 100ms var(--motion-estado);
   }
-  .vx-busca-campo {
-    display: flex; align-items: center; gap: 8px; height: 36px; width: 100%;
-    padding: 0 8px 0 10px; border-radius: 6px;
-    border: 1px solid hsl(var(--sidebar-border)); background: hsl(var(--sidebar-background));
-    transition: height 240ms var(--motion-ease), border-color 200ms ease, box-shadow 200ms ease, background-color 150ms ease;
-  }
-  .vx-busca-campo[data-aberta="false"]:hover { background: hsl(var(--sidebar-accent)); }
-  .vx-busca-campo[data-aberta="true"] {
-    height: 40px; border-color: hsl(var(--sidebar-ring));
-    box-shadow: 0 0 0 3px hsl(var(--sidebar-ring) / 0.18);
-  }
-  .vx-busca-gatilho {
-    display: flex; flex: 1; min-width: 0; height: 100%; align-items: center; gap: 8px;
-    font-size: 0.875rem; color: hsl(var(--sidebar-muted)); border-radius: 4px;
-  }
-  .vx-busca-gatilho:focus-visible { outline: 2px solid hsl(var(--sidebar-ring)); outline-offset: 2px; }
-  .vx-busca-campo input.vx-busca-input {
-    flex: 1; min-width: 0; height: 100%; padding: 0; border: 0; border-radius: 0; background: transparent;
-    box-shadow: none; outline: none; font-size: 0.875rem; color: hsl(var(--sidebar-foreground));
-    animation: vxBuscaEntra 200ms var(--motion-ease) backwards;
-  }
-  .vx-busca-campo input.vx-busca-input::placeholder { color: hsl(var(--sidebar-muted)); }
-  .vx-busca-fechar {
-    display: flex; height: 24px; min-width: 24px; align-items: center; justify-content: center; flex-shrink: 0;
-    padding: 0 4px; border-radius: 4px; color: hsl(var(--sidebar-muted));
-  }
-  .vx-busca-fechar:hover { background: hsl(var(--sidebar-accent)); color: hsl(var(--sidebar-foreground)); }
-  .vx-busca-fechar:focus-visible, .vx-busca-acao:focus-visible { outline: 2px solid hsl(var(--sidebar-ring)); outline-offset: 1px; }
-  .vx-busca-painel { transition: opacity 140ms ease; }
-  .vx-busca-painel[data-saindo="true"] { opacity: 0; }
-  .vx-busca-grupo + .vx-busca-grupo { margin-top: 12px; }
-  .vx-busca-rotulo {
-    padding: 0 10px; margin: 8px 0 4px; font-size: 0.6875rem; font-weight: 600;
-    letter-spacing: 0.08em; text-transform: uppercase; color: hsl(var(--sidebar-muted));
-  }
-  .vx-busca-opcao {
-    display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 4px 10px; margin-bottom: 2px;
-    border-radius: 6px; cursor: pointer; color: hsl(var(--sidebar-foreground));
-    animation: vxBuscaEntra 200ms var(--motion-ease) backwards; animation-delay: calc(var(--vx-i, 0) * 18ms);
-  }
-  .vx-busca-opcao svg { color: hsl(var(--sidebar-muted)); }
-  .vx-busca-opcao[data-ativo="true"] { background: hsl(var(--sidebar-accent)); box-shadow: inset 2px 0 0 hsl(var(--sidebar-primary)); }
-  .vx-busca-opcao[data-ativo="true"] svg { color: hsl(var(--sidebar-primary)); }
-  .vx-busca-todos { min-height: 32px; color: hsl(var(--sidebar-primary)); }
-  .vx-busca-acao {
-    min-height: 32px; padding: 0 4px; border-radius: 4px; font-size: 0.75rem; color: hsl(var(--sidebar-primary));
-  }
-  .vx-busca-acao:hover { text-decoration: underline; }
-  .vx-lista[data-volta="true"] li { animation: vxBuscaEntra 200ms var(--motion-ease) backwards; }
-  @keyframes vxBuscaEntra { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
-
-  /* ── Campo: foco do Visual 01 ─────────────────────────── */
-  /* Borda na cor de marca e halo suave de 3px, em vez do anel com recuo. Vale
-     para input, select e textarea pela classe `.vx-campo`. */
-  .vx-campo:focus, .vx-campo:focus-visible {
+  .vx-campo:hover { border-color: hsl(var(--traco-campo)); }
+  .vx-campo:focus, .vx-campo:focus-visible, .vx-campo[data-state="open"] {
     outline: none;
     border-color: hsl(var(--primary));
-    box-shadow: 0 0 0 3px hsl(var(--primary) / 0.18);
+    box-shadow: 0 0 0 3px hsl(var(--primary) / 0.16);
   }
+  .vx-campo:disabled { border-color: hsl(var(--border)); box-shadow: none; }
   .vx-campo[aria-invalid="true"] { border-color: hsl(var(--destructive)); }
-  .vx-campo[aria-invalid="true"]:focus { box-shadow: 0 0 0 3px hsl(var(--destructive) / 0.18); }
+  .vx-campo[aria-invalid="true"]:focus { box-shadow: 0 0 0 3px hsl(var(--destructive) / 0.16); }
 
-  /* ── Input refinado ───────────────────────────────────── */
-  input[type="text"], input[type="email"], input[type="number"], input[type="date"],
-  input[type="search"], input[type="tel"], textarea {
-    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  /* A caixa de resposta do Atendimento e a busca da barra superior: o contorno é do
+     conjunto, e o halo de foco também, embora quem receba o foco seja o campo lá dentro. */
+  .vx-busca { border: 1px solid hsl(var(--sidebar-border)); background: hsl(var(--card)); transition: border-color 100ms var(--motion-estado), box-shadow 100ms var(--motion-estado); }
+  .vx-busca:hover { border-color: hsl(var(--input)); }
+  .vx-busca:focus-within { border-color: hsl(var(--primary)); box-shadow: 0 0 0 3px hsl(var(--primary) / 0.16); }
+  .vx-busca input:focus-visible { outline: none; }
+  .vx-caixa-de-resposta {
+    border: 1px solid hsl(var(--input));
+    border-bottom-color: hsl(var(--traco-campo));
+    box-shadow: var(--shadow-xs);
+    transition: border-color 100ms var(--motion-estado), box-shadow 100ms var(--motion-estado);
   }
+  .vx-caixa-de-resposta:focus-within { border-color: hsl(var(--primary)); box-shadow: 0 0 0 3px hsl(var(--primary) / 0.16); }
+  .vx-caixa-de-resposta textarea:focus-visible { outline: none; }
 
+  /* ── Controle segmentado ──────────────────────────────── */
+  /* Trilho cinza e a opção escolhida como pastilha branca. */
+  .vx-segmento { background: hsl(var(--segmento)); }
+  .vx-segmento-ativo { background: hsl(var(--segmento-ativo)); box-shadow: 0 0 0 0.5px rgba(0, 0, 0, 0.06), 0 1px 3px rgba(0, 0, 0, 0.12); }
 }
 
 /* ============================================================
-   ONDA 1 — SCROLLBAR
+   BARRA DE ROLAGEM
    ============================================================ */
 * {
   scrollbar-width: thin;
@@ -603,19 +639,16 @@
   transition: background 0.2s ease;
 }
 *::-webkit-scrollbar-thumb:hover {
-  background: hsl(var(--primary) / 0.45);
+  background: hsl(var(--muted-foreground) / 0.45);
   background-clip: padding-box;
 }
 *::-webkit-scrollbar-corner { background: transparent; }
 
 /* Barra de rolagem da lateral.
  *
- * Era o teal CRAVADO como `rgba(0, 163, 181, …)`, em três lugares. Mesmo bug
- * que o item ativo da navegação tinha: a cor de destaque é trocável em tempo de
- * execução, e escolher roxo deixava a barra de rolagem teal. */
+ * Deriva do texto da lateral, que tem par no tema escuro: cor cravada aqui
+ * ignoraria a troca de tema. */
 [data-sidebar="sidebar"], [data-sidebar="sidebar"] * {
-  /* Deriva de `--sidebar-foreground`, que já é claro sobre o navy. Antes era um
-     teal a 45% cravado -- gritava, e ignorava a troca de cor de destaque. */
   scrollbar-color: hsl(var(--sidebar-foreground) / 30%) transparent;
 }
 [data-sidebar="sidebar"] ::-webkit-scrollbar,
@@ -633,7 +666,7 @@
 [data-sidebar="sidebar"]::-webkit-scrollbar-track { background: transparent; }
 
 /* ============================================================
-   ONDA 3 — ANIMAÇÕES E MICROINTERAÇÕES
+   MOVIMENTO
    ============================================================ */
 
 /* Route page fade-in */
@@ -662,61 +695,30 @@
 
 /* Fade up para cards em stagger */
 @keyframes vxFadeUp {
-  from { opacity: 0; transform: translateY(10px); }
+  from { opacity: 0; transform: translateY(4px); }
   to   { opacity: 1; transform: translateY(0); }
 }
 @keyframes vxShimmer {
   0%   { background-position: -200% 0; }
   100% { background-position: 200% 0; }
 }
-@keyframes vxGrowWidth  { from { width: 0%; } }
-@keyframes vxGrowHeight { from { height: 0%; } }
-@keyframes vxPulseSoft {
-  0%, 100% { opacity: 1; }
-  50% { opacity: 0.5; }
-}
-@keyframes onboardingSlideLeft {
-  from { transform: translateX(30px); opacity: 0; }
-  to   { transform: translateX(0); opacity: 1; }
-}
-@keyframes onboardingSlideRight {
-  from { transform: translateX(-30px); opacity: 0; }
-  to   { transform: translateX(0); opacity: 1; }
-}
 
-.vx-fade-up  { animation: vxFadeUp  0.4s cubic-bezier(.21,.61,.35,1) backwards; }
-.vx-grow-w   { animation: vxGrowWidth  0.9s cubic-bezier(.21,.61,.35,1) both; }
-.vx-grow-h   { animation: vxGrowHeight 0.8s cubic-bezier(.21,.61,.35,1) both; }
 .vx-shimmer {
-  background: linear-gradient(90deg, hsl(var(--muted)) 25%, hsl(var(--accent)) 50%, hsl(var(--muted)) 75%);
+  background: linear-gradient(90deg, hsl(var(--esqueleto-1)) 0%, hsl(var(--esqueleto-2)) 50%, hsl(var(--esqueleto-1)) 100%);
   background-size: 200% 100%;
-  animation: vxShimmer 1.4s linear infinite;
+  animation: vxShimmer 3s ease-in-out infinite;
 }
-.vx-pulse-dot { animation: vxPulseSoft 1.8s ease-in-out infinite; }
 
 /* Stagger de entrada para listas de cards */
-.vx-stagger > * { animation: vxFadeUp 0.4s cubic-bezier(.21,.61,.35,1) backwards; }
-.vx-stagger > *:nth-child(1) { animation-delay: 0.03s; }
-.vx-stagger > *:nth-child(2) { animation-delay: 0.07s; }
-.vx-stagger > *:nth-child(3) { animation-delay: 0.11s; }
-.vx-stagger > *:nth-child(4) { animation-delay: 0.15s; }
-.vx-stagger > *:nth-child(5) { animation-delay: 0.19s; }
-.vx-stagger > *:nth-child(6) { animation-delay: 0.23s; }
-.vx-stagger > *:nth-child(7) { animation-delay: 0.27s; }
-.vx-stagger > *:nth-child(8) { animation-delay: 0.31s; }
-
-/* Hover card com borda teal */
-.vx-card-hover { transition: border-color .2s ease, background .2s ease; }
-/* Era `var(--vx-teal-border)`: teal fixo. A borda de realce tem de seguir a cor
-   de destaque escolhida, como todo o resto. */
-.vx-card-hover:hover { border-color: hsl(var(--primary) / 30%); }
-
-/* Onboarding animations */
-.onboarding-slide-in {
-  animation-duration: 200ms;
-  animation-timing-function: ease-out;
-  animation-fill-mode: both;
-}
+.vx-stagger > * { animation: vxFadeUp 200ms var(--motion-ease) backwards; }
+.vx-stagger > *:nth-child(1) { animation-delay: 0ms; }
+.vx-stagger > *:nth-child(2) { animation-delay: 20ms; }
+.vx-stagger > *:nth-child(3) { animation-delay: 40ms; }
+.vx-stagger > *:nth-child(4) { animation-delay: 60ms; }
+.vx-stagger > *:nth-child(5) { animation-delay: 80ms; }
+.vx-stagger > *:nth-child(6) { animation-delay: 100ms; }
+.vx-stagger > *:nth-child(7) { animation-delay: 120ms; }
+.vx-stagger > *:nth-child(8) { animation-delay: 140ms; }
 
 /*
  * ROLAGEM QUE NÃO VAZA PARA A PÁGINA.
@@ -741,11 +743,10 @@
 
 /* Touch kanban */
 @media (max-width: 767px) {
-  .overflow-x-auto {
-    -webkit-overflow-scrolling: touch;
-    scroll-snap-type: x mandatory;
-  }
-  .overflow-x-auto > * { scroll-snap-align: start; }
+  /* Só no quadro. Valia para TODO `overflow-x-auto`: aba e tabela também "puxavam"
+     de volta para o começo no meio do gesto. */
+  .vx-quadro { scroll-snap-type: x proximity; }
+  .vx-quadro > * { scroll-snap-align: start; }
 }
 
 /* A superfície do Card: branca, SEM borda visível, com a sombra suave do
@@ -754,10 +755,6 @@
 @layer components {
   .vx-elevado { border: 1px solid transparent; box-shadow: var(--shadow-card); }
 }
-
-/* Áreas contínuas de leitura do painel. */
-.vx-metrics-strip { overflow: hidden; border-radius: var(--radius); box-shadow: var(--shadow-card); background: hsl(var(--card)); }
-.vx-metrics-strip > div { background: transparent; }
 
 /* ── Hierarquia de texto ──────────────────────────────────────────────────
  *
@@ -781,25 +778,23 @@
  * nome da página, e aí a hierarquia some junto com a divergência.
  */
 .vx-titulo-tela {
-  /* 24px em negrito: o nome da tela no padrão da plataforma. */
-  @apply font-heading text-2xl font-bold leading-tight;
-  letter-spacing: -0.02em;
-}
-
-/* O número dos selos da lateral (Atividades, Comunicação): 10px em negrito,
-   abaixo do menor degrau da escala (`text-label`, 11px). Medido na referência;
-   com 11px o selo parecia maior que o rótulo ao lado. */
-.vx-selo-nav {
-  font-size: 0.625rem;
-  line-height: 1;
+  /* Title 3 do Fluent (24/32) no celular e Title 2 (28/36) no computador. */
+  @apply font-heading text-2xl font-semibold md:text-3xl;
 }
 
 .vx-titulo-painel {
-  @apply font-heading text-base font-semibold tracking-tight leading-tight;
+  /* Subtitle 1: 20/28. O mesmo do título de uma janela. */
+  @apply font-heading text-xl font-semibold;
 }
 
 .vx-titulo-secao {
-  @apply text-sm font-semibold leading-snug tracking-tight;
+  /* Subtitle 2: 16/22. O mesmo do CardTitle. */
+  @apply text-base font-semibold;
+}
+
+.vx-titulo-item {
+  /* Body 1 Strong: 14/20. O título dentro de um cartão ou de uma lista. */
+  @apply text-sm font-semibold;
 }
 
 /* Os subtítulos, um por nível de título.
@@ -839,9 +834,7 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-  .vx-busca-opcao, .vx-busca-input, .vx-lista li { animation: none !important; }
-  .vx-page, .vx-fade-up, .vx-stagger > *, .vx-shimmer, .vx-pulse-dot,
-  .vx-grow-w, .vx-grow-h, .onboarding-slide-in,
+  .vx-page, .vx-stagger > *, .vx-shimmer,
   .vx-dialog, .vx-sheet, .vx-overlay { animation: none !important; }
   .vx-deal-card:hover, .vx-deal-card:active { transform: none; }
 }
@@ -851,24 +844,21 @@
    ═══════════════════════════════════════════════════════════════════════════ */
 
 /*
- * A folha é PAPEL: branca e de tinta quase preta MESMO no tema escuro, porque
- * um documento impresso/PDF não escurece. Por isso as cores são hsl LITERAIS,
- * escopadas aqui, e não tokens do tema (que inverteriam no dark). Só o
- * destaque (`--primary`) segue o tema, e só em detalhes.
+ * A folha é PAPEL: branca e de tinta quase preta MESMO no tema escuro, porque um
+ * documento impresso não escurece. Por isso as cores são hsl LITERAIS, escopadas
+ * aqui, e não tokens do tema. A única cor da folha é a do logo: a cor de destaque é
+ * preferência de quem usa o CRM, e o orçamento de um cliente não pode mudar com ela.
  */
 .vx-documento {
   --doc-papel: 0 0% 100%;
-  --doc-tinta: 220 20% 8%;
-  --doc-suave: 220 8% 38%;      /* rótulos: contraste ≥ 4.5:1 sobre o papel */
-  --doc-linha: 220 10% 62%;     /* bordas finas, visíveis também na impressão */
-  --doc-fundo-leve: 220 14% 96%;
-  --doc-ok: 152 60% 24%;
-  --doc-erro: 0 65% 40%;
-  --doc-aviso: 32 85% 30%;
-  /* O destaque da marca ESCURECIDO para o papel branco: no tema escuro o
-     `--primary` é um azul claro (feito para fundo escuro) e perdia contraste
-     sobre a folha. Misturar com preto mantém a cor escolhida e dá ≥ 4,5:1. */
-  --doc-destaque: color-mix(in oklab, hsl(var(--primary)) 60%, black);
+  --doc-tinta: 0 0% 14%;
+  --doc-suave: 0 0% 38%;        /* rótulos: contraste ≥ 4.5:1 sobre o papel */
+  --doc-linha: 0 0% 62%;        /* bordas finas, visíveis também na impressão */
+  --doc-fundo-leve: 0 0% 96%;
+  --doc-ok: 120 78% 25%;
+  --doc-erro: 355 85% 37%;
+  --doc-aviso: 22 91% 34%;
+  --doc-destaque: hsl(var(--doc-tinta));
   background: hsl(var(--doc-papel));
   color: hsl(var(--doc-tinta));
   color-scheme: light;
@@ -885,13 +875,19 @@
 
 @media print {
   @page { size: A4; margin: 12mm; }
+  /* Um relatório tem gráficos lado a lado: folha deitada. */
+  @page relatorio { size: A4 landscape; margin: 12mm; }
   html, body { background: #fff !important; }
+  * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .vx-nao-imprime { display: none !important; }
+
+  /* ── Um documento (orçamento) ── */
   /* Some tudo que não é a folha, nem um ANCESTRAL dela (gaveta, cartão,
      layout) nem um descendente: esconder os ancestrais esconderia a folha. */
-  body *:not(.vx-documento):not(.vx-documento *):not(:has(.vx-documento)) { display: none !important; }
+  body:has(.vx-documento) *:not(.vx-documento):not(.vx-documento *):not(:has(.vx-documento)) { display: none !important; }
   /* Ancestrais deixam de prender a folha: sem altura fixa, rolagem, posição
      fixa ou transform, ela fluiria cortada em uma tela só. */
-  html, body, *:has(.vx-documento) {
+  *:has(.vx-documento) {
     position: static !important; transform: none !important; filter: none !important;
     overflow: visible !important; height: auto !important; max-height: none !important;
     min-height: 0 !important; width: auto !important; max-width: none !important;
@@ -904,7 +900,25 @@
     margin: 0 !important; box-shadow: none !important; border: 0 !important;
     padding: 0 !important; zoom: 1 !important;
   }
-  .vx-nao-imprime { display: none !important; }
   .vx-documento thead { display: table-header-group; }
   .vx-documento tr, .vx-documento .vx-doc-bloco { break-inside: avoid; page-break-inside: avoid; }
+
+  /* ── Uma tela do sistema (relatório) ── */
+  /* Só o conteúdo: some o que está ao lado do caminho até ele (barra, lateral, avisos),
+     e o caminho deixa de ter altura e rolagem, senão sairia uma tela só. */
+  body:not(:has(.vx-documento)) *:has(.vx-page) > *:not(.vx-page):not(:has(.vx-page)) { display: none !important; }
+  body:not(:has(.vx-documento)) :is(*:has(.vx-page), .vx-page) {
+    display: block !important; position: static !important; overflow: visible !important;
+    height: auto !important; min-height: 0 !important; max-height: none !important;
+    margin: 0 !important; padding: 0 !important; border: 0 !important; background: #fff !important;
+  }
+  .vx-page { page: relatorio; }
+  .vx-page :is(.vx-elevado, .shadow-card, .vx-table) { box-shadow: none !important; }
+  .vx-page :is(.vx-elevado, .vx-indicadores) { border: 1px solid hsl(var(--border)); break-inside: avoid; }
+  .vx-page .vx-indicadores { display: flex; gap: 0; background: none; }
+  .vx-page .vx-indicadores > * { flex: 1 1 0; }
+  .vx-page .vx-indicadores > * + * { border-left: 1px solid hsl(var(--border)); }
+  .vx-page :is(.vx-table, [class*="overflow-"]) { max-height: none !important; overflow: visible !important; }
+  .vx-page thead { display: table-header-group; }
+  .vx-page tr { break-inside: avoid; }
 }

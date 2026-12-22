@@ -1,6 +1,8 @@
 import { useEffect, useState, useMemo } from "react";
-import { Pagina, BarraDeFerramentas, BotaoTracejado, BotaoDeIcone } from "@/components/padrao";
-import { Building2 as Building2Icon } from "lucide-react";
+import {
+  Pagina, BarraDeFerramentas, BotaoTracejado, BotaoDeIcone, CaixaDeSelecao, CartaoDeRegistro, ConfirmarExclusao,
+  GradeDeRegistros, MenuExibir,
+} from "@/components/padrao";
 import { useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
@@ -9,8 +11,6 @@ import { useCompanyFromSearch } from "@/hooks/queries/useGlobalSearch";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Label } from "@/components/ui/label";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Card, CardContent } from "@/components/ui/card";
 import { ChipDeFiltro, Iniciais } from "@/components/layout/ListaV1";
 import { ResponsavelCelula } from "@/components/clientes/CelulasDeCliente";
 import {
@@ -20,9 +20,8 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import {
-  Plus, PlusCircle, Menu, LayoutGrid, List, Upload, Download,
-  Trash2, X,
-} from "lucide-react";
+  Building2 as Building2Icon, Download, Filter, LayoutGrid, MoreHorizontal, Plus, Table2, Trash2, Upload, X,
+} from "@/components/icones";
 import { mensagemErro } from "@/lib/erro-supabase";
 import { useToast } from "@/hooks/use-toast";
 import { CompanyDrawer } from "@/components/crm/CompanyDrawer";
@@ -31,12 +30,12 @@ import { CSVImportModal } from "@/components/crm/CSVImportModal";
 import { Paginacao } from "@/components/layout/Paginacao";
 import type { Database } from "@/integrations/supabase/types";
 import { useQueryClient } from "@tanstack/react-query";
-import { useCompanies, useDeleteCompany, companiesKeys } from "@/hooks/queries/useCompanies";
+import { companiesApi } from "@/lib/api/companies";
+import { useCompanies, useDeleteCompanies, companiesKeys } from "@/hooks/queries/useCompanies";
 import { useMembers } from "@/hooks/queries/useMembers";
 import { SortHeader, useOrdenacao } from "@/components/layout/SortHeader";
 import { LoadingState, ErrorState, EmptyState } from "@/components/layout/EstadoDaLista";
-import { formatarData, formatarMoedaInteira } from "@/lib/formato";
-import { SegmentedControl } from "@/components/layout/SegmentedControl";
+import { formatarData, formatarMoedaInteira, pluralizar } from "@/lib/formato";
 import { SemOrganizacao } from "@/components/layout/SemOrganizacao";
 import { exportarCSV } from "@/lib/csv";
 import { BarraDeFiltros, BarraDeSelecao } from "@/components/layout/BarraDeAcoes";
@@ -55,7 +54,7 @@ interface CompanyFilters {
 
 export default function Companies() {
   const { orgId } = useOrg();
-  const { user } = useAuth();
+  const { user, isAdmin } = useAuth();
   const { toast } = useToast();
   const qc = useQueryClient();
 
@@ -65,15 +64,23 @@ export default function Companies() {
   // Três situações, uma resposta só, e a errada nas duas primeiras.
   const { data: companies = [], isLoading: carregando, isError: falhou, refetch } = useCompanies();
   const { data: members = [] } = useMembers();
-  const deleteCompany = useDeleteCompany();
+  const excluirEmpresas = useDeleteCompanies();
 
   const [search, setSearch] = useState("");
   const [viewMode, setViewMode] = useState<ViewMode>("table");
-  const { sortKey, sortDir, toggleSort } = useOrdenacao<SortKey>("created_at");
+  const { sortKey, sortDir, toggleSort, setSortDir } = useOrdenacao<SortKey>("created_at");
   const [page, setPage] = useState(0);
   const [filters, setFilters] = useState<CompanyFilters>({});
   const [showFilters, setShowFilters] = useState(false);
   const [selectedCompanies, setSelectedCompanies] = useState<Set<string>>(new Set());
+  /** Exclusão aguardando confirmação, com o que está ligado às empresas. */
+  const [exclusao, setExclusao] = useState<{ ids: string[]; contatos: number; negocios: number } | null>(null);
+
+  // Buscar estando na página 3 mostrava uma tabela vazia: o recorte continuava na página 3.
+  useEffect(() => { setPage(0); }, [search, filters, sortKey, sortDir]);
+  // Seleção não sobrevive a mudança de página ou filtro: a exclusão em lote atingiria
+  // empresas que ninguém está vendo.
+  useEffect(() => { setSelectedCompanies(new Set()); }, [page, search, filters]);
 
   const [createOpen, setCreateOpen] = useState(false);
   const [csvOpen, setCsvOpen] = useState(false);
@@ -92,8 +99,9 @@ export default function Companies() {
 
 
   useEffect(() => {
-    if (searchParams.get("action") === "new") {
-      setCreateOpen(true);
+    const acao = searchParams.get("action");
+    if (acao === "new" || acao === "import") {
+      if (acao === "new") setCreateOpen(true); else setCsvOpen(true);
       const next = new URLSearchParams(searchParams);
       next.delete("action");
       setSearchParams(next, { replace: true });
@@ -123,7 +131,7 @@ export default function Companies() {
 
   const filtered = useMemo(() => {
     return companies.filter((c) => {
-      const s = `${c.name} ${c.domain} ${c.industry}`.toLowerCase();
+      const s = [c.name, c.domain, c.industry].filter(Boolean).join(" ").toLowerCase();
       if (search && !s.includes(search.toLowerCase())) return false;
       if (filters.industry && c.industry !== filters.industry) return false;
       if (filters.size && c.size !== filters.size) return false;
@@ -163,16 +171,29 @@ export default function Companies() {
     setSelectedCompanies(next);
   };
 
-  const batchDelete = async () => {
-    const ids = Array.from(selectedCompanies);
-    await Promise.all(ids.map((id) => deleteCompany.mutateAsync(id)));
-    setSelectedCompanies(new Set());
-    toast({ title: `${ids.length} empresas excluídas` });
+  const pedirExclusao = async (ids: string[]) => {
+    try {
+      setExclusao({ ids, ...(await companiesApi.contarVinculos(ids)) });
+    } catch (e) {
+      toast({ title: "Não foi possível verificar o que está ligado", description: mensagemErro(e), variant: "destructive" });
+    }
+  };
+  const executarExclusao = async () => {
+    if (!exclusao) return;
+    try {
+      const quantas = await excluirEmpresas.mutateAsync(exclusao.ids);
+      setExclusao(null);
+      setSelectedCompanies(new Set());
+      if (quantas === 0) toast({ title: "Nenhuma empresa foi excluída", description: "Só administradores podem excluir empresas.", variant: "destructive" });
+      else toast({ title: quantas === 1 ? "Empresa excluída" : `${quantas} empresas excluídas` });
+    } catch (e) {
+      toast({ title: "Não foi possível excluir", description: mensagemErro(e), variant: "destructive" });
+    }
   };
 
   const exportCSV = () => {
     const rows = sorted.map((c) => ({
-      Nome: c.name, Domínio: c.domain || "", Indústria: c.industry || "",
+      Nome: c.name, Domínio: c.domain || "", Segmento: c.industry || "",
       Tamanho: c.size || "", Receita: c.revenue || "", Website: c.website || "",
     }));
     // Escrevia sem BOM e sem escapar aspas: o Excel abria com acento quebrado
@@ -182,6 +203,10 @@ export default function Companies() {
     toast({ title: `${rows.length} empresas exportadas` });
   };
 
+  const ordenacoes: [SortKey, string][] = [
+    ["name", "Empresa"], ["domain", "Domínio"], ["industry", "Segmento"], ["size", "Tamanho"],
+    ["revenue", "Receita"], ["created_at", "Criado em"],
+  ];
 
   if (!orgId) return <SemOrganizacao />;
 
@@ -189,10 +214,9 @@ export default function Companies() {
     <Pagina
       preencher
       titulo="Empresas"
-      subtitulo="Consulte, crie, modifique ou remova suas empresas"
       acao={
-        <Button onClick={() => setCreateOpen(true)} aria-label="Criar nova empresa">
-          Nova empresa
+        <Button onClick={() => setCreateOpen(true)}>
+          <Plus aria-hidden="true" />Nova empresa
         </Button>
       }
     >
@@ -208,39 +232,42 @@ export default function Companies() {
         </div>
       )}
 
-
-
       <BarraDeFerramentas
         busca={{ valor: search, onChange: setSearch, placeholder: "Pesquisar…", rotulo: "Buscar empresas" }}
         contador={filtered.length}
       >
-        <SegmentedControl<ViewMode>
-          rotuloGrupo="Visualização"
-          valor={viewMode}
-          onChange={setViewMode}
-          opcoes={[
-            { valor: "table", rotulo: "Tabela", icone: List },
-            { valor: "cards", rotulo: "Cartões", icone: LayoutGrid },
-          ]}
-        />
-        <BotaoTracejado icone={<PlusCircle aria-hidden="true" />} aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}>
+        <BotaoTracejado icone={<Filter aria-hidden="true" />} aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}>
           Filtros
         </BotaoTracejado>
+        <MenuExibir<ViewMode, SortKey>
+          visualizacao={{
+            valor: viewMode,
+            onChange: setViewMode,
+            opcoes: [
+              { valor: "table", rotulo: "Tabela", icone: <Table2 aria-hidden="true" /> },
+              { valor: "cards", rotulo: "Cartões", icone: <LayoutGrid aria-hidden="true" /> },
+            ],
+          }}
+          ordenacao={{
+            valor: sortKey, opcoes: ordenacoes, direcao: { valor: sortDir, onChange: setSortDir },
+            onChange: (k) => { if (k !== sortKey) toggleSort(k); },
+          }}
+        />
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <BotaoDeIcone aria-label="Mais opções da lista" icone={<Menu aria-hidden="true" />} />
+            <BotaoDeIcone aria-label="Importar e exportar" icone={<MoreHorizontal aria-hidden="true" />} />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem onSelect={() => setCsvOpen(true)}><Upload aria-hidden="true" className="mr-2 h-4 w-4" />Importar CSV</DropdownMenuItem>
-            <DropdownMenuItem onSelect={exportCSV}><Download aria-hidden="true" className="mr-2 h-4 w-4" />Exportar</DropdownMenuItem>
+            <DropdownMenuItem onSelect={() => setCsvOpen(true)}><Upload aria-hidden="true" />Importar planilha</DropdownMenuItem>
+            <DropdownMenuItem onSelect={exportCSV}><Download aria-hidden="true" />Exportar planilha</DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </BarraDeFerramentas>
       {(filters.industry || filters.size || filters.ownerId) && (
         <div role="group" aria-label="Filtros aplicados" className="flex shrink-0 flex-wrap items-center gap-2">
           {filters.industry && (
-            <ChipDeFiltro ativo onRemover={() => setFilters({ ...filters, industry: undefined })} rotuloRemover="Remover filtro de indústria">
-              Indústria: {filters.industry}
+            <ChipDeFiltro ativo onRemover={() => setFilters({ ...filters, industry: undefined })} rotuloRemover="Remover filtro de segmento">
+              Segmento: {filters.industry}
             </ChipDeFiltro>
           )}
           {filters.size && (
@@ -259,33 +286,33 @@ export default function Companies() {
       {showFilters && (
         <BarraDeFiltros>
           <div className="space-y-1">
-            <Label className="text-xs">Indústria</Label>
+            <Label>Segmento</Label>
             <Select value={filters.industry || "all"} onValueChange={(v) => setFilters({ ...filters, industry: v === "all" ? undefined : v })}>
-              <SelectTrigger className="w-40 h-8 text-xs"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
               <SelectContent>
-                <SelectItem value="all">Todas</SelectItem>
+                <SelectItem value="all">Todos</SelectItem>
                 {industries.map((i) => <SelectItem key={i} value={i}>{i}</SelectItem>)}
               </SelectContent>
             </Select>
           </div>
           <div className="space-y-1">
-            <Label className="text-xs">Tamanho</Label>
+            <Label>Tamanho</Label>
             <Select value={filters.size || "all"} onValueChange={(v) => setFilters({ ...filters, size: v === "all" ? undefined : v })}>
-              <SelectTrigger className="w-36 h-8 text-xs"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="w-36"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Todos</SelectItem>
-                <SelectItem value="1-10">1-10</SelectItem>
-                <SelectItem value="11-50">11-50</SelectItem>
-                <SelectItem value="51-200">51-200</SelectItem>
-                <SelectItem value="201-500">201-500</SelectItem>
+                <SelectItem value="1-10">1 a 10</SelectItem>
+                <SelectItem value="11-50">11 a 50</SelectItem>
+                <SelectItem value="51-200">51 a 200</SelectItem>
+                <SelectItem value="201-500">201 a 500</SelectItem>
                 <SelectItem value="500+">500+</SelectItem>
               </SelectContent>
             </Select>
           </div>
           <div className="space-y-1">
-            <Label className="text-xs">Responsável</Label>
+            <Label>Responsável</Label>
             <Select value={filters.ownerId || "all"} onValueChange={(v) => setFilters({ ...filters, ownerId: v === "all" ? undefined : v })}>
-              <SelectTrigger className="w-40 h-8 text-xs"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Todos</SelectItem>
                 {members.map((m) => <SelectItem key={m.id} value={m.id}>{m.name || m.email}</SelectItem>)}
@@ -293,8 +320,8 @@ export default function Companies() {
             </Select>
           </div>
           {Object.values(filters).some(Boolean) && (
-            <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={() => setFilters({})}>
-              <X className="mr-1 h-3 w-3" />Limpar
+            <Button variant="ghost" size="sm" className="self-end" onClick={() => setFilters({})}>
+              <X />Limpar filtros
             </Button>
           )}
         </BarraDeFiltros>
@@ -307,9 +334,12 @@ export default function Companies() {
           substantivoPlural="empresas"
           onLimpar={() => setSelectedCompanies(new Set())}
         >
-          <Button size="sm" variant="destructive" onClick={batchDelete}>
-            <Trash2 className="mr-1 h-3.5 w-3.5" />Excluir
-          </Button>
+          {/* Só admin exclui: é a regra do banco, e oferecer a quem não pode seria porta fechada. */}
+          {isAdmin && (
+            <Button size="sm" variant="destructive" onClick={() => void pedirExclusao([...selectedCompanies])}>
+              <Trash2 />Excluir
+            </Button>
+          )}
         </BarraDeSelecao>
       )}
 
@@ -335,7 +365,7 @@ export default function Companies() {
           acao={
             !search && (
               <Button size="sm" onClick={() => setCreateOpen(true)}>
-                <Plus className="mr-1.5 h-3.5 w-3.5" />Nova empresa
+                <Plus />Nova empresa
               </Button>
             )
           }
@@ -343,14 +373,14 @@ export default function Companies() {
       )}
 
       {!carregando && !falhou && filtered.length > 0 && viewMode === "table" && (
-        <div className="vx-table min-h-0 overflow-auto">
+        <div className="vx-table min-h-0 overflow-auto" data-selecionando={selectedCompanies.size > 0 || undefined}>
           <Table containerClassName="overflow-visible">
             <TableHeader className="sticky top-0 z-10 bg-card">
               <TableRow>
-                <TableHead className="w-10"><Checkbox checked={allSelected} onCheckedChange={toggleAll} aria-label="Selecionar todas" /></TableHead>
+                <TableHead className="w-10"><CaixaDeSelecao cabecalho rotulo="Selecionar todas" estado={allSelected ? true : selectedCompanies.size > 0 ? "parcial" : false} onChange={toggleAll} /></TableHead>
                 <TableHead><SortHeader rotulo="Empresa" campo="name" sortKey={sortKey} sortDir={sortDir} onToggle={toggleSort} /></TableHead>
                 <TableHead className="hidden sm:table-cell"><SortHeader rotulo="Domínio" campo="domain" sortKey={sortKey} sortDir={sortDir} onToggle={toggleSort} /></TableHead>
-                <TableHead className="hidden md:table-cell"><SortHeader rotulo="Indústria" campo="industry" sortKey={sortKey} sortDir={sortDir} onToggle={toggleSort} /></TableHead>
+                <TableHead className="hidden md:table-cell"><SortHeader rotulo="Segmento" campo="industry" sortKey={sortKey} sortDir={sortDir} onToggle={toggleSort} /></TableHead>
                 <TableHead className="hidden lg:table-cell"><SortHeader rotulo="Tamanho" campo="size" sortKey={sortKey} sortDir={sortDir} onToggle={toggleSort} /></TableHead>
                 <TableHead className="hidden lg:table-cell"><SortHeader rotulo="Receita" campo="revenue" sortKey={sortKey} sortDir={sortDir} onToggle={toggleSort} /></TableHead>
                 <TableHead className="hidden md:table-cell w-[140px]">Responsável</TableHead>
@@ -359,24 +389,28 @@ export default function Companies() {
             </TableHeader>
             <TableBody>
               {paginated.map((c) => (
-                <TableRow key={c.id} className={`cursor-pointer ${selectedCompanies.has(c.id) ? "bg-accent/40" : ""}`} onClick={() => setDrawerCompany(c)}>
+                <TableRow key={c.id} data-state={selectedCompanies.has(c.id) ? "selected" : undefined} className="cursor-pointer" onClick={() => setDrawerCompany(c)}>
                   <TableCell onClick={(e) => e.stopPropagation()}>
-                    <Checkbox checked={selectedCompanies.has(c.id)} onCheckedChange={() => toggleOne(c.id)} />
+                    <CaixaDeSelecao rotulo={`Selecionar ${c.name}`} estado={selectedCompanies.has(c.id)} onChange={() => toggleOne(c.id)} />
                   </TableCell>
                   <TableCell>
                     <div className="flex items-center gap-3">
                       <Iniciais nome={c.name} forma="empresa" />
-                      <span className="font-semibold">{c.name}</span>
+                      <div className="min-w-0">
+                        {/* Botão, e não só a linha clicável: é por ele que o teclado abre a ficha. */}
+                        <button type="button" className="rounded text-left font-semibold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{c.name}</button>
+                        {(c.industry || c.domain) && <p className="truncate text-xs text-muted-foreground sm:hidden">{[c.industry, c.domain].filter(Boolean).join(" · ")}</p>}
+                      </div>
                     </div>
                   </TableCell>
-                  <TableCell className="text-muted-foreground hidden sm:table-cell">{c.domain}</TableCell>
-                  <TableCell className="text-muted-foreground hidden md:table-cell">{c.industry}</TableCell>
-                  <TableCell className="text-muted-foreground hidden lg:table-cell">{c.size}</TableCell>
-                  <TableCell className="text-muted-foreground hidden lg:table-cell">{formatarMoedaInteira(Number(c.revenue))}</TableCell>
+                  <TableCell className="hidden text-muted-foreground sm:table-cell">{c.domain || "—"}</TableCell>
+                  <TableCell className="hidden md:table-cell">{c.industry || "—"}</TableCell>
+                  <TableCell className="hidden text-muted-foreground lg:table-cell">{c.size || "—"}</TableCell>
+                  <TableCell className="hidden tabular-nums lg:table-cell">{c.revenue ? formatarMoedaInteira(Number(c.revenue)) : "—"}</TableCell>
                   <TableCell className="hidden md:table-cell" onClick={(e) => e.stopPropagation()}>
                     <ResponsavelCelula ownerId={c.owner_id} membros={members} rotuloDe={`Responsável por ${c.name}`} />
                   </TableCell>
-                  <TableCell className="text-muted-foreground text-xs hidden md:table-cell">
+                  <TableCell className="hidden whitespace-nowrap tabular-nums text-muted-foreground md:table-cell">
                     {c.created_at ? formatarData(c.created_at) : "—"}
                   </TableCell>
                 </TableRow>
@@ -387,24 +421,23 @@ export default function Companies() {
       )}
 
       {!carregando && !falhou && filtered.length > 0 && viewMode === "cards" && (
-        <div className="grid min-h-0 auto-rows-min grid-cols-2 content-start gap-3 overflow-y-auto p-1 md:grid-cols-3 lg:grid-cols-4">
+        <GradeDeRegistros>
           {paginated.map((c) => (
-            <Card key={c.id} className="cursor-pointer transition-colors hover:border-primary/40" onClick={() => setDrawerCompany(c)}>
-              <CardContent className="space-y-2">
-                <div className="flex items-center gap-3">
-                  <Iniciais nome={c.name} forma="empresa" tamanho="lg" />
-                  <div className="overflow-hidden">
-                    <p className="font-semibold truncate">{c.name}</p>
-                    {c.industry && <p className="text-xs text-muted-foreground truncate">{c.industry}</p>}
-                  </div>
-                </div>
-                {c.domain && <p className="text-xs text-muted-foreground">{c.domain}</p>}
-                {c.revenue && <p className="text-sm font-semibold text-primary">{formatarMoedaInteira(Number(c.revenue))}</p>}
-              </CardContent>
-            </Card>
+            <CartaoDeRegistro key={c.id} onClick={() => setDrawerCompany(c)}>
+              <span className="flex min-w-0 items-center gap-3">
+                <Iniciais nome={c.name} forma="empresa" tamanho="lg" />
+                <span className="min-w-0">
+                  <span className="block truncate font-semibold">{c.name}</span>
+                  <span className="block truncate text-xs text-muted-foreground">{c.industry || c.domain || "Sem segmento"}</span>
+                </span>
+              </span>
+              <span className="flex min-w-0 items-baseline justify-between gap-3">
+                <span className="truncate text-xs text-muted-foreground">{c.industry ? c.domain : null}</span>
+                {!!c.revenue && <span className="shrink-0 font-semibold tabular-nums">{formatarMoedaInteira(Number(c.revenue))}</span>}
+              </span>
+            </CartaoDeRegistro>
           ))}
-          {paginated.length === 0 && <div className="col-span-full py-10 text-center text-muted-foreground">Nenhuma empresa encontrada</div>}
-        </div>
+        </GradeDeRegistros>
       )}
 
       </div>
@@ -418,6 +451,20 @@ export default function Companies() {
           onMudar={setPage}
         />
       </div>
+
+      <ConfirmarExclusao
+        aberto={!!exclusao}
+        titulo={exclusao?.ids.length === 1 ? "Excluir esta empresa?" : `Excluir ${exclusao?.ids.length} empresas?`}
+        onConfirmar={executarExclusao}
+        onFechar={() => setExclusao(null)}
+      >
+        {exclusao && exclusao.contatos + exclusao.negocios > 0
+          ? `${[
+              exclusao.contatos > 0 && `${exclusao.contatos} ${pluralizar(exclusao.contatos, "contato")}`,
+              exclusao.negocios > 0 && `${exclusao.negocios} ${pluralizar(exclusao.negocios, "negócio")}`,
+            ].filter(Boolean).join(" e ")} continuam no CRM, só deixam de estar ligados à empresa. Não dá para desfazer.`
+          : "Não dá para desfazer."}
+      </ConfirmarExclusao>
 
       <CompanyDrawer key={`${user?.id}:${orgId}:${recordId}`} company={drawerCompany} onClose={() => setDrawerCompany(null)} onUpdate={invalidate} />
       <CompanyCreateModal open={createOpen} onOpenChange={setCreateOpen} onCreated={invalidate} />

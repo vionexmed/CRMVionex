@@ -10,7 +10,7 @@
  * invisível.
  */
 import { describe, it, expect } from "vitest";
-import { mensagemErro, ehViolacaoDeVinculo } from "@/lib/erro-supabase";
+import { mensagemErro } from "@/lib/erro-supabase";
 
 describe("mensagemErro", () => {
   it("nunca devolve [object Object]", () => {
@@ -78,18 +78,6 @@ describe("mensagemErro", () => {
   });
 });
 
-describe("ehViolacaoDeVinculo", () => {
-  it("reconhece 23503", () => {
-    expect(ehViolacaoDeVinculo({ code: "23503" })).toBe(true);
-  });
-
-  it("não confunde com outros erros", () => {
-    expect(ehViolacaoDeVinculo({ code: "23505" })).toBe(false);
-    expect(ehViolacaoDeVinculo(new Error("qualquer"))).toBe(false);
-    expect(ehViolacaoDeVinculo(null)).toBe(false);
-  });
-});
-
 /**
  * O padrão estava em SEIS telas, não só em Contatos -- eram 12 lugares onde uma
  * falha do banco apareceria como "[object Object]". A que o usuário encontrou
@@ -99,7 +87,6 @@ describe("nenhuma tela usa o padrão que produzia [object Object]", () => {
   const telas = [
     "src/App.tsx",
     "src/components/settings/SessionsPanel.tsx",
-    "src/pages/Team.tsx",
     "src/pages/Deals.tsx",
     "src/pages/AcceptInvite.tsx",
     "src/pages/Contacts.tsx",
@@ -109,6 +96,6 @@ describe("nenhuma tela usa o padrão que produzia [object Object]", () => {
     const { readFileSync } = await import("node:fs");
     const src = readFileSync(arq, "utf8");
     expect(src).not.toMatch(/instanceof Error \? e(rr)?\.message : String\(e(rr)?\)/);
-    expect(src).toContain("mensagemErro");
+    expect(src).toMatch(/mensagemErro|useAcao/);
   });
 });

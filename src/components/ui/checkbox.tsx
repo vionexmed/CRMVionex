@@ -1,6 +1,6 @@
 import * as React from "react";
 import * as CheckboxPrimitive from "@radix-ui/react-checkbox";
-import { Check } from "lucide-react";
+import { Check } from "@/components/icones";
 
 import { cn } from "@/lib/utils";
 
@@ -11,13 +11,14 @@ const Checkbox = React.forwardRef<
   <CheckboxPrimitive.Root
     ref={ref}
     className={cn(
-      "peer h-4 w-4 shrink-0 rounded border border-primary ring-offset-background data-[state=checked]:bg-primary data-[state=checked]:text-primary-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50",
+      "peer h-4 w-4 shrink-0 rounded-[2px] border border-traco-forte bg-card ring-offset-background transition-colors hover:border-foreground data-[state=checked]:border-primary data-[state=checked]:bg-primary data-[state=checked]:text-primary-invertido data-[state=indeterminate]:border-primary data-[state=indeterminate]:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 disabled:cursor-not-allowed disabled:data-[state=checked]:border-border disabled:data-[state=checked]:bg-secondary disabled:data-[state=checked]:text-desabilitado disabled:border-border disabled:bg-secondary disabled:text-desabilitado",
       className,
     )}
     {...props}
   >
-    <CheckboxPrimitive.Indicator className={cn("flex items-center justify-center text-current")}>
-      <Check className="h-4 w-4" />
+    <CheckboxPrimitive.Indicator className={cn("group flex h-full w-full items-center justify-center text-current")}>
+      <Check className="h-3 w-3 group-data-[state=indeterminate]:hidden" />
+      <span aria-hidden="true" className="hidden h-2 w-2 rounded-[1px] bg-current group-data-[state=indeterminate]:block" />
     </CheckboxPrimitive.Indicator>
   </CheckboxPrimitive.Root>
 ));

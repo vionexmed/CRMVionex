@@ -1,7 +1,7 @@
 import { supabase } from "@/integrations/supabase/client";
 import { buscarEmBlocos } from "@/lib/paginar";
+import { textoParaHtml } from "@/lib/email-composto";
 import { erroDaFuncao } from "@/lib/erro-supabase";
-import { textoDeHtml } from "@/lib/formato";
 
 /**
  * A leitura e o envio do Atendimento — os TRÊS canais num lugar só.
@@ -47,15 +47,16 @@ export type MensagemUnificada = {
   deal_id: string | null;
   direction: "inbound" | "outbound";
   identidade: string;
-  /** Texto puro. No e-mail é a prévia; o corpo formatado vai em `html`. */
+  /** Texto puro. No e-mail vem nulo: o corpo é buscado ao abrir (`corposDeEmail`). */
   texto: string | null;
-  html: string | null;
   assunto: string | null;
   message_type: string;
   status: string;
   created_at: string;
-  /** Só e-mail: a tela marca como lido ao abrir, como a caixa completa faz. */
+  /** Mensagem recebida que alguém já abriu. Enviada é sempre lida. */
   lido: boolean;
+  /** Só no e-mail: o id da mensagem no Gmail. */
+  message_id?: string | null;
 };
 
 export type ContatoDoAtendimento = {
@@ -78,6 +79,7 @@ const TETO_EMAILS = 1000;
 
 /** Contato por lote: uma URL com mil ids não passa, e `.in()` vai na query. */
 const LOTE_DE_IDS = 200;
+const LOTE_DE_CORPOS = 50;
 
 type LinhaDaView = {
   id: string | null;
@@ -91,6 +93,7 @@ type LinhaDaView = {
   message_type: string | null;
   status: string | null;
   created_at: string | null;
+  lida_em?: string | null;
 };
 
 type LinhaDeEmail = {
@@ -99,7 +102,6 @@ type LinhaDeEmail = {
   deal_id: string | null;
   direction: string | null;
   subject: string | null;
-  body_html: string | null;
   from_email: string | null;
   to_emails: string[] | null;
   status: string | null;
@@ -109,11 +111,24 @@ type LinhaDeEmail = {
   sent_at: string | null;
   created_at: string | null;
   synced_from: string | null;
+  message_id: string | null;
 };
 
+/*
+ * SEM `body_html`. Mil corpos de e-mail (boletim, assinatura com imagem embutida)
+ * são dezenas de megabytes: era o que fazia a tela demorar e travar ao abrir. A
+ * lista vive do assunto; o corpo vem só das mensagens que a tela vai mostrar.
+ */
 const COLUNAS_DE_EMAIL =
-  "id, contact_id, deal_id, direction, subject, body_html, from_email, to_emails, " +
-  "status, is_read, is_spam, is_trashed, sent_at, created_at, synced_from";
+  "id, contact_id, deal_id, direction, subject, from_email, to_emails, " +
+  "status, is_read, is_spam, is_trashed, sent_at, created_at, synced_from, message_id";
+
+const COLUNAS_DA_VIEW =
+  "id, canal, contact_id, deal_id, direction, de, para, body, message_type, status, created_at";
+
+/** `lida_em` entrou na view em 20261222130000. Fica falso se o banco ainda não a tiver. */
+let viewTemLeitura = true;
+const semColuna = (e: unknown) => (e as { code?: string } | null)?.code === "42703";
 
 export const atendimentoApi = {
   /**
@@ -126,13 +141,19 @@ export const atendimentoApi = {
   listarMensagens: async (orgId: string): Promise<MensagemUnificada[]> => {
     const linhas = await buscarEmBlocos<LinhaDaView>(
       async (inicio, fim) => {
-        const { data, error } = await supabase
+        const ler = () => supabase
           .from("mensagens_do_atendimento")
-          .select("id, canal, contact_id, deal_id, direction, de, para, body, message_type, status, created_at")
+          .select(viewTemLeitura ? `${COLUNAS_DA_VIEW}, lida_em` : COLUNAS_DA_VIEW)
           .eq("org_id", orgId)
           .order("created_at", { ascending: false })
           .range(inicio, fim);
-        return { data: (data ?? null) as LinhaDaView[] | null, error };
+        let { data, error } = await ler();
+        // Tela nova com banco antigo: segue sem o "não lida", em vez de quebrar.
+        if (viewTemLeitura && semColuna(error)) {
+          viewTemLeitura = false;
+          ({ data, error } = await ler());
+        }
+        return { data: (data ?? null) as unknown as LinhaDaView[] | null, error };
       },
       { teto: TETO_MENSAGENS },
     );
@@ -150,12 +171,11 @@ export const atendimentoApi = {
           direction: entrada ? "inbound" : "outbound",
           identidade: (entrada ? l.de : l.para) ?? "",
           texto: l.body,
-          html: null,
           assunto: null,
           message_type: l.message_type ?? "text",
           status: l.status ?? "",
           created_at: l.created_at,
-          lido: true,
+          lido: !entrada || l.lida_em !== null,
         };
       })
       .reverse();
@@ -194,20 +214,71 @@ export const atendimentoApi = {
           deal_id: l.deal_id,
           direction: entrada ? "inbound" : "outbound",
           identidade: ((entrada ? l.from_email : l.to_emails?.[0]) ?? "").toLowerCase(),
-          // `textoDeHtml` e não um `replace` de tags à mão: tirar a tag
-          // NÃO decodifica a entidade, e a prévia de e-mail de editor web
-          // lia "Silva&nbsp;&amp;&nbsp;Souza". Há teste proibindo a cópia.
-          texto: textoDeHtml(l.body_html, 200),
-          html: l.body_html,
+          texto: null,
           assunto: l.subject,
           message_type: "text",
           status: l.status ?? "",
           created_at: quando ?? new Date(0).toISOString(),
-          lido: l.is_read !== false,
+          lido: !entrada || l.is_read !== false,
+          message_id: l.message_id,
         };
       })
       .filter((m) => !!m.identidade)
       .reverse();
+  },
+
+  /** O corpo dos e-mails que a tela vai mostrar, por id. */
+  corposDeEmail: async (ids: string[]): Promise<Record<string, string>> => {
+    const corpos: Record<string, string> = {};
+    for (let i = 0; i < ids.length; i += LOTE_DE_CORPOS) {
+      const { data, error } = await supabase
+        .from("emails")
+        .select("id, body_html")
+        .in("id", ids.slice(i, i + LOTE_DE_CORPOS));
+      if (error) throw error;
+      for (const e of data ?? []) corpos[e.id] = e.body_html ?? "";
+    }
+    return corpos;
+  },
+
+  /**
+   * Marca como lidas as mensagens recebidas de uma conversa.
+   *
+   * Pela função do banco, e não por UPDATE: as tabelas de mensagem não têm
+   * política de escrita para o app. No banco sem `marcar_atendimento_lido` cai na
+   * função antiga, que só conhece WhatsApp com contato.
+   */
+  marcarLida: async (canal: CanalAtendimento, contactId: string | null, identidade: string, idsDeEmail: string[]): Promise<void> => {
+    if (canal === "email") {
+      if (idsDeEmail.length === 0) return;
+      const { error } = await supabase.from("emails").update({ is_read: true }).in("id", idsDeEmail);
+      if (error) throw error;
+      return;
+    }
+    const { error } = await supabase.rpc("marcar_atendimento_lido", { _canal: canal, _contact_id: contactId, _identidade: identidade });
+    if (!error) return;
+    if (error.code !== "PGRST202") throw error;
+    if (canal !== "whatsapp" || !contactId) return;
+    const antiga = await supabase.rpc("marcar_conversa_lida", { _contact_id: contactId });
+    if (antiga.error) throw antiga.error;
+  },
+
+  /** Cadastra quem escreveu e liga a ele as mensagens que já existem. */
+  cadastrarDaConversa: async (canal: CanalAtendimento, identidade: string, nome: string): Promise<string> => {
+    const { data, error } = await supabase.rpc("cadastrar_da_conversa", { _canal: canal, _identidade: identidade, _nome: nome });
+    if (error?.code === "PGRST202") throw new Error("O cadastro pela conversa depende de uma atualização do banco que ainda não foi aplicada.");
+    if (error) throw error;
+    return data;
+  },
+
+  /** Os modelos de WhatsApp da organização, como o provedor os devolveu. */
+  listarModelos: async (orgId: string) => {
+    const { data, error } = await supabase
+      .from("whatsapp_templates")
+      .select("name, language, status, components")
+      .eq("org_id", orgId);
+    if (error) throw error;
+    return data ?? [];
   },
 
   /**
@@ -262,8 +333,12 @@ export type PedidoDeEnvio = {
   dealId: string | null;
   /** Telefone, IGSID ou endereço de e-mail do outro lado. */
   identidade: string;
-  /** Só e-mail: o assunto da mensagem que está sendo respondida. */
+  /** Só e-mail: o assunto da resposta, já com "Re:". */
   assunto?: string | null;
+  /** Só e-mail: a mensagem do Gmail respondida, para a resposta não abrir outra conversa lá. */
+  emResposta?: string | null;
+  /** Só WhatsApp: modelo aprovado, no lugar do texto. */
+  modelo?: { nome: string; idioma: string; valores: string[] };
   orgId: string;
   userId: string | null;
 };
@@ -281,15 +356,26 @@ export type PedidoDeEnvio = {
  * real -- que a função escreveu no corpo, e que quase sempre diz o que fazer.
  */
 export async function enviarPeloCanal(pedido: PedidoDeEnvio): Promise<void> {
-  const { canal, texto, contactId, dealId, identidade, assunto, orgId, userId } = pedido;
+  const { canal, texto, contactId, dealId, identidade, assunto, emResposta, modelo, orgId, userId } = pedido;
 
   const res = canal === "instagram"
     ? await supabase.functions.invoke("instagram-send", {
-      body: { contactId, text: texto },
+      body: { contactId, text: texto, dealId },
     })
     : canal === "whatsapp"
       ? await supabase.functions.invoke("whatsapp-send", {
-        body: { to: identidade, text: texto, contactId },
+        body: modelo
+          ? {
+            to: identidade, contactId, dealId,
+            template: {
+              name: modelo.nome,
+              language: modelo.idioma,
+              components: modelo.valores.length
+                ? [{ type: "body", parameters: modelo.valores.map((text) => ({ type: "text", text })) }]
+                : [],
+            },
+          }
+          : { to: identidade, text: texto, contactId, dealId },
       })
       : await supabase.functions.invoke("gmail-send", {
         body: {
@@ -298,15 +384,11 @@ export async function enviarPeloCanal(pedido: PedidoDeEnvio): Promise<void> {
           contact_id: contactId,
           deal_id: dealId,
           to: [identidade],
-          subject: assunto?.toLowerCase().startsWith("re:")
-            ? assunto
-            : `Re: ${assunto ?? ""}`.trim(),
-          // `<p>` e não texto cru: `gmail-send` monta um corpo HTML, e a quebra
-          // de linha digitada some se não virar marcação.
-          html: texto
-            .split("\n")
-            .map((linha) => `<p>${linha || "&nbsp;"}</p>`)
-            .join(""),
+          subject: assunto,
+          // Marcação e não texto cru: `gmail-send` monta um corpo HTML, e a quebra de linha
+          // e um "preço < 10 mil" sumiriam do e-mail.
+          html: textoParaHtml(texto),
+          reply_to_message_id: emResposta ?? null,
         },
       });
 

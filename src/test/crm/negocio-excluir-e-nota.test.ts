@@ -15,6 +15,7 @@ const semComentarios = (s: string) =>
 
 const api = semComentarios(ler("src/lib/api/deals.ts"));
 const tela = semComentarios(ler("src/pages/DealDetail.tsx"));
+const historico = semComentarios(ler("src/components/negocios/HistoricoDoNegocio.tsx"));
 const kanban = semComentarios(ler("src/components/crm/DealsKanban.tsx"));
 
 describe("excluir negócio conta os vínculos antes", () => {
@@ -44,25 +45,28 @@ describe("excluir negócio conta os vínculos antes", () => {
   });
 
   it("a tela mostra o erro real, não [object Object]", () => {
-    expect(tela).toContain("mensagemErro(e)");
+    expect(tela).toContain('erro: "Não foi possível excluir o negócio"');
+    expect(semComentarios(ler("src/hooks/useAcao.ts"))).toContain("mensagemErro(");
     expect(tela).not.toContain("e instanceof Error ? e.message : String(e)");
   });
 
   /**
-   * Confirmação só quando há o que perder. Perguntar em operação sem
-   * consequência treina as pessoas a clicar sem ler.
+   * Sempre confirma: não há como desfazer. As atividades só vão junto quando existem, e a
+   * decisão de levá-las é explícita.
    */
-  it("sem atividade nenhuma, exclui direto", () => {
-    expect(tela).toMatch(/if \(vinculos\.atividades === 0\)[\s\S]{0,120}executarExclusao\(false\)/);
+  it("conta antes de perguntar, e só leva as atividades quando há", () => {
+    expect(tela).toContain("setExclusao(await dealsApi.contarVinculos(deal.id))");
+    expect(tela).toContain("comVinculos: exclusao!.atividades > 0");
+    expect(tela).toContain("<ConfirmarExclusao aberto={!!exclusao}");
   });
 
   it("a confirmação diz quantas atividades vão embora", () => {
-    expect(tela).toContain("exclusao?.atividades");
+    expect(tela).toContain("${exclusao.atividades} atividades");
   });
 
   it("depois de excluir, sai da página do negócio que não existe mais", () => {
-    const bloco = tela.slice(tela.indexOf("const executarExclusao"));
-    expect(bloco.slice(0, 600)).toContain('navigate("/deals")');
+    const bloco = tela.slice(tela.indexOf("const confirmarExclusao"));
+    expect(bloco.slice(0, 600)).toContain("navigate(voltarPara, { replace: true })");
   });
 
   /**
@@ -71,14 +75,8 @@ describe("excluir negócio conta os vínculos antes", () => {
    * perdido.
    */
   it("o botão não depende de o negócio estar aberto", () => {
-    const i = tela.indexOf('aria-label="Excluir negócio"');
-    expect(i).toBeGreaterThan(-1);
-    // O bloco de ganho/perdido é o que fica dentro do teste de status; o de
-    // excluir tem de estar fora dele.
-    const antes = tela.slice(0, i);
-    const ultimoStatusOpen = antes.lastIndexOf('deal.status === "open"');
-    const fechaFragmento = antes.lastIndexOf("</>");
-    expect(fechaFragmento).toBeGreaterThan(ultimoStatusOpen);
+    const item = tela.split("\n").find((l) => l.includes("onSelect={pedirExclusao}"))!;
+    expect(item).toMatch(/^\s*<DropdownMenuItem onSelect=\{pedirExclusao\}/);
   });
 });
 
@@ -226,12 +224,12 @@ describe("registrar atividade grava quando aconteceu", () => {
    * tela de Atividades a mostrava pendente para sempre.
    */
   const telas = [
-    ["DealDetail", tela],
+    ["HistoricoDoNegocio", historico],
     ["ContactDrawer", semComentarios(ler("src/components/crm/ContactDrawer.tsx"))],
   ] as const;
 
   it.each(telas)("%s grava completed_at", (_nome, src) => {
-    // `(!comPrazo && )?`: no DealDetail, preencher "Quando" torna o item agendamento.
+    // `(!comPrazo && )?`: no negócio, preencher "Quando" torna o item agendamento.
     expect(src).toMatch(/completed_at: (!comPrazo && )?ATIVIDADE_JA_ACONTECEU\.includes\(activityForm\.type\)/);
   });
 
@@ -311,7 +309,7 @@ describe("os mapas de atividade cobrem o enum inteiro", () => {
     expect(doEnum).toContain("orcamento");
   });
 
-  it.each(["ATIVIDADE_ICONE", "ATIVIDADE_ROTULO", "ATIVIDADE_COR"])(
+  it.each(["ATIVIDADE_ICONE", "ATIVIDADE_ROTULO"])(
     "%s tem exatamente as chaves do enum",
     (mapa) => {
       expect([...chavesDe(mapa)].sort()).toEqual([...doEnum].sort());
@@ -350,8 +348,8 @@ describe("orçamento não se registra à mão", () => {
   });
 
   it.each([
-    "src/pages/Activities.tsx",
-    "src/pages/DealDetail.tsx",
+    "src/components/atividades/FormularioDeAtividade.tsx",
+    "src/components/negocios/HistoricoDoNegocio.tsx",
     "src/components/crm/ContactDrawer.tsx",
   ])("%s registra a partir de ATIVIDADE_TIPOS_MANUAIS", (arquivo) => {
     const src = semComentarios(ler(arquivo));
@@ -369,7 +367,8 @@ describe("o mapa de tipos de atividade tem um dono só", () => {
    * "E-mail" em dashboard/canais.ts.
    */
   const consumidores = [
-    "src/pages/DealDetail.tsx",
+    "src/components/negocios/HistoricoDoNegocio.tsx",
+    "src/components/atividades/FormularioDeAtividade.tsx",
     "src/components/crm/ContactDrawer.tsx",
   ];
 

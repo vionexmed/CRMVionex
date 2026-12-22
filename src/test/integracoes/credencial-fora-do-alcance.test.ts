@@ -22,16 +22,15 @@ const semComentarios = (s: string) =>
     .replace(/\/\*[\s\S]*?\*\//g, "")
     .replace(/\/\/.*$/gm, "");
 
-const ABA = semComentarios(readFileSync("src/components/integrations/IntegrationsTab.tsx", "utf8"));
+const CARTAO = semComentarios(readFileSync("src/components/integrations/CartaoDoMeta.tsx", "utf8"));
 const SALVAR = readFileSync("supabase/functions/meta-ads-save/index.ts", "utf8");
 const SYNC = readFileSync("supabase/functions/meta-ads-sync/index.ts", "utf8");
 
 describe("o token do Meta não fica onde o navegador lê", () => {
   /** O TESTE QUE MAIS IMPORTA: o caminho antigo gravava o token direto. */
-  it("a aba não grava o token em integration_configs", () => {
-    const i = ABA.indexOf('if (provider === "meta")');
-    const bloco = ABA.slice(i, ABA.indexOf("const existing = getConfig(provider)", i));
-    expect(bloco).toContain('functions.invoke("meta-ads-save"');
+  it("o cartão não grava o token em integration_configs", () => {
+    const bloco = CARTAO.slice(CARTAO.indexOf("const salvar ="), CARTAO.indexOf("const alternar ="));
+    expect(bloco).toContain('chamarFuncao("meta-ads-save"');
     expect(bloco, "o token voltaria a ser legível por qualquer membro")
       .not.toMatch(/from\("integration_configs"\)/);
   });

@@ -50,12 +50,74 @@ export function formatarMoedaInteira(valor: number | null | undefined, moeda = "
   return formatadorDe(`${moeda || "BRL"}:0`).format(Number(valor) || 0);
 }
 
+/** As moedas que o sistema oferece, com o rótulo do seletor. */
+export const MOEDAS = [["BRL", "Real (R$)"], ["USD", "Dólar (US$)"], ["EUR", "Euro (€)"]] as const;
+
+/**
+ * O número que a pessoa DIGITOU, no jeito brasileiro ou no de planilha:
+ * "R$ 1.200,50" → 1200.5; "1200.50" → 1200.5; "1.200" → 1200; "490" → 490.
+ * Vazio, ilegível ou negativo → `null`: quem chama decide se é zero ou erro.
+ *
+ * Ponto sozinho é MILHAR quando seguido de exatamente três dígitos ("1.200", mas não
+ * "0.125"); senão é decimal. Com os dois, o último símbolo é o decimal.
+ *
+ * Único de propósito: `Number(v.replace(",", "."))` transformava "1.500,00" em zero e
+ * "1.500" em 1,5 -- dentro de um orçamento enviado ao cliente.
+ */
+export function lerNumero(bruto: string | number | null | undefined): number | null {
+  let t = String(bruto ?? "").replace(/R\$|\s/gi, "");
+  if (!t || !/^-?[\d.,]+$/.test(t)) return null;
+  const virgula = t.lastIndexOf(",");
+  const ponto = t.lastIndexOf(".");
+  if (virgula >= 0 && ponto >= 0) {
+    t = virgula > ponto ? t.replace(/\./g, "").replace(",", ".") : t.replace(/,/g, "");
+  } else if (virgula >= 0) {
+    t = t.replace(",", ".");
+  } else if (/^[1-9]\d{0,2}(\.\d{3})+$/.test(t)) {
+    t = t.replace(/\./g, "");
+  }
+  const n = Number(t);
+  return Number.isFinite(n) && n >= 0 ? n : null;
+}
+
+/** Sem acento e em minúsculas, para "clinica" achar "Clínica". */
+export function normalizarBusca(s: string): string {
+  return s.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+}
+
 /** "1.234" — número simples com separador de milhar. */
 export function formatarNumero(valor: number | null | undefined): string {
   return numeroSimples.format(Number(valor) || 0);
 }
 
 const numeroSimples = new Intl.NumberFormat("pt-BR");
+const comCentavos = new Intl.NumberFormat("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+/** "1.500,00", sem o símbolo: o texto de dentro de um campo de valor. */
+export function formatarValorDigitado(v: number | null | undefined): string {
+  return v === null || v === undefined ? "" : comCentavos.format(v);
+}
+
+const cachePercentual = new Map<number, Intl.NumberFormat>();
+
+/** "41,5%", com vírgula. `casas` é o máximo; zero à direita não aparece. */
+export function formatarPercentual(valor: number | null | undefined, casas = 1): string {
+  let f = cachePercentual.get(casas);
+  if (!f) {
+    f = new Intl.NumberFormat("pt-BR", { maximumFractionDigits: casas });
+    cachePercentual.set(casas, f);
+  }
+  return `${f.format(Number(valor) || 0)}%`;
+}
+
+/** "340 B", "12,4 KB", "3,1 MB". */
+export function formatarTamanho(bytes: number): string {
+  if (!bytes) return "";
+  if (bytes < 1024) return `${bytes} B`;
+  const kb = bytes / 1024;
+  const f = (n: number) => numeroSimples.format(Math.round(n * 10) / 10);
+  return kb < 1024 ? `${f(kb)} KB` : `${f(kb / 1024)} MB`;
+}
 
 /**
  * "R$ 1,2 mil" / "R$ 3,4 mi" — para eixo de gráfico e cabeçalho de coluna, onde
@@ -66,7 +128,38 @@ export function formatarMoedaCurta(valor: number | null | undefined, moeda = "BR
   const abs = Math.abs(n);
   if (abs >= 1_000_000) return `${formatarMoeda(n / 1_000_000, moeda)} mi`.replace(",00", "");
   if (abs >= 1_000) return `${formatarMoeda(n / 1_000, moeda)} mil`.replace(",00", "");
-  return formatarMoeda(n, moeda);
+  return formatarMoedaInteira(n, moeda);
+}
+
+/**
+ * Lê uma data do banco sem trocar o dia.
+ *
+ * Coluna DATE chega como "2026-09-01", e `new Date("2026-09-01")` é meia-noite
+ * em UTC: 21h do dia 31 de agosto no Brasil. A previsão de fechamento e a
+ * validade do orçamento apareciam UM DIA ANTES do gravado. Data pura é montada
+ * no fuso de quem lê; instante com hora segue o caminho normal.
+ */
+export function lerData(d: string | Date): Date {
+  if (typeof d !== "string") return d;
+  const pura = /^(\d{4})-(\d{2})-(\d{2})$/.exec(d);
+  return pura ? new Date(Number(pura[1]), Number(pura[2]) - 1, Number(pura[3])) : new Date(d);
+}
+
+/** "2026-09-01" no fuso de quem lê: a chave de um dia. `toISOString` daria o dia seguinte depois das 21h. */
+export function chaveDoDia(d: string | Date): string {
+  const data = lerData(d);
+  return `${data.getFullYear()}-${String(data.getMonth() + 1).padStart(2, "0")}-${String(data.getDate()).padStart(2, "0")}`;
+}
+
+/**
+ * O valor de um `<input type="datetime-local">`, no fuso de quem usa. Cortar o texto do
+ * banco (`iso.slice(0, 16)`) põe a hora de UTC no campo: abrir e salvar mudava o horário.
+ * Na volta, `new Date(valor).toISOString()`.
+ */
+export function paraCampoDeDataHora(d: string | Date): string {
+  const data = lerData(d);
+  if (isNaN(data.getTime())) return "";
+  return `${chaveDoDia(data)}T${String(data.getHours()).padStart(2, "0")}:${String(data.getMinutes()).padStart(2, "0")}`;
 }
 
 const dataCurta = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "short" });
@@ -76,15 +169,31 @@ const dataDia = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short" });
 /** "12 set" — dentro de linha e de chip, onde o ano é ruído. */
 export function formatarDataCurta(d: string | Date | null | undefined): string {
   if (!d) return "—";
-  const data = typeof d === "string" ? new Date(d) : d;
+  const data = lerData(d);
   return isNaN(data.getTime()) ? "—" : dataCurta.format(data);
 }
 
 /** "12/09/2026" — quando o ano importa. */
 export function formatarData(d: string | Date | null | undefined): string {
   if (!d) return "—";
-  const data = typeof d === "string" ? new Date(d) : d;
+  const data = lerData(d);
   return isNaN(data.getTime()) ? "—" : dataDia.format(data);
+}
+
+const MESES_CURTOS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+
+/** "7 out", para rótulo de gráfico e de período. */
+export function diaCurto(d: Date): string {
+  return `${d.getDate()} ${MESES_CURTOS[d.getMonth()]}`;
+}
+
+/** "1–21 set", "28 set – 4 out", "1–21 out 2025", "29 dez 2025 – 4 jan 2026". As duas pontas entram. */
+export function intervaloCurto(de: Date, ate: Date, comAno = false): string {
+  if (de.getFullYear() !== ate.getFullYear()) return `${diaCurto(de)} ${de.getFullYear()} – ${diaCurto(ate)} ${ate.getFullYear()}`;
+  const texto = de.toDateString() === ate.toDateString()
+    ? diaCurto(de)
+    : de.getMonth() === ate.getMonth() ? `${de.getDate()}–${diaCurto(ate)}` : `${diaCurto(de)} – ${diaCurto(ate)}`;
+  return comAno ? `${texto} ${ate.getFullYear()}` : texto;
 }
 
 const dataPorExtenso = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "long", year: "numeric", timeZone: "America/Sao_Paulo" });
@@ -92,14 +201,14 @@ const dataPorExtenso = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month:
 /** "21 de outubro de 2026" — datas de criação nas listas do padrão da plataforma. */
 export function formatarDataPorExtenso(d: string | Date | null | undefined): string {
   if (!d) return "—";
-  const data = typeof d === "string" ? new Date(d) : d;
+  const data = lerData(d);
   return isNaN(data.getTime()) ? "—" : dataPorExtenso.format(data);
 }
 
 /** "12/09/2026 14:30" — para registro e auditoria, onde a hora é o dado. */
 export function formatarDataHora(d: string | Date | null | undefined): string {
   if (!d) return "—";
-  const data = typeof d === "string" ? new Date(d) : d;
+  const data = lerData(d);
   return isNaN(data.getTime()) ? "—" : dataLonga.format(data);
 }
 
@@ -116,7 +225,7 @@ const horaMinuto = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "
  */
 export function formatarDataHoraCurta(d: string | Date | null | undefined): string {
   if (!d) return "—";
-  const data = typeof d === "string" ? new Date(d) : d;
+  const data = lerData(d);
   return isNaN(data.getTime()) ? "—" : dataHoraCurta.format(data);
 }
 
@@ -128,14 +237,14 @@ export function formatarDataHoraCurta(d: string | Date | null | undefined): stri
  */
 export function formatarHora(d: string | Date | null | undefined): string {
   if (!d) return "—";
-  const data = typeof d === "string" ? new Date(d) : d;
+  const data = lerData(d);
   return isNaN(data.getTime()) ? "—" : horaMinuto.format(data);
 }
 
 /** "setembro de 2026" — cabeçalho de navegador de mês. */
 export function formatarMesAno(d: string | Date | null | undefined): string {
   if (!d) return "—";
-  const data = typeof d === "string" ? new Date(d) : d;
+  const data = lerData(d);
   return isNaN(data.getTime()) ? "—" : mesAno.format(data);
 }
 
@@ -151,7 +260,7 @@ const relativo = new Intl.RelativeTimeFormat("pt-BR", { numeric: "auto" });
  */
 export function formatarTempoRelativo(d: string | Date | null | undefined): string {
   if (!d) return "—";
-  const data = typeof d === "string" ? new Date(d) : d;
+  const data = lerData(d);
   if (isNaN(data.getTime())) return "—";
 
   const segundos = (data.getTime() - Date.now()) / 1000;
@@ -170,18 +279,6 @@ export function formatarTempoRelativo(d: string | Date | null | undefined): stri
   return "agora";
 }
 
-/** Quantos dias inteiros separam a data de hoje. Negativo = passado. */
-export function diasAte(d: string | Date | null | undefined): number | null {
-  if (!d) return null;
-  const data = typeof d === "string" ? new Date(d) : d;
-  if (isNaN(data.getTime())) return null;
-  const hoje = new Date();
-  hoje.setHours(0, 0, 0, 0);
-  const alvo = new Date(data);
-  alvo.setHours(0, 0, 0, 0);
-  return Math.round((alvo.getTime() - hoje.getTime()) / 86_400_000);
-}
-
 /**
  * "1 contato" / "340 contatos" — só a palavra, sem o número.
  *
@@ -198,40 +295,3 @@ export function pluralizar(n: number, singular: string, plural?: string): string
   return n === 1 ? singular : plural ?? `${singular}s`;
 }
 
-/**
- * Corpo HTML de e-mail virando texto de prévia.
- *
- * Existia em TRÊS lugares (`Inbox`, `EmailTemplates`, `EmailSequences`) como
- * `body_html.replace(/<[^>]*>/g, "")`, e nos três com o mesmo defeito: tirar as
- * tags **não** decodifica as entidades. Um e-mail de cliente, que quase sempre
- * vem de editor web, tem `&nbsp;` entre as palavras e `&amp;` no nome da
- * empresa -- e a prévia na tela lia
- * `Prezado&nbsp;doutor,&nbsp;a&nbsp;Silva&nbsp;&amp;&nbsp;Souza`.
- *
- * Ordem importa e é o motivo de `&amp;` ser o ÚLTIMO: decodificado primeiro, um
- * `&amp;lt;` (que é o texto literal "&lt;") viraria `&lt;` e depois `<`,
- * ressuscitando uma tag que o remetente havia escapado de propósito.
- *
- * `<style>` e `<script>` inteiros saem antes das tags: sem isso, um e-mail com
- * CSS embutido -- assinatura corporativa, boletim -- entrega as regras de folha
- * de estilo como se fossem a primeira frase da mensagem.
- */
-export function textoDeHtml(html: string | null | undefined, limite = 140): string {
-  if (!html) return "";
-  const texto = html
-    .replace(/<(style|script)\b[^>]*>[\s\S]*?<\/\1>/gi, " ")
-    .replace(/<br\s*\/?>|<\/(p|div|tr|li|h[1-6])>/gi, " ")
-    .replace(/<[^>]*>/g, "")
-    .replace(/&nbsp;|&#160;|&#xa0;/gi, " ")
-    .replace(/&quot;|&#34;/gi, '"')
-    .replace(/&#39;|&apos;/gi, "'")
-    .replace(/&lt;|&#60;/gi, "<")
-    .replace(/&gt;|&#62;/gi, ">")
-    .replace(/&amp;|&#38;/gi, "&")
-    // O espaço não separável (U+00A0) chega também literal, não só como
-    // entidade -- e `\s` do JavaScript o considera espaço, então esta linha
-    // pega os dois casos junto com a quebra de linha do HTML original.
-    .replace(/\s+/g, " ")
-    .trim();
-  return texto.length > limite ? `${texto.slice(0, limite).trimEnd()}…` : texto;
-}

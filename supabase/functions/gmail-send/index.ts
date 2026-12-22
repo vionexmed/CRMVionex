@@ -48,11 +48,12 @@ function asEmailHtml(value: string) {
   return `<!doctype html><html><head><meta charset="UTF-8"></head><body>${html}</body></html>`;
 }
 
-function encodeRaw(opts: { to: string; from: string; cc?: string; bcc?: string; subject: string; html?: string; text?: string }) {
+function encodeRaw(opts: { to: string; from: string; cc?: string; bcc?: string; subject: string; html?: string; text?: string; emResposta?: { messageId: string; references: string } | null }) {
   const content = opts.html ? asEmailHtml(opts.html) : (opts.text ?? "").normalize("NFC");
   const lines = [`To: ${encodeAddressHeader(opts.to)}`, `From: ${encodeAddressHeader(opts.from)}`];
   if (opts.cc) lines.push(`Cc: ${opts.cc}`);
   if (opts.bcc) lines.push(`Bcc: ${opts.bcc}`);
+  if (opts.emResposta) lines.push(`In-Reply-To: ${opts.emResposta.messageId}`, `References: ${opts.emResposta.references}`);
   lines.push(
     `Subject: ${encodeHeader(opts.subject)}`,
     "MIME-Version: 1.0",
@@ -66,6 +67,24 @@ function encodeRaw(opts: { to: string; from: string; cc?: string; bcc?: string; 
   return b64.replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 }
 
+/**
+ * A conversa do Gmail a que a resposta pertence.
+ *
+ * Sem isto toda resposta saía como um e-mail novo: na caixa do cliente, uma conversa a mais
+ * a cada mensagem. O `threadId` junta na caixa de quem envia; `In-Reply-To` e `References`
+ * juntam na de quem recebe. Mensagem de outra conta não é encontrada aqui, e a resposta
+ * sai mesmo assim, sem o vínculo.
+ */
+async function conversaDe(messageId: string, accessToken: string) {
+  const url = `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(messageId)}?format=metadata&metadataHeaders=Message-ID&metadataHeaders=References`;
+  const res = await fetch(url, { headers: { Authorization: `Bearer ${accessToken}` } }).catch(() => null);
+  if (!res?.ok) return null;
+  const msg = await res.json() as { threadId?: string; payload?: { headers?: { name: string; value: string }[] } };
+  const cabecalho = (nome: string) =>
+    (msg.payload?.headers?.find((h) => h.name.toLowerCase() === nome)?.value ?? "").replace(/[\r\n]+/g, " ").trim();
+  const id = cabecalho("message-id");
+  return { threadId: msg.threadId, emResposta: id ? { messageId: id, references: `${cabecalho("references")} ${id}`.trim() } : null };
+}
 
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
@@ -93,7 +112,7 @@ serve(async (req) => {
     const userId = cl.claims.sub;
 
     const body = await req.json();
-    const { contact_id, deal_id, to, cc, bcc, subject, html, text } = body;
+    const { contact_id, deal_id, to, cc, bcc, subject, html, text, reply_to_message_id } = body;
     const purpose: string = body.purpose === "marketing" ? "marketing" : "sales";
     if (!to || !subject || (!html && !text)) {
       return new Response(JSON.stringify({ error: "to, subject and html/text required" }), {
@@ -141,9 +160,7 @@ serve(async (req) => {
     /*
       O MODO "connector" SAIU -- ver o mesmo comentário em gmail-sync.
 
-      Era o gateway da Lovable com `LOVABLE_API_KEY`, e sem a chave o envio já
-      respondia "Conector Gmail não está vinculado ao projeto". Sobra o OAuth
-      por conta, que é o padrão e o único que a tela configura.
+      Era um gateway de terceiros que este CRM não usa. Sobra o OAuth por conta, que é o padrão e o único que a tela configura.
     */
     {
       // 1º: a conta pessoal de quem está enviando. É o que faz o e-mail sair do
@@ -362,6 +379,7 @@ serve(async (req) => {
       trackedHtml += `<img src="${trackBase}?e=${emailId}&t=open" width="1" height="1" style="display:none" alt=""/>`;
     }
 
+    const conversa = reply_to_message_id ? await conversaDe(String(reply_to_message_id), accessToken) : null;
     const raw = encodeRaw({
       to: toList.join(", "),
       from,
@@ -370,6 +388,7 @@ serve(async (req) => {
       subject,
       html: trackedHtml,
       text: finalText,
+      emResposta: conversa?.emResposta,
     });
 
     const sendUrl = "https://gmail.googleapis.com/gmail/v1/users/me/messages/send";
@@ -381,7 +400,7 @@ serve(async (req) => {
     const sendRes = await fetch(sendUrl, {
       method: "POST",
       headers: sendHeaders,
-      body: JSON.stringify({ raw }),
+      body: JSON.stringify(conversa?.threadId ? { raw, threadId: conversa.threadId } : { raw }),
     });
     const sendData = await sendRes.json();
     if (!sendRes.ok) {

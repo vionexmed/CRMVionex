@@ -1,11 +1,6 @@
 /**
- * OS LOGOS DE VERDADE das integrações, cada um no ladrilho da própria marca.
- *
- * Os cartões usavam ícones genéricos do lucide -- um envelope para o Gmail, um
- * balão para o WhatsApp, uma câmera para o Instagram, um `Chrome` para o Google
- * Ads. Todos cinza, todos do mesmo desenho. O efeito é o que a referência
- * resolve: numa grade de seis, a marca é o que o olho acha primeiro, e seis
- * glifos cinza iguais obrigam a LER o nome de cada um.
+ * Os logos das integrações, cada um no ladrilho da própria marca: numa grade, a marca é o que o
+ * olho acha primeiro.
  *
  * Cada logo é um ladrilho FECHADO -- fundo, cantos arredondados e glifo no mesmo
  * SVG. Assim o cartão não precisa decidir se põe borda (marca de fundo branco,
@@ -158,52 +153,6 @@ export function LogoSlack({ className }: PropsLogo) {
         <path fill="#2EB67D" d="M17.688 8.834a2.528 2.528 0 0 1-2.523 2.521 2.527 2.527 0 0 1-2.52-2.521V2.522A2.527 2.527 0 0 1 15.165 0a2.528 2.528 0 0 1 2.523 2.522v6.312z" />
         <path fill="#ECB22E" d="M15.165 18.956a2.528 2.528 0 0 1 2.523 2.522A2.528 2.528 0 0 1 15.165 24a2.527 2.527 0 0 1-2.52-2.522v-2.522h2.52z" />
         <path fill="#ECB22E" d="M15.165 17.688a2.527 2.527 0 0 1-2.52-2.523 2.526 2.526 0 0 1 2.52-2.52h6.313A2.527 2.527 0 0 1 24 15.165a2.528 2.528 0 0 1-2.522 2.523h-6.313z" />
-      </g>
-    </Ladrilho>
-  );
-}
-
-export function LogoZapier({ className }: PropsLogo) {
-  return (
-    <Ladrilho fundo="#FF4F00" className={className} titulo="Zapier">
-      {/* A estrela de seis pontas do Zapier: três barras cruzadas no centro. */}
-      <g stroke="#fff" strokeWidth="3.4" strokeLinecap="round">
-        <line x1="20" y1="11" x2="20" y2="29" />
-        <line x1="12.2" y1="15.5" x2="27.8" y2="24.5" />
-        <line x1="12.2" y1="24.5" x2="27.8" y2="15.5" />
-      </g>
-    </Ladrilho>
-  );
-}
-
-export function LogoGoogleAds({ className }: PropsLogo) {
-  return (
-    <Ladrilho fundo="#fff" borda className={className} titulo="Google Ads">
-      {/*
-        As duas barras em "Λ" e o ponto verde na ponta esquerda -- o desenho do
-        Google Ads. Eram dois `<rect>` rotacionados, que numa caixa de 40px
-        chegavam com as pontas quadradas e sem se encontrar no ápice. Traçado
-        com `stroke-linecap="round"` resolve as duas coisas: a ponta arredonda
-        sozinha e o vértice fecha porque as duas linhas partem do mesmo ponto.
-      */}
-      <g strokeLinecap="round" strokeWidth="7.4" fill="none">
-        <line x1="20" y1="10.5" x2="12" y2="26" stroke="#FBBC04" />
-        <line x1="20" y1="10.5" x2="28" y2="26" stroke="#4285F4" />
-      </g>
-      <circle cx="12" cy="26" r="4.6" fill="#34A853" />
-    </Ladrilho>
-  );
-}
-
-/** Webhook genérico (Zapier/Make e afins sem marca própria no cartão). */
-export function LogoWebhook({ className }: PropsLogo) {
-  return (
-    <Ladrilho fundo="#64748B" className={className} titulo="Webhook">
-      <g stroke="#fff" strokeWidth="2.4" fill="none" strokeLinecap="round">
-        <circle cx="20" cy="14" r="3.2" />
-        <circle cx="13.5" cy="25.5" r="3.2" />
-        <circle cx="26.5" cy="25.5" r="3.2" />
-        <path d="M17.4 16.6 15 21.9M22.6 16.6 25 21.9M16.7 25.5h6.6" />
       </g>
     </Ladrilho>
   );

@@ -5,12 +5,12 @@
  * tempo de resposta -- e duas formatações para o mesmo número divergem no
  * primeiro ajuste ("90 min" num lugar, "1h 30min" no outro).
  */
-import { formatarNumero } from "@/lib/formato";
+import { formatarNumero, formatarPercentual } from "@/lib/formato";
 
 export type StatFormat = "number" | "percent" | "duration";
 
 export function formatValue(value: number, format: StatFormat): string {
-  if (format === "percent") return `${value}%`;
+  if (format === "percent") return formatarPercentual(value);
   if (format === "duration") {
     if (value < 60) return `${value} min`;
     const hours = Math.floor(value / 60);

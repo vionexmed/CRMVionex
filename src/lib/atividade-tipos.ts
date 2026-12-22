@@ -1,5 +1,5 @@
-import { Phone, Mail, CalendarDays, FileText, CheckSquare, Receipt } from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+import { Phone, Mail, CalendarDays, FileText, CheckSquare, Receipt } from "@/components/icones";
+import type { TipoIcone } from "@/components/icones";
 import type { Database } from "@/integrations/supabase/types";
 
 export type ActivityType = Database["public"]["Enums"]["activity_type"];
@@ -25,7 +25,7 @@ export type ActivityType = Database["public"]["Enums"]["activity_type"];
  * pelo mesmo motivo.
  */
 
-export const ATIVIDADE_ICONE: Record<ActivityType, LucideIcon> = {
+export const ATIVIDADE_ICONE: Record<ActivityType, TipoIcone> = {
   call: Phone,
   email: Mail,
   meeting: CalendarDays,
@@ -42,29 +42,6 @@ export const ATIVIDADE_ROTULO: Record<ActivityType, string> = {
   note: "Nota",
   task: "Tarefa",
   orcamento: "Orçamento",
-};
-
-/**
- * Cor do ícone, em token semântico.
- *
- * Eu escrevi este mapa com paleta fixa do Tailwind (`text-emerald-600`,
- * `text-blue-600`, `text-amber-600`, `text-violet-600`) -- justamente no módulo
- * criado para acabar com divergência. Cor fixa não tem variante escura: no tema
- * escuro elas ficam com contraste errado, e nenhuma reage à cor de destaque que o
- * usuário escolhe em Configurações.
- *
- * A distinção fina entre os cinco tipos é do ÍCONE, não da cor -- por isso não
- * inventei token novo só para diferenciar nota de tarefa.
- */
-export const ATIVIDADE_COR: Record<ActivityType, string> = {
-  call: "text-success",
-  email: "text-primary",
-  meeting: "text-warning",
-  note: "text-muted-foreground",
-  task: "text-foreground",
-  // Cor de destaque, como o e-mail: as duas são coisas que SAEM para o cliente,
-  // e o orçamento é a que mais pesa no funil.
-  orcamento: "text-primary",
 };
 
 /**

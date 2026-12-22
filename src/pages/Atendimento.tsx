@@ -1,34 +1,27 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import DOMPurify from "dompurify";
-import {
-  AlertCircle, AtSign, CheckCheck, Inbox, Instagram, Loader2, Mail,
-  MessageSquare, Phone, Search, Send,
-} from "lucide-react";
-import type { LucideIcon } from "lucide-react";
+import { AlertCircle, ArrowLeft, MessagesSquare, PanelRight } from "@/components/icones";
 
-import { PageHeader } from "@/components/layout/PageHeader";
-import { SegmentedControl } from "@/components/layout/SegmentedControl";
-import { EmptyState, ErrorState, LoadingState } from "@/components/layout/EstadoDaLista";
 import { SemOrganizacao } from "@/components/layout/SemOrganizacao";
-import { Iniciais } from "@/components/layout/ListaV1";
-import { Badge } from "@/components/ui/badge";
+import { Avatar, ListaDeConversas } from "@/components/atendimento/ListaDeConversas";
+import { Mensagens, type EnvioPendente } from "@/components/atendimento/Mensagens";
+import { CadastrarContato, PainelDoContato } from "@/components/atendimento/PainelDoContato";
+import { Resposta, type EnvioDeModelo } from "@/components/atendimento/Resposta";
+import {
+  assuntoDaResposta, CANAIS, corpoEmTexto, filtrarConversas, janelaDaConversa, montarConversas, rotuloDaConversa,
+  type Conversa, type Fila, type Filtro,
+} from "@/components/atendimento/conversas";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { ScrollArea } from "@/components/ui/scroll-area";
-import { Textarea } from "@/components/ui/textarea";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 
 import { useAuth } from "@/contexts/AuthContext";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { useOrg } from "@/hooks/useOrg";
 import { useToast } from "@/hooks/use-toast";
 import {
-  useAtendimento, useAtendimentoAoVivo, useCanaisConectados, useMarcarEmailLido,
+  useAtendimento, useAtendimentoAoVivo, useCanaisConectados, useCorposDeEmail, useMarcarConversaLida,
 } from "@/hooks/queries/useAtendimento";
-import {
-  enviarPeloCanal, ROTULO_CANAL,
-  type CanalAtendimento, type ContatoDoAtendimento, type MensagemUnificada,
-} from "@/lib/api/atendimento";
-import { formatarDataCurta, formatarHora } from "@/lib/formato";
+import { enviarPeloCanal, ROTULO_CANAL, type CanalAtendimento } from "@/lib/api/atendimento";
 import { formatarTelefone } from "@/lib/contato-formato";
 import { mensagemErro } from "@/lib/erro-supabase";
 import { cn } from "@/lib/utils";
@@ -36,695 +29,278 @@ import { cn } from "@/lib/utils";
 /**
  * ATENDIMENTO: e-mail, WhatsApp e Instagram numa tela só.
  *
- * Eram TRÊS destinos -- `/conversations`, `/instagram` e `/inbox` -- e quem
- * atende tinha de adivinhar em qual deles a conversa estava. A mesma pessoa
- * escrevendo por dois canais aparecia em dois lugares, sem nada ligando um ao
- * outro, e nenhuma das telas dizia que a outra existia.
+ * Quem atende pensa em QUEM está esperando resposta, não no aplicativo por onde a
+ * pergunta chegou: o canal é um FILTRO, e as rotas antigas de cada canal
+ * redirecionam para cá com ele aplicado.
  *
- * O ARGUMENTO ANTIGO, que ficava no topo de `Conversations.tsx`, era que a
- * barra lateral é que devia trocar de canal, "porque é assim que a pessoa
- * pensa". Não se sustentou no uso: a pessoa pensa em QUEM está esperando
- * resposta, não no aplicativo por onde a pergunta chegou. A troca de canal virou
- * um FILTRO desta tela, e a rota antiga de cada canal continua atendendo --
- * redirecionada para cá com o filtro já aplicado.
+ * O QUE CONTINUA SEPARADO, de propósito:
  *
- * O QUE CONTINUA SEPARADO, e segue sendo de propósito:
+ * - a CONVERSA. Mesma pessoa no WhatsApp e no Instagram são duas conversas: cada
+ *   canal tem janela e rota de envio próprias, e uma pode estar aberta enquanto a
+ *   outra fechou. O painel do contato mostra as outras, com um clique;
+ * - a JANELA. São regras diferentes da Meta (ver `janelaDaConversa`);
+ * - a CAIXA DE E-MAIL COMPLETA, na outra aba (`/inbox`): pastas, spam, lixeira e anexos.
  *
- * - a CONVERSA. Mesma pessoa no WhatsApp e no Instagram são duas conversas, e a
- *   chave da thread inclui o canal. Juntar seria bonito e errado: cada canal tem
- *   janela própria e rota de envio própria, e uma pode estar aberta enquanto a
- *   outra fechou -- uma thread misturada teria um campo de texto que às vezes
- *   envia e às vezes não, sem nada na tela explicando por quê. O que a tela faz
- *   é mostrar, no cabeçalho da conversa, em que outros canais aquele MESMO
- *   contato também falou, com um clique para ir até lá;
- * - a JANELA. No WhatsApp, fora das 24h só com template aprovado. No Instagram,
- *   24h livres e até 7 dias com atendimento humano. No e-mail não há janela.
- *   São regras diferentes da Meta, não uma regra com exceções;
- * - a CAIXA DE E-MAIL COMPLETA, em `/inbox`: pastas, rótulos do Gmail, spam,
- *   lixeira, adiar e anexos. Isso é gestão de caixa, não atendimento, e não cabe
- *   numa lista de conversas -- a rota continua de pé e o cabeçalho leva até lá.
- *
- * O canal de cada linha aparece como ÍCONE MAIS TEXTO. Só a cor não serve: quem
- * não distingue as cores fica sem a informação, e ela é a que mais importa na
- * lista -- é ela que diz por onde a resposta vai sair.
+ * As regras moram em `components/atendimento/conversas.ts`, sem React e testadas.
  */
 
-type Filtro = CanalAtendimento | "todos";
-
-const CANAIS: CanalAtendimento[] = ["email", "whatsapp", "instagram"];
-
-const ICONE_CANAL: Record<CanalAtendimento, LucideIcon> = {
-  email: Mail,
-  whatsapp: MessageSquare,
-  instagram: Instagram,
-};
-
-type Conversa = {
-  /** `canal:contact_id` ou `canal:identidade`. O canal faz parte da chave. */
-  key: string;
-  canal: CanalAtendimento;
-  contact_id: string | null;
-  /** Telefone, IGSID ou endereço de quem está do outro lado. */
-  identidade: string;
-  contato: ContatoDoAtendimento | null;
-  ultimo_texto: string | null;
-  ultimo_assunto: string | null;
-  ultimo_em: string;
-  ultima_entrada_em: string | null;
-  nao_lidas: number;
-};
-
-function formatarQuando(iso: string | null): string {
-  if (!iso) return "";
-  const d = new Date(iso);
-  if (d.toDateString() === new Date().toDateString()) return formatarHora(d);
-  return formatarDataCurta(d);
-}
-
-/**
- * Como chamar quem está do outro lado.
- *
- * Sem o nome do contato o rótulo depende do canal: telefone formatado no
- * WhatsApp, `@` no Instagram, endereço no e-mail. Mostrar o IGSID cru seria pôr
- * "17841400000000000" na lista -- um número que não identifica ninguém e que
- * parece defeito da tela.
- */
-function rotuloDaConversa(c: Conversa): string {
-  if (c.contato?.nome) return c.contato.nome;
-  if (c.canal === "instagram") {
-    return c.contato?.instagram_username ? `@${c.contato.instagram_username}` : "Instagram (sem nome)";
-  }
-  if (c.canal === "whatsapp") return formatarTelefone(c.identidade);
-  return c.identidade || "Sem remetente";
-}
-
-/**
- * Estado da janela de resposta, por canal.
- *
- * `podeEnviar` é o que libera o campo, e `aviso` é o que explica quando ele está
- * bloqueado -- ou quando vai sair caro. Campo desabilitado sem explicação é o
- * que faz a pessoa achar que a tela quebrou.
- */
-function janelaDaConversa(c: Conversa | null): { podeEnviar: boolean; aviso: string | null } {
-  if (!c) return { podeEnviar: false, aviso: null };
-
-  if (c.canal === "email") {
-    if (!c.identidade) {
-      return { podeEnviar: false, aviso: "Esta conversa não tem endereço de resposta." };
-    }
-    // E-mail não tem janela: é o único dos três que aceita iniciar conversa.
-    return { podeEnviar: true, aviso: null };
-  }
-
-  if (c.canal === "instagram" && !c.contact_id) {
-    return {
-      podeEnviar: false,
-      aviso: "O envio do Instagram vai para o IGSID, que mora no contato — " +
-        "e esta conversa ainda não está ligada a nenhum.",
-    };
-  }
-
-  if (!c.ultima_entrada_em) {
-    return {
-      podeEnviar: false,
-      aviso: "Esta pessoa nunca escreveu por aqui, e nenhum dos dois canais da Meta " +
-        "permite iniciar conversa sem isso.",
-    };
-  }
-
-  const horas = (Date.now() - new Date(c.ultima_entrada_em).getTime()) / 3_600_000;
-
-  if (c.canal === "whatsapp") {
-    return horas < 24
-      ? { podeEnviar: true, aviso: null }
-      : {
-        podeEnviar: false,
-        aviso: "Passaram-se mais de 24h desde a última mensagem dela. " +
-          "No WhatsApp, reabrir a conversa exige um template aprovado.",
-      };
-  }
-
-  if (horas < 24) return { podeEnviar: true, aviso: null };
-  if (horas < 24 * 7) {
-    return {
-      podeEnviar: true,
-      aviso: "Fora das 24h. A resposta vai marcada como atendimento humano, " +
-        "que é o que o Instagram permite até 7 dias.",
-    };
-  }
-  return {
-    podeEnviar: false,
-    aviso: "Passaram-se mais de 7 dias. O Instagram não permite responder depois disso — " +
-      "use WhatsApp ou e-mail para retomar.",
-  };
-}
-
-/**
- * Rótulo para mensagem sem texto.
- *
- * Repetido do `descricaoDeConteudo` da edge function de propósito: aquele roda
- * no Deno e este no navegador, e importar de `supabase/functions` para dentro do
- * `src` puxaria o mundo do Deno para o build do Vite.
- */
-function descricaoDeAnexo(tipo: string): string {
-  const mapa: Record<string, string> = {
-    image: "Imagem",
-    video: "Vídeo",
-    audio: "Áudio",
-    file: "Arquivo",
-    document: "Documento",
-    share: "Publicação compartilhada",
-    ig_reel: "Reel",
-    story_mention: "Mencionou você num story",
-    story_reply: "Respondeu ao seu story",
-    unsupported: "Conteúdo não suportado",
-  };
-  return mapa[tipo] ?? "Mensagem sem texto";
-}
-
-/** O selo de canal: ícone E texto. Ver o cabeçalho do arquivo. */
-function SeloDeCanal({ canal, className }: { canal: CanalAtendimento; className?: string }) {
-  const Icone = ICONE_CANAL[canal];
-  return (
-    <span className={cn("flex items-center gap-1 text-label text-muted-foreground", className)}>
-      <Icone className="h-3 w-3 shrink-0" aria-hidden="true" />
-      {ROTULO_CANAL[canal]}
-    </span>
-  );
-}
+const FILAS: Fila[] = ["todas", "nao-lidas", "aguardando"];
+const PREVIAS = 40;
 
 export default function Atendimento() {
   const { orgId } = useOrg();
   const { user } = useAuth();
   const { toast } = useToast();
+  const celular = useIsMobile();
   const [parametros, setParametros] = useSearchParams();
 
   const { data, isLoading, isError, refetch } = useAtendimento();
   const { data: conectados } = useCanaisConectados();
-  const marcarLido = useMarcarEmailLido();
+  const marcarLida = useMarcarConversaLida();
   useAtendimentoAoVivo();
 
   /*
-   * Conversa aberta e busca moram na URL (`?thread=` e `?q=`), com replace:
-   * F5 não tira a pessoa da conversa e o link vai para o colega. `thread` é a
-   * chave da conversa (`whatsapp:<contact_id>`); a forma curta (só o id, o
-   * telefone ou o endereço) também vale, para link escrito à mão e para as
-   * rotas antigas de canal, que redirecionam preservando a query.
+   * Conversa, filtros e busca moram na URL: F5 não tira a pessoa da conversa e o
+   * link vai para o colega. Tudo numa chamada SÓ -- duas seguidas partem da mesma
+   * URL antiga, e a segunda apaga a primeira (era o que fazia "Também em: WhatsApp"
+   * perder a conversa).
    */
-  const mudarParametro = (chave: string, valor: string | null) => {
+  const mudar = (campos: Record<string, string | null>, opcoes = { replace: true }) => {
     setParametros((atual) => {
       const proximos = new URLSearchParams(atual);
-      if (valor) proximos.set(chave, valor);
-      else proximos.delete(chave);
+      for (const [chave, valor] of Object.entries(campos)) {
+        if (valor) proximos.set(chave, valor);
+        else proximos.delete(chave);
+      }
       return proximos;
-    }, { replace: true });
+    }, opcoes);
   };
   const threadNaUrl = parametros.get("thread");
-  const busca = parametros.get("q") ?? "";
-  const setBusca = (v: string) => mudarParametro("q", v);
-  const setSelecionada = (k: string) => mudarParametro("thread", k);
-  const [rascunho, setRascunho] = useState("");
-  const [enviando, setEnviando] = useState(false);
-  const rolagem = useRef<HTMLDivElement>(null);
+  const canalNaUrl = parametros.get("canal") as CanalAtendimento;
+  const filtro: Filtro = CANAIS.includes(canalNaUrl) ? canalNaUrl : "todos";
+  const filaNaUrl = parametros.get("fila") as Fila;
+  const fila: Fila = FILAS.includes(filaNaUrl) ? filaNaUrl : "todas";
 
-  /**
-   * O filtro vem da URL, e é o que faz `/conversations` e `/instagram`
-   * continuarem levando ao canal certo depois de redirecionados para cá.
-   */
-  const filtroBruto = parametros.get("canal");
-  const filtro: Filtro = CANAIS.includes(filtroBruto as CanalAtendimento)
-    ? (filtroBruto as CanalAtendimento)
-    : "todos";
-
-  const trocarFiltro = (f: Filtro) => mudarParametro("canal", f === "todos" ? null : f);
-
-  const mensagens = useMemo(() => data?.mensagens ?? [], [data]);
-  const contatos = useMemo(() => data?.contatos ?? {}, [data]);
-
-  // ---------- as conversas ----------
-  const conversas = useMemo<Conversa[]>(() => {
-    const mapa = new Map<string, Conversa>();
-
-    for (const m of mensagens) {
-      const contato = m.contact_id ? contatos[m.contact_id] ?? null : null;
-      const key = `${m.canal}:${m.contact_id || m.identidade}`;
-      const existente = mapa.get(key);
-
-      if (!existente) {
-        mapa.set(key, {
-          key,
-          canal: m.canal,
-          contact_id: m.contact_id,
-          identidade: m.identidade,
-          contato,
-          ultimo_texto: m.texto,
-          ultimo_assunto: m.assunto,
-          ultimo_em: m.created_at,
-          ultima_entrada_em: m.direction === "inbound" ? m.created_at : null,
-          nao_lidas: m.direction === "inbound" && !m.lido ? 1 : 0,
-        });
-        continue;
-      }
-
-      if (m.created_at > existente.ultimo_em) {
-        existente.ultimo_texto = m.texto;
-        existente.ultimo_assunto = m.assunto;
-        existente.ultimo_em = m.created_at;
-      }
-      if (m.direction === "inbound") {
-        if (!existente.ultima_entrada_em || m.created_at > existente.ultima_entrada_em) {
-          existente.ultima_entrada_em = m.created_at;
-        }
-        if (!m.lido) existente.nao_lidas += 1;
-      }
-      if (!existente.contato && contato) existente.contato = contato;
-    }
-
-    // Mais recente primeiro, e a ordenação é sobre a lista MISTURADA: é o que
-    // faz "quem está esperando há mais tempo" valer entre canais, e não dentro
-    // de cada um.
-    return Array.from(mapa.values()).sort((a, b) => b.ultimo_em.localeCompare(a.ultimo_em));
-  }, [mensagens, contatos]);
-
-  const visiveis = useMemo(() => {
-    const q = busca.trim().toLowerCase();
-    return conversas
-      .filter((c) => filtro === "todos" || c.canal === filtro)
-      .filter((c) => {
-        if (!q) return true;
-        return (
-          rotuloDaConversa(c).toLowerCase().includes(q) ||
-          c.identidade.toLowerCase().includes(q) ||
-          (c.ultimo_assunto ?? "").toLowerCase().includes(q) ||
-          (c.ultimo_texto ?? "").toLowerCase().includes(q)
-        );
-      });
-  }, [conversas, filtro, busca]);
-
-  // Enquanto as mensagens carregam não há conversa para casar; a URL é mantida
-  // (não limpar!) e a seleção aparece quando a lista chega.
-  const aberta = useMemo(() => {
-    if (!threadNaUrl) return null;
-    const exata = conversas.find((c) => c.key === threadNaUrl);
-    if (exata) return exata;
-    const ordem = filtro === "todos" ? CANAIS : [filtro];
-    for (const canal of ordem) {
-      const curta = conversas.find((c) => c.key === `${canal}:${threadNaUrl}`);
-      if (curta) return curta;
-    }
-    return null;
-  }, [conversas, threadNaUrl, filtro]);
-  const selecionada = aberta?.key ?? null;
-
-  const daConversa = useMemo<MensagemUnificada[]>(() => {
-    if (!aberta) return [];
-    return mensagens.filter((m) => {
-      if (m.canal !== aberta.canal) return false;
-      if (aberta.contact_id) return m.contact_id === aberta.contact_id;
-      return m.identidade === aberta.identidade && !m.contact_id;
-    });
-  }, [mensagens, aberta]);
-
-  /** Os outros canais em que o MESMO contato falou. */
-  const tambemEm = useMemo(() => {
-    if (!aberta?.contact_id) return [] as Conversa[];
-    return conversas.filter((c) => c.contact_id === aberta.contact_id && c.key !== aberta.key);
-  }, [conversas, aberta]);
-
-  // Abrir a conversa é ler: o e-mail deixa de contar como não lido, aqui e na
-  // caixa completa — as duas leem a mesma tabela.
+  // O que se digita fica no estado e desce para a URL depois de uma pausa: campo
+  // controlado pela URL perdia letra em quem digita rápido.
+  const buscaNaUrl = parametros.get("q") ?? "";
+  const [busca, setBusca] = useState(buscaNaUrl);
   useEffect(() => {
-    if (!aberta || aberta.canal !== "email") return;
-    for (const m of daConversa) {
-      if (m.direction === "inbound" && !m.lido) marcarLido.mutate(m.id);
-    }
-    // `marcarLido` muda de identidade a cada render do hook de mutação; incluí-lo
-    // faria o efeito rodar em laço.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [aberta?.key, daConversa]);
-
-  useEffect(() => {
-    const t = setTimeout(() => rolagem.current?.scrollTo({ top: 1e9, behavior: "smooth" }), 50);
+    if (busca === buscaNaUrl) return;
+    const t = setTimeout(() => mudar({ q: busca || null }), 300);
     return () => clearTimeout(t);
-  }, [selecionada, daConversa.length]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [busca]);
 
-  const janela = janelaDaConversa(aberta);
+  const conversas = useMemo(() => montarConversas(data?.mensagens ?? [], data?.contatos ?? {}), [data]);
 
-  async function enviar() {
-    if (!aberta || !orgId || !rascunho.trim() || !janela.podeEnviar) return;
+  // Enquanto as mensagens carregam não há conversa para casar; a URL é mantida e a
+  // seleção aparece quando a lista chega. A forma curta (só o id, o telefone ou o
+  // endereço) também vale, para link escrito à mão e para as rotas antigas.
+  const aberta = useMemo<Conversa | null>(() => {
+    if (!threadNaUrl) return null;
+    const ordem = filtro === "todos" ? CANAIS : [filtro];
+    return conversas.find((c) => c.key === threadNaUrl)
+      ?? ordem.map((canal) => conversas.find((c) => c.key === `${canal}:${threadNaUrl}`)).find(Boolean)
+      ?? null;
+  }, [conversas, threadNaUrl, filtro]);
 
-    setEnviando(true);
-    const texto = rascunho.trim();
-    setRascunho("");
+  const { visiveis, contagens } = useMemo(() => {
+    const doCanal = filtrarConversas(conversas, { canal: filtro, fila: "todas", busca });
+    const da = (f: Fila) => filtrarConversas(doCanal, { canal: "todos", fila: f, busca: "" });
+    const porFila = { todas: doCanal, "nao-lidas": da("nao-lidas"), aguardando: da("aguardando") };
+    let visiveis = porFila[fila];
+    // Abrir uma conversa em "Não lidas" a torna lida: sem isto ela sumiria da lista
+    // debaixo do cursor de quem acabou de clicar.
+    if (aberta && fila !== "todas" && !visiveis.includes(aberta) && doCanal.includes(aberta)) {
+      visiveis = doCanal.filter((c) => c === aberta || visiveis.includes(c));
+    }
+    return { visiveis, contagens: { todas: doCanal.length, "nao-lidas": porFila["nao-lidas"].length, aguardando: porFila.aguardando.length } };
+  }, [conversas, filtro, fila, busca, aberta]);
+
+  // ---------- corpos de e-mail: só o que está na tela ----------
+  const idsDasPrevias = useMemo(() => visiveis.filter((c) => c.canal === "email").slice(0, PREVIAS).map((c) => c.ultima.id).sort(), [visiveis]);
+  const { data: corposDasPrevias } = useCorposDeEmail(idsDasPrevias);
+  const previas = useMemo(() => Object.fromEntries(
+    Object.entries(corposDasPrevias ?? {}).map(([id, html]) => [id, corpoEmTexto(html).replace(/\s+/g, " ").slice(0, 160)]),
+  ), [corposDasPrevias]);
+  const idsAbertos = useMemo(() => (aberta?.canal === "email" ? aberta.mensagens.map((m) => m.id) : []), [aberta]);
+  const { data: corposAbertos } = useCorposDeEmail(idsAbertos);
+
+  // ---------- abrir é ler ----------
+  const naoLidas = aberta?.mensagens.filter((m) => m.direction === "inbound" && !m.lido).map((m) => m.id) ?? [];
+  const chaveDasNaoLidas = naoLidas.join();
+  useEffect(() => {
+    if (!aberta || naoLidas.length === 0) return;
+    const ler = () => {
+      // Aba em segundo plano não é leitura.
+      if (document.visibilityState !== "visible") return;
+      marcarLida.mutate({ canal: aberta.canal, contactId: aberta.contact_id, identidade: aberta.identidade, ids: naoLidas });
+    };
+    ler();
+    document.addEventListener("visibilitychange", ler);
+    return () => document.removeEventListener("visibilitychange", ler);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aberta?.key, chaveDasNaoLidas]);
+
+  /** Um rascunho POR CONVERSA: com um só, o texto de uma pessoa ia parar na outra. */
+  const [rascunhos, setRascunhos] = useState<Record<string, string>>({});
+  const [pendentes, setPendentes] = useState<Record<string, EnvioPendente[]>>({});
+  const [erros, setErros] = useState<Record<string, string | null>>({});
+  const [cadastrando, setCadastrando] = useState(false);
+  const [fichaAberta, setFichaAberta] = useState(false);
+  const [painel, setPainel] = useState(() => { try { return localStorage.getItem("vionex-painel-atendimento") !== "0"; } catch { return true; } });
+  const numeroDoEnvio = useRef(0);
+
+  const alternarPainel = () => {
+    setPainel(!painel);
+    try { localStorage.setItem("vionex-painel-atendimento", painel ? "0" : "1"); } catch { /* preferência, não requisito */ }
+  };
+
+  async function enviar(conversa: Conversa, texto: string, modelo?: EnvioDeModelo) {
+    const key = conversa.key;
+    const pendente = { id: `envio-${++numeroDoEnvio.current}`, texto, created_at: new Date().toISOString() };
+    setPendentes((p) => ({ ...p, [key]: [...(p[key] ?? []), pendente] }));
     try {
       await enviarPeloCanal({
-        canal: aberta.canal,
-        texto,
-        contactId: aberta.contact_id,
-        dealId: daConversa[daConversa.length - 1]?.deal_id ?? null,
-        identidade: aberta.identidade,
-        assunto: aberta.ultimo_assunto,
-        orgId,
+        canal: conversa.canal, texto, modelo,
+        contactId: conversa.contact_id,
+        dealId: conversa.deal_id,
+        identidade: conversa.identidade,
+        assunto: conversa.canal === "email" ? assuntoDaResposta(conversa.ultimo_assunto) : null,
+        emResposta: [...conversa.mensagens].reverse().find((m) => m.message_id)?.message_id ?? null,
+        orgId: orgId!,
         userId: user?.id ?? null,
       });
-      // O e-mail não chega por tempo real: a linha só existe depois que a função
-      // grava. Reler é o que faz a mensagem enviada aparecer na thread.
-      if (aberta.canal === "email") void refetch();
-      toast({ title: "Enviado" });
-    } catch (e) {
-      toast({ title: "Erro ao enviar", description: mensagemErro(e), variant: "destructive" });
-      // Devolve o texto: perder o que se digitou por causa de uma falha de rede
-      // é o pior desfecho possível numa caixa de mensagem.
-      setRascunho(texto);
+      // Relê antes de tirar o pendente: com o tempo real fora do ar, a mensagem
+      // enviada sumia da tela até recarregar.
+      await refetch();
     } finally {
-      setEnviando(false);
+      setPendentes((p) => ({ ...p, [key]: (p[key] ?? []).filter((x) => x.id !== pendente.id) }));
     }
+  }
+
+  async function responder() {
+    if (!aberta || !orgId || !janelaDaConversa(aberta).podeEnviar) return;
+    const { key } = aberta;
+    const texto = (rascunhos[key] ?? "").trim();
+    if (!texto || pendentes[key]?.length) return;
+    setRascunhos((r) => ({ ...r, [key]: "" }));
+    setErros((x) => ({ ...x, [key]: null }));
+    try {
+      await enviar(aberta, texto);
+    } catch (e) {
+      setErros((x) => ({ ...x, [key]: mensagemErro(e) }));
+      // Devolve o texto à conversa DELE, mesmo que outra esteja aberta agora.
+      setRascunhos((r) => ({ ...r, [key]: r[key] ? `${texto}\n${r[key]}` : texto }));
+    }
+  }
+
+  async function enviarModelo(modelo: EnvioDeModelo) {
+    if (!aberta || !orgId) return;
+    // Quem mostra a falha é a janela do modelo, que continua aberta e preenchida.
+    await enviar(aberta, `[template:${modelo.nome}]`, modelo);
   }
 
   if (!orgId) return <SemOrganizacao />;
 
-  /**
-   * Só avisa sobre o canal que o filtro está mostrando. Um aviso por canal
-   * desconectado, todos de uma vez, cobriria a lista de tarja para quem usa só
-   * e-mail -- que é a maioria no começo.
-   */
-  const desconectados = CANAIS.filter((c) => {
-    if (filtro !== "todos" && filtro !== c) return false;
-    if (c === "whatsapp") return conectados?.whatsapp === false;
-    if (c === "instagram") return conectados?.instagram === false;
-    return false;
-  });
+  // No celular a conversa entra no histórico, para o "voltar" do aparelho fechá-la.
+  const abrir = (key: string) => mudar({ thread: key }, { replace: !celular || !!threadNaUrl });
+  const trocarFiltro = (f: Filtro) => mudar({ canal: f === "todos" ? null : f, ...(aberta && f !== "todos" && aberta.canal !== f ? { thread: null } : {}) });
+  const outrosCanais = aberta?.contact_id ? conversas.filter((c) => c.contact_id === aberta.contact_id && c.key !== aberta.key) : [];
+
+  /** Só o canal que o filtro mostra: três avisos de uma vez cobririam a lista de quem usa só e-mail. */
+  const desconectado = filtro === "whatsapp" && conectados?.whatsapp === false ? "WhatsApp"
+    : filtro === "instagram" && conectados?.instagram === false ? "Instagram" : null;
+
+  const nome = aberta ? rotuloDaConversa(aberta) : "";
+  const endereco = !aberta ? "" : aberta.canal === "whatsapp" ? formatarTelefone(aberta.identidade)
+    : aberta.canal === "instagram" ? (aberta.contato?.instagram_username ? `@${aberta.contato.instagram_username}` : "")
+      : aberta.identidade;
+  const ficha = aberta && (
+    <PainelDoContato
+      conversa={aberta} outrosCanais={outrosCanais}
+      onAbrirConversa={(c) => { setFichaAberta(false); mudar({ thread: c.key, canal: null }); }}
+      onCadastrar={() => { setFichaAberta(false); setCadastrando(true); }}
+    />
+  );
 
   return (
-    // Altura da janela menos o cabeçalho (3,5rem) e o respiro da casca de
-    // Comunicação (1,5rem em cima e embaixo): a lista e a conversa rolam por
-    // dentro, sem a página inteira rolar junto.
-    <div className="flex h-[calc(100dvh-7rem)] min-h-[28rem] flex-col">
-      <PageHeader
-        title="Atendimento"
-        description="E-mail, WhatsApp e Instagram na mesma fila, do mais recente para o mais antigo"
-        contagem={{ valor: visiveis.length, unidade: "conversa" }}
-        actions={
-          <Button variant="outline" size="sm" asChild>
-            <Link to="/inbox">
-              <Inbox className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
-              Caixa de e-mail completa
-            </Link>
-          </Button>
-        }
+    <div className="flex min-h-0 min-w-0 flex-1">
+      <ListaDeConversas
+        className={cn("w-full md:flex md:w-[21.5rem] md:shrink-0 md:border-r md:border-border", threadNaUrl ? "hidden" : "flex")}
+        conversas={visiveis} previas={previas} contagens={contagens}
+        selecionada={aberta?.key ?? null} onAbrir={abrir}
+        filtro={filtro} onFiltro={trocarFiltro}
+        fila={fila} onFila={(f) => mudar({ fila: f === "todas" ? null : f })}
+        busca={busca} onBusca={setBusca}
+        onLimpar={() => { setBusca(""); mudar({ q: null, canal: null, fila: null }); }}
+        carregando={isLoading} erro={isError} onTentarDeNovo={() => void refetch()}
+        aviso={desconectado && (
+          <p className="flex items-start gap-2 rounded-md bg-warning-soft px-3 py-2 text-xs">
+            <AlertCircle aria-hidden="true" className="h-4 w-4 shrink-0 text-warning" />
+            <span>{desconectado} ainda não está conectado. <Link to="/settings/integrations" className="font-semibold underline">Conectar</Link></span>
+          </p>
+        )}
       />
 
-      {desconectados.map((c) => (
-        <div
-          key={c}
-          className="mt-3 flex items-center gap-3 rounded-lg border border-transparent bg-warning-soft p-3 text-sm"
-        >
-          <AlertCircle className="h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
-          <div className="flex-1">
-            {ROTULO_CANAL[c]} ainda não está conectado.{" "}
-            <Link to="/settings/integrations" className="font-medium underline">Conectar agora</Link>
+      <section aria-label="Conversa" className={cn("min-h-0 min-w-0 flex-1 flex-col bg-background md:flex", threadNaUrl ? "flex" : "hidden")}>
+        {!aberta ? (
+          <div className="flex flex-1 flex-col items-center justify-center gap-1 p-6 text-center">
+            <MessagesSquare aria-hidden="true" className="mb-2 h-10 w-10 text-muted-foreground" />
+            {threadNaUrl && isLoading ? <p role="status" className="text-sm text-muted-foreground">Abrindo conversa…</p> : <>
+              <p className="text-base font-semibold">{threadNaUrl && !isError ? "Conversa não encontrada" : "Selecione uma conversa"}</p>
+              <p className="max-w-xs text-sm text-muted-foreground">
+                {threadNaUrl && !isError ? "Ela pode ter sido movida ou não fazer parte desta organização."
+                  : contagens.aguardando > 0 ? `${contagens.aguardando} ${contagens.aguardando === 1 ? "está" : "estão"} aguardando resposta.` : "Ninguém está aguardando resposta."}
+              </p>
+              {threadNaUrl && <Button variant="outline" size="sm" className="mt-3" onClick={() => mudar({ thread: null })}>Voltar às conversas</Button>}
+            </>}
           </div>
-        </div>
-      ))}
-
-      <div className="mt-3 grid min-h-0 flex-1 grid-cols-1 overflow-hidden rounded-lg border border-border md:grid-cols-[340px_1fr]">
-        {/* `bg-card/50` e não `bg-muted`: `--muted` tem o MESMO valor de
-            `--background`, então a coluna cinza seria invisível no tema claro. */}
-        <aside className="flex min-h-0 flex-col border-r border-border bg-card">
-          <div className="space-y-2 border-b border-border p-3">
-            <SegmentedControl<Filtro>
-              rotuloGrupo="Canal"
-              valor={filtro}
-              onChange={trocarFiltro}
-              compactoNoCelular={false}
-              className="w-full"
-              opcoes={[
-                { valor: "todos", rotulo: "Todos", icone: Inbox },
-                { valor: "email", rotulo: "E-mail", icone: Mail },
-                { valor: "whatsapp", rotulo: "WhatsApp", icone: MessageSquare },
-                { valor: "instagram", rotulo: "Instagram", icone: Instagram },
-              ]}
-            />
-            <div className="relative">
-              <Search className="absolute left-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
-              <Input
-                value={busca}
-                onChange={(e) => setBusca(e.target.value)}
-                placeholder="Buscar pessoa, assunto ou mensagem"
-                aria-label="Buscar conversa"
-                className="pl-8"
-              />
+        ) : <>
+          <header className="flex h-16 shrink-0 items-center gap-3 border-b border-border bg-card px-3 md:px-5">
+            {/* No celular a conversa toma a tela toda; sem isto não havia volta. */}
+            <Button variant="ghost" size="icon" className="-mr-1 shrink-0 max-md:h-11 max-md:w-11 md:hidden" aria-label="Voltar para a lista" onClick={() => mudar({ thread: null })}>
+              <ArrowLeft aria-hidden="true" className="!size-5" />
+            </Button>
+            <Avatar conversa={aberta} tamanho="md" destaque />
+            <div className="min-w-0 flex-1">
+              <h2 className="truncate vx-titulo-item">{nome}</h2>
+              <p className="truncate text-xs text-muted-foreground">
+                {ROTULO_CANAL[aberta.canal]}{endereco && endereco !== nome ? ` · ${endereco}` : ""}
+              </p>
             </div>
-          </div>
+            <Button variant="ghost" size="icon" className="hidden xl:inline-flex" aria-label="Dados do contato" aria-pressed={painel} title={painel ? "Ocultar dados do contato" : "Mostrar dados do contato"} onClick={alternarPainel}>
+              <PanelRight aria-hidden="true" filled={painel} className="!size-5" />
+            </Button>
+            <Button variant="ghost" size="icon" className="max-md:h-11 max-md:w-11 xl:hidden" aria-label="Abrir dados do contato" onClick={() => setFichaAberta(true)}>
+              <PanelRight aria-hidden="true" className="!size-5" />
+            </Button>
+          </header>
+          <Mensagens conversa={aberta} nome={nome} corpos={corposAbertos} pendentes={pendentes[aberta.key] ?? []} />
+          <Resposta
+            conversa={aberta} rascunho={rascunhos[aberta.key] ?? ""}
+            onRascunho={(v) => setRascunhos((r) => ({ ...r, [aberta.key]: v }))}
+            erro={erros[aberta.key] ?? null}
+            enviando={!!pendentes[aberta.key]?.length}
+            onEnviar={() => void responder()} onEnviarModelo={enviarModelo}
+          />
+        </>}
+      </section>
 
-          <ScrollArea className="min-h-0 flex-1">
-            {/* Ordem obrigatória: erro ANTES de vazio. Consulta que falhou volta
-                vazia, e dizer "nenhuma conversa" aí é afirmar um fato que a tela
-                não conhece. */}
-            {isLoading ? (
-              <LoadingState linhas={6} className="p-3" />
-            ) : isError ? (
-              <ErrorState className="m-3" onTentarNovamente={() => void refetch()} />
-            ) : visiveis.length === 0 ? (
-              <EmptyState
-                icone={Inbox}
-                titulo={busca.trim() ? "Nada encontrado" : "Nenhuma conversa ainda"}
-                descricao={
-                  busca.trim()
-                    ? "Nenhuma conversa casa com o que você digitou."
-                    : "Quando alguém escrever por e-mail, WhatsApp ou Instagram, a conversa aparece aqui."
-                }
-              />
-            ) : (
-              <ul className="divide-y divide-border">
-                {visiveis.map((c) => {
-                  const nome = rotuloDaConversa(c);
-                  const ativa = c.key === selecionada;
-                  return (
-                    <li key={c.key}>
-                      <button
-                        type="button"
-                        onClick={() => setSelecionada(c.key)}
-                        aria-current={ativa ? "true" : undefined}
-                        className={cn(
-                          "flex min-h-14 w-full items-start gap-3 p-3 text-left transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-                          ativa && "bg-accent hover:bg-accent",
-                        )}
-                      >
-                        <Iniciais nome={nome.replace(/^@/, "")} tamanho="lg" destaque={ativa} />
-                        <div className="flex min-w-0 flex-1 flex-col">
-                          <div className="flex items-center justify-between gap-2">
-                            <span className={cn("truncate text-sm", c.nao_lidas > 0 ? "font-bold" : "font-semibold")}>
-                              {nome}
-                            </span>
-                            <span className="shrink-0 text-label tabular-nums text-muted-foreground">
-                              {formatarQuando(c.ultimo_em)}
-                            </span>
-                          </div>
-                          {/* O canal em ÍCONE E TEXTO: só a cor deixaria sem a
-                              informação quem não a distingue. */}
-                          <div className="mt-0.5 flex items-center gap-2">
-                            <SeloDeCanal canal={c.canal} />
-                            {c.nao_lidas > 0 && (
-                              <Badge variant="info" className="tabular-nums">
-                                {c.nao_lidas} {c.nao_lidas === 1 ? "nova" : "novas"}
-                              </Badge>
-                            )}
-                          </div>
-                          <span className="mt-0.5 truncate text-xs text-muted-foreground">
-                            {c.ultimo_assunto ? `${c.ultimo_assunto} — ` : ""}
-                            {c.ultimo_texto || "Sem mensagens"}
-                          </span>
-                        </div>
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </ScrollArea>
-        </aside>
-
-        <section className="flex min-h-0 flex-col overflow-hidden bg-background">
-          {!aberta ? (
-            <div className="flex flex-1 items-center justify-center p-6 text-center text-xs text-muted-foreground">
-              Selecione uma conversa
-            </div>
-          ) : (
-            <>
-              <header className="flex flex-wrap items-center justify-between gap-3 border-b border-border bg-card p-3">
-                <div className="flex min-w-0 items-center gap-3">
-                  <Iniciais nome={rotuloDaConversa(aberta).replace(/^@/, "")} tamanho="lg" destaque />
-                  <div className="min-w-0">
-                    <div className="truncate text-sm font-semibold">{rotuloDaConversa(aberta)}</div>
-                    <div className="flex flex-wrap items-center gap-1 text-label text-muted-foreground">
-                      {aberta.canal === "instagram" && (
-                        <>
-                          <AtSign className="h-3 w-3" aria-hidden="true" />
-                          {aberta.contato?.instagram_username ?? "Instagram Direct"}
-                        </>
-                      )}
-                      {aberta.canal === "whatsapp" && (
-                        <>
-                          <Phone className="h-3 w-3" aria-hidden="true" />
-                          {formatarTelefone(aberta.identidade)}
-                        </>
-                      )}
-                      {aberta.canal === "email" && (
-                        <>
-                          <Mail className="h-3 w-3" aria-hidden="true" />
-                          {aberta.identidade}
-                        </>
-                      )}
-                      <span className="mx-1 text-muted-foreground/50">·</span>
-                      {ROTULO_CANAL[aberta.canal]}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="flex flex-wrap items-center gap-2">
-                  {/* A MESMA PESSOA NOS OUTROS CANAIS.
-                      Era o pior sintoma das três telas: quem escrevia por dois
-                      canais virava dois atendimentos, e um não sabia do outro. */}
-                  {tambemEm.length > 0 && (
-                    <div className="flex items-center gap-1.5">
-                      <span className="text-label text-muted-foreground">Também em:</span>
-                      {tambemEm.map((c) => {
-                        const Icone = ICONE_CANAL[c.canal];
-                        return (
-                          <Button
-                            key={c.key}
-                            variant="outline"
-                            size="sm"
-                            onClick={() => { setSelecionada(c.key); trocarFiltro("todos"); }}
-                          >
-                            <Icone className="mr-1 h-3 w-3" aria-hidden="true" />
-                            {ROTULO_CANAL[c.canal]}
-                          </Button>
-                        );
-                      })}
-                    </div>
-                  )}
-                  {aberta.contact_id ? (
-                    <Button variant="outline" size="sm" asChild>
-                      <Link to={`/contacts?id=${aberta.contact_id}`}>Ver contato</Link>
-                    </Button>
-                  ) : (
-                    <span className="text-label text-muted-foreground">Sem contato vinculado</span>
-                  )}
-                </div>
-              </header>
-
-              <div ref={rolagem} className="min-h-0 flex-1 overflow-y-auto p-4">
-                <ul className="space-y-2">
-                  {daConversa.map((m) => {
-                    const saiu = m.direction === "outbound";
-                    return (
-                      <li key={m.id} className={cn("flex", saiu ? "justify-end" : "justify-start")}>
-                        <div
-                          className={cn(
-                            "max-w-[75%] rounded-lg px-3 py-2 text-sm",
-                            saiu ? "bg-primary text-primary-foreground" : "border border-border bg-card text-foreground",
-                          )}
-                        >
-                          {m.assunto && (
-                            <div className="mb-1 text-xs font-semibold">{m.assunto}</div>
-                          )}
-                          {m.html ? (
-                            <div
-                              className="prose prose-sm max-w-none text-xs dark:prose-invert [&_*]:!text-inherit"
-                              dangerouslySetInnerHTML={{
-                                __html: DOMPurify.sanitize(m.html, {
-                                  FORBID_TAGS: ["script", "style", "iframe", "object", "embed"],
-                                  FORBID_ATTR: ["onerror", "onload", "onclick"],
-                                }),
-                              }}
-                            />
-                          ) : (
-                            <div className="whitespace-pre-wrap break-words">
-                              {/* Mensagem sem texto é anexo. Sem esta linha a bolha
-                                  aparece VAZIA, e bolha vazia parece defeito da
-                                  tela -- não "ela mandou uma foto". */}
-                              {m.texto || (
-                                <span className="italic opacity-80">{descricaoDeAnexo(m.message_type)}</span>
-                              )}
-                            </div>
-                          )}
-                          <div
-                            className={cn(
-                              "mt-1 flex items-center justify-end gap-1 text-label",
-                              saiu ? "text-primary-foreground/70" : "text-muted-foreground",
-                            )}
-                          >
-                            {formatarQuando(m.created_at)}
-                            {saiu && (m.status === "delivered" || m.status === "read") && (
-                              <CheckCheck className="h-3 w-3" aria-hidden="true" />
-                            )}
-                            {saiu && m.status === "failed" && (
-                              <AlertCircle className="h-3 w-3 text-destructive" aria-hidden="true" />
-                            )}
-                          </div>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-
-              <footer className="border-t border-border bg-background p-3">
-                {janela.aviso && (
-                  <div
-                    className={cn(
-                      "mb-2 rounded-md border px-2 py-1.5 text-xs",
-                      janela.podeEnviar
-                        // Aviso que não bloqueia é informação, não alarme.
-                        ? "border-border bg-surface-2 text-muted-foreground"
-                        : "border-transparent bg-warning-soft text-warning",
-                    )}
-                  >
-                    {janela.aviso}
-                  </div>
-                )}
-                {aberta.canal === "email" && janela.podeEnviar && (
-                  <p className="mb-2 text-label text-muted-foreground">
-                    A resposta sai pela sua conta conectada, com o assunto{" "}
-                    <span className="font-medium">
-                      {aberta.ultimo_assunto?.toLowerCase().startsWith("re:")
-                        ? aberta.ultimo_assunto
-                        : `Re: ${aberta.ultimo_assunto ?? ""}`}
-                    </span>
-                  </p>
-                )}
-                {/* O campo e o botão moram num cartão só: o envio é parte da
-                    caixa de texto, não um controle solto ao lado. */}
-                <div className="flex items-end gap-2 rounded-lg border border-border bg-card p-2 focus-within:ring-2 focus-within:ring-ring">
-                  <Textarea
-                    value={rascunho}
-                    onChange={(e) => setRascunho(e.target.value)}
-                    onKeyDown={(e) => {
-                      if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); void enviar(); }
-                    }}
-                    placeholder={janela.podeEnviar ? "Digite uma mensagem..." : "Resposta indisponível neste canal"}
-                    aria-label={`Responder por ${ROTULO_CANAL[aberta.canal]}`}
-                    disabled={!janela.podeEnviar || enviando}
-                    rows={2}
-                    className="min-h-0 resize-none border-0 bg-transparent px-1 py-1 shadow-none focus-visible:ring-0"
-                  />
-                  <Button
-                    onClick={() => void enviar()}
-                    disabled={!rascunho.trim() || enviando || !janela.podeEnviar}
-                    aria-label={`Enviar por ${ROTULO_CANAL[aberta.canal]}`}
-                  >
-                    {enviando
-                      ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                      : <Send className="h-4 w-4" aria-hidden="true" />}
-                  </Button>
-                </div>
-              </footer>
-            </>
-          )}
-        </section>
-      </div>
+      {aberta && painel && <div className="hidden w-[19rem] shrink-0 border-l border-border xl:block">{ficha}</div>}
+      <Sheet open={fichaAberta && !!aberta} onOpenChange={setFichaAberta}>
+        <SheetContent className="w-[20rem] gap-0 p-0 sm:p-0" aria-describedby={undefined}>
+          <SheetTitle className="sr-only">Dados do contato</SheetTitle>
+          {ficha}
+        </SheetContent>
+      </Sheet>
+      {aberta && cadastrando && (
+        <CadastrarContato
+          conversa={aberta} onFechar={() => setCadastrando(false)}
+          onCadastrado={(id) => { setCadastrando(false); mudar({ thread: `${aberta.canal}:${id}` }); toast({ title: "Contato cadastrado" }); }}
+        />
+      )}
     </div>
   );
 }

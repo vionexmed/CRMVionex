@@ -1,38 +1,27 @@
-import { ChevronDown, ChevronUp, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronUp, Trash2 } from "@/components/icones";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { corDaEtapa } from "@/components/negocios/sinais";
 import { cn } from "@/lib/utils";
 
 /**
- * Uma etapa de funil, editável.
+ * Uma etapa de funil, editável: nome, probabilidade e posição.
  *
- * Havia dois editores de etapa e nenhum era completo. O de Negócios (diálogo
- * "Personalizar funil") permitia renomear, recolorir e mudar a probabilidade,
- * mas **não reordenar**. O de Configurações reordenava com ▲▼ mas **não deixava
- * renomear nem recolorir** -- só mostrava o valor e um botão de apagar.
- *
- * Pior: a descrição em Configurações dizia "Arraste para reordenar" e não havia
- * arraste nenhum. Um rótulo que promete o que a tela não faz.
- *
- * Esta linha faz as quatro coisas. Cada tela liga o que faz sentido: quem edita
- * rascunho em lote não precisa de ▲▼ se já reordena por posição no array; quem
- * grava a cada clique precisa.
+ * Havia dois editores de etapa e nenhum era completo; hoje a tela é uma só
+ * (Configurações → Funis). A cor NÃO se edita: ela vem da posição (`corDaEtapa`),
+ * igual no quadro, no Painel e nos relatórios. Existia um seletor de cor aqui, mas o
+ * quadro ignorava o valor: era um controle que não fazia nada onde mais importava.
  */
 
 /**
- * Cor de uma etapa recém-criada, antes de alguém escolher.
- *
- * Estava cravada em quatro lugares -- o editor de Negócios (duas vezes), o de
- * Configurações e o passo do wizard. Não é cor de TEMA: é um valor de DADO, que
- * vai para `pipeline_stages.color` e o usuário troca no seletor. Por isso é um
- * hex e não um token; o que faltava era estar em um lugar só.
+ * Valor gravado em `pipeline_stages.color`. A coluna existe no banco e nenhuma tela a
+ * lê; fica num lugar só para o dia em que alguém precisar dela.
  */
 export const COR_PADRAO_DE_ETAPA = "#94a3b8";
 
 export type EtapaEditavel = {
   id?: string;
   name: string;
-  color: string;
   win_probability: number;
   order?: number;
 };
@@ -90,14 +79,7 @@ export function LinhaDeEtapa({
         </div>
       )}
 
-      <input
-        type="color"
-        value={etapa.color}
-        onChange={(e) => onChange({ color: e.target.value })}
-        onBlur={onSalvar}
-        className="h-8 w-8 shrink-0 cursor-pointer rounded border-0"
-        aria-label={`Cor da etapa ${etapa.name || indice + 1}`}
-      />
+      <span aria-hidden="true" className={cn("mx-1.5 h-2.5 w-2.5 shrink-0 rounded-full", corDaEtapa(indice, total))} />
 
       <Input
         value={etapa.name}
@@ -105,7 +87,7 @@ export function LinhaDeEtapa({
         onBlur={onSalvar}
         placeholder={`Etapa ${indice + 1}`}
         aria-label={`Nome da etapa ${indice + 1}`}
-        className="h-8 flex-1 text-xs"
+        className="flex-1"
       />
 
       <div className="flex shrink-0 items-center gap-1">
@@ -122,7 +104,7 @@ export function LinhaDeEtapa({
           }}
           onBlur={onSalvar}
           aria-label={`Probabilidade de ganho da etapa ${etapa.name || indice + 1}, em porcento`}
-          className="h-8 w-16 text-center text-xs"
+          className="w-16 text-center"
         />
         <span className="text-xs text-muted-foreground">%</span>
       </div>
@@ -136,7 +118,7 @@ export function LinhaDeEtapa({
           onClick={onRemover}
           aria-label={`Remover etapa ${etapa.name || indice + 1}`}
         >
-          <Trash2 className="h-3.5 w-3.5" />
+          <Trash2 />
         </Button>
       )}
     </div>

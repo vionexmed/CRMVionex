@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { Pencil, Trash2, Check, X, Loader2 } from "lucide-react";
+import { Pencil, Trash2, Check, X, Loader2 } from "@/components/icones";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { ConfirmarExclusao } from "@/components/padrao/ConfirmarExclusao";
 import { useToast } from "@/hooks/use-toast";
 import { mensagemErro } from "@/lib/erro-supabase";
 import { formatarDataHoraCurta } from "@/lib/formato";
@@ -35,6 +36,7 @@ export function LinhaDeAtividade({
 }) {
   const { toast } = useToast();
   const [editando, setEditando] = useState(false);
+  const [confirmando, setConfirmando] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const [titulo, setTitulo] = useState(atividade.title ?? "");
   const [corpo, setCorpo] = useState(atividade.body ?? "");
@@ -58,7 +60,6 @@ export function LinhaDeAtividade({
   };
 
   const excluir = async () => {
-    setOcupado(true);
     try {
       await aoExcluir();
       toast({ title: "Atividade excluída" });
@@ -66,7 +67,8 @@ export function LinhaDeAtividade({
       // A mensagem importa: apagar linha recusada pela RLS devolvia sucesso e a
       // nota reaparecia sozinha. Ver `activitiesApi.deleteMany`.
       toast({ title: "Não foi possível excluir", description: mensagemErro(e), variant: "destructive" });
-      setOcupado(false);
+    } finally {
+      setConfirmando(false);
     }
   };
 
@@ -77,17 +79,17 @@ export function LinhaDeAtividade({
   };
 
   return (
-    <div className="flex gap-3 rounded-lg border border-border bg-card p-3">
+    <div className="flex gap-3 border-b border-border py-3 last:border-0">
       {mostrarTipo && <TipoDeAtividade tipo={atividade.type} />}
 
       <div className="min-w-0 flex-1">
         <div className="mb-0.5 flex items-center gap-2">
           {mostrarTipo && (
-            <span className="text-label font-semibold uppercase tracking-wide text-muted-foreground">
+            <span className="text-xs font-semibold text-muted-foreground">
               {ATIVIDADE_ROTULO[atividade.type]}
             </span>
           )}
-          <span className="text-label text-muted-foreground">
+          <span className="text-xs text-muted-foreground">
             {atividade.created_at ? formatarDataHoraCurta(atividade.created_at) : ""}
           </span>
         </div>
@@ -95,14 +97,12 @@ export function LinhaDeAtividade({
         {editando ? (
           <div className="space-y-2">
             <Input
-              className="h-8 text-sm"
               value={titulo}
               onChange={(e) => setTitulo(e.target.value)}
               aria-label="Título da atividade"
             />
             <Textarea
               rows={2}
-              className="text-xs"
               value={corpo}
               onChange={(e) => setCorpo(e.target.value)}
               placeholder="Descrição…"
@@ -110,11 +110,11 @@ export function LinhaDeAtividade({
             />
             <div className="flex gap-2">
               <Button size="sm" onClick={salvar} disabled={ocupado}>
-                {ocupado ? <Loader2 className="mr-1 h-3 w-3 animate-spin" /> : <Check className="mr-1 h-3 w-3" />}
+                {ocupado ? <Loader2 className="animate-spin" /> : <Check />}
                 Salvar
               </Button>
               <Button size="sm" variant="ghost" onClick={cancelar} disabled={ocupado}>
-                <X className="mr-1 h-3 w-3" />Cancelar
+                <X />Cancelar
               </Button>
             </div>
           </div>
@@ -135,20 +135,22 @@ export function LinhaDeAtividade({
             onClick={() => setEditando(true)}
             aria-label={`Editar ${ATIVIDADE_ROTULO[atividade.type].toLowerCase()}`}
           >
-            <Pencil className="h-3.5 w-3.5" />
+            <Pencil />
           </Button>
           <Button
             variant="ghost"
             size="icon"
             className="h-8 w-8 text-muted-foreground hover:text-destructive"
-            onClick={excluir}
-            disabled={ocupado}
+            onClick={() => setConfirmando(true)}
             aria-label={`Excluir ${ATIVIDADE_ROTULO[atividade.type].toLowerCase()}`}
           >
-            {ocupado ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Trash2 className="h-3.5 w-3.5" />}
+            <Trash2 />
           </Button>
         </div>
       )}
+      <ConfirmarExclusao aberto={confirmando} titulo="Excluir esta atividade?" onConfirmar={excluir} onFechar={() => setConfirmando(false)}>
+        “{atividade.title}” sai do histórico e das métricas. Não dá para desfazer.
+      </ConfirmarExclusao>
     </div>
   );
 }

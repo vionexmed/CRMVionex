@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useOrg } from "@/hooks/useOrg";
 import { useAuth } from "@/contexts/AuthContext";
@@ -14,18 +14,20 @@ import {
 import {
   Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
 } from "@/components/ui/table";
-import { Upload, Table2, Loader2 } from "lucide-react";
+import { Loader2 } from "@/components/icones";
+import { EscolherArquivo } from "@/components/padrao";
 import { mensagemErro } from "@/lib/erro-supabase";
-import { formatarData } from "@/lib/formato";
+import { formatarData, formatarNumero, pluralizar } from "@/lib/formato";
 import { chaveDeNome, chaveDeTelefone } from "@/lib/contato-formato";
 import { buscarEmBlocos } from "@/lib/paginar";
+import { valoresDe } from "@/lib/campos-extras";
 import { detectarSeparador, lerTexto, parseCSV } from "@/lib/csv";
 import {
   CAMPOS_DE_CONTATO, CAMPOS_DE_EMPRESA, EMPRESA, NOTA, OPCOES_QUANDO_EXISTE,
   PREFIXO_META, type QuandoExiste,
   camposParaAtualizar, chaveDeEmpresa, mapearColunas, planejarEmpresas,
 } from "@/lib/importar-colunas";
-import type { Database } from "@/integrations/supabase/types";
+import type { Database, Json } from "@/integrations/supabase/types";
 import { useToast } from "@/hooks/use-toast";
 
 interface CSVImportModalProps {
@@ -40,6 +42,8 @@ interface CSVImportModalProps {
  *  type, que são exatamente os três que um insert de atividade não pode
  *  esquecer. */
 type NotaNova = Database["public"]["Tables"]["activities"]["Insert"];
+/** As colunas dependem do que a planilha trouxe e da tabela de destino. */
+type Linha = Record<string, Json | undefined>;
 
 
 /**
@@ -58,6 +62,7 @@ const ESTAGIO_DA_PLANILHA: Record<string, string> = {
   qualified: "qualified",
   qualificado: "qualified",
   opportunity: "opportunity",
+  oportunidade: "opportunity",
   "em negociação": "opportunity",
   "em negociacao": "opportunity",
   customer: "customer",
@@ -104,7 +109,6 @@ export function CSVImportModal({ open, onOpenChange, onImported, entityType }: C
   const { orgId } = useOrg();
   const { user } = useAuth();
   const { toast } = useToast();
-  const fileRef = useRef<HTMLInputElement>(null);
 
   const [step, setStep] = useState<"upload" | "mapping" | "preview">("upload");
   const [csvHeaders, setCsvHeaders] = useState<string[]>([]);
@@ -156,14 +160,8 @@ export function CSVImportModal({ open, onOpenChange, onImported, entityType }: C
     setStep("mapping");
   };
 
-  const handleFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    // Permite escolher o MESMO arquivo de novo depois de um erro: sem isto o
-    // input não dispara change na segunda vez e a tela parece travada.
-    e.target.value = "";
-
-    const ehPlanilha = /\.xlsx?$/i.test(file.name);
+  const lerArquivo = async (file: File) => {
+    const ehPlanilha = /\.xlsx$/i.test(file.name);
     setLendo(true);
     try {
       if (ehPlanilha) {
@@ -225,7 +223,7 @@ export function CSVImportModal({ open, onOpenChange, onImported, entityType }: C
       const empresaPorLinha: (string | null)[] = [];
 
       const records = csvRows.map((row) => {
-        const record: Record<string, any> = { org_id: orgId, owner_id: user?.id };
+        const record: Linha = { org_id: orgId, owner_id: user?.id };
         const perguntas: Record<string, string> = {};
         let nota: string | null = null;
         let empresa: string | null = null;
@@ -292,7 +290,7 @@ export function CSVImportModal({ open, onOpenChange, onImported, entityType }: C
           // sumiriam do filtro; a marca de data é o que o mantém funcionando
           // seja qual for o nome do arquivo.
           record.metadata = {
-            ...(record.metadata || {}),
+            ...valoresDe(record.metadata),
             ...perguntas,
             source: origemFinal,
             importado_em: importadoEm,
@@ -330,7 +328,7 @@ export function CSVImportModal({ open, onOpenChange, onImported, entityType }: C
         // truncada aqui faria a importação CRIAR empresa que já existe.
         const jaExistem = await buscarEmBlocos<{ id: string; name: string }>(
           (inicio, fim) =>
-            supabase.from("companies").select("id, name").eq("org_id", orgId).range(inicio, fim),
+            supabase.from("companies").select("id, name").eq("org_id", orgId).order("id").range(inicio, fim),
         );
         // O PLANO vem de uma função pura, testada: quais criar e quais reusar.
         //
@@ -393,7 +391,7 @@ export function CSVImportModal({ open, onOpenChange, onImported, entityType }: C
           (inicio, fim) =>
             supabase.from("contacts")
               .select("id, email, phone, first_name, last_name, title, linkedin_url, company_id, metadata")
-              .eq("org_id", orgId).range(inicio, fim),
+              .eq("org_id", orgId).order("id").range(inicio, fim),
         );
 
         // Mapa e não Set: para ATUALIZAR é preciso a linha existente, não só
@@ -480,7 +478,7 @@ export function CSVImportModal({ open, onOpenChange, onImported, entityType }: C
       // ele o insert não devolve nada e a nota não teria a quem pertencer.
       const { data: criados, error } = await supabase
         .from(entityType)
-        .insert(valid as any)
+        .insert(valid as never)
         .select("id");
       if (error) { toast({ title: "Erro na importação", description: mensagemErro(error), variant: "destructive" }); setImporting(false); return; }
 
@@ -564,166 +562,115 @@ export function CSVImportModal({ open, onOpenChange, onImported, entityType }: C
     setMapping({});
   };
 
+  const coisas = entityType === "contacts" ? "contatos" : "empresas";
+  const usadas = Object.entries(mapping).filter(([, v]) => v !== "__skip");
+
+  const campoDaOrigem = (id: string, ajuda: string) => (
+    <div className="space-y-1.5">
+      <Label htmlFor={id}>Origem</Label>
+      <Input id={id} value={origem} onChange={(e) => setOrigem(e.target.value)} placeholder="Ex.: Congresso de fisioterapia" maxLength={60} />
+      <p className="text-xs text-muted-foreground">{ajuda}</p>
+    </div>
+  );
+
   return (
     <Dialog open={open} onOpenChange={(o) => { onOpenChange(o); if (!o) resetState(); }}>
-      <DialogContent className="sm:max-w-2xl max-h-[80vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle>Importar CSV</DialogTitle>
+          <DialogTitle>Importar {coisas}</DialogTitle>
           <DialogDescription>
-            {step === "upload" && "Selecione uma planilha (.xlsx) ou um arquivo .csv"}
-            {step === "mapping" && `Mapeie as colunas de ${arquivo || "a planilha"} para os campos`}
-            {step === "preview" && `Preview: ${csvRows.length} registros`}
+            {step === "upload" && "A primeira linha da planilha precisa ter o nome das colunas."}
+            {step === "mapping" && `Confira para onde vai cada coluna de ${arquivo || "sua planilha"}.`}
+            {step === "preview" && "As primeiras linhas, do jeito que vão entrar."}
           </DialogDescription>
         </DialogHeader>
 
         {step === "upload" && (
-          <div className="flex flex-col items-center gap-4 py-8">
-            <div className="flex h-16 w-16 items-center justify-center rounded-full bg-muted">
-              <Upload className="h-8 w-8 text-muted-foreground" />
-            </div>
-            <p className="text-sm text-muted-foreground">
-              Planilha do Excel (.xlsx) ou arquivo .csv
-            </p>
-            {entityType === "contacts" && (
-              /* A ORIGEM É PEDIDA AQUI, antes do arquivo.
-                 Ela estava só no passo de mapeamento, e quem sabe de onde a
-                 lista veio sabe disso ANTES de escolher o arquivo -- pedir
-                 depois obriga a pessoa a lembrar no meio de outra tarefa. Fica
-                 nos dois passos: aqui para escrever, lá para conferir.
-                 Escolher o arquivo SUGERE o nome dele, mas só se este campo
-                 ainda estiver vazio: sobrescrever o que a pessoa acabou de
-                 digitar seria perder o trabalho dela. */
-              <div className="w-full max-w-sm space-y-1.5 rounded-lg border border-border bg-muted/30 p-3">
-                <Label htmlFor="origem-antes" className="text-xs font-semibold">
-                  De onde vem esta lista?
-                </Label>
-                <Input
-                  id="origem-antes"
-                  value={origem}
-                  onChange={(e) => setOrigem(e.target.value)}
-                  placeholder="Ex.: APROXIMA MED"
-                  maxLength={60}
-                />
-                <p className="text-label text-muted-foreground">
-                  Vira o selo de <strong>Origem</strong> de cada contato, e serve para
-                  filtrar depois. Em branco, usamos o nome do arquivo.
-                </p>
-              </div>
-            )}
-            <input
-              ref={fileRef}
-              type="file"
-              accept=".xlsx,.xls,.csv"
-              onChange={handleFile}
-              className="hidden"
-            />
-            <Button onClick={() => fileRef.current?.click()} disabled={lendo}>
-              {lendo
-                ? <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                : <Table2 className="mr-2 h-4 w-4" />}
-              {lendo ? "Lendo o arquivo…" : "Selecionar arquivo"}
-            </Button>
+          <div className="space-y-4">
+            {/* A origem é pedida aqui e conferida no passo seguinte: quem sabe de onde a lista
+                veio sabe disso antes de escolher o arquivo. O nome do arquivo entra como
+                sugestão, e só se o campo estiver vazio. */}
+            {entityType === "contacts" && campoDaOrigem("origem-antes", "De onde vem esta lista. Aparece em cada contato e serve para filtrar. Em branco, vale o nome do arquivo.")}
+            <EscolherArquivo aceita=".xlsx,.csv" dica="Planilha do Excel (.xlsx) ou .csv" lendo={lendo} onArquivo={(f) => void lerArquivo(f)} />
           </div>
         )}
 
         {step === "mapping" && (
-          <div className="space-y-4">
+          <>
             {entityType === "contacts" && (
-              <div className="space-y-1.5 rounded-lg border border-border bg-muted/30 p-3">
-                <Label htmlFor="origem-import" className="text-xs font-semibold">
-                  Origem destes contatos
-                </Label>
-                <Input
-                  id="origem-import"
-                  value={origem}
-                  onChange={(e) => setOrigem(e.target.value)}
-                  placeholder="Ex.: APROXIMA MED"
-                  maxLength={60}
-                />
-                <p className="text-label text-muted-foreground">
-                  Aparece no selo de <strong>Origem</strong> de cada contato, e serve para
-                  você filtrar depois. Sugerimos o nome do arquivo — troque se a lista
-                  vier de outro lugar.
-                </p>
-
-                {/* O QUE FAZER COM QUEM JÁ EXISTE.
-                    Antes havia um comportamento só, silencioso: ignorar. E ele
-                    tem um custo que só apareceu no uso real — importar com o
-                    mapeamento errado, corrigir e reimportar NÃO conserta
-                    ninguém. O aviso dizia "90 já estavam cadastrados e foram
-                    ignorados", e os 90 seguiam sem telefone. */}
-                <div className="mt-3 space-y-1.5 border-t border-border pt-3">
-                  <Label htmlFor="quando-existe" className="text-xs font-semibold">
-                    Se o contato já existir
-                  </Label>
+              <div className="grid gap-4 sm:grid-cols-2">
+                {campoDaOrigem("origem-import", "Aparece em cada contato e serve para filtrar.")}
+                {/* Reimportar com o mapeamento corrigido precisa consertar quem já entrou, e
+                    ignorar em silêncio deixava os contatos sem o que faltou. */}
+                <div className="space-y-1.5">
+                  <Label htmlFor="quando-existe">Se o contato já existir</Label>
                   <Select value={quandoExiste} onValueChange={(v) => setQuandoExiste(v as QuandoExiste)}>
                     <SelectTrigger id="quando-existe"><SelectValue /></SelectTrigger>
                     <SelectContent>
-                      {OPCOES_QUANDO_EXISTE.map((o) => (
-                        <SelectItem key={o.valor} value={o.valor}>{o.rotulo}</SelectItem>
-                      ))}
+                      {OPCOES_QUANDO_EXISTE.map((o) => <SelectItem key={o.valor} value={o.valor}>{o.rotulo}</SelectItem>)}
                     </SelectContent>
                   </Select>
-                  <p className="text-label text-muted-foreground">
-                    {OPCOES_QUANDO_EXISTE.find((o) => o.valor === quandoExiste)?.ajuda}
-                  </p>
+                  <p className="text-xs text-muted-foreground">{OPCOES_QUANDO_EXISTE.find((o) => o.valor === quandoExiste)?.ajuda}</p>
                 </div>
               </div>
             )}
-            <div className="space-y-2">
-              {csvHeaders.map((header, i) => (
-                <div key={i} className="flex items-center gap-3">
-                  <span className="w-40 truncate text-sm font-medium">{header}</span>
-                  <span className="text-muted-foreground">→</span>
-                  <Select value={mapping[i] || "__skip"} onValueChange={(v) => setMapping({ ...mapping, [i]: v })}>
-                    <SelectTrigger className="w-44 h-8 text-xs"><SelectValue /></SelectTrigger>
-                    <SelectContent>
-                      {fields.map((f) => <SelectItem key={f.key} value={f.key}>{f.label}</SelectItem>)}
-                    </SelectContent>
-                  </Select>
-                </div>
-              ))}
-            </div>
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setStep("upload")}>Voltar</Button>
-              <Button onClick={() => setStep("preview")}>Preview</Button>
-            </DialogFooter>
-          </div>
-        )}
-
-        {step === "preview" && (
-          <div className="space-y-4">
-            <div className="vx-table max-h-60">
+            <div className="vx-table">
               <Table>
-                <TableHeader>
-                  <TableRow>
-                    {Object.entries(mapping).filter(([, v]) => v !== "__skip").map(([i, key]) => (
-                      <TableHead key={i} className="text-xs">{fields.find((f) => f.key === key)?.label}</TableHead>
-                    ))}
-                  </TableRow>
-                </TableHeader>
+                <TableHeader><TableRow><TableHead>Coluna da planilha</TableHead><TableHead className="w-1/2">Vai para</TableHead></TableRow></TableHeader>
                 <TableBody>
-                  {csvRows.slice(0, 5).map((row, ri) => (
-                    <TableRow key={ri}>
-                      {Object.entries(mapping).filter(([, v]) => v !== "__skip").map(([i]) => (
-                        <TableCell key={i} className="text-xs">{row[Number(i)]}</TableCell>
-                      ))}
+                  {csvHeaders.map((header, i) => (
+                    <TableRow key={i}>
+                      <TableCell className="max-w-0">
+                        <p className="truncate font-semibold">{header || `Coluna ${i + 1}`}</p>
+                        <p className="truncate text-xs text-muted-foreground">{csvRows.find((r) => r[i]?.trim())?.[i] ?? "Sem valores"}</p>
+                      </TableCell>
+                      <TableCell>
+                        <Select value={mapping[i] || "__skip"} onValueChange={(v) => setMapping({ ...mapping, [i]: v })}>
+                          <SelectTrigger aria-label={`Destino da coluna ${header || i + 1}`}><SelectValue /></SelectTrigger>
+                          <SelectContent>
+                            {fields.map((f) => <SelectItem key={f.key} value={f.key}>{f.label}</SelectItem>)}
+                          </SelectContent>
+                        </Select>
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
               </Table>
             </div>
-            {csvRows.length > 5 && (
-              <p className="text-xs text-muted-foreground text-center">... e mais {csvRows.length - 5} registros</p>
-            )}
-            <DialogFooter>
-              <Button variant="outline" onClick={() => setStep("mapping")}>Voltar</Button>
-              <Button onClick={handleImport} disabled={importing}>
-                {importing ? "Importando..." : `Importar ${csvRows.length} registros`}
-              </Button>
-            </DialogFooter>
+          </>
+        )}
+
+        {step === "preview" && (
+          <div className="vx-table">
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  {usadas.map(([i, key]) => <TableHead key={i} className="whitespace-nowrap">{fields.find((f) => f.key === key)?.label}</TableHead>)}
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {csvRows.slice(0, 5).map((row, ri) => (
+                  <TableRow key={ri}>
+                    {usadas.map(([i]) => <TableCell key={i} className="max-w-56 truncate">{row[Number(i)] || <span className="text-muted-foreground">—</span>}</TableCell>)}
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
           </div>
         )}
+
+        <DialogFooter>
+          {step === "upload"
+            ? <Button variant="outline" onClick={() => { onOpenChange(false); resetState(); }}>Cancelar</Button>
+            : <Button variant="outline" disabled={importing} onClick={() => setStep(step === "preview" ? "mapping" : "upload")}>Voltar</Button>}
+          {step === "mapping" && <Button disabled={usadas.length === 0} onClick={() => setStep("preview")}>Continuar</Button>}
+          {step === "preview" && (
+            <Button onClick={handleImport} disabled={importing}>
+              {importing && <Loader2 aria-hidden="true" className="animate-spin" />}
+              {importing ? "Importando…" : `Importar ${formatarNumero(csvRows.length)} ${pluralizar(csvRows.length, "linha")}`}
+            </Button>
+          )}
+        </DialogFooter>
       </DialogContent>
     </Dialog>
   );

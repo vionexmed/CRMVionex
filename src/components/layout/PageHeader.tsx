@@ -1,4 +1,6 @@
 import { ReactNode } from "react";
+import { Link } from "react-router-dom";
+import { ArrowLeft } from "@/components/icones";
 import { formatarNumero, pluralizar } from "@/lib/formato";
 
 /**
@@ -23,18 +25,26 @@ export type Contagem = {
 };
 
 interface PageHeaderProps {
-  /**
-   * O rótulo acima do título. Omitir é o caminho normal: sai de `grupoDaRota`,
-   * a mesma lista que desenha a barra lateral. Passar à mão só para tela que
-   * não é destino de navegação.
-   */
-  kicker?: string;
   title: string;
   /** Texto fixo que explica a tela. Nunca contagem — para isso existe `contagem`. */
   description?: string;
   contagem?: Contagem;
   actions?: ReactNode;
   meta?: ReactNode;
+  /**
+   * Para onde esta tela volta. Só em subpágina: tela que está na lateral não tem
+   * "voltar", porque não se chegou a ela por outra.
+   */
+  voltar?: { para: string; rotulo: string };
+}
+
+/** O caminho de volta, acima do título. Diz PARA ONDE volta, e não só "Voltar". */
+export function LinkVoltar({ para, rotulo, className = "" }: { para: string; rotulo: string; className?: string }) {
+  return (
+    <Link to={para} className={`-ml-1.5 inline-flex h-8 items-center gap-1.5 rounded-md px-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${className}`}>
+      <ArrowLeft aria-hidden="true" className="h-4 w-4" />{rotulo}
+    </Link>
+  );
 }
 
 export function PageHeader({
@@ -43,6 +53,7 @@ export function PageHeader({
   contagem,
   actions,
   meta,
+  voltar,
 }: PageHeaderProps) {
   const unidade = contagem
     ? pluralizar(contagem.valor, contagem.unidade, contagem.plural)
@@ -58,8 +69,9 @@ export function PageHeader({
      * contador discreto "N resultados", o mesmo que a barra de ferramentas das
      * listas mostra ao lado da busca.
      */
-    <header className="shrink-0">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+    <header className="mb-2 shrink-0">
+      {voltar && <LinkVoltar {...voltar} className="-mt-2 mb-1" />}
+      <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
           <div className="flex flex-wrap items-baseline gap-x-3">
             <h1 className="vx-titulo-tela break-words">{title}</h1>

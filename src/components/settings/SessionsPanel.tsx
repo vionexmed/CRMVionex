@@ -1,278 +1,129 @@
 /**
- * Sessões ativas — quem está usando, de qual máquina, com qual conta.
+ * Sessões ativas: quem está usando, de qual aparelho, com qual conta.
  *
- * Vem de `auth.sessions` via `list_org_sessions()`: o Supabase já registrava
- * user agent, IP e última atividade, mas o schema `auth` não é exposto pela API.
- * A aba anterior mostrava um cartão fixo escrito "Este dispositivo", sem
- * consultar nada.
- *
- * Cada pessoa vê as próprias sessões; administrador vê as da organização.
+ * Vem de `auth.sessions` via `list_org_sessions()`, porque o schema `auth` não é exposto pela
+ * API. Cada pessoa vê as próprias sessões; quem administra vê as da empresa.
  */
-import { useCallback, useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/contexts/AuthContext";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { HelpCircle, Monitor, Smartphone, Tablet } from "@/components/icones";
+import { EmptyState, ErrorState, LoadingState } from "@/components/layout/EstadoDaLista";
+import { Iniciais, SeloComPonto } from "@/components/layout/ListaV1";
+import { ConfirmarExclusao } from "@/components/padrao";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Monitor, Smartphone, Tablet, HelpCircle, LogOut, RefreshCw, Globe } from "lucide-react";
-import { useToast } from "@/hooks/use-toast";
-import { lerUserAgent, tempoRelativo } from "@/lib/user-agent";
+import { Card } from "@/components/ui/card";
+import { useAuth } from "@/contexts/AuthContext";
+import { useAcao } from "@/hooks/useAcao";
+import { supabase } from "@/integrations/supabase/client";
 import { mensagemErro } from "@/lib/erro-supabase";
+import { lerUserAgent, tempoRelativo } from "@/lib/user-agent";
 
 type Sessao = {
-  session_id: string;
-  user_id: string;
-  pessoa: string;
-  email: string;
-  papel: string;
-  user_agent: string | null;
-  ip: string | null;
-  criada_em: string;
-  ultima_atividade: string;
-  expira_em: string | null;
-  atual: boolean;
+  session_id: string; user_id: string; pessoa: string; email: string; papel: string;
+  user_agent: string | null; ip: string | null; criada_em: string; ultima_atividade: string;
+  expira_em: string | null; atual: boolean;
 };
 
-const PAPEL: Record<string, string> = {
-  owner: "Proprietário", admin: "Administrador", member: "Comercial", "sem papel": "Sem papel",
-};
-
+const PAPEL: Record<string, string> = { owner: "Proprietário", admin: "Administrador", member: "Comercial" };
 const ICONE = { computador: Monitor, celular: Smartphone, tablet: Tablet, desconhecido: HelpCircle };
+
+/** As duas funções não estão nos tipos gerados. `.call`: destacar `supabase.rpc` perde o `this`. */
+async function chamar<T>(funcao: string, args?: Record<string, string>): Promise<T> {
+  const rpc = supabase.rpc as unknown as (f: string, a?: Record<string, string>) => Promise<{ data: T; error: unknown }>;
+  const { data, error } = await rpc.call(supabase, funcao, args);
+  if (error) throw error;
+  return data;
+}
 
 export default function SessionsPanel({ isAdmin }: { isAdmin: boolean }) {
   const { user } = useAuth();
-  const { toast } = useToast();
-  const [sessoes, setSessoes] = useState<Sessao[]>([]);
-  const [carregando, setCarregando] = useState(true);
-  const [erro, setErro] = useState<string | null>(null);
+  const agir = useAcao();
   const [encerrando, setEncerrando] = useState<string | null>(null);
-
-  const buscar = useCallback(async () => {
-    // `.call(supabase, ...)` de propósito: destacar `supabase.rpc` numa
-    // variável perde o `this` e estoura antes do await.
-    let data: Sessao[] | null = null;
-    let error: { message: string } | null = null;
-    try {
-      const r = await (supabase.rpc as unknown as (
-        fn: string,
-      ) => Promise<{ data: Sessao[] | null; error: { message: string } | null }>
-      ).call(supabase, "list_org_sessions");
-      data = r.data;
-      error = r.error;
-    } catch (e) {
-      error = { message: mensagemErro(e) };
-    }
-
-    setCarregando(false);
-    if (error) {
-      setErro(error.message);
-      return;
-    }
-    setErro(null);
-    setSessoes(data ?? []);
-  }, []);
-
-  useEffect(() => { buscar(); }, [buscar]);
+  const [saindoDeTudo, setSaindoDeTudo] = useState(false);
+  const { data: sessoes, isPending, isError, error, refetch } = useQuery({
+    queryKey: ["sessoes", user?.id],
+    queryFn: async () => (await chamar<Sessao[] | null>("list_org_sessions")) ?? [],
+    enabled: !!user,
+    refetchOnMount: "always",
+  });
 
   const encerrar = async (s: Sessao) => {
     setEncerrando(s.session_id);
-    let error: { message: string } | null = null;
-    try {
-      const r = await (supabase.rpc as unknown as (
-        fn: string, args: Record<string, string>,
-      ) => Promise<{ error: { message: string } | null }>
-      ).call(supabase, "revoke_session", { _session_id: s.session_id });
-      error = r.error;
-    } catch (e) {
-      error = { message: mensagemErro(e) };
-    } finally {
-      setEncerrando(null);
-    }
-
-    if (error) {
-      toast({ title: "Não foi possível encerrar", description: error.message, variant: "destructive" });
-      return;
-    }
-
-    // Encerrar a própria sessão atual significa sair agora.
-    if (s.atual) {
-      await supabase.auth.signOut();
-      window.location.href = "/";
-      return;
-    }
-
-    toast({
-      title: "Sessão encerrada",
-      description: "O acesso pelo token atual dela expira em até 1 hora — é o tempo de vida do token.",
+    const ok = await agir(() => chamar("revoke_session", { _session_id: s.session_id }), {
+      ok: s.atual ? undefined : "Sessão encerrada", detalhe: "O aparelho perde o acesso em até uma hora.", erro: "Não foi possível encerrar a sessão",
     });
-    buscar();
+    setEncerrando(null);
+    if (!ok) return;
+    // Encerrar a sessão deste aparelho é sair agora.
+    if (s.atual) { await supabase.auth.signOut(); window.location.href = "/"; return; }
+    void refetch();
   };
 
-  const encerrarTodasMinhas = async () => {
-    await supabase.auth.signOut({ scope: "global" });
-    window.location.href = "/";
+  const sairDeTudo = async () => {
+    const ok = await agir(async () => { const { error: e } = await supabase.auth.signOut({ scope: "global" }); if (e) throw e; },
+      { erro: "Não foi possível sair dos outros aparelhos" });
+    if (ok) window.location.href = "/"; else setSaindoDeTudo(false);
   };
 
-  if (carregando) {
-    return <p className="py-8 text-center text-sm text-muted-foreground">Carregando sessões…</p>;
-  }
+  if (isPending) return <LoadingState linhas={4} />;
+  if (isError) return <ErrorState titulo="Não foi possível carregar as sessões" descricao={mensagemErro(error)} onTentarNovamente={() => void refetch()} />;
+  if (sessoes.length === 0) return <EmptyState icone={Monitor} titulo="Nenhuma sessão registrada" />;
 
-  if (erro) {
-    return (
-      <Card className="border-destructive/40">
-        <CardHeader>
-          <CardTitle className="font-heading text-xl">Sessões indisponíveis</CardTitle>
-          <CardDescription>
-            {erro.includes("does not exist") || erro.includes("Could not find")
-              ? "A função list_org_sessions ainda não existe no banco. Aplique a migração 20260818150000_sessoes.sql."
-              : erro}
-          </CardDescription>
-        </CardHeader>
-      </Card>
-    );
-  }
-
-  // Agrupa por pessoa quando é admin — a leitura que importa é "quem está
-  // dentro", não uma lista plana de dispositivos.
+  // Por pessoa: o que importa é "quem está dentro", não uma lista solta de aparelhos.
   const porPessoa = new Map<string, Sessao[]>();
-  for (const s of sessoes) {
-    const lista = porPessoa.get(s.user_id) ?? [];
-    lista.push(s);
-    porPessoa.set(s.user_id, lista);
-  }
+  for (const s of sessoes) porPessoa.set(s.user_id, [...(porPessoa.get(s.user_id) ?? []), s]);
 
   return (
     <div className="space-y-4">
-      <div className="flex items-center justify-between gap-2">
-        <div>
-          <p className="text-sm font-medium">
-            {sessoes.length} {sessoes.length === 1 ? "sessão ativa" : "sessões ativas"}
-            {isAdmin && porPessoa.size > 1 && ` · ${porPessoa.size} pessoas`}
-          </p>
-          <p className="text-xs text-muted-foreground">
-            {isAdmin ? "Todas as sessões da empresa." : "Somente as suas sessões."}
-          </p>
-        </div>
-        <Button variant="outline" size="sm" onClick={() => { setCarregando(true); buscar(); }}>
-          <RefreshCw className="mr-1.5 h-3.5 w-3.5" />Atualizar
-        </Button>
-      </div>
-
-      {sessoes.length === 0 && (
-        <p className="py-8 text-center text-sm text-muted-foreground">
-          Nenhuma sessão registrada.
-        </p>
-      )}
-
-      {[...porPessoa.entries()].map(([userId, lista]) => {
+      {[...porPessoa.entries()].map(([id, lista]) => {
         const p = lista[0];
-        const euMesmo = userId === user?.id;
-
+        const eu = id === user?.id;
         return (
-          <Card key={userId}>
-            <CardHeader>
-              <div className="flex items-center justify-between gap-3">
-                <div className="flex min-w-0 items-center gap-2.5">
-                  <Avatar className="h-8 w-8 shrink-0">
-                    <AvatarFallback className="bg-primary/10 text-xs text-primary">
-                      {p.pessoa.charAt(0).toUpperCase()}
-                    </AvatarFallback>
-                  </Avatar>
-                  <div className="min-w-0">
-                    <CardTitle className="flex items-center gap-2">
-                      <span className="truncate">{p.pessoa}</span>
-                      {euMesmo && <Badge variant="secondary" className="text-label">você</Badge>}
-                    </CardTitle>
-                    <CardDescription className="truncate">
-                      {p.email} · {PAPEL[p.papel] ?? p.papel}
-                    </CardDescription>
-                  </div>
-                </div>
-                <Badge variant="outline" className="shrink-0 text-label">
-                  {lista.length} {lista.length === 1 ? "dispositivo" : "dispositivos"}
-                </Badge>
+          <Card key={id} className="overflow-hidden">
+            <div className="flex items-center gap-3 border-b border-border px-[var(--respiro)] py-3">
+              <Iniciais nome={p.pessoa} destaque={eu} />
+              <div className="min-w-0">
+                <h2 className="truncate vx-titulo-item">{p.pessoa}{eu && <span className="font-normal text-muted-foreground"> (você)</span>}</h2>
+                <p className="truncate text-xs text-muted-foreground">{p.email} · {PAPEL[p.papel] ?? "Sem papel"}</p>
               </div>
-            </CardHeader>
-
-            <CardContent className="space-y-2">
+            </div>
+            <ul className="divide-y divide-border">
               {lista.map((s) => {
-                const d = lerUserAgent(s.user_agent);
-                const Icone = ICONE[d.tipo];
-
+                const aparelho = lerUserAgent(s.user_agent);
+                const Icone = ICONE[aparelho.tipo];
                 return (
-                  <div
-                    key={s.session_id}
-                    className={`flex items-center gap-3 rounded-lg border p-2.5 ${
-                      s.atual ? "border-primary/40 bg-primary/5" : "border-border"
-                    }`}
-                  >
-                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-muted">
-                      <Icone className="h-4 w-4 text-muted-foreground" />
-                    </div>
-
+                  <li key={s.session_id} className="flex items-center gap-3 px-[var(--respiro)] py-3">
+                    <span className="flex w-8 shrink-0 justify-center"><Icone aria-hidden="true" className="h-5 w-5 text-muted-foreground" /></span>
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <p className="truncate text-sm font-medium">{d.rotulo}</p>
-                        {s.atual && (
-                          <Badge className="bg-emerald-500/10 text-label text-emerald-500 hover:bg-emerald-500/10">
-                            este dispositivo
-                          </Badge>
-                        )}
-                      </div>
-                      <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-label text-muted-foreground">
-                        <span className="tabular-nums">Ativa {tempoRelativo(s.ultima_atividade)}</span>
-                        {s.ip && (
-                          <span className="flex items-center gap-1">
-                            <Globe className="h-3 w-3" />
-                            <span className="tabular-nums">{s.ip}</span>
-                          </span>
-                        )}
-                        <span className="tabular-nums">
-                          entrou {tempoRelativo(s.criada_em)}
-                        </span>
+                      <p className="flex flex-wrap items-center gap-x-2 text-sm">
+                        {aparelho.rotulo}{s.atual && <SeloComPonto tom="sucesso">Este aparelho</SeloComPonto>}
+                      </p>
+                      <p className="text-xs tabular-nums text-muted-foreground">
+                        {[`Ativa ${tempoRelativo(s.ultima_atividade)}`, `entrou ${tempoRelativo(s.criada_em)}`, s.ip].filter(Boolean).join(" · ")}
                       </p>
                     </div>
-
-                    {(euMesmo || isAdmin) && (
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        className="shrink-0 text-muted-foreground hover:text-destructive"
-                        disabled={encerrando === s.session_id}
-                        onClick={() => encerrar(s)}
-                      >
-                        <LogOut className="mr-1 h-3.5 w-3.5" />
-                        {s.atual ? "Sair" : "Encerrar"}
-                      </Button>
+                    {(eu || isAdmin) && (
+                      <Button variant="ghost" size="sm" disabled={encerrando !== null} onClick={() => void encerrar(s)}>{s.atual ? "Sair" : "Encerrar"}</Button>
                     )}
-                  </div>
+                  </li>
                 );
               })}
-            </CardContent>
+            </ul>
           </Card>
         );
       })}
 
-      <Card className="border-border/60">
-        <CardContent className="flex flex-wrap items-center justify-between gap-3 pt-6">
-          <div className="min-w-0">
-            <p className="text-sm font-medium">Sair de todos os meus dispositivos</p>
-            <p className="text-label text-muted-foreground">
-              Encerra as suas sessões em todo lugar, inclusive esta.
-            </p>
-          </div>
-          <Button variant="destructive" size="sm" onClick={encerrarTodasMinhas}>
-            <LogOut className="mr-1.5 h-3.5 w-3.5" />Sair de tudo
-          </Button>
-        </CardContent>
+      <Card className="flex flex-wrap items-center justify-between gap-3 vx-respiro">
+        <div className="min-w-0">
+          <h2 className="vx-titulo-item">Sair de todos os aparelhos</h2>
+          <p className="text-xs text-muted-foreground">Encerra as suas sessões em todo lugar, inclusive aqui. Use se perdeu o celular ou entrou num computador emprestado.</p>
+        </div>
+        <Button variant="outline" onClick={() => setSaindoDeTudo(true)}>Sair de todos</Button>
       </Card>
 
-      <p className="text-label leading-relaxed text-muted-foreground">
-        Encerrar uma sessão invalida a renovação do acesso. O token que já está
-        na mão daquele dispositivo continua valendo até expirar — no máximo uma
-        hora. É como JWT funciona: token emitido não se revoga.
-      </p>
+      <ConfirmarExclusao aberto={saindoDeTudo} titulo="Sair de todos os aparelhos?" rotulo="Sair de todos" onConfirmar={sairDeTudo} onFechar={() => setSaindoDeTudo(false)}>
+        Você vai precisar entrar de novo aqui e em cada aparelho. Quem estiver com a conta aberta perde o acesso em até uma hora.
+      </ConfirmarExclusao>
     </div>
   );
 }

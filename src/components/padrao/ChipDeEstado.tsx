@@ -1,4 +1,5 @@
 
+import { ChevronDown } from "@/components/icones";
 import { cn } from "@/lib/utils";
 import { MenuDeOpcoes, type Opcao } from "./MenuDeOpcoes";
 
@@ -12,7 +13,7 @@ export interface ChipDeEstadoProps {
   className?: string;
 }
 
-/** Pílula com borda: rótulo escuro + valor na cor de destaque; abre o menu de opções. */
+/** Botão sutil: rótulo apagado + valor em destaque; abre o menu de opções. */
 export function ChipDeEstado({ rotulo, valor, opcoes, onChange, className }: ChipDeEstadoProps) {
   const atual = opcoes.find((o) => o.valor === valor)?.rotulo ?? valor;
   return (
@@ -26,13 +27,14 @@ export function ChipDeEstado({ rotulo, valor, opcoes, onChange, className }: Chi
           type="button"
           aria-haspopup="listbox"
           className={cn(
-            "inline-flex h-8 items-center gap-2 rounded-full border border-input bg-card px-3 text-xs outline-none",
-            "hover:bg-accent focus-visible:ring-2 focus-visible:ring-ring",
+            "inline-flex h-8 items-center gap-2 rounded-md px-2.5 text-sm outline-none",
+            "hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring",
             className,
           )}
         >
-          <span className="text-foreground">{rotulo}</span>
-          <span className="font-medium text-primary">{atual}</span>
+          <span className="text-muted-foreground">{rotulo}</span>
+          <span className="font-semibold text-foreground">{atual}</span>
+          <ChevronDown aria-hidden="true" className="-ml-0.5 h-3.5 w-3.5 text-muted-foreground" />
         </button>
       }
     />

@@ -11,13 +11,6 @@ type Profile = Database["public"]["Tables"]["profiles"]["Row"];
 
 export type AppRole = "owner" | "admin" | "member";
 
-/** Labels de exibição dos papéis (member = Comercial) */
-export const ROLE_LABELS: Record<AppRole, string> = {
-  owner: "Proprietário",
-  admin: "Administrador",
-  member: "Comercial",
-};
-
 interface AuthContextType {
   user: User | null;
   session: Session | null;

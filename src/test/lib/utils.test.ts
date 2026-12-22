@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { cn, initials } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 
 describe("cn()", () => {
   it("returns a single class unchanged", () => {
@@ -50,31 +50,12 @@ describe("cn()", () => {
   });
 });
 
-describe("initials()", () => {
-  it("takes first and last initial from a full name", () => {
-    expect(initials("Ana Prado")).toBe("AP");
-  });
-
-  it("uses the LAST term, not the second — nomes compostos", () => {
-    expect(initials("Ana Maria Prado")).toBe("AP");
-  });
-
-  it("returns a single letter for a single term", () => {
-    expect(initials("Ana")).toBe("A");
-  });
-
-  it("uppercases", () => {
-    expect(initials("ana prado")).toBe("AP");
-  });
-
-  it("collapses extra whitespace", () => {
-    expect(initials("  Ana   Prado ")).toBe("AP");
-  });
-
-  it("falls back to ? for empty, whitespace, null and undefined", () => {
-    expect(initials("")).toBe("?");
-    expect(initials("   ")).toBe("?");
-    expect(initials(null)).toBe("?");
-    expect(initials(undefined)).toBe("?");
+describe("cn() com os nomes do nosso Tailwind", () => {
+  /** Sem ensinar os nomes ao tailwind-merge, as DUAS classes ficavam e a ordem do CSS decidia. */
+  it.each([
+    ["h-control", "h-10"], ["h-10", "h-row"], ["min-h-control", "min-h-0"],
+    ["rounded-menu", "rounded-full"], ["shadow-card", "shadow-none"], ["shadow-sm", "shadow-pop"],
+  ])("%s e depois %s: vale o segundo", (a, b) => {
+    expect(cn(a, b)).toBe(b);
   });
 });

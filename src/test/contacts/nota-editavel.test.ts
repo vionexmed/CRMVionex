@@ -22,6 +22,7 @@ const semComentarios = (s: string) =>
 const ler = (p: string) => semComentarios(readFileSync(p, "utf8"));
 
 const GAVETA = ler("src/components/crm/ContactDrawer.tsx");
+const FORMULARIO = ler("src/components/crm/FormularioDoContato.tsx");
 const LINHA = ler("src/components/crm/LinhaDeAtividade.tsx");
 const API = ler("src/lib/api/activities.ts");
 const CADASTRO = ler("src/components/crm/ContactCreateModal.tsx");
@@ -67,10 +68,9 @@ describe("apagar não pode devolver sucesso sem apagar", () => {
     expect(corpo).toContain("throw new Error");
   });
 
-  /** Uma implementação só: `delete` delega, para as duas não divergirem. */
-  it("delete de um usa o mesmo caminho de deleteMany", () => {
-    const i = API.indexOf("delete: async");
-    expect(API.slice(i, API.indexOf("},", i))).toContain("deleteMany([id])");
+  /** Uma implementação só: apagar uma é `deleteMany([id])`, para as duas não divergirem. */
+  it("não existe um segundo caminho de exclusão", () => {
+    expect(API).not.toMatch(/^ {2}delete:/m);
   });
 
   it("a policy deixa a organização apagar, e a migração diz por quê", () => {
@@ -88,7 +88,8 @@ describe("a origem do contato deixou de ser só leitura", () => {
    * para sempre -- e a origem alimenta o filtro da lista e o gráfico de canais.
    */
   it("os dois lugares usam o MESMO seletor", () => {
-    expect(GAVETA).toContain("<SeletorDeOrigem");
+    expect(GAVETA).toContain("<FormularioDoContato");
+    expect(FORMULARIO).toContain("<SeletorDeOrigem");
     expect(CADASTRO).toContain("<SeletorDeOrigem");
   });
 
@@ -159,12 +160,11 @@ describe("a origem do contato deixou de ser só leitura", () => {
   /** O par que o cabeçalho mostra como dois selos vizinhos. Empilhados no fim
    *  do formulário, a origem passava despercebida -- e passou. */
   it("na ficha, origem fica ao lado do ciclo de vida", () => {
-    const i = GAVETA.indexOf('<Label className="text-xs">Ciclo de vida</Label>');
-    const j = GAVETA.indexOf('<Label className="text-xs">Origem</Label>');
+    const i = FORMULARIO.indexOf('<Campo rotulo="Ciclo de vida">');
+    const j = FORMULARIO.indexOf('<Campo rotulo="Origem">');
     expect(i).toBeGreaterThan(-1);
     expect(j).toBeGreaterThan(i);
-    expect(GAVETA.slice(i - 200, i), "os dois numa grade de duas colunas")
-      .toContain('grid grid-cols-2 gap-3');
+    expect(FORMULARIO.slice(i, j).match(/<Campo /g), "nenhum campo entre os dois").toHaveLength(1);
   });
 
   /** Uma consulta só para o filtro da lista e para os dois seletores: com dois

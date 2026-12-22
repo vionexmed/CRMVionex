@@ -249,14 +249,12 @@ describe("os dois cartões não aparecem juntos", () => {
    * Oferecer os dois caminhos depois de a empresa ter escolhido um é convite
    * para alguém configurar os dois e não saber por qual as mensagens saem.
    */
-  it("o cartão da Meta some quando a empresa está na Evolution", () => {
-    const src = semComentarios(ler("src/components/crm/WhatsAppOfficialCard.tsx"));
-    expect(src).toMatch(/if \(outroProvedor\) return null;/);
-  });
-
-  it("o cartão da Evolution some quando a empresa está na Meta", () => {
-    const src = semComentarios(ler("src/components/crm/WhatsAppEvolutionCard.tsx"));
-    expect(src).toMatch(/conta\.provider !== "evolution"\) return null/);
+  it("com um caminho em uso, o outro só diz para desconectar antes", () => {
+    const src = semComentarios(ler("src/components/crm/WhatsAppCard.tsx"));
+    const escolha = src.slice(src.indexOf("{emUso && emUso !== caminho ? ("));
+    expect(escolha.indexOf("Desconecte antes de mudar")).toBeLessThan(escolha.indexOf("<WhatsAppOfficialCard"));
+    expect(src.match(/<WhatsAppOfficialCard/g)).toHaveLength(1);
+    expect(src.match(/<WhatsAppEvolutionCard/g)).toHaveLength(1);
   });
 
   it("o QR tem fundo branco fixo", () => {
@@ -269,7 +267,7 @@ describe("os dois cartões não aparecem juntos", () => {
   it("a tela para o relógio ao desmontar", () => {
     // setInterval órfão seguiria batendo no servidor Evolution até a aba fechar.
     const src = semComentarios(ler("src/components/crm/WhatsAppEvolutionCard.tsx"));
-    expect(src).toMatch(/useEffect\(\(\) => pararRelogio, \[pararRelogio\]\)/);
+    expect(src).toMatch(/useEffect\(\(\) => parar, \[parar\]\)/);
   });
 });
 

@@ -13,6 +13,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
+import { PERMISSOES } from "@/components/equipe/papeis";
 
 /** Comentário explica a armadilha; varredura que o lê reprova a explicação. */
 const semComentarios = (s: string) =>
@@ -23,7 +24,6 @@ const ler = (p: string) => semComentarios(readFileSync(p, "utf8"));
 const ABERTURA = ler("supabase/migrations/20260909120000_contatos_da_organizacao.sql");
 const RBAC = ler("supabase/migrations/20260702110000_rbac_comercial.sql");
 const CRM = ler("supabase/migrations/20260909140000_crm_da_organizacao.sql");
-const TEAM = readFileSync("src/pages/Team.tsx", "utf8");
 const CONTATOS = readFileSync("src/pages/Contacts.tsx", "utf8")
   .replace(/\{\/\*[\s\S]*?\*\/\}/g, "")
   .replace(/\/\/.*$/gm, "");
@@ -198,12 +198,12 @@ describe("a tela de Equipe não contradiz o banco", () => {
    * disser "só os próprios", o administrador vai continuar procurando o
    * problema no lugar errado.
    */
-  it("nenhuma linha sobre contato promete carteira", () => {
-    const linhas = TEAM.match(/\{ label: "[^"]*[Cc]ontato[^"]*"[^}]*\}/g) ?? [];
+  it("ver e editar contato é de todo papel, sem falar em carteira", () => {
+    const linhas = PERMISSOES.filter((p) => /contato/i.test(p.oQue) && /^ver/i.test(p.oQue));
     expect(linhas.length).toBeGreaterThan(0);
     for (const l of linhas) {
-      const membro = l.match(/member: "([^"]*)"/)?.[1] ?? "";
-      expect(membro, l).not.toMatch(/próprio/i);
+      expect(l.quem).toEqual(["owner", "admin", "member"]);
+      expect(l.oQue).not.toMatch(/próprio/i);
     }
   });
 });
@@ -217,8 +217,8 @@ describe("a tela devolve o que a abertura tirou", () => {
    */
   it("filtrar e ver por responsável não é mais só de admin", () => {
     expect(CONTATOS).not.toMatch(/viewMode === "owner" && isAdmin/);
-    expect(CONTATOS).toMatch(/<Label className="text-xs">Responsável<\/Label>/);
-    const i = CONTATOS.indexOf('<Label className="text-xs">Responsável</Label>');
+    const i = CONTATOS.indexOf("<Label>Responsável</Label>");
+    expect(i).toBeGreaterThan(-1);
     expect(CONTATOS.slice(Math.max(0, i - 200), i), "o filtro de responsável não pode voltar a ser de admin")
       .not.toMatch(/isAdmin && \($/m);
   });
@@ -252,10 +252,10 @@ describe("o painel mostra o desempenho de todos", () => {
     expect(corpo).toContain("user_belongs_to_org");
   });
 
-  it("a tela não esconde o gráfico de quem não é admin", () => {
-    const painel = readFileSync("src/components/dashboard/SdrChartsPanel.tsx", "utf8")
+  it("a tela não esconde a tabela de quem não é admin", () => {
+    const painel = readFileSync("src/components/dashboard/VisaoComercial.tsx", "utf8")
       .replace(/\{\/\*[\s\S]*?\*\/\}/g, "");
-    expect(painel).toContain("GraficoPessoas");
+    expect(painel).toContain("<TabelaDePessoas");
     expect(painel).not.toContain("isAdmin");
 
     const hook = readFileSync("src/hooks/useSdrCharts.ts", "utf8")

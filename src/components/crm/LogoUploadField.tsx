@@ -2,14 +2,13 @@ import { useRef, useState } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/hooks/use-toast";
-import { Upload, X, Loader2 } from "lucide-react";
+import { Image, Loader2, Upload } from "@/components/icones";
+import { Iniciais } from "@/components/layout/ListaV1";
+import { mensagemErro } from "@/lib/erro-supabase";
+import { cn } from "@/lib/utils";
 
 export function LogoUploadField({
-  value,
-  onChange,
-  bucket = "email-logos",
-  rotulo = "logo",
-  redondo = false,
+  value, onChange, bucket = "email-logos", rotulo = "logo", redondo = false, nome,
 }: {
   value: string;
   onChange: (url: string) => void;
@@ -18,80 +17,55 @@ export function LogoUploadField({
   rotulo?: string;
   /** Prévia redonda, para foto de pessoa. */
   redondo?: boolean;
+  /** Sem foto, mostra as iniciais deste nome. */
+  nome?: string;
 }) {
   const inputRef = useRef<HTMLInputElement>(null);
-  const [uploading, setUploading] = useState(false);
+  const [enviando, setEnviando] = useState(false);
   const { toast } = useToast();
 
-  const handleFile = async (file: File) => {
-    if (file.size > 2 * 1024 * 1024) {
-      toast({ title: "Arquivo muito grande", description: "Máximo 2MB", variant: "destructive" });
+  const enviar = async (arquivo: File) => {
+    if (arquivo.size > 2 * 1024 * 1024) {
+      toast({ title: "Imagem muito grande", description: "O máximo é 2 MB.", variant: "destructive" });
       return;
     }
-    setUploading(true);
+    setEnviando(true);
     try {
-      const { data: userData } = await supabase.auth.getUser();
-      const uid = userData.user?.id;
-      if (!uid) throw new Error("Usuário não autenticado");
-      const ext = file.name.split(".").pop() || "png";
-      const path = `${uid}/${crypto.randomUUID()}.${ext}`;
-      const { error } = await supabase.storage.from(bucket).upload(path, file, {
-        upsert: false,
-        contentType: file.type,
-      });
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw { message: "Sua sessão terminou. Entre de novo." };
+      const extensao = arquivo.name.split(".").pop() || "png";
+      const caminho = `${user.id}/${crypto.randomUUID()}.${extensao}`;
+      const { error } = await supabase.storage.from(bucket).upload(caminho, arquivo, { upsert: false, contentType: arquivo.type });
       if (error) throw error;
-      const { data } = supabase.storage.from(bucket).getPublicUrl(path);
-      onChange(data.publicUrl);
-      toast({ title: `${rotulo[0].toUpperCase()}${rotulo.slice(1)} enviada` });
-    } catch (e: any) {
-      toast({ title: "Erro ao enviar", description: e.message, variant: "destructive" });
+      onChange(supabase.storage.from(bucket).getPublicUrl(caminho).data.publicUrl);
+    } catch (e: unknown) {
+      toast({ title: `Não foi possível enviar a ${rotulo === "logo" ? "imagem" : rotulo}`, description: mensagemErro(e), variant: "destructive" });
     } finally {
-      setUploading(false);
+      setEnviando(false);
     }
   };
 
+  const forma = cn("h-16 w-16 shrink-0 overflow-hidden", redondo ? "rounded-full" : "rounded-md");
   return (
-    <div className="flex items-center gap-3">
-      {value ? (
-        <div className={`relative h-16 w-16 border border-border bg-muted/40 flex items-center justify-center overflow-hidden ${redondo ? "rounded-full" : "rounded"}`}>
-          <img src={value} alt="" className={redondo ? "h-full w-full object-cover" : "max-h-full max-w-full object-contain"} />
-          <button
-            type="button"
-            onClick={() => onChange("")}
-            className="absolute -top-1 -right-1 bg-destructive text-destructive-foreground rounded-full h-4 w-4 flex items-center justify-center"
-            aria-label="Remover"
-          >
-            <X className="h-3 w-3" />
-          </button>
+    <div className="flex items-center gap-4">
+      {value ? <img src={value} alt="" className={cn(forma, "border border-border bg-card", redondo ? "object-cover" : "object-contain")} />
+        : redondo && nome ? <Iniciais nome={nome} className={cn(forma, "text-xl")} />
+        : <span aria-hidden="true" className={cn(forma, "flex items-center justify-center bg-secondary")}><Image className="h-5 w-5 text-muted-foreground" /></span>}
+      <div className="min-w-0 space-y-1">
+        <input ref={inputRef} type="file" accept="image/*" className="hidden" onChange={(e) => {
+          const arquivo = e.target.files?.[0];
+          if (arquivo) void enviar(arquivo);
+          // Limpa para que escolher o MESMO arquivo de novo dispare outra vez.
+          e.target.value = "";
+        }} />
+        <div className="flex flex-wrap gap-2">
+          <Button type="button" variant="outline" size="sm" onClick={() => inputRef.current?.click()} disabled={enviando}>
+            {enviando ? <Loader2 aria-hidden="true" className="animate-spin" /> : <Upload aria-hidden="true" />}
+            {enviando ? "Enviando…" : value ? `Trocar ${rotulo}` : `Enviar ${rotulo}`}
+          </Button>
+          {value && <Button type="button" variant="ghost" size="sm" onClick={() => onChange("")}>Remover</Button>}
         </div>
-      ) : (
-        <div className={`h-16 w-16 border border-dashed border-border bg-muted/40 flex items-center justify-center ${redondo ? "rounded-full" : "rounded"}`}>
-          <Upload className="h-5 w-5 text-muted-foreground" />
-        </div>
-      )}
-      <div className="flex-1 space-y-1">
-        <input
-          ref={inputRef}
-          type="file"
-          accept="image/*"
-          className="hidden"
-          onChange={(e) => {
-            const f = e.target.files?.[0];
-            if (f) handleFile(f);
-            e.target.value = "";
-          }}
-        />
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          onClick={() => inputRef.current?.click()}
-          disabled={uploading}
-          className="h-8 text-xs"
-        >
-          {uploading ? <><Loader2 className="mr-1 h-3 w-3 animate-spin" />Enviando...</> : <><Upload className="mr-1 h-3 w-3" />{value ? "Trocar" : `Enviar ${rotulo}`}</>}
-        </Button>
-        <p className="text-label text-muted-foreground">PNG ou JPG, máx. 2MB</p>
+        <p className="text-xs text-muted-foreground">PNG ou JPG, até 2 MB</p>
       </div>
     </div>
   );

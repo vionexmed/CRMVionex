@@ -20,6 +20,13 @@
  */
 
 /**
+ * O que o Excel executaria ao abrir a planilha. Nome e mensagem de lead vêm de formulário
+ * público: `=HYPERLINK(...)` no nome vira link na máquina de quem exportou. O apóstrofo faz a
+ * célula ser texto. "+55 11…" e "-30" são telefone e número, e passam como estão.
+ */
+const EH_FORMULA = /^(?:[=@\t\r]|[+-](?![\d\s().-]*$))/;
+
+/**
  * Um valor virando célula.
  *
  * Sempre entre aspas, sempre com as aspas internas duplicadas. Envolver tudo é
@@ -28,8 +35,10 @@
  */
 function celula(valor: unknown): string {
   if (valor === null || valor === undefined) return '""';
+  // "1500.5" num Excel em português é texto (ou data); o decimal dele é a vírgula.
+  if (typeof valor === "number") return `"${String(valor).replace(".", ",")}"`;
   const texto = typeof valor === "object" ? JSON.stringify(valor) : String(valor);
-  return `"${texto.replace(/"/g, '""')}"`;
+  return `"${(EH_FORMULA.test(texto) ? `'${texto}` : texto).replace(/"/g, '""')}"`;
 }
 
 /**
@@ -59,14 +68,6 @@ export function exportarCSV(
   // CRLF, não LF: é o que a especificação do CSV pede, e o que o Excel no
   // Windows espera. Com LF puro, versões antigas juntam tudo numa linha só.
 
-  baixar(conteudo, nomeDoArquivo);
-}
-
-/**
- * Para quem já tem o conteúdo montado — o exportador genérico de
- * Importar/Exportar, que serializa colunas desconhecidas.
- */
-export function baixarCSV(conteudo: string, nomeDoArquivo: string): void {
   baixar(conteudo, nomeDoArquivo);
 }
 

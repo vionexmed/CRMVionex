@@ -1,14 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
+import { Campo } from "@/components/padrao";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Loader2 } from "lucide-react";
-import { useToast } from "@/hooks/use-toast";
-import { mensagemErro } from "@/lib/erro-supabase";
+import { Input } from "@/components/ui/input";
+import { useEmpresaDoDocumento } from "@/hooks/queries/useEmpresaDoDocumento";
+import { useSalvarOrganizacao } from "@/hooks/queries/useOrganizacao";
+import { useAcao } from "@/hooks/useAcao";
 import { cnpjValido, formatarCnpj } from "@/lib/cnpj";
-import { empresaVazia, type DadosDaEmpresa } from "@/lib/empresa-documento";
-import { useEmpresaDoDocumento, useSalvarEmpresa } from "@/hooks/queries/useEmpresaDoDocumento";
+import { CAMPOS_DA_EMPRESA, empresaVazia, type DadosDaEmpresa } from "@/lib/empresa-documento";
 
 const CAMPOS: { chave: keyof DadosDaEmpresa; rotulo: string; placeholder: string; largo?: boolean }[] = [
   { chave: "razao_social", rotulo: "Razão social", placeholder: "Vionex Serviços Ltda." },
@@ -24,56 +23,49 @@ const CAMPOS: { chave: keyof DadosDaEmpresa; rotulo: string; placeholder: string
  * no documento; CNPJ preenchido precisa fechar nos dígitos verificadores, para
  * não imprimir um número inventado num papel que o cliente vai guardar.
  */
-export function EmpresaNosDocumentos() {
-  const { toast } = useToast();
-  const { data } = useEmpresaDoDocumento();
-  const salvar = useSalvarEmpresa();
+export function EmpresaNosDocumentos({ soLeitura = false }: { soLeitura?: boolean }) {
+  const agir = useAcao();
+  const { data, isError } = useEmpresaDoDocumento();
+  const salvar = useSalvarOrganizacao();
   const [form, setForm] = useState<DadosDaEmpresa>(empresaVazia());
 
   useEffect(() => { if (data) setForm(data.empresa); }, [data]);
 
   const cnpjInvalido = form.cnpj.trim() !== "" && !cnpjValido(form.cnpj);
 
-  const gravar = async () => {
-    try {
-      await salvar.mutateAsync({ ...form, cnpj: form.cnpj ? formatarCnpj(form.cnpj) : "" });
-      toast({ title: "Dados da empresa atualizados" });
-    } catch (e: unknown) {
-      toast({ title: "Não foi possível salvar", description: mensagemErro(e), variant: "destructive" });
-    }
+  const gravar = (e: FormEvent) => {
+    e.preventDefault();
+    if (cnpjInvalido) return;
+    const limpa = Object.fromEntries(CAMPOS_DA_EMPRESA.map((k) => [k, k === "cnpj" && form.cnpj ? formatarCnpj(form.cnpj) : form[k].trim()]));
+    void agir(() => salvar.mutateAsync({ settings: { empresa: limpa } }), { ok: "Dados dos orçamentos atualizados", erro: "Não foi possível salvar" });
   };
 
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="vx-titulo-secao">Dados da empresa nos documentos</CardTitle>
-        <CardDescription>Aparecem como emitente nos orçamentos. Campo vazio não aparece.</CardDescription>
+        <CardTitle>Nos orçamentos</CardTitle>
+        <CardDescription>Aparecem como emitente no documento. Campo vazio não aparece.</CardDescription>
       </CardHeader>
-      <CardContent className="space-y-3">
-        <div className="grid gap-3 sm:grid-cols-2">
-          {CAMPOS.map((c) => (
-            <div key={c.chave} className={`space-y-1 ${c.largo ? "sm:col-span-2" : ""}`}>
-              <Label className="text-xs" htmlFor={`empresa-${c.chave}`}>{c.rotulo}</Label>
-              <Input
-                id={`empresa-${c.chave}`}
-                value={form[c.chave]}
-                placeholder={c.placeholder}
-                inputMode={c.chave === "cnpj" || c.chave === "telefone" ? "numeric" : undefined}
-                aria-invalid={c.chave === "cnpj" && cnpjInvalido ? true : undefined}
-                onChange={(e) => setForm({ ...form, [c.chave]: c.chave === "cnpj" ? formatarCnpj(e.target.value) : e.target.value })}
-                className="h-8 text-xs"
-              />
-              {c.chave === "cnpj" && cnpjInvalido && (
-                <p className="text-label text-destructive">CNPJ inválido: confira os dígitos.</p>
-              )}
+      <CardContent>
+        <form onSubmit={gravar}>
+          {/* Sem a leitura, salvar gravaria os campos vazios por cima do que existe. */}
+          <fieldset disabled={soLeitura || !data} className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {CAMPOS.map((c) => (
+              <Campo key={c.chave} rotulo={c.rotulo} className={c.largo ? "sm:col-span-2" : undefined} erro={c.chave === "cnpj" && cnpjInvalido ? "CNPJ inválido: confira os dígitos." : null}>
+                <Input
+                  value={form[c.chave]}
+                  placeholder={c.placeholder}
+                  inputMode={c.chave === "cnpj" ? "numeric" : c.chave === "telefone" ? "tel" : undefined}
+                  onChange={(e) => setForm({ ...form, [c.chave]: c.chave === "cnpj" ? formatarCnpj(e.target.value) : e.target.value })}
+                />
+              </Campo>
+            ))}
+            <div className="flex items-center justify-end gap-3 sm:col-span-2">
+              {isError && <p role="alert" className="text-sm text-destructive">Não foi possível carregar estes dados. Recarregue a página.</p>}
+              <Button type="submit" disabled={cnpjInvalido || salvar.isPending}>Salvar</Button>
             </div>
-          ))}
-        </div>
-        <div className="flex justify-end">
-          <Button size="sm" className="h-8 text-xs" onClick={gravar} disabled={cnpjInvalido || salvar.isPending}>
-            {salvar.isPending && <Loader2 className="mr-1.5 h-3 w-3 animate-spin" />}Salvar dados da empresa
-          </Button>
-        </div>
+          </fieldset>
+        </form>
       </CardContent>
     </Card>
   );

@@ -1,6 +1,6 @@
 import { useLocation, useNavigate } from "react-router-dom";
 import { useEffect } from "react";
-import { Home, ArrowLeft} from "lucide-react";
+import { Home, ArrowLeft} from "@/components/icones";
 import { Button } from "@/components/ui/button";
 
 const NotFound = () => {
@@ -14,19 +14,19 @@ const NotFound = () => {
   return (
     <div className="flex min-h-screen items-center justify-center bg-background p-4">
       <div className="text-center max-w-md">
-        <div className="mb-6 text-8xl font-bold text-primary/20">404</div>
+        <div className="mb-4 text-title font-semibold text-primary">404</div>
         <h1 className="vx-titulo-tela">Página não encontrada</h1>
         <p className="vx-subtitulo-tela mt-2">
           A página <code className="rounded bg-muted px-1.5 py-0.5 text-sm">{location.pathname}</code> não existe ou foi movida.
         </p>
         <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
           <Button onClick={() => navigate(-1)} variant="outline">
-            <ArrowLeft className="mr-2 h-4 w-4" />Voltar
+            <ArrowLeft aria-hidden="true" />Voltar
           </Button>
           {/* `/` é o LOGIN, não o painel. O botão dizia "Dashboard" com ícone de
               casa e jogava quem já estava autenticado na tela de entrada. */}
           <Button onClick={() => navigate("/dashboard")}>
-            <Home className="mr-2 h-4 w-4" />Dashboard
+            <Home aria-hidden="true" />Ir para o Painel
           </Button>
         </div>
       </div>

@@ -2,8 +2,9 @@
  * O que as três visões do painel compartilham: o pacote de dados já carregado
  * pela página e a montagem de um `CartaoDeIndicador` a partir de uma métrica.
  */
-import type { ReactNode } from "react";
+import { useNavigate } from "react-router-dom";
 import { CartaoDeIndicador } from "@/components/padrao";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { SdrPeriod, SdrComparacao, SdrMetrics, MetricKey } from "@/hooks/useSdrMetrics";
 import type { SdrCharts } from "@/hooks/useSdrCharts";
 import type { MetricDrilldownKey } from "@/hooks/useSdrMetricLeads";
@@ -31,40 +32,36 @@ const TILES = GROUPS.flatMap((g) => g.tiles);
 
 export const tileDe = (k: MetricKey) => TILES.find((t) => t.key === k)!;
 
-/** Indicador de uma métrica do `sdr_metrics`: valor, variação contra a comparação e dica. */
-export function IndicadorDeMetrica({
-  chave, d, icone, rotulo, extra, selecionado, onClick,
-}: {
+/**
+ * Indicador de uma métrica do `sdr_metrics`: valor, variação contra a comparação e dica.
+ *
+ * Clicado, abre quem está por trás do número ou, sem lista própria, a tela do assunto.
+ */
+export function IndicadorDeMetrica({ chave, d, extra, tom, selecionado, onClick }: {
   chave: MetricKey;
   d: DadosDoPainel;
-  icone: ReactNode;
-  rotulo?: string;
-  /** Acrescenta ao subtexto (ex.: o valor das oportunidades). */
+  /** No lugar do "vs. novembro": o valor das oportunidades, a meta de resposta. */
   extra?: string | null;
+  tom?: "perigo";
   selecionado?: boolean;
   onClick?: () => void;
 }) {
-  const t = tileDe(chave);
+  const navigate = useNavigate();
+  const { drilldown, href, ...t } = tileDe(chave);
   const m = d.metrics?.[chave];
   const formato = t.format ?? "number";
-  const v = t.noSource || t.noComparison ? null : variation(m?.value ?? null, m?.previous, formato);
-  const base = t.noSource
-    ? "sem fonte de dado"
-    : v && d.rotulos.comparacao
-      ? `${v.valor > 0 ? "+" : ""}${v.valor}${v.unidade === "%" ? "%" : " p.p."} vs. ${d.rotulos.comparacao}`
-      : formato === "number"
-        ? "no período"
-        : "sobre o período";
+  const v = t.noComparison ? null : variation(m?.value ?? null, m?.previous, formato);
+  const mudou = v && `${v.valor > 0 ? "+" : ""}${v.valor}${v.unidade === "%" ? "%" : " p.p."}`;
+  const abrir = onClick ?? (drilldown ? () => d.abrirLista(drilldown) : href ? () => navigate(href) : undefined);
   return (
     <CartaoDeIndicador
-      rotulo={rotulo ?? t.label}
-      valor={d.carregando ? <span className="inline-block h-6 w-20 animate-pulse rounded bg-muted align-middle" /> : t.noSource || m?.value == null ? "—" : formatValue(m.value, formato)}
-      subtexto={extra ? `${base.replace(/ vs\..*$/, "")} · ${extra}`.replace(/^no período · /, "") : base}
-      icone={icone}
-      tom={t.accent === "destructive" ? "perigo" : t.accent === "success" ? "sucesso" : t.accent === "warning" ? "alerta" : "destaque"}
-      selecionado={selecionado}
-      onClick={onClick}
-      info={t.hint}
+      rotulo={t.label}
+      valor={d.carregando ? <Skeleton className="h-6 w-20" /> : m?.value == null ? "—" : formatValue(m.value, formato)}
+      subtexto={
+        [mudou && (extra ? mudou : `${mudou} vs. ${d.rotulos.comparacao}`), extra].filter(Boolean).join(" · ")
+        || (t.noComparison ? "no momento" : m?.value == null && !d.carregando ? "sem dados no período" : "no período")
+      }
+      tom={tom} selecionado={selecionado} onClick={abrir} info={t.hint}
     />
   );
 }

@@ -1,6 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link } from "react-router-dom";
-import { ArrowUpRight, Check, ChevronDown, Flame, Pencil, Snowflake, Sun, X } from "lucide-react";
+import { ArrowUpRight, Check, ChevronDown, Flame, Pencil, RotateCcw, Snowflake, Sun, X } from "@/components/icones";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
@@ -8,11 +8,11 @@ import {
 import type { AtividadeDoNegocio, DealWithRelations } from "@/lib/api/deals";
 import type { Database } from "@/integrations/supabase/types";
 import { cn } from "@/lib/utils";
-import { formatarMoedaInteira, pluralizar } from "@/lib/formato";
+import { formatarMoedaInteira } from "@/lib/formato";
 import { Iniciais } from "@/components/layout/ListaV1";
 import { SeloDeNegocio } from "@/components/crm/SeloDeNegocio";
 import {
-  AcoesRapidas, AlertaDeAtraso, FatosDoNegocio, TrilhaDeEtapas,
+  AcoesRapidas, AlertaDeAtraso, FatosDoNegocio, TempoNaEtapa, TrilhaDeEtapas,
 } from "@/components/negocios/ResumoDoNegocio";
 import { montarAcoesRapidas, type TipoParaRegistrar } from "@/components/negocios/acoes-rapidas";
 import { ReagendarAtividade } from "@/components/negocios/ReagendarAtividade";
@@ -46,7 +46,7 @@ const COR_DA_TEMPERATURA: Record<Temperatura, string> = {
  * motivo.
  */
 export function PainelDoNegocio({
-  deal, etapas, mediaPorEtapa = null, onFechar, onGanho, onPerdido, onMudarEtapa, onTemperatura, onEditar, onEscreverEmail, onRegistrar,
+  deal, etapas, mediaPorEtapa = null, onFechar, onGanho, onPerdido, onReabrir, onMudarEtapa, onTemperatura, onEditar, onEscreverEmail, onRegistrar,
 }: {
   deal: DealWithRelations;
   /** Etapas do funil ativo, em qualquer ordem. */
@@ -58,6 +58,8 @@ export function PainelDoNegocio({
   onTemperatura?: (id: string, t: Temperatura | null) => void;
   onGanho: (id: string) => void;
   onPerdido: (id: string) => void;
+  /** Volta para aberto um negócio fechado por engano. */
+  onReabrir: (id: string) => void;
   onMudarEtapa: (id: string, stageId: string) => void;
   onEditar?: (d: DealWithRelations) => void;
   onEscreverEmail?: (d: DealWithRelations) => void;
@@ -91,18 +93,18 @@ export function PainelDoNegocio({
   return (
     <aside aria-label={`Negócio ${deal.title}`}
       className="flex min-h-0 w-full flex-col overflow-y-auto rounded-lg bg-card shadow-card">
-      <div className="px-[18px] pb-4 pt-[18px]">
+      <div className="vx-respiro">
         <div className="flex items-start gap-3">
           <Iniciais nome={id.nomeIniciais} forma="empresa" destaque className="h-11 w-11 rounded-lg border-0 text-sm text-primary" />
           <div className="min-w-0 flex-1 pt-0.5">
-            <h2 className="vx-titulo-painel truncate">{deal.title}</h2>
+            <h2 className="vx-titulo-painel line-clamp-2 break-words">{deal.title}</h2>
             <p className="mt-1 truncate text-xs text-muted-foreground">
               {subtitulo || "Sem empresa ou contato"}
             </p>
           </div>
           <Button variant="ghost" size="icon" onClick={onFechar} aria-label="Fechar painel"
-            className="h-8 w-8 shrink-0 bg-muted text-muted-foreground hover:bg-accent">
-            <X className="h-4 w-4" />
+            className="-mr-1.5 -mt-0.5 shrink-0 text-muted-foreground">
+            <X />
           </Button>
         </div>
 
@@ -128,14 +130,14 @@ export function PainelDoNegocio({
                   const Icone = ICONE_DA_TEMPERATURA[t];
                   return (
                     <DropdownMenuItem key={t} onSelect={() => onTemperatura!(deal.id, t)}>
-                      <Icone aria-hidden="true" className={cn("mr-2 h-3.5 w-3.5", COR_DA_TEMPERATURA[t])} />
+                      <Icone aria-hidden="true" className={cn(COR_DA_TEMPERATURA[t])} />
                       {ROTULO_DA_TEMPERATURA[t]}
                       {temperatura === t && <Check aria-hidden="true" className="ml-auto h-3.5 w-3.5" />}
                     </DropdownMenuItem>
                   );
                 })}
                 <DropdownMenuItem onSelect={() => onTemperatura!(deal.id, null)}>
-                  <span className="mr-2 w-3.5" />Sem classificação
+                  <span aria-hidden="true" className="w-5" />Sem classificação
                   {temperatura === null && <Check aria-hidden="true" className="ml-auto h-3.5 w-3.5" />}
                 </DropdownMenuItem>
               </DropdownMenuContent>
@@ -145,45 +147,33 @@ export function PainelDoNegocio({
           )}
         </div>
 
-        {aberto && (
-          <div className="mt-4 grid grid-cols-2 gap-3">
-            <Button onClick={() => onGanho(deal.id)} className="h-[38px] min-h-[38px] bg-success text-sm font-semibold text-success-foreground hover:bg-success/90">
-              Marcar ganho
-            </Button>
-            <Button variant="outline" onClick={() => onPerdido(deal.id)}
-              className="h-[38px] min-h-[38px] border-destructive/50 text-sm font-semibold text-destructive hover:bg-destructive-soft hover:text-destructive">
-              Perdido
-            </Button>
+        {aberto ? (
+          <div className="mt-4 grid grid-cols-2 gap-2">
+            <Button onClick={() => onGanho(deal.id)}>Marcar como ganho</Button>
+            <Button variant="outline" onClick={() => onPerdido(deal.id)}>Perdido</Button>
           </div>
+        ) : (
+          <Button variant="outline" onClick={() => onReabrir(deal.id)} className="mt-4 w-full"><RotateCcw />Reabrir negócio</Button>
         )}
       </div>
 
-      <div className="border-t border-border px-[18px] pb-3.5 pt-3.5">
+      <div className="vx-respiro border-t border-border">
         {ordenadas.length > 0 && (
           <TrilhaDeEtapas etapas={ordenadas} atualId={deal.stage_id} status={deal.status}
             onEscolher={(stageId) => onMudarEtapa(deal.id, stageId)} />
         )}
-        <p className="mt-2 text-xs text-muted-foreground">
-          {naEtapa !== null ? (
-            <>
-              Na etapa há <span className="font-semibold text-foreground">{naEtapa} {pluralizar(naEtapa, "dia")}</span>
-              {mediaPorEtapa !== null && <> · média do funil: {mediaPorEtapa} {pluralizar(mediaPorEtapa, "dia")}</>}
-            </>
-          ) : (
-            <>Último movimento há <span className="font-semibold text-foreground">{parado} {pluralizar(parado, "dia")}</span></>
-          )}
-        </p>
-        <div className="mt-3.5">
+        {aberto && <div className="mt-2"><TempoNaEtapa naEtapa={naEtapa} parado={parado} media={mediaPorEtapa} /></div>}
+        <div className="mt-4">
           <FatosDoNegocio fatos={[
             { rotulo: "Responsável", valor: deal.owner?.name || "Sem responsável" },
-            { rotulo: "Previsão de fechamento", valor: deal.close_date ? dataCurta(deal.close_date, agora) : "—" },
+            { rotulo: deal.status === "open" || !deal.status ? "Previsão de fechamento" : "Fechado em", valor: deal.close_date ? dataCurta(deal.close_date, agora) : "—" },
             { rotulo: "Origem", valor: id.origem ?? "—" },
-            { rotulo: "Probabilidade", valor: probabilidade },
+            { rotulo: "Chance de ganho", valor: probabilidade },
           ]} />
         </div>
       </div>
 
-      <div className="space-y-3.5 border-t border-border px-[18px] py-4">
+      <div className="vx-respiro space-y-3 border-t border-border">
         {proxima?.atrasada && (
           <AlertaDeAtraso proxima={proxima} onReagendar={() => setParaReagendar(proxima.atividade)} />
         )}
@@ -194,11 +184,12 @@ export function PainelDoNegocio({
         })} />
         <div className="flex gap-2">
           <Button asChild variant="outline" size="sm" className="flex-1">
-            <Link to={`/deals/${deal.id}`}><ArrowUpRight className="h-3.5 w-3.5" />Abrir negócio</Link>
+            {/* Lido no clique, e não ao desenhar: a busca e os filtros mudam sem refazer o painel. */}
+            <Link to={`/deals/${deal.id}`} state={{ voltar: `/deals${window.location.search}` }}><ArrowUpRight />Abrir negócio</Link>
           </Button>
           {onEditar && (
             <Button variant="outline" size="sm" onClick={() => onEditar(deal)}>
-              <Pencil className="h-3.5 w-3.5" />Editar
+              <Pencil />Editar
             </Button>
           )}
         </div>

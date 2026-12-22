@@ -17,7 +17,8 @@ describe("src/components/padrao: só tokens e nada que quebre o dnd-kit", () => 
   });
 
   for (const f of arquivos) {
-    const codigo = semComentarios(readFileSync(join(PASTA, f), "utf8"));
+    // `.filter(` é método de lista, não o `filter` do CSS.
+    const codigo = semComentarios(readFileSync(join(PASTA, f), "utf8")).replace(/\.filter\(/g, "(");
 
     it(`${f}: sem hex`, () => {
       expect(codigo).not.toMatch(/#[0-9a-fA-F]{3,8}\b/);

@@ -1,5 +1,5 @@
 import { Component, ReactNode } from "react";
-import { AlertTriangle, RefreshCw, Bug } from "lucide-react";
+import { AlertTriangle, RefreshCw, Bug } from "@/components/icones";
 import { Button } from "@/components/ui/button";
 
 interface Props {
@@ -45,20 +45,20 @@ export class ErrorBoundary extends Component<Props, State> {
             ID: {this.state.errorId}
           </p>
           {this.state.error && (
-            <p className="mt-1 max-w-lg break-all rounded bg-muted px-3 py-2 font-mono text-label text-destructive">
+            <p className="mt-1 max-w-lg break-all rounded bg-muted px-3 py-2 font-mono text-xs text-destructive">
               {this.state.error.message}
             </p>
           )}
           <div className="mt-4 flex gap-2">
             <Button variant="outline" size="sm" onClick={() => window.location.reload()}>
-              <RefreshCw className="mr-2 h-4 w-4" />Recarregar
+              <RefreshCw />Recarregar
             </Button>
             <Button variant="outline" size="sm" onClick={() => {
               const subject = encodeURIComponent(`Bug Report: ${this.state.errorId}`);
               const body = encodeURIComponent(`Erro: ${this.state.error?.message}\n\nID: ${this.state.errorId}\nURL: ${window.location.href}`);
               window.open(`mailto:suporte@vionex.com?subject=${subject}&body=${body}`);
             }}>
-              <Bug className="mr-2 h-4 w-4" />Reportar
+              <Bug />Reportar
             </Button>
           </div>
         </div>

@@ -19,18 +19,16 @@ export function maiorPerda(dados: EtapaFunil[]): { de: string; para: string; per
 }
 
 /**
- * Quem não passou, dito com as palavras da etapa: "63% dos abordados não
- * respondem" lê numa olhada; "63% entre Abordado e Respondeu" obriga a
+ * Quem não passou, dito com as palavras da etapa: "63% dos contatados não
+ * entraram em negociação" lê numa olhada; "63% entre Contatados e Em negociação" obriga a
  * montar a frase. As etapas são as fixas de `sdr_funnel`; nome desconhecido
  * cai na forma neutra em vez de produzir português quebrado.
  */
 const QUEM: Record<string, string> = {
-  Lead: "dos leads", Abordado: "dos abordados", Respondeu: "dos que responderam",
-  "Reunião": "dos que tiveram reunião", Oportunidade: "das oportunidades",
+  Recebidos: "dos leads recebidos", Contatados: "dos contatados", "Em negociação": "das negociações",
 };
 const NAO_FIZERAM: Record<string, string> = {
-  Abordado: "não são abordados", Respondeu: "não respondem", "Reunião": "não chegam à reunião",
-  Oportunidade: "não viram oportunidade", Cliente: "não viram cliente",
+  Contatados: "não foram contatados", "Em negociação": "não entraram em negociação", Clientes: "não viraram cliente",
 };
 
 export function fraseDaPerda(p: { de: string; para: string; perda: number }): string {

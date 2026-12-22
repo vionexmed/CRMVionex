@@ -1,82 +1,52 @@
-import { useState, useEffect } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { useState } from "react";
+import { Link } from "react-router-dom";
+import { useQuery } from "@tanstack/react-query";
+import { useChavesDeApi } from "@/components/integrations/ApiKeysTab";
+import { BlocoDeCodigo, LinhaParaCopiar } from "@/components/integrations/BlocoDeCodigo";
+import { AbasSegmentadas, BarraDeMensagem } from "@/components/padrao";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import {
-  Table, TableBody, TableCell, TableHead, TableHeader, TableRow,
-} from "@/components/ui/table";
-import { Key, Copy, Check, Code, BookOpen, Webhook, Zap } from "lucide-react";
-import { useToast } from "@/hooks/use-toast";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { supabase } from "@/integrations/supabase/client";
 
-type ApiKey = {
-  id: string; org_id: string; name: string; key_prefix: string; key_hash: string;
-  created_at: string | null; last_used_at: string | null; is_active: boolean; request_count: number;
-};
+/** O que o endereço aceita. Espelha `supabase/functions/lead-capture`. */
+const CAMPOS = [
+  { nome: "name", desc: "Nome completo. Obrigatório, ou então first_name e last_name separados" },
+  { nome: "email", desc: "E-mail" },
+  { nome: "phone", desc: "Telefone" },
+  { nome: "company", desc: "Empresa. Usa a que já existe com esse nome ou cria uma" },
+  { nome: "source", desc: "Origem do lead, como landing_page" },
+  { nome: "notes", desc: "Mensagem ou observação" },
+  { nome: "pipeline_id", desc: "Código do funil. Com ele, o lead já entra com um negócio aberto" },
+  { nome: "deal_name", desc: "Título do negócio. Sem ele, fica “Lead: Nome”" },
+  { nome: "deal_value", desc: "Valor do negócio, em número" },
+  { nome: "tags", desc: "Lista de etiquetas do contato" },
+  { nome: "utm_source, utm_medium, utm_campaign, utm_content, utm_term", desc: "De qual anúncio veio. Alimenta o relatório de Marketing" },
+  { nome: "custom_fields", desc: "Outros dados, guardados na ficha" },
+];
 
-/**
- * Bloco de código com botão de copiar.
- *
- * Estava dentro do render -- e como o `<pre>` tem `overflow-y-auto max-h-64`, a
- * remontagem zerava a ROLAGEM do trecho: rolar o código, clicar em copiar, e o
- * bloco voltava ao topo.
- */
-function CodeBlock({
-  code,
-  id,
-  copiedId,
-  onCopy,
-}: {
-  code: string;
-  id: string;
-  copiedId: string | null;
-  onCopy: (code: string, id: string) => void;
-}) {
-  const copiado = copiedId === id;
-  return (
-    <div className="relative">
-      <pre className="rounded-md bg-muted p-4 text-label font-mono overflow-x-auto max-h-64 overflow-y-auto whitespace-pre">
-        {code}
-      </pre>
-      <Button
-        variant="outline" size="sm"
-        className="absolute top-2 right-2 h-8 text-label"
-        onClick={() => onCopy(code, id)}
-      >
-        {copiado ? <Check className="mr-1 h-3 w-3" /> : <Copy className="mr-1 h-3 w-3" />}
-        {copiado ? "Copiado!" : "Copiar"}
-      </Button>
-    </div>
-  );
-}
+const EXEMPLOS = [
+  { valor: "html", rotulo: "Página pronta" },
+  { valor: "fetch", rotulo: "JavaScript" },
+  { valor: "pipeline", rotulo: "Lead com negócio" },
+  { valor: "php", rotulo: "PHP" },
+  { valor: "curl", rotulo: "cURL" },
+] as const;
+type Exemplo = (typeof EXEMPLOS)[number]["valor"];
 
 export function LeadCaptureTab({ orgId }: { orgId: string | null }) {
-  const { toast } = useToast();
-  const [copiedId, setCopiedId] = useState<string | null>(null);
-  const [apiKeys, setApiKeys] = useState<ApiKey[]>([]);
-  const [pipelines, setPipelines] = useState<{ id: string; name: string }[]>([]);
+  const [exemplo, setExemplo] = useState<Exemplo>("html");
+  const { data: chaves, isSuccess } = useChavesDeApi(orgId);
+  const { data: funis = [] } = useQuery({
+    queryKey: ["pipelines", orgId, "codigos"],
+    enabled: !!orgId,
+    queryFn: async () => (await supabase.from("pipelines").select("id, name").eq("org_id", orgId!).order("created_at").throwOnError()).data ?? [],
+  });
 
-  useEffect(() => {
-    if (!orgId) return;
-    supabase.from("api_keys").select("id,key_prefix,name,is_active").eq("org_id", orgId).then(({ data }) => {
-      setApiKeys((data as any) || []);
-    });
-    supabase.from("pipelines").select("id,name").eq("org_id", orgId).then(({ data }) => {
-      setPipelines((data as any) || []);
-    });
-  }, [orgId]);
-
-  const baseUrl = import.meta.env.VITE_SUPABASE_URL;
-  const endpoint = `${baseUrl}/functions/v1/lead-capture`;
-  const activeKey = apiKeys.find((k) => k.is_active);
-  const keyPlaceholder = activeKey ? `${activeKey.key_prefix}...` : "fc_SUA_CHAVE_AQUI";
-
-  const copy = (text: string, id: string) => {
-    navigator.clipboard.writeText(text);
-    setCopiedId(id);
-    toast({ title: "Copiado!" });
-    setTimeout(() => setCopiedId(null), 2000);
-  };
+  const endpoint = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/lead-capture`;
+  const semChave = isSuccess && !chaves.some((k) => k.is_active);
+  // Só o começo da chave é guardado, então o exemplo nunca sai completo: a pessoa cola a dela.
+  const keyPlaceholder = "vx_SUA_CHAVE";
 
   const curlExample = `curl -X POST "${endpoint}" \\
   -H "X-Api-Key: ${keyPlaceholder}" \\
@@ -142,7 +112,7 @@ fetch("${endpoint}", {
         })
       });
       const data = await res.json();
-      if (data.success) alert("Lead capturado com sucesso!");
+      if (data.success) alert("Recebemos o seu contato!");
     });
   </script>
 </body>
@@ -186,7 +156,7 @@ fetch("${endpoint}", {
     email: "maria@empresa.com",
     company: "Empresa XYZ",
     source: "webinar",
-    pipeline_id: "${pipelines[0]?.id || "ID_DO_PIPELINE"}",
+    pipeline_id: "${funis[0]?.id || "CODIGO_DO_FUNIL"}",
     deal_name: "Lead do Webinar - Maria Souza",
     deal_value: 0,
     tags: ["webinar", "interesse-alto"],
@@ -195,108 +165,63 @@ fetch("${endpoint}", {
   })
 });`;
 
-  const fields = [
-    { name: "name", type: "string", req: false, desc: "Nome completo (alternativa a first_name)" },
-    { name: "first_name", type: "string", req: true, desc: "Primeiro nome (obrigatório se name não fornecido)" },
-    { name: "last_name", type: "string", req: false, desc: "Sobrenome" },
-    { name: "email", type: "string", req: false, desc: "E-mail do lead" },
-    { name: "phone", type: "string", req: false, desc: "Telefone" },
-    { name: "company", type: "string", req: false, desc: "Nome da empresa (cria ou vincula automaticamente)" },
-    { name: "source", type: "string", req: false, desc: "Origem do lead (ex: 'landing_page_hero')" },
-    { name: "notes", type: "string", req: false, desc: "Notas ou mensagem do lead" },
-    { name: "pipeline_id", type: "uuid", req: false, desc: "ID do funil — cria um negócio automaticamente" },
-    { name: "deal_name", type: "string", req: false, desc: "Título do negócio (padrão: 'Lead: Nome')" },
-    { name: "deal_value", type: "number", req: false, desc: "Valor do negócio (padrão: 0)" },
-    { name: "tags", type: "string[]", req: false, desc: "Tags para aplicar ao contato" },
-    { name: "utm_source", type: "string", req: false, desc: "Parâmetro UTM source" },
-    { name: "utm_medium", type: "string", req: false, desc: "Parâmetro UTM medium" },
-    { name: "utm_campaign", type: "string", req: false, desc: "Parâmetro UTM campaign" },
-    { name: "utm_content", type: "string", req: false, desc: "Parâmetro UTM content" },
-    { name: "utm_term", type: "string", req: false, desc: "Parâmetro UTM term" },
-    { name: "custom_fields", type: "object", req: false, desc: "Campos customizados (armazenados em metadata)" },
-  ];
+  const codigos: Record<Exemplo, string> = { html: htmlFormExample, fetch: fetchExample, pipeline: withPipelineExample, php: phpExample, curl: curlExample };
 
   return (
-    <div className="space-y-6">
-      {/* Header info */}
+    <>
+      {semChave && (
+        <BarraDeMensagem tom="atencao" acao={<Button asChild variant="ghost" size="sm"><Link to="/settings/integrations?aba=api">Gerar chave</Link></Button>}>
+          O formulário precisa de uma chave de acesso, e ainda não há nenhuma ativa.
+        </BarraDeMensagem>
+      )}
+
       <Card>
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Zap className="h-4 w-4 text-yellow-500" />
-            API de Captação de Leads
-          </CardTitle>
-          <CardDescription>
-            Endpoint dedicado para receber leads de landing pages, formulários e qualquer sistema externo.
-            Cria o contato automaticamente no CRM com status <strong>Lead</strong>.
-          </CardDescription>
+          <CardTitle>Endereço do formulário</CardTitle>
+          <CardDescription>O site manda os dados para cá e o contato aparece em Contatos na hora.</CardDescription>
         </CardHeader>
-        <CardContent className="space-y-3">
-          <div className="flex items-center gap-2 rounded-md border border-border bg-muted/40 px-3 py-2">
-            <Badge variant="default" className="text-label shrink-0">POST</Badge>
-            <code className="text-label font-mono break-all">{endpoint}</code>
-            <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={() => copy(endpoint, "url")}>
-              {copiedId === "url" ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
-            </Button>
-          </div>
-          <div className="flex items-center gap-2 text-label text-muted-foreground">
-            <Key className="h-3 w-3" />
-            <span>Autenticação: header <code className="bg-muted px-1 rounded">X-Api-Key: sua_chave</code></span>
-            {!activeKey && (
-              <Badge variant="outline" className="text-label text-yellow-600 border-yellow-400">
-                Gere uma API Key na aba "API Keys" primeiro
-              </Badge>
-            )}
-          </div>
+        <CardContent><LinhaParaCopiar texto={endpoint} oQue="Endereço do formulário" /></CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>Código para o site</CardTitle>
+          <CardDescription>Troque <code className="font-mono text-xs">{keyPlaceholder}</code> pela sua chave antes de publicar.</CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          <div className="overflow-x-auto"><AbasSegmentadas rotulo="Exemplo" valor={exemplo} onChange={(v) => setExemplo(v as Exemplo)} abas={EXEMPLOS.map((e) => ({ ...e }))} /></div>
+          <BlocoDeCodigo key={exemplo} codigo={codigos[exemplo]} oQue={`Exemplo: ${EXEMPLOS.find((e) => e.valor === exemplo)?.rotulo}`} />
         </CardContent>
       </Card>
 
-      {/* Response format */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="vx-titulo-secao">Resposta</CardTitle>
-        </CardHeader>
-        <CardContent>
-          <div className="grid md:grid-cols-2 gap-3">
-            <div>
-              <p className="text-label font-medium text-green-600 mb-1">✓ Sucesso (201)</p>
-              <CodeBlock code={`{ "success": true, "contact_id": "uuid", "deal_id": "uuid ou null" }`} id="resp-ok" copiedId={copiedId} onCopy={copy} />
-            </div>
-            <div>
-              <p className="text-label font-medium text-red-500 mb-1">✗ Erro (400/401)</p>
-              <CodeBlock code={`{ "error": "mensagem de erro" }`} id="resp-err" copiedId={copiedId} onCopy={copy} />
-            </div>
-          </div>
-        </CardContent>
-      </Card>
+      {funis.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Códigos dos funis</CardTitle>
+            <CardDescription>Para o lead já entrar com um negócio, mande um destes em <code className="font-mono text-xs">pipeline_id</code>.</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {funis.map((f) => (
+              <div key={f.id} className="space-y-1">
+                <p className="text-sm">{f.name}</p>
+                <LinhaParaCopiar texto={f.id} oQue={`Código do funil ${f.name}`} />
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
 
-      {/* Fields reference */}
       <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <BookOpen className="h-3.5 w-3.5" />
-            Campos Disponíveis
-          </CardTitle>
-        </CardHeader>
-        <CardContent>
+        <CardHeader><CardTitle>Campos aceitos</CardTitle></CardHeader>
+        <CardContent className="vx-rente p-0">
           <div className="vx-table">
             <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead className="text-label">Campo</TableHead>
-                  <TableHead className="text-label">Tipo</TableHead>
-                  <TableHead className="text-label">Obrigatório</TableHead>
-                  <TableHead className="text-label">Descrição</TableHead>
-                </TableRow>
-              </TableHeader>
+              <TableHeader><TableRow><TableHead>Campo</TableHead><TableHead>O que é</TableHead></TableRow></TableHeader>
               <TableBody>
-                {fields.map((f) => (
-                  <TableRow key={f.name}>
-                    <TableCell className="font-mono text-label">{f.name}</TableCell>
-                    <TableCell className="text-label text-muted-foreground">{f.type}</TableCell>
-                    <TableCell className="text-label">
-                      {f.req ? <Badge variant="destructive" className="text-label">sim</Badge> : <span className="text-muted-foreground">não</span>}
-                    </TableCell>
-                    <TableCell className="text-label text-muted-foreground">{f.desc}</TableCell>
+                {CAMPOS.map((c) => (
+                  <TableRow key={c.nome}>
+                    <TableCell className="max-w-48 whitespace-normal font-mono text-xs">{c.nome}</TableCell>
+                    <TableCell className="whitespace-normal">{c.desc}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -304,78 +229,6 @@ fetch("${endpoint}", {
           </div>
         </CardContent>
       </Card>
-
-      {/* Code examples */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Code className="h-3.5 w-3.5" />
-            Exemplos de Integração
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-4">
-          <div>
-            <p className="text-label font-semibold mb-2">1. cURL (terminal / backend)</p>
-            <CodeBlock code={curlExample} id="curl" copiedId={copiedId} onCopy={copy} />
-          </div>
-          <div>
-            <p className="text-label font-semibold mb-2">2. JavaScript (fetch) — direto no browser</p>
-            <CodeBlock code={fetchExample} id="fetch" copiedId={copiedId} onCopy={copy} />
-          </div>
-          <div>
-            <p className="text-label font-semibold mb-2">3. Formulário HTML completo pronto para copiar</p>
-            <CodeBlock code={htmlFormExample} id="html" copiedId={copiedId} onCopy={copy} />
-          </div>
-          <div>
-            <p className="text-label font-semibold mb-2">4. PHP</p>
-            <CodeBlock code={phpExample} id="php" copiedId={copiedId} onCopy={copy} />
-          </div>
-          <div>
-            <p className="text-label font-semibold mb-2">5. Criar lead + negócio em um único request</p>
-            {pipelines.length === 0 && (
-              <p className="text-label text-yellow-600 mb-1">⚠ Crie um pipeline primeiro para usar pipeline_id</p>
-            )}
-            <CodeBlock code={withPipelineExample} id="pipeline" copiedId={copiedId} onCopy={copy} />
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Pipelines helper */}
-      {pipelines.length > 0 && (
-        <Card>
-          <CardHeader>
-            <CardTitle className="vx-titulo-secao">IDs dos seus funis</CardTitle>
-            <CardDescription>Use estes IDs no campo pipeline_id</CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-2">
-              {pipelines.map((p) => (
-                <div key={p.id} className="flex items-center gap-2">
-                  <span className="text-label font-medium w-32 truncate">{p.name}</span>
-                  <code className="text-label font-mono text-muted-foreground flex-1 truncate">{p.id}</code>
-                  <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={() => copy(p.id, `pipe-${p.id}`)}>
-                    {copiedId === `pipe-${p.id}` ? <Check className="h-3 w-3" /> : <Copy className="h-3 w-3" />}
-                  </Button>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Webhook integration note */}
-      <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            <Webhook className="h-3.5 w-3.5" />
-            Receba notificações quando um lead chegar
-          </CardTitle>
-          <CardDescription>
-            Configure webhooks de saída na aba "Webhooks" para receber uma chamada HTTP sempre que um lead for captado.
-            Eventos disponíveis: <code className="bg-muted px-1 rounded">contact.created</code> e <code className="bg-muted px-1 rounded">deal.created</code>
-          </CardDescription>
-        </CardHeader>
-      </Card>
-    </div>
+    </>
   );
 }

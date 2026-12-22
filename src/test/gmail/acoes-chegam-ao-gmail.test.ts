@@ -17,24 +17,22 @@ const ler = (f: string) => readFileSync(f, "utf8");
 const semComentarios = (s: string) =>
   s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
 
-const TELA = semComentarios(ler("src/pages/Inbox.tsx"));
+const TELA = semComentarios(ler("src/components/email/useAcoesDeEmail.tsx"));
 const MODIFY = semComentarios(ler("supabase/functions/gmail-modify/index.ts"));
 const LABELS = semComentarios(ler("supabase/functions/gmail-labels/index.ts"));
 
 describe("as ações vão ao Gmail, não só ao banco", () => {
-  it.each([
-    ["archiveEmail", "arquivar"],
-    ["markSpam", "spam"],
-    ["notSpam", "nao_spam"],
-    ["trashEmail", "lixeira"],
-    ["restoreEmail", "restaurar"],
-  ])("%s chama a edge function com a ação %s", (fn, acao) => {
-    const bloco = TELA.slice(TELA.indexOf(`const ${fn} =`), TELA.indexOf(`const ${fn} =`) + 250);
-    expect(bloco).toContain(`noGmail([id], "${acao}")`);
+  /** Um caminho só para uma mensagem e para o lote, e o aviso só sai depois do sim do Gmail. */
+  it("toda ação passa pela função antes do aviso", () => {
+    expect(TELA).toContain('invoke("gmail-modify"');
+    expect(TELA).toContain("if (!(await noGmail(ids, acao))) return false;");
+    expect(TELA.match(/gmail-modify/g)).toHaveLength(1);
   });
 
-  it("o lote também", () => {
-    expect(TELA).toMatch(/if \(!\(await noGmail\(ids, acao\)\)\) return;/);
+  it("nenhuma tela grava as marcas direto no banco", () => {
+    for (const f of ["src/pages/Inbox.tsx", "src/components/email/LeituraDeEmail.tsx", "src/components/email/ListaDeEmails.tsx"]) {
+      expect(semComentarios(ler(f)), f).not.toMatch(/from\("emails"\)|is_trashed: true|is_archived: true/);
+    }
   });
 
   /**
@@ -175,10 +173,10 @@ describe("a ação encontra a caixa da mensagem", () => {
  * travam a paridade.
  */
 describe("a tela muda no clique, não depois do Gmail", () => {
-  const INBOX = semComentarios(readFileSync("src/pages/Inbox.tsx", "utf8"));
+  const INBOX = TELA;
 
   it("aplica o efeito local antes de chamar a função", () => {
-    const iEfeito = INBOX.indexOf("qc.setQueryData<Email[]>(chave");
+    const iEfeito = INBOX.indexOf("mudarNaTela(ids, EFEITO_LOCAL[acao])");
     const iChamada = INBOX.indexOf('invoke("gmail-modify"');
     expect(iEfeito).toBeGreaterThan(-1);
     expect(iEfeito, "o efeito otimista tem de vir ANTES da chamada").toBeLessThan(iChamada);
@@ -187,14 +185,15 @@ describe("a tela muda no clique, não depois do Gmail", () => {
   it("desfaz quando o Gmail recusa", () => {
     // Sem isto a mensagem sairia da lista e não voltaria: a tela mostraria um
     // resultado que não aconteceu.
-    expect(INBOX).toMatch(/if \(anterior\) qc\.setQueryData\(chave, anterior\)/);
+    // Só as linhas desta ação: a lista inteira levaria junto o que outra ação mudou no meio.
+    expect(INBOX).toContain("lista?.map((e) => antes.get(e.id) ?? e)");
   });
 
   it("não espera a revalidação para mostrar o resultado", () => {
     // `void`, não `await`. A revalidação é reconciliação em segundo plano.
     expect(INBOX).toMatch(/void qc\.invalidateQueries\(\{ queryKey: emailsKeys\.all/);
     const i = INBOX.indexOf("const noGmail");
-    const fim = INBOX.indexOf("const moverParaPasta");
+    const fim = INBOX.indexOf("const executar");
     expect(INBOX.slice(i, fim), "await na revalidação devolve a lentidão")
       .not.toMatch(/await qc\.invalidateQueries/);
   });
@@ -203,7 +202,7 @@ describe("a tela muda no clique, não depois do Gmail", () => {
    * OS DOIS MAPAS TÊM DE CONCORDAR.
    *
    * O do servidor (`LOCAL` em gmail-modify) é a verdade que fica no banco; o do
-   * cliente (`EFEITO_LOCAL` no Inbox) é o que a tela mostra antes da resposta.
+   * cliente (`EFEITO_LOCAL` em useAcoesDeEmail) é o que a tela mostra antes da resposta.
    * Divergirem significa a tela mostrar uma coisa e o banco gravar outra -- e a
    * diferença só apareceria no próximo F5, quando ninguém mais liga a causa ao
    * efeito.

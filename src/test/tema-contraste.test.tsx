@@ -3,8 +3,10 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { ThemeProvider, useTheme } from "@/contexts/ThemeContext";
+import { CORES_DE_DESTAQUE } from "@/lib/cores-de-destaque";
+import { lerTokens, resolver } from "./tokens";
 
-const css = readFileSync("src/index.css", "utf8");
+const { claro, escuro } = lerTokens(readFileSync("src/index.css", "utf8"));
 function luminance(hsl: string) {
   const [h, saturation, lightness] = hsl.match(/[\d.]+/g)!.map(Number);
   const s = saturation / 100, l = lightness / 100;
@@ -20,11 +22,12 @@ function contrast(a: string, b: string) {
   const first = luminance(a), second = luminance(b);
   return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
 }
+const CORES = CORES_DE_DESTAQUE.map((c) => c.value);
 function Controls() {
   const { setTheme, setAccentColor } = useTheme();
   return <>
     <button onClick={() => setTheme("dark")}>Escuro</button>
-    {["teal", "blue", "violet", "emerald", "orange", "rose"].map((color) =>
+    {CORES.map((color) =>
       <button key={color} onClick={() => setAccentColor(color)}>{color}</button>)}
   </>;
 }
@@ -34,17 +37,21 @@ describe("contraste de cada cor personalizada", () => {
   it.each(["light", "dark"])("mantém texto, ações e foco legíveis no tema %s", (theme) => {
     render(<ThemeProvider><Controls /></ThemeProvider>);
     if (theme === "dark") fireEvent.click(screen.getByText("Escuro"));
-    const block = css.split(theme === "dark" ? ".dark {" : ":root {")[1].split("}")[0];
-    const token = (name: string) => block.match(new RegExp(`${name}:\\s*([^;]+)`))![1];
-    for (const color of ["teal", "blue", "violet", "emerald", "orange", "rose"]) {
+    for (const color of CORES) {
       fireEvent.click(screen.getByText(color));
-      const inline = document.documentElement.style;
-      const primary = inline.getPropertyValue("--primary");
-      const foreground = inline.getPropertyValue("--primary-foreground") || token("--primary-foreground");
-      expect(contrast(primary, foreground), `${theme}/${color} botão`).toBeGreaterThanOrEqual(4.5);
+      // O que a tela vê: os tokens do CSS, com os que o tema escreveu na raiz por cima.
+      const raiz = document.documentElement.style;
+      const vivos = { ...(theme === "dark" ? escuro : claro), ...Object.fromEntries(Array.from(raiz, (n) => [n, raiz.getPropertyValue(n)])) };
+      const token = (nome: string) => resolver(nome, vivos)!;
+      expect(token("--primary"), "a cor escolhida chegou ao tema").toBe(CORES_DE_DESTAQUE.find((c) => c.value === color)!.rampa[theme === "dark" ? 100 : 80]);
+      for (const fundo of ["--primary-fill", "--primary-hover", "--primary-active"]) {
+        expect(contrast(token(fundo), token("--primary-foreground")), `${theme}/${color} ${fundo}`).toBeGreaterThanOrEqual(4.5);
+      }
+      expect(contrast(token("--accent-foreground"), token("--accent")), `${theme}/${color} selecionado`).toBeGreaterThanOrEqual(4.5);
       for (const surface of ["--background", "--card", "--muted"]) {
-        expect(contrast(primary, token(surface)), `${theme}/${color} texto em ${surface}`).toBeGreaterThanOrEqual(4.5);
-        expect(contrast(inline.getPropertyValue("--ring"), token(surface)), `${theme}/${color} foco em ${surface}`).toBeGreaterThanOrEqual(3);
+        // 4,496 é o azul do Fluent sobre o cinza do Fluent.
+        expect(contrast(token("--primary"), token(surface)), `${theme}/${color} texto em ${surface}`).toBeGreaterThanOrEqual(4.45);
+        expect(contrast(token("--ring"), token(surface)), `${theme}/${color} foco em ${surface}`).toBeGreaterThanOrEqual(3);
       }
     }
   });

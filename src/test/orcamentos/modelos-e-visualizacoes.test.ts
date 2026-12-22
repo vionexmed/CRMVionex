@@ -5,7 +5,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
 import { itensDoModelo, validadeEmDias, diasDeValidade } from "@/lib/orcamento-modelos";
-import { resumoDeVisualizacoes, quandoFoiVisto, dataCurtaSemPonto } from "@/lib/orcamento-resumo";
+import { resumoDeVisualizacoes, quandoFoiVisto } from "@/lib/orcamento-resumo";
 
 describe("itens do modelo", () => {
   it("lê com segurança: descarta o que não tem nome e normaliza números", () => {
@@ -44,9 +44,6 @@ describe("visualizações", () => {
   it("sem a coluna nova não inventa número; nunca aberto devolve null", () => {
     expect(resumoDeVisualizacoes({ visto_em: new Date(2026, 9, 10, 18, 40).toISOString() }, agora)).toBe("Visualizado · ontem, 18:40");
     expect(resumoDeVisualizacoes({ visualizacoes: 0, visto_em: null }, agora)).toBeNull();
-  });
-  it("data curta sem ponto", () => {
-    expect(dataCurtaSemPonto("2026-10-30")).toBe("30 out");
   });
 });
 

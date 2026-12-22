@@ -1,41 +1,26 @@
 import { useState, useMemo, useEffect, useCallback } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
-import { Checkbox } from "@/components/ui/checkbox";
-import { contactsApi } from "@/lib/api/contacts";
 import { useOrg } from "@/hooks/useOrg";
 import { useAuth } from "@/contexts/AuthContext";
 import { useQueryClient } from "@tanstack/react-query";
-import { useDeals, useCreateDeal, useUpdateDeal, useUpdateDealStage, useUpdateDealStatus, useBatchUpdateDeals, dealsKeys } from "@/hooks/queries/useDeals";
-import { useContactsPicker } from "@/hooks/queries/useContacts";
+import { useDeals, useUpdateDeal, useUpdateDealStage, useUpdateDealStatus, useBatchUpdateDeals, dealsKeys } from "@/hooks/queries/useDeals";
 import { useCompanies } from "@/hooks/queries/useCompanies";
 import { useMembers } from "@/hooks/queries/useMembers";
 import { usePipelines, usePipelineStages, useCriarEtapa } from "@/hooks/queries/usePipelines";
-import { useLossReasons } from "@/hooks/queries/useLossReasons";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
-  Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription,
-} from "@/components/ui/sheet";
-import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from "@/components/ui/select";
-import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
-} from "@/components/ui/dialog";
-import { Textarea } from "@/components/ui/textarea";
-import {
-  SquareKanban, List, LineChart, Loader2, ChevronLeft, ChevronRight, Trophy, XCircle, Trash2,
-  MoreVertical, PlusCircle, BarChart3, Plus, Settings2,
-} from "lucide-react";
-import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuRadioGroup,
-  DropdownMenuRadioItem, DropdownMenuSeparator, DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { BarraDeFerramentas, BotaoTracejado, BotaoDeIcone, ChipDeEstado } from "@/components/padrao";
+  SquareKanban, List, LineChart, Loader2, Trophy, XCircle, Trash2,
+  MoreHorizontal, Filter, BarChart3, Plus, Settings2,
+} from "@/components/icones";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { BarraDeFerramentas, BarraDeMensagem, BotaoTracejado, BotaoDeIcone, ConfirmarExclusao, MenuExibir } from "@/components/padrao";
+import { ChipDeFiltro } from "@/components/layout/ListaV1";
+import { Paginacao } from "@/components/layout/Paginacao";
+import { dealsApi } from "@/lib/api/deals";
+import { formatarNumero, pluralizar } from "@/lib/formato";
 import { BarraDeSelecao } from "@/components/layout/BarraDeAcoes";
-import { ErrorState, LoadingState } from "@/components/layout/EstadoDaLista";
+import { EmptyState, ErrorState, LoadingState } from "@/components/layout/EstadoDaLista";
 import { DEFAULT_PAGE_SIZE } from "@/lib/constants";
 import { useToast } from "@/hooks/use-toast";
 import { DealsKanban } from "@/components/crm/DealsKanban";
@@ -50,25 +35,25 @@ import { cn, indexarPorId } from "@/lib/utils";
 import { PageShell } from "@/components/layout/PageShell";
 import { SemOrganizacao } from "@/components/layout/SemOrganizacao";
 import type { DealWithRelations } from "@/lib/api/deals";
-import { SeletorDeContato } from "@/components/crm/SeletorDeContato";
 import { AbaDeFunis, TimeDoFunil } from "@/components/negocios/CabecalhoDoFunil";
 import { FaixaDoFunil } from "@/components/negocios/FaixaDoFunil";
 import { ChipsDoFunil, SinaisDoFunil } from "@/components/negocios/ChipsDoFunil";
 import {
-  OPCOES_DE_INTERVALO, OPCOES_DE_ORDEM, casaComBusca, contarFiltrosAtivos, dentroDoIntervalo, inicioDoIntervalo, intervaloDaUrl,
-  normalizarBusca, ordemDaUrl, ordenarNegocios,
+  OPCOES_DE_INTERVALO, OPCOES_DE_ORDEM, SENTIDO_PADRAO, casaComBusca, contarFiltrosAtivos, dentroDoIntervalo, inicioDoIntervalo,
+  intervaloDaUrl, normalizarBusca, ordemDaUrl, ordenarNegocios, sentidoDaUrl, type OrdemDoFunil, type Sentido,
 } from "@/components/negocios/ordem-e-intervalo";
 import { COR_PADRAO_DE_ETAPA } from "@/components/crm/LinhaDeEtapa";
+import { FormularioDeNegocio } from "@/components/negocios/FormularioDeNegocio";
 import { PainelDoNegocio } from "@/components/negocios/PainelDoNegocio";
+import { PerderNegocio } from "@/components/negocios/PerderNegocio";
 import type { TipoParaRegistrar } from "@/components/negocios/acoes-rapidas";
 import {
-  etapasEmOrdem, filtrarPorSinal, resumirFunil, ROTULO_DA_TEMPERATURA, temColunaTemperatura, TEMPERATURAS, tonsDaEquipe,
+  etapasEmOrdem, filtrarPorSinal, resumirFunil, temColunaTemperatura, tonsDaEquipe,
   type FiltroDeSinal, type Temperatura,
 } from "@/components/negocios/sinais";
 import { useMetaMensal } from "@/components/negocios/meta-mensal";
 export type { DealWithRelations } from "@/lib/api/deals";
 
-type Deal = Database["public"]["Tables"]["deals"]["Row"];
 type ContactRow = Database["public"]["Tables"]["contacts"]["Row"];
 type ViewMode = "kanban" | "list" | "forecast";
 
@@ -119,13 +104,19 @@ function sinaisDaUrl(sp: URLSearchParams): FiltroDeSinal {
   };
 }
 
+/**
+ * O "Pipeline" no alto da página do negócio volta para ESTA visão, com funil, busca e
+ * filtros. Da janela, e não de `useLocation`, para os callbacks dos cards seguirem estáveis.
+ */
+const voltarParaCa = () => ({ voltar: `/deals${window.location.search}` });
+
 /** Painel lateral só onde há largura para ele ao lado do quadro (lg do Tailwind). */
 const cabePainel = () =>
   typeof window !== "undefined" && !!window.matchMedia?.("(min-width: 1024px)").matches;
 
 export default function Deals() {
   const { orgId } = useOrg();
-  const { user, isAdmin, role } = useAuth();
+  const { isAdmin, role } = useAuth();
   const { toast } = useToast();
   const navigate = useNavigate();
   const qc = useQueryClient();
@@ -173,6 +164,7 @@ export default function Deals() {
   }, [setSearchParams]);
   // Ordenação, intervalo, busca e o resumo aberto: também na URL.
   const ordem = ordemDaUrl(searchParams.get("ordem"));
+  const sentido = sentidoDaUrl(searchParams.get("sentido"), ordem);
   const intervalo = intervaloDaUrl(searchParams.get("intervalo"));
   const busca = searchParams.get("q") ?? "";
   const resumoAberto = searchParams.get("resumo") === "1";
@@ -184,6 +176,15 @@ export default function Deals() {
       return next;
     }, { replace: true });
   }, [setSearchParams]);
+  /** O padrão não vai à URL: nem a ordem de sempre, nem o sentido natural da ordem escolhida. */
+  const ordenarPor = useCallback((o: OrdemDoFunil, s: Sentido = SENTIDO_PADRAO[o]) => {
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      if (o === "recentes") next.delete("ordem"); else next.set("ordem", o);
+      if (s === SENTIDO_PADRAO[o]) next.delete("sentido"); else next.set("sentido", s);
+      return next;
+    }, { replace: true });
+  }, [setSearchParams]);
   const inicio = inicioDoIntervalo(intervalo);
   const termo = normalizarBusca(busca);
   const [listPage, setListPage] = useState(0);
@@ -191,16 +192,31 @@ export default function Deals() {
   // tela mostraria "nenhum negócio" com negócios existindo. Pela chave em
   // texto, e não pelo objeto: `filters` é refeito a cada mudança de URL --
   // inclusive as que não são filtro, como abrir o painel de um negócio.
-  const chaveDosFiltros = JSON.stringify([filters, busca, intervalo, ordem]);
+  const chaveDosFiltros = JSON.stringify([filters, busca, intervalo, ordem, sentido, searchParams.get("funil")]);
   useEffect(() => { setListPage(0); }, [chaveDosFiltros]);
 
   // Supporting data
-  const { data: allStages = [], isLoading: stagesLoading, isError: stagesError } = usePipelineStages();
-  const { data: pipelines = [], isLoading: pipelinesLoading, isError: pipelinesError } = usePipelines();
-  // Lista leve, sem o teto de 1000 linhas do PostgREST (inclui leads)
-  const { data: contacts = [] } = useContactsPicker();
+  const { data: allStages = [], isLoading: stagesLoading, isError: stagesError, refetch: recarregarEtapas } = usePipelineStages();
+  const { data: pipelines = [], isLoading: pipelinesLoading, isError: pipelinesError, refetch: recarregarFunis } = usePipelines();
   const { data: companies = [] } = useCompanies();
   const { data: members = [] } = useMembers();
+
+  // O funil ativo vem da URL (`?funil=`), e cai no padrão quando ausente ou
+  // inválido. Era um useState preenchido por efeito: nascia "" e só depois
+  // virava o padrão, e trocar de funil não sobrevivia a voltar do negócio.
+  const funilDaUrl = searchParams.get("funil");
+  const selectedPipeline =
+    pipelines.find((p) => p.id === funilDaUrl)?.id
+    ?? (pipelines.find((p) => p.is_default) || pipelines[0])?.id
+    ?? "";
+  // useMemo porque este array é dependência do useEffect abaixo. Sem ele, um
+  // array novo a cada render fazia o efeito reavaliar em todo render.
+  const pipelineStages = useMemo(
+    () => allStages.filter((s) => s.pipeline_id === selectedPipeline),
+    [allStages, selectedPipeline],
+  );
+
+  const etapasDaLista = useMemo(() => pipelineStages.map((e) => e.id), [pipelineStages]);
 
   // Kanban + Forecast: todos os negócios (sem paginação). Desligada na lista:
   // ela baixava o funil inteiro, com atividades embutidas, só para não usar.
@@ -227,6 +243,7 @@ export default function Deals() {
       // só valiam no quadro, e com os chips agora sempre à vista isso seria um
       // filtro anunciado que não filtra. Campo a campo, sem espalhar: renomear
       // uma chave de DealFilters precisa dar erro de tipo aqui.
+      etapasDoFunil: etapasDaLista,
       ownerId: filters.ownerId,
       minValue: filters.minValue,
       maxValue: filters.maxValue,
@@ -235,8 +252,10 @@ export default function Deals() {
       criadoDesde: inicio,
       busca: busca || undefined,
       ordem,
+      sentido,
     },
-    { enabled: viewMode === "list" },
+    // Espera as etapas: sem elas a primeira página viria com os negócios de todos os funis.
+    { enabled: viewMode === "list" && !stagesLoading && !pipelinesLoading },
   );
 
   /**
@@ -248,7 +267,6 @@ export default function Deals() {
 
   const listTotalPages = Math.ceil((listDealsResult.count) / DEFAULT_PAGE_SIZE);
 
-  const { mutateAsync: createDeal } = useCreateDeal();
   const { mutateAsync: updateDeal } = useUpdateDeal();
   const { mutateAsync: updateStage } = useUpdateDealStage();
   const { mutateAsync: updateStatus } = useUpdateDealStatus();
@@ -286,7 +304,7 @@ export default function Deals() {
    * comparação sem pular nada.
    */
   const abrirPagina = useCallback(
-    (d: DealWithRelations) => navigate(`/deals/${d.id}`),
+    (d: DealWithRelations) => navigate(`/deals/${d.id}`, { state: voltarParaCa() }),
     [navigate],
   );
 
@@ -299,7 +317,7 @@ export default function Deals() {
    * identidade quando a URL muda, e arrastar não mexe na URL.
    */
   const abrirNegocio = useCallback((d: DealWithRelations) => {
-    if (!cabePainel()) { navigate(`/deals/${d.id}`); return; }
+    if (!cabePainel()) { navigate(`/deals/${d.id}`, { state: voltarParaCa() }); return; }
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
       next.set("negocio", d.id);
@@ -315,7 +333,7 @@ export default function Deals() {
   }, [setSearchParams]);
   /** Nota, Ligar e Tarefa do painel: o formulário de atividade mora na página. */
   const registrarNoNegocio = useCallback(
-    (d: DealWithRelations, tipo: TipoParaRegistrar) => navigate(`/deals/${d.id}?registrar=${tipo}`),
+    (d: DealWithRelations, tipo: TipoParaRegistrar) => navigate(`/deals/${d.id}?registrar=${tipo}`, { state: voltarParaCa() }),
     [navigate],
   );
 
@@ -332,35 +350,22 @@ export default function Deals() {
    */
   const [negocioParaEmail, setNegocioParaEmail] = useState<DealWithRelations | null>(null);
   const escreverEmail = useCallback((d: DealWithRelations) => setNegocioParaEmail(d), []);
-  const [sheetOpen, setSheetOpen] = useState(false);
-  const [editing, setEditing] = useState<Deal | null>(null);
-  const [form, setForm] = useState<Partial<Deal>>({});
+  /**
+   * O formulário: `null` fechado; `{ negocio }` edita; `{ etapa }` cria um novo naquela etapa.
+   *
+   * Em DUAS partes para a gaveta não trocar de conteúdo enquanto fecha: `formAberto` anima,
+   * `form` guarda o que ela estava mostrando.
+   */
+  const [form, setForm] = useState<{ negocio: DealWithRelations | null; etapa: string | null }>({ negocio: null, etapa: null });
+  const [formAberto, setFormAberto] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
-  const [, setPresetStageId] = useState<string | null>(null);
-  /** Marcado: salvar também cria a pessoa. Ver `handleSave`. */
-  const [criarContato, setCriarContato] = useState(false);
-
-  // Loss reason modal
-  const [lossModalOpen, setLossModalOpen] = useState(false);
-  const [lossDealId, setLossDealId] = useState<string | null>(null);
-  const [lossReasonId, setLossReasonId] = useState("");
-  const [lossNote, setLossNote] = useState("");
-  // Só as ativas: oferecer um motivo desativado deixaria a org reintroduzi-lo
-  // em silêncio. Ver src/hooks/queries/useLossReasons.ts.
-  const { data: lossReasons, isLoading: lossReasonsLoading, isError: lossReasonsIsError } = useLossReasons(true);
+  /** Os negócios aguardando o motivo da perda: um do cartão, ou a seleção inteira. */
+  const [paraPerder, setParaPerder] = useState<string[]>([]);
 
   // Batch selection
   const [selectedDeals, setSelectedDeals] = useState<Set<string>>(new Set());
 
 
-  // O funil ativo vem da URL (`?funil=`), e cai no padrão quando ausente ou
-  // inválido. Era um useState preenchido por efeito: nascia "" e só depois
-  // virava o padrão, e trocar de funil não sobrevivia a voltar do negócio.
-  const funilDaUrl = searchParams.get("funil");
-  const selectedPipeline =
-    pipelines.find((p) => p.id === funilDaUrl)?.id
-    ?? (pipelines.find((p) => p.is_default) || pipelines[0])?.id
-    ?? "";
   const setSelectedPipeline = useCallback((id: string) => {
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
@@ -383,13 +388,6 @@ export default function Deals() {
     return () => { supabase.removeChannel(channel); };
   }, [orgId, qc]);
 
-  // useMemo porque este array é dependência do useEffect abaixo. Sem ele, um
-  // array novo a cada render fazia o efeito reavaliar em todo render.
-  const pipelineStages = useMemo(
-    () => allStages.filter((s) => s.pipeline_id === selectedPipeline),
-    [allStages, selectedPipeline],
-  );
-
   // A tela distingue três situações que antes eram uma só.
   //
   // `selectedPipeline` nasce "" e só é preenchido por um useEffect depois de
@@ -402,25 +400,14 @@ export default function Deals() {
   const semFunil = !funilCarregando && !funilFalhou && pipelines.length === 0;
 
   // Open "new deal" sheet from URL param
-  const shouldOpenNew = searchParams.get("action") === "new";
-  useEffect(() => {
-    if (shouldOpenNew && pipelineStages.length > 0) {
-      openNew();
-      setSearchParams((prev) => {
-        const next = new URLSearchParams(prev);
-        next.delete("action");
-        return next;
-      }, { replace: true });
-    }
-  }, [shouldOpenNew, pipelineStages]);
-
   // Apply client-side filters to all deals (Kanban/Forecast)
   const passaNosFiltros = (d: DealWithRelations) => {
     if (filters.ownerId && d.owner_id !== filters.ownerId) return false;
-    if (filters.minValue && (Number(d.value) || 0) < filters.minValue) return false;
-    if (filters.maxValue && (Number(d.value) || 0) > filters.maxValue) return false;
-    if (filters.closeDateFrom && d.close_date && d.close_date < filters.closeDateFrom) return false;
-    if (filters.closeDateTo && d.close_date && d.close_date > filters.closeDateTo) return false;
+    if (filters.minValue !== undefined && (Number(d.value) || 0) < filters.minValue) return false;
+    if (filters.maxValue !== undefined && (Number(d.value) || 0) > filters.maxValue) return false;
+    // Sem data não está em período nenhum: a lista, filtrada no servidor, já o deixava de fora.
+    if (filters.closeDateFrom && (!d.close_date || d.close_date < filters.closeDateFrom)) return false;
+    if (filters.closeDateTo && (!d.close_date || d.close_date > filters.closeDateTo)) return false;
     if (!dentroDoIntervalo(d, inicio)) return false;
     return casaComBusca(d, termo);
   };
@@ -478,149 +465,30 @@ export default function Deals() {
   };
 
   /**
-   * Abre a gaveta em modo EDIÇÃO.
-   *
-   * O estado `editing` e o modo de edição da gaveta já existiam -- inclusive o
-   * título "Editar Negócio" e o `handleSave` que faz update em vez de insert --
-   * e NADA os acionava. Estava construído pela metade: dava para editar e não
-   * havia por onde.
-   *
-   * `useCallback` pelo mesmo motivo de `abrirNegocio`: a prop desce até o card de
-   * cada negócio, e arrastar faz o quadro renderizar continuamente. Uma
-   * identidade nova a cada render obrigaria todos os cards a renderizar junto, e
-   * o `memo` do card só pagaria a comparação sem pular nada.
+   * `useCallback` pelo mesmo motivo de `abrirNegocio`: a prop desce até o card de cada
+   * negócio, e uma identidade nova a cada render obrigaria todos os cards a renderizar
+   * junto durante o arraste.
    */
-  const abrirEdicao = useCallback((d: DealWithRelations) => {
-    setEditing(d);
-    setCriarContato(false);
-    setPresetStageId(null);
-    setForm({
-      title: d.title,
-      value: d.value,
-      currency: d.currency,
-      stage_id: d.stage_id,
-      status: d.status,
-      probability: d.probability,
-      contact_id: d.contact_id,
-      company_id: d.company_id,
-      owner_id: d.owner_id,
-      close_date: d.close_date,
-      // Só quando a linha TEM a coluna: sem a migração, mandá-la de volta no
-      // update daria 42703 e nenhuma edição salvaria.
-      ...(temColunaTemperatura(d) ? { temperatura: d.temperatura ?? null } : {}),
-    });
-    setSheetOpen(true);
+  const abrirEdicao = useCallback((negocio: DealWithRelations) => {
+    setForm({ negocio, etapa: null });
+    setFormAberto(true);
+  }, []);
+  const openNew = useCallback((etapa?: string) => {
+    setForm({ negocio: null, etapa: etapa ?? null });
+    setFormAberto(true);
   }, []);
 
-  const openNew = (stageId?: string) => {
-    setEditing(null);
-    setCriarContato(false);
-    setPresetStageId(stageId || null);
-    setForm({
-      title: "", value: 0, currency: "BRL",
-      stage_id: stageId || pipelineStages[0]?.id,
-      status: "open", probability: 0,
-    });
-    setSheetOpen(true);
-  };
-
-  const handleSave = async () => {
-    if (!orgId || !form.title) return;
-    try {
-    if (editing) {
-      await updateDeal({
-        id: editing.id,
-        deal: {
-          title: form.title, value: Number(form.value) || 0, currency: form.currency,
-          stage_id: form.stage_id, probability: Number(form.probability) || 0,
-          close_date: form.close_date, contact_id: form.contact_id || null,
-          company_id: form.company_id || null, owner_id: form.owner_id || null,
-          ...("temperatura" in form ? { temperatura: form.temperatura ?? null } : {}),
-        },
-      });
-    } else {
-      /*
-       * CRIAR A PESSOA JUNTO, sem acabar com dois negócios.
-       *
-       * A armadilha: o gatilho `contato_entra_no_funil` cria um negócio A CADA
-       * contato inserido (migração 20260826170000). Criar o contato e depois
-       * inserir o negócio do formulário produziria DOIS -- o do gatilho, na
-       * etapa de entrada, e o nosso. A pessoa marcaria uma caixinha e ganharia
-       * uma ficha duplicada no quadro.
-       *
-       * Então: cria o contato, deixa o gatilho fazer o negócio, e ATUALIZA esse
-       * negócio com o que o formulário pediu. Um contato, um negócio.
-       */
-      let contactId = form.contact_id || null;
-      let negocioDoGatilho: string | null = null;
-
-      if (criarContato && !contactId) {
-        const bruto = form.title!.trim().replace(/\s+/g, " ");
-        // Primeiro termo é o nome; o resto é sobrenome. "Dr José Paraná" vira
-        // "Dr" + "José Paraná", que não é ideal -- mas inventar regra para
-        // título ("Dr", "Dra", "Prof") erraria em nome que legitimamente começa
-        // assim, e o campo é editável em Contatos.
-        const [primeiro, ...resto] = bruto.split(" ");
-        const novo = await contactsApi.create({
-          org_id: orgId,
-          first_name: primeiro,
-          last_name: resto.join(" ") || null,
-          // `lifecycle_stage`, NUNCA `status`: o gatilho sync_contact_lifecycle
-          // deixa o status legado mandar no INSERT, e escrever `status` faria a
-          // pessoa nascer "qualificada" sem ninguém ter qualificado. Está no
-          // CLAUDE.md.
-          lifecycle_stage: "lead",
-          owner_id: form.owner_id || user?.id || null,
-        });
-        contactId = novo.id;
-
-        // O negócio que o gatilho acabou de criar para esta pessoa.
-        const { data: doGatilho } = await supabase
-          .from("deals")
-          .select("id")
-          .eq("contact_id", novo.id)
-          .order("created_at", { ascending: false })
-          .limit(1)
-          .maybeSingle();
-        negocioDoGatilho = (doGatilho?.id as string | undefined) ?? null;
-      }
-
-      if (negocioDoGatilho) {
-        // Aproveita o do gatilho em vez de criar um segundo.
-        await updateDeal({
-          id: negocioDoGatilho,
-          deal: {
-            title: form.title, value: Number(form.value) || 0, currency: form.currency || "BRL",
-            stage_id: form.stage_id, probability: Number(form.probability) || 0,
-            close_date: form.close_date, contact_id: contactId,
-            company_id: form.company_id || null, owner_id: form.owner_id || user?.id || null,
-            ...(form.temperatura ? { temperatura: form.temperatura } : {}),
-          },
-        });
-      } else {
-        await createDeal({
-          org_id: orgId, title: form.title!, value: Number(form.value) || 0,
-          currency: form.currency || "BRL", stage_id: form.stage_id,
-          probability: Number(form.probability) || 0, close_date: form.close_date,
-          status: "open", owner_id: form.owner_id || user?.id,
-          contact_id: contactId, company_id: form.company_id || null,
-          ...(form.temperatura ? { temperatura: form.temperatura } : {}),
-        });
-      }
-
-      // A pessoa nova precisa aparecer no select e na tela de Contatos.
-      if (criarContato) qc.invalidateQueries({ queryKey: ["contacts"] });
+  const shouldOpenNew = searchParams.get("action") === "new";
+  useEffect(() => {
+    if (shouldOpenNew && pipelineStages.length > 0) {
+      openNew();
+      setSearchParams((prev) => {
+        const next = new URLSearchParams(prev);
+        next.delete("action");
+        return next;
+      }, { replace: true });
     }
-    setSheetOpen(false);
-    setCriarContato(false);
-    toast({
-      title: editing ? "Negócio atualizado" : "Negócio criado",
-      description: !editing && criarContato ? "O contato foi criado junto." : undefined,
-    });
-    } catch (e: unknown) {
-      toast({ title: "Erro ao salvar negócio", description: mensagemErro(e), variant: "destructive" });
-    }
-  };
+  }, [shouldOpenNew, pipelineStages, openNew, setSearchParams]);
 
   /** Temperatura escolhida no painel. Mesmo fluxo e mesma mutação da edição. */
   const definirTemperatura = useCallback(async (id: string, temperatura: Temperatura | null) => {
@@ -634,42 +502,65 @@ export default function Deals() {
   const markAsWon = async (dealId: string) => {
     try {
       await updateStatus({ id: dealId, status: "won" });
-      toast({ title: "Negócio marcado como ganho! 🎉" });
+      toast({ title: "Negócio marcado como ganho" });
     } catch (e: unknown) {
       toast({ title: "Erro ao atualizar negócio", description: mensagemErro(e), variant: "destructive" });
     }
   };
 
-  const openLossModal = (dealId: string) => {
-    setLossDealId(dealId);
-    setLossReasonId("");
-    setLossNote("");
-    setLossModalOpen(true);
+  /** Ganho ou perdido por engano: volta a aberto, sem data de fechamento e sem motivo. */
+  const reabrir = async (dealId: string) => {
+    try {
+      await updateStatus({ id: dealId, status: "open" });
+      toast({ title: "Negócio reaberto" });
+    } catch (e: unknown) {
+      toast({ title: "Não foi possível reabrir o negócio", description: mensagemErro(e), variant: "destructive" });
+    }
   };
 
-  const confirmLoss = async () => {
-    if (!lossDealId) return;
+  const openLossModal = (dealId: string) => setParaPerder([dealId]);
+
+  const confirmLoss = async (lossReasonId: string | null, lossReasonNote: string | null) => {
     try {
       // `loss_reason_id` carrega a categoria, `loss_reason` só a nota -- sem
       // concatenar. Ver dealsApi.updateStatus.
-      await updateStatus({ id: lossDealId, status: "lost", lossReasonId, lossReasonNote: lossNote || null });
-      setLossModalOpen(false);
-      toast({ title: "Negócio marcado como perdido" });
+      if (paraPerder.length === 1) await updateStatus({ id: paraPerder[0], status: "lost", lossReasonId, lossReasonNote });
+      else await batchUpdate({ ids: paraPerder, action: "lost", lossReasonId, lossReasonNote });
+      toast({ title: paraPerder.length === 1 ? "Negócio marcado como perdido" : `${paraPerder.length} negócios marcados como perdidos` });
+      setSelectedDeals((sel) => new Set([...sel].filter((id) => !paraPerder.includes(id))));
+      setParaPerder([]);
     } catch (e: unknown) {
-      toast({ title: "Erro ao atualizar negócio", description: mensagemErro(e), variant: "destructive" });
+      toast({ title: "Não foi possível marcar como perdido", description: mensagemErro(e), variant: "destructive" });
+      throw e;
     }
   };
 
-  const handleBatchAction = async (action: "won" | "lost" | "delete") => {
+  const aplicarEmLote = async (action: "won" | "delete") => {
     const ids = Array.from(selectedDeals);
     try {
       await batchUpdate({ ids, action });
       setSelectedDeals(new Set());
-      const messages = { won: "ganhos", lost: "perdidos", delete: "excluídos" };
-      toast({ title: `${ids.length} negócios ${messages[action]}` });
+      setExclusaoEmLote(null);
+      const feito = { won: ["marcado como ganho", "marcados como ganhos"], delete: ["excluído", "excluídos"] }[action];
+      toast({ title: ids.length === 1 ? `Negócio ${feito[0]}` : `${ids.length} negócios ${feito[1]}` });
     } catch (e: unknown) {
-      toast({ title: "Erro na ação em lote", description: mensagemErro(e), variant: "destructive" });
+      toast({ title: "Não foi possível concluir a ação", description: mensagemErro(e), variant: "destructive" });
     }
+  };
+  /** Excluir vários apagava na hora, sem perguntar e sem dizer que o histórico ia junto. */
+  const [exclusaoEmLote, setExclusaoEmLote] = useState<{ quantos: number; atividades: number } | null>(null);
+  const pedirExclusaoEmLote = async () => {
+    const ids = Array.from(selectedDeals);
+    try {
+      setExclusaoEmLote({ quantos: ids.length, atividades: await dealsApi.contarAtividadesDeVarios(ids) });
+    } catch (e: unknown) {
+      toast({ title: "Não foi possível verificar as atividades", description: mensagemErro(e), variant: "destructive" });
+    }
+  };
+  const acaoEmLote = (action: "won" | "lost" | "delete") => {
+    if (action === "delete") void pedirExclusaoEmLote();
+    else if (action === "lost") setParaPerder(Array.from(selectedDeals));
+    else void aplicarEmLote("won");
   };
 
   if (!orgId) return <SemOrganizacao />;
@@ -694,7 +585,7 @@ export default function Deals() {
   });
   // Os chips de sinal estreitam o QUADRO e a previsão, não os indicadores: a
   // faixa continua dizendo o tamanho do funil enquanto se olha só os atrasados.
-  const abertosVisiveis = ordenarNegocios(filtrarPorSinal(openDeals, sinais, agora), ordem);
+  const abertosVisiveis = ordenarNegocios(filtrarPorSinal(openDeals, sinais, agora), ordem, sentido);
 
   // O "Time" do funil: quem tem negócio aberto nele, de quem tem mais para
   // quem tem menos. Os tons saem da equipe inteira, para a mesma pessoa ter a
@@ -717,16 +608,24 @@ export default function Deals() {
     : null;
   // As etapas do funil DO NEGÓCIO aberto -- um ganho sem etapa, ou um negócio
   // aberto por link, pode não ser do funil ativo.
+  const etapasDo = (d: DealWithRelations) => {
+    const funil = d.stage_id ? funilDaEtapa.get(d.stage_id) : undefined;
+    return funil && funil !== selectedPipeline ? allStages.filter((s) => s.pipeline_id === funil) : pipelineStages;
+  };
   const funilDoAberto = negocioAberto?.stage_id ? funilDaEtapa.get(negocioAberto.stage_id) : undefined;
-  const etapasDoAberto = funilDoAberto ? allStages.filter((s) => s.pipeline_id === funilDoAberto) : pipelineStages;
+  const etapasDoAberto = negocioAberto ? etapasDo(negocioAberto) : pipelineStages;
   const quadroPronto = !funilCarregando && !funilFalhou && !semFunil && !todosFalhou && !todosCarregando;
 
-  const funilAtivo = pipelines.find((p) => p.id === selectedPipeline);
-  const filtrosAtivos = contarFiltrosAtivos(filters, precisaDeTodos ? sinais : undefined);
+  const filtrosAtivos = contarFiltrosAtivos(filters, precisaDeTodos ? sinais : undefined) + (intervalo !== "tudo" ? 1 : 0);
   const sinaisDoPainel = precisaDeTodos ? { ...sinais, quentes: comTemperatura ? sinais.quentes : undefined } : undefined;
+  // UMA chamada só: o react-router não encadeia `setSearchParams` seguidos, então limpar
+  // filtros e sinais em duas chamadas fazia a segunda ressuscitar o que a primeira tirou.
   const limparTudo = () => {
-    setFilters({});
-    setSinais({ quentes: false, atrasada: false, paradosHa: null });
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      for (const k of [...Object.values(CHAVE_DO_FILTRO), "quentes", "atrasada", "parados", "intervalo"]) next.delete(k);
+      return next;
+    }, { replace: true });
   };
 
   return (
@@ -734,105 +633,105 @@ export default function Deals() {
       /* Kanban e lista: a página não rola, só a coluna / a tabela (para isso
          precisam de altura definida). Na previsão, que é painel, a página rola. */
       preencherAltura={viewMode !== "forecast"}
-      className="gap-3"
       title="Pipeline"
-      description={funilAtivo?.name}
-      meta={
-        listFetching && viewMode === "list" ? (
-          <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <Loader2 className="h-3 w-3 animate-spin" />
-            atualizando
-          </span>
-        ) : undefined
-      }
-      /*
-        A BARRA À DIREITA DO TÍTULO: busca, "Filtros", "Resumo", o menu de
-        pontos (visão e etapas) e a ação primária. Ordenação é o chip logo
-        abaixo -- um controle por função.
-      */
       actions={
-        <BarraDeFerramentas
-          busca={{
-            valor: busca,
-            onChange: (v) => setParametro("q", v),
-            placeholder: "Pesquisar...",
-            rotulo: "Pesquisar negócios por título, contato ou empresa",
-          }}
-        >
-          <BotaoTracejado icone={<PlusCircle />} aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}>
-            Filtros
-            {filtrosAtivos > 0 && (
-              <span className="rounded-full bg-primary px-1.5 text-label font-semibold tabular-nums text-primary-foreground">
-                {filtrosAtivos}
-              </span>
-            )}
-          </BotaoTracejado>
-          {viewMode === "kanban" && (
-            <BotaoTracejado icone={<BarChart3 />} aria-expanded={resumoAberto}
-              onClick={() => setParametro("resumo", resumoAberto ? null : "1")}>
-              Resumo
-            </BotaoTracejado>
-          )}
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <BotaoDeIcone aria-label="Mais opções do funil" icone={<MoreVertical />} className="rounded-full" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-52">
-              <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">Visualização</DropdownMenuLabel>
-              <DropdownMenuRadioGroup value={viewMode} onValueChange={(v) => setViewMode(v as ViewMode)}>
-                <DropdownMenuRadioItem value="kanban"><SquareKanban className="mr-2 h-3.5 w-3.5" />Kanban</DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="list"><List className="mr-2 h-3.5 w-3.5" />Lista</DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="forecast"><LineChart className="mr-2 h-3.5 w-3.5" />Previsão</DropdownMenuRadioItem>
-              </DropdownMenuRadioGroup>
-              {/* Criar funil e editar etapas existem só em Configurações, que é
-                  aba de admin -- oferecer a quem não pode seria porta fechada. */}
-              {isAdmin && (
-                <>
-                  <DropdownMenuSeparator />
-                  <DropdownMenuItem onSelect={() => navigate("/settings?aba=pipelines")}>
-                    <Settings2 className="mr-2 h-3.5 w-3.5" />Configurar funis e etapas
-                  </DropdownMenuItem>
-                </>
-              )}
-            </DropdownMenuContent>
-          </DropdownMenu>
-          <Button onClick={() => openNew()} disabled={pipelineStages.length === 0}>
-            <Plus className="mr-1.5 h-4 w-4" />Novo negócio
-          </Button>
-        </BarraDeFerramentas>
+        <Button onClick={() => openNew()} disabled={pipelineStages.length === 0}>
+          <Plus />Novo negócio
+        </Button>
       }
       /*
-        A LINHA DE ESTADO: a aba dos funis na borda, os chips "Ordenação" e
-        "Intervalo", e os filtros ligados como chips removíveis.
+        UMA BARRA SÓ, igual à das outras listas: o funil e a busca à esquerda; filtros,
+        resumo e a forma de ver à direita. O que está filtrado aparece embaixo, em chips.
       */
       toolbar={
-        <div className="flex min-h-9 flex-wrap items-center gap-2">
-          {pipelines.length > 0 && (
-            <AbaDeFunis
-              funis={pipelines}
-              valor={selectedPipeline}
-              onChange={setSelectedPipeline}
-              contagens={precisaDeTodos && !todosCarregando && !todosFalhou ? abertosPorFunil : undefined}
-              linkNovoFunil={isAdmin ? "/settings?aba=pipelines" : undefined}
+        <div className="flex shrink-0 flex-col gap-3">
+          <BarraDeFerramentas
+            inicio={pipelines.length > 0 && (
+              <AbaDeFunis
+                funis={pipelines}
+                valor={selectedPipeline}
+                onChange={setSelectedPipeline}
+                contagens={precisaDeTodos && !todosCarregando && !todosFalhou ? abertosPorFunil : undefined}
+                linkNovoFunil={isAdmin ? "/settings?aba=pipelines" : undefined}
+              />
+            )}
+            busca={{
+              valor: busca,
+              onChange: (v) => setParametro("q", v),
+              placeholder: "Pesquisar…",
+              rotulo: "Pesquisar negócios por título, contato ou empresa",
+            }}
+            contador={precisaDeTodos
+              ? (quadroPronto ? abertosVisiveis.filter((d) => d.stage_id && etapasDoFunil.has(d.stage_id)).length : undefined)
+              : (listaCarregando ? undefined : listDealsResult.count)}
+          >
+            {listFetching && viewMode === "list" && <Loader2 aria-label="Atualizando" className="mx-1 h-4 w-4 animate-spin text-muted-foreground" />}
+            {viewMode === "kanban" && timeDoFunil.length > 1 && (
+              <span className="mr-3 max-xl:hidden"><TimeDoFunil pessoas={timeDoFunil} tons={tons} /></span>
+            )}
+            <BotaoTracejado icone={<Filter />} aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}>
+              <span className="max-sm:sr-only">Filtros</span>
+              {filtrosAtivos > 0 && (
+                <span className="rounded-full bg-primary-fill px-1.5 text-xs font-semibold tabular-nums text-primary-foreground">
+                  {filtrosAtivos}
+                </span>
+              )}
+            </BotaoTracejado>
+            {viewMode === "kanban" && (
+              <BotaoTracejado icone={<BarChart3 />} aria-expanded={resumoAberto}
+                onClick={() => setParametro("resumo", resumoAberto ? null : "1")}>
+                Resumo
+              </BotaoTracejado>
+            )}
+            <MenuExibir<ViewMode, OrdemDoFunil>
+              visualizacao={{
+                valor: viewMode,
+                onChange: setViewMode,
+                opcoes: [
+                  { valor: "kanban", rotulo: "Quadro", icone: <SquareKanban aria-hidden="true" /> },
+                  { valor: "list", rotulo: "Lista", icone: <List aria-hidden="true" /> },
+                  { valor: "forecast", rotulo: "Previsão", icone: <LineChart aria-hidden="true" /> },
+                ],
+              }}
+              ordenacao={{
+                valor: ordem,
+                opcoes: OPCOES_DE_ORDEM.map((o) => [o.valor, o.rotulo]),
+                onChange: (o) => ordenarPor(o),
+                direcao: { valor: sentido, onChange: (s) => ordenarPor(ordem, s) },
+              }}
             />
-          )}
-          <ChipDeEstado rotulo="Ordenação" valor={ordem} opcoes={OPCOES_DE_ORDEM}
-            onChange={(v) => setParametro("ordem", v === "recentes" ? null : v)} />
-          <ChipDeEstado rotulo="Intervalo" valor={intervalo} opcoes={OPCOES_DE_INTERVALO}
-            onChange={(v) => setParametro("intervalo", v === "tudo" ? null : v)} />
-          {!semFunil && (
-            <ChipsDoFunil
-              filtros={filters}
-              onFiltros={setFilters}
-              membros={members}
-              sinais={sinaisDoPainel}
-              onSinais={precisaDeTodos ? setSinais : undefined}
-              onAbrirFiltros={() => setShowFilters(true)}
-              onLimparTudo={limparTudo}
-            />
-          )}
-          {viewMode === "kanban" && resumoAberto && timeDoFunil.length > 0 && (
-            <div className="ml-auto"><TimeDoFunil pessoas={timeDoFunil} tons={tons} /></div>
+            {/* Criar funil e editar etapas existem só em Configurações, que é
+                aba de admin -- oferecer a quem não pode seria porta fechada. */}
+            {isAdmin && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <BotaoDeIcone aria-label="Mais opções do funil" icone={<MoreHorizontal />} />
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="end">
+                  <DropdownMenuItem onSelect={() => navigate("/settings?aba=pipelines")}>
+                    <Settings2 />Configurar funis e etapas
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+          </BarraDeFerramentas>
+          {!semFunil && filtrosAtivos > 0 && (
+            <div role="group" aria-label="Filtros aplicados" className="flex flex-wrap items-center gap-2">
+              {intervalo !== "tudo" && (
+                <ChipDeFiltro ativo onRemover={() => setParametro("intervalo", null)} rotuloRemover="Remover filtro de criação">
+                  Criados em: {OPCOES_DE_INTERVALO.find((o) => o.valor === intervalo)?.rotulo.toLowerCase()}
+                </ChipDeFiltro>
+              )}
+              <ChipsDoFunil
+                filtros={filters}
+                onFiltros={setFilters}
+                membros={members}
+                sinais={sinaisDoPainel}
+                onSinais={precisaDeTodos ? setSinais : undefined}
+                onAbrirFiltros={() => setShowFilters(true)}
+                onLimparTudo={limparTudo}
+              />
+            </div>
           )}
         </div>
       }
@@ -840,7 +739,12 @@ export default function Deals() {
       <div className={viewMode === "forecast" ? "min-w-0 space-y-4" : cn("flex min-h-0 min-w-0 flex-1 flex-col", viewMode === "kanban" ? "gap-3" : "gap-4")}>
 
       {showFilters && (
-        <DealsFilters filters={filters} onFiltersChange={setFilters} members={members}>
+        <DealsFilters
+          filters={filters}
+          onFiltersChange={setFilters}
+          members={members}
+          criadosEm={{ valor: intervalo, onChange: (v) => setParametro("intervalo", v === "tudo" ? null : v) }}
+        >
           {sinaisDoPainel && <SinaisDoFunil sinais={sinaisDoPainel} onSinais={setSinais} />}
         </DealsFilters>
       )}
@@ -870,34 +774,21 @@ export default function Deals() {
       {precisaDeTodos && todosCarregando && !funilCarregando && <LoadingState linhas={6} />}
 
       {truncado && !todosFalhou && (
-        <p role="status" className="rounded-md border border-warning/30 bg-warning-soft px-3 py-2 text-xs text-warning">
-          Exibindo {allDealsResult.data.length} de {allDealsResult.count} negócios — refine os filtros
-        </p>
+        <BarraDeMensagem tom="atencao">
+          Exibindo {formatarNumero(allDealsResult.data.length)} de {formatarNumero(allDealsResult.count)} negócios. Use os filtros para ver os demais.
+        </BarraDeMensagem>
       )}
 
       {/* Carregando, falhou e "não existe" pedem respostas diferentes. */}
-      {viewMode === "kanban" && funilCarregando && (
-        <div className="flex items-center justify-center rounded-lg border border-dashed border-border py-20">
-          <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-        </div>
-      )}
-
+      {viewMode === "kanban" && funilCarregando && <LoadingState linhas={6} />}
       {viewMode === "kanban" && funilFalhou && (
-        <div className="rounded-lg border border-dashed border-destructive/40 py-16 text-center">
-          <p className="font-medium">Não foi possível carregar o funil</p>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Seus negócios continuam salvos. Recarregue a página para tentar de novo.
-          </p>
-        </div>
+        <ErrorState titulo="Não foi possível carregar o funil" descricao="Seus negócios continuam salvos." onTentarNovamente={() => { void recarregarEtapas(); void recarregarFunis(); }} />
       )}
-
       {viewMode === "kanban" && semFunil && (
-        <div className="rounded-lg border border-dashed border-border py-20 text-center">
-          <p className="text-muted-foreground">Nenhum funil configurado</p>
-          <p className="text-sm text-muted-foreground">
-            Vá em Configurações → Funis e etapas para criar
-          </p>
-        </div>
+        <EmptyState
+          icone={SquareKanban} titulo="Nenhum funil configurado" descricao="O funil define as etapas por onde cada negócio passa."
+          acao={isAdmin ? <Button onClick={() => navigate("/settings?aba=pipelines")}>Criar funil</Button> : undefined}
+        />
       )}
 
       {/*
@@ -915,15 +806,15 @@ export default function Deals() {
           substantivoPlural="negócios"
           onLimpar={() => setSelectedDeals(new Set())}
         >
-          <Button size="sm" variant="outline" onClick={() => handleBatchAction("won")}>
-            <Trophy className="mr-1 h-3.5 w-3.5 text-success" />Ganhos
+          <Button size="sm" variant="outline" onClick={() => acaoEmLote("won")}>
+            <Trophy className="text-success" />Ganhos
           </Button>
-          <Button size="sm" variant="outline" onClick={() => handleBatchAction("lost")}>
-            <XCircle className="mr-1 h-3.5 w-3.5 text-destructive" />Perdidos
+          <Button size="sm" variant="outline" onClick={() => acaoEmLote("lost")}>
+            <XCircle className="text-destructive" />Perdidos
           </Button>
           {isAdmin && (
-            <Button size="sm" variant="destructive" onClick={() => handleBatchAction("delete")}>
-              <Trash2 className="mr-1 h-3.5 w-3.5" />Excluir
+            <Button size="sm" variant="destructive" onClick={() => acaoEmLote("delete")}>
+              <Trash2 />Excluir
             </Button>
           )}
         </BarraDeSelecao>
@@ -968,6 +859,7 @@ export default function Deals() {
                 onFechar={fecharPainel}
                 onGanho={markAsWon}
                 onPerdido={openLossModal}
+                onReabrir={reabrir}
                 onMudarEtapa={handleDragEnd}
                 onEditar={abrirEdicao}
                 onEscreverEmail={escreverEmail}
@@ -990,32 +882,20 @@ export default function Deals() {
       {viewMode === "list" && !listaFalhou && !listaCarregando && (
         <div className="flex min-h-0 flex-1 flex-col gap-4">
           <DealsList
-            // Trocar o chip recomeça a ordem da tabela pela dele.
-            key={ordem}
-            ordemInicial={ordem === "valor" ? "value" : ordem === "atualizacao" ? "updated_at" : "created_at"}
+            ordem={ordem}
+            sentido={sentido}
+            onOrdenar={(o) => ordenarPor(o, o === ordem ? (sentido === "asc" ? "desc" : "asc") : undefined)}
             deals={listDeals}
             stages={allStages}
             selectedDeals={selectedDeals}
             onSelectionChange={setSelectedDeals}
             onDealClick={abrirPagina}
-            onBatchAction={handleBatchAction}
+            onBatchAction={acaoEmLote}
             canDelete={isAdmin}
           />
-          {listTotalPages > 1 && (
-            <div className="flex shrink-0 items-center justify-between">
-              <span className="text-xs text-muted-foreground">
-                Página {listPage + 1} de {listTotalPages} · {listDealsResult.count} negócios
-              </span>
-              <div className="flex gap-1">
-                <Button variant="outline" size="sm" disabled={listPage === 0} onClick={() => setListPage(listPage - 1)} aria-label="Página anterior">
-                  <ChevronLeft className="h-4 w-4" />
-                </Button>
-                <Button variant="outline" size="sm" disabled={listPage >= listTotalPages - 1} onClick={() => setListPage(listPage + 1)} aria-label="Próxima página">
-                  <ChevronRight className="h-4 w-4" />
-                </Button>
-              </div>
-            </div>
-          )}
+          <div className="shrink-0">
+            <Paginacao pagina={listPage} totalPaginas={listTotalPages} total={listDealsResult.count} unidade="negócio" onMudar={setListPage} />
+          </div>
         </div>
       )}
 
@@ -1024,172 +904,27 @@ export default function Deals() {
       )}
       </div>
 
-      {/* Create/Edit Sheet */}
-      <Sheet open={sheetOpen} onOpenChange={setSheetOpen}>
-        <SheetContent className="overflow-y-auto">
-          <SheetHeader>
-            <SheetTitle>{editing ? "Editar Negócio" : "Novo Negócio"}</SheetTitle>
-            <SheetDescription>{editing ? "Atualize os dados do negócio" : "Preencha os dados do novo negócio"}</SheetDescription>
-          </SheetHeader>
-          <div className="mt-6 space-y-4">
-            <div className="space-y-2">
-              <Label>Título</Label>
-              <Input value={form.title || ""} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="Nome do negócio" />
-            </div>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <Label>Valor</Label>
-                <Input type="number" value={form.value ?? ""} onChange={(e) => setForm({ ...form, value: Number(e.target.value) })} />
-              </div>
-              <div className="space-y-2">
-                <Label>Moeda</Label>
-                <Select value={form.currency || "BRL"} onValueChange={(v) => setForm({ ...form, currency: v })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="BRL">BRL (R$)</SelectItem>
-                    <SelectItem value="USD">USD ($)</SelectItem>
-                    <SelectItem value="EUR">EUR (€)</SelectItem>
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-            <div className="space-y-2">
-              <Label>Etapa</Label>
-              <Select value={form.stage_id || ""} onValueChange={(v) => setForm({ ...form, stage_id: v })}>
-                <SelectTrigger><SelectValue /></SelectTrigger>
-                <SelectContent>
-                  {pipelineStages.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-2">
-              <Label>Contato</Label>
-              <SeletorDeContato
-                contatos={contacts}
-                valor={form.contact_id || "none"}
-                aoMudar={(v) => setForm({ ...form, contact_id: v === "none" ? null : v })}
-                permitirNenhum
-                placeholder="Selecionar contato"
-              />
+      <ConfirmarExclusao
+        aberto={!!exclusaoEmLote}
+        titulo={exclusaoEmLote?.quantos === 1 ? "Excluir este negócio?" : `Excluir ${exclusaoEmLote?.quantos} negócios?`}
+        onConfirmar={() => aplicarEmLote("delete")}
+        onFechar={() => setExclusaoEmLote(null)}
+      >
+        {exclusaoEmLote && exclusaoEmLote.atividades > 0
+          ? `${exclusaoEmLote.atividades} ${pluralizar(exclusaoEmLote.atividades, "atividade")} do histórico também ${exclusaoEmLote.atividades === 1 ? "será apagada" : "serão apagadas"}. Os contatos continuam no CRM. Não dá para desfazer.`
+          : "Os contatos continuam no CRM. Não dá para desfazer."}
+      </ConfirmarExclusao>
 
-              {/*
-                Só aparece quando FAZ SENTIDO: negócio novo, com título escrito e
-                sem contato escolhido. Caixinha permanente sob o select seria
-                ruído nos outros três casos, e marcada por engano num negócio que
-                já tem pessoa criaria uma duplicada.
-              */}
-              {!editing && !form.contact_id && !!form.title?.trim() && (
-                <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-border bg-muted/40 p-2.5">
-                  <Checkbox
-                    checked={criarContato}
-                    onCheckedChange={(v) => setCriarContato(v === true)}
-                    className="mt-0.5"
-                  />
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-xs font-medium">
-                      Criar contato “{form.title.trim()}”
-                    </span>
-                    <span className="mt-0.5 block text-label leading-relaxed text-muted-foreground">
-                      Opcional. A pessoa entra em Contatos como lead, já ligada a
-                      este negócio.
-                    </span>
-                  </span>
-                </label>
-              )}
-            </div>
-            <div className="space-y-2">
-              <Label>Empresa</Label>
-              <Select value={form.company_id || "none"} onValueChange={(v) => setForm({ ...form, company_id: v === "none" ? null : v })}>
-                <SelectTrigger><SelectValue placeholder="Selecionar empresa" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">Nenhuma</SelectItem>
-                  {companies.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-            {/* Escolher o responsável deixou de ser de admin quando o CRM
-                passou a ser da organização: o campo diz de quem é o negócio, e
-                quem monta o negócio é quem sabe. */}
-            <div className="space-y-2">
-              <Label>Responsável</Label>
-              <Select value={form.owner_id || "none"} onValueChange={(v) => setForm({ ...form, owner_id: v === "none" ? null : v })}>
-                <SelectTrigger><SelectValue placeholder="Selecionar responsável" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">Nenhum</SelectItem>
-                  {members.map((m) => <SelectItem key={m.id} value={m.id}>{m.name || m.email}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-            {/* A avaliação do vendedor. Só com a coluna no banco (migração
-                20261021120000): sem ela, gravar daria 42703. */}
-            {comTemperatura && (
-              <div className="space-y-2">
-                <Label>Temperatura</Label>
-                <Select value={form.temperatura || "none"}
-                  onValueChange={(v) => setForm({ ...form, temperatura: v === "none" ? null : v })}>
-                  <SelectTrigger><SelectValue /></SelectTrigger>
-                  <SelectContent>
-                    <SelectItem value="none">Sem classificação</SelectItem>
-                    {TEMPERATURAS.map((t) => <SelectItem key={t} value={t}>{ROTULO_DA_TEMPERATURA[t]}</SelectItem>)}
-                  </SelectContent>
-                </Select>
-              </div>
-            )}
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-              <div className="space-y-2">
-                <Label>Probabilidade (%)</Label>
-                <Input type="number" min={0} max={100} value={form.probability ?? ""} onChange={(e) => setForm({ ...form, probability: Number(e.target.value) })} />
-              </div>
-              <div className="space-y-2">
-                <Label>Fechamento</Label>
-                <Input type="date" value={form.close_date || ""} onChange={(e) => setForm({ ...form, close_date: e.target.value })} />
-              </div>
-            </div>
-            <Button onClick={handleSave} className="w-full">{editing ? "Salvar" : "Criar Negócio"}</Button>
-          </div>
-        </SheetContent>
-      </Sheet>
+      <FormularioDeNegocio
+        aberto={formAberto}
+        onFechar={() => setFormAberto(false)}
+        negocio={form.negocio}
+        etapas={form.negocio ? etapasDo(form.negocio) : pipelineStages}
+        etapaInicial={form.etapa}
+        comTemperatura={comTemperatura}
+      />
 
-      {/* Loss Reason Modal */}
-      <Dialog open={lossModalOpen} onOpenChange={setLossModalOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Motivo da Perda</DialogTitle>
-            <DialogDescription>Por que este negócio foi perdido?</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-4">
-            <div className="space-y-2">
-              <Label>Motivo</Label>
-              {lossReasonsLoading ? (
-                <p className="text-xs text-muted-foreground">Carregando motivos...</p>
-              ) : lossReasonsIsError ? (
-                <p className="text-xs text-destructive">Não foi possível carregar os motivos cadastrados.</p>
-              ) : !lossReasons?.length ? (
-                <p className="text-xs text-muted-foreground">
-                  Nenhum motivo cadastrado para esta organização. Cadastre em Configurações → Funis e Etapas.
-                </p>
-              ) : (
-                <Select value={lossReasonId} onValueChange={setLossReasonId}>
-                  <SelectTrigger><SelectValue placeholder="Selecionar motivo" /></SelectTrigger>
-                  <SelectContent>
-                    {lossReasons.map((r) => (
-                      <SelectItem key={r.id} value={r.id}>{r.label}</SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              )}
-            </div>
-            <div className="space-y-2">
-              <Label>Observação (opcional)</Label>
-              <Textarea value={lossNote} onChange={(e) => setLossNote(e.target.value)} placeholder="Detalhes adicionais..." rows={3} />
-            </div>
-          </div>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setLossModalOpen(false)}>Cancelar</Button>
-            <Button variant="destructive" onClick={confirmLoss} disabled={!lossReasonId}>Confirmar Perda</Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <PerderNegocio quantos={paraPerder.length} onFechar={() => setParaPerder([])} onConfirmar={confirmLoss} />
 
       {/* Painel da pessoa, sem sair do quadro.
           `onUpdate` invalida negócios TAMBÉM: editar a pessoa muda o subtítulo

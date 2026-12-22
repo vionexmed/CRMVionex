@@ -332,6 +332,7 @@ export type Database = {
       }
       companies: {
         Row: {
+          campos_extras: Json
           created_at: string | null
           domain: string | null
           id: string
@@ -346,6 +347,7 @@ export type Database = {
           website: string | null
         }
         Insert: {
+          campos_extras?: Json
           created_at?: string | null
           domain?: string | null
           id?: string
@@ -360,6 +362,7 @@ export type Database = {
           website?: string | null
         }
         Update: {
+          campos_extras?: Json
           created_at?: string | null
           domain?: string | null
           id?: string
@@ -660,6 +663,7 @@ export type Database = {
       }
       deals: {
         Row: {
+          campos_extras: Json
           close_date: string | null
           company_id: string | null
           contact_id: string | null
@@ -669,6 +673,7 @@ export type Database = {
           id: string
           loss_reason: string | null
           loss_reason_id: string | null
+          oportunidade_em: string | null
           org_id: string
           owner_id: string | null
           probability: number | null
@@ -682,6 +687,7 @@ export type Database = {
           value: number | null
         }
         Insert: {
+          campos_extras?: Json
           close_date?: string | null
           company_id?: string | null
           contact_id?: string | null
@@ -691,6 +697,7 @@ export type Database = {
           id?: string
           loss_reason?: string | null
           loss_reason_id?: string | null
+          oportunidade_em?: string | null
           org_id: string
           owner_id?: string | null
           probability?: number | null
@@ -704,6 +711,7 @@ export type Database = {
           value?: number | null
         }
         Update: {
+          campos_extras?: Json
           close_date?: string | null
           company_id?: string | null
           contact_id?: string | null
@@ -713,6 +721,7 @@ export type Database = {
           id?: string
           loss_reason?: string | null
           loss_reason_id?: string | null
+          oportunidade_em?: string | null
           org_id?: string
           owner_id?: string | null
           probability?: number | null
@@ -1694,6 +1703,7 @@ export type Database = {
           from_igsid: string
           id: string
           ig_message_id: string | null
+          lida_em: string | null
           message_type: string
           org_id: string
           raw: Json | null
@@ -1712,6 +1722,7 @@ export type Database = {
           from_igsid: string
           id?: string
           ig_message_id?: string | null
+          lida_em?: string | null
           message_type?: string
           org_id: string
           raw?: Json | null
@@ -1730,6 +1741,7 @@ export type Database = {
           from_igsid?: string
           id?: string
           ig_message_id?: string | null
+          lida_em?: string | null
           message_type?: string
           org_id?: string
           raw?: Json | null
@@ -3591,6 +3603,7 @@ export type Database = {
           error_message: string | null
           id: string | null
           id_externo: string | null
+          lida_em: string | null
           message_type: string | null
           org_id: string | null
           para: string | null
@@ -3716,6 +3729,8 @@ export type Database = {
           user_id: string
         }[]
       }
+      cadastrar_da_conversa: { Args: { _canal: string; _identidade: string; _nome: string }; Returns: string }
+      marcar_atendimento_lido: { Args: { _canal: string; _contact_id: string | null; _identidade: string }; Returns: number }
       marcar_conversa_lida: { Args: { _contact_id: string }; Returns: number }
       next_round_robin_owner: { Args: { _org_id: string }; Returns: string }
       ordem_do_ciclo: {

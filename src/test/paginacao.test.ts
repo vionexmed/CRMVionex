@@ -102,7 +102,7 @@ describe("ninguém monta paginação à mão", () => {
  * a paginação tinha sido empurrada para a esquerda: qualquer coisa naquele
  * canto ficava atrás dele.
  *
- * O botão saiu junto com as telas de IA, que dependiam de uma chave da Lovable
+ * O botão saiu junto com as telas de IA, que dependiam de uma chave externa
  * que este projeto não usa. Com o canto vago, o teste perdeu o objeto -- e o
  * motivo dele também: não há mais nada `fixed` ali para cobrir a paginação.
  *

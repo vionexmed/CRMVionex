@@ -72,8 +72,8 @@ export function useLeadsAguardando(ativo: boolean) {
         // Três consultas, os mesmos três NOT EXISTS de sdr_metrics.
         const [atv, eml, wa] = await Promise.all([
           supabase.from("activities").select("contact_id").in("contact_id", ids),
-          supabase.from("emails").select("contact_id").eq("direction", "outbound").in("contact_id", ids),
-          supabase.from("whatsapp_messages").select("contact_id").eq("direction", "outbound").in("contact_id", ids),
+          supabase.from("emails").select("contact_id").eq("direction", "outbound").eq("status", "sent").in("contact_id", ids),
+          supabase.from("whatsapp_messages").select("contact_id").eq("direction", "outbound").in("status", ["sent", "delivered", "read"]).in("contact_id", ids),
         ]);
         for (const r of [atv, eml, wa]) if (r.error) throw r.error;
         const tocados = new Set(

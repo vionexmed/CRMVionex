@@ -1,8 +1,7 @@
 import { useEffect } from "react";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useOrg } from "@/hooks/useOrg";
-import { emailsApi } from "@/lib/api/emails";
 import { mensagemErro } from "@/lib/erro-supabase";
 import { emailsKeys } from "@/hooks/queries/useEmails";
 import {
@@ -24,6 +23,8 @@ import {
 
 export const atendimentoKeys = {
   tudo: (orgId: string) => ["atendimento", orgId] as const,
+  corpos: (orgId: string, ids: string[]) => ["atendimento-corpos", orgId, ids] as const,
+  modelos: (orgId: string) => ["atendimento-modelos", orgId] as const,
   canais: (orgId: string) => ["atendimento-canais", orgId] as const,
 };
 
@@ -31,6 +32,9 @@ export type DadosDoAtendimento = {
   mensagens: MensagemUnificada[];
   contatos: Record<string, ContatoDoAtendimento>;
 };
+
+/** Só a leitura principal: a chave é prefixo dos números da lateral. */
+const reler = (qc: QueryClient, orgId: string) => qc.invalidateQueries({ queryKey: atendimentoKeys.tudo(orgId), exact: true });
 
 export function useAtendimento() {
   const { orgId } = useOrg();
@@ -52,6 +56,30 @@ export function useAtendimento() {
       return { mensagens, contatos };
     },
     enabled: !!orgId,
+    // Rede de segurança do tempo real: conexão caída não avisa que caiu.
+    refetchInterval: 60_000,
+  });
+}
+
+/** O corpo dos e-mails da conversa aberta. Mensagem não muda depois de gravada. */
+export function useCorposDeEmail(ids: string[]) {
+  const { orgId } = useOrg();
+  return useQuery({
+    queryKey: atendimentoKeys.corpos(orgId ?? "", ids),
+    queryFn: () => atendimentoApi.corposDeEmail(ids),
+    enabled: !!orgId && ids.length > 0,
+    staleTime: Infinity,
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useModelosDoWhatsApp(ativo: boolean) {
+  const { orgId } = useOrg();
+  return useQuery({
+    queryKey: atendimentoKeys.modelos(orgId ?? ""),
+    queryFn: () => atendimentoApi.listarModelos(orgId!),
+    enabled: !!orgId && ativo,
+    staleTime: 5 * 60 * 1000,
   });
 }
 
@@ -89,21 +117,20 @@ function mensagemDaLinha(
     direction: entrada ? "inbound" : "outbound",
     identidade: (entrada ? de : para) ?? "",
     texto: (linha.body as string | null) ?? null,
-    html: null,
     assunto: null,
     message_type: (linha.message_type as string | null) ?? "text",
     status: (linha.status as string | null) ?? "",
     created_at: linha.created_at as string,
-    lido: true,
+    // Coluna ausente (banco sem a migração) é "não sei", e não "não lida".
+    lido: !entrada || linha.lida_em !== null,
   };
 }
 
 /**
- * Tempo real dos dois canais da Meta.
+ * Tempo real dos três canais.
  *
- * DUAS assinaturas, uma por tabela, e as duas agora valem ao mesmo tempo: a
- * tela mostra os dois canais juntos. Enquanto era uma tela por canal, assinar a
- * outra tabela trazia mensagem que a tela filtrava fora.
+ * WhatsApp e Instagram entram direto no cache. E-mail só AVISA, e a lista é relida:
+ * a linha crua do evento traz o corpo inteiro, que a lista não carrega.
  *
  * A mensagem entra no cache por `setQueryData` em vez de invalidar a consulta:
  * invalidar refaria a leitura paginada dos três canais a cada mensagem
@@ -125,6 +152,16 @@ export function useAtendimentoAoVivo() {
           : antes.mensagens.map((x, j) => (j === i ? m : x));
         return { ...antes, mensagens };
       });
+      // Primeira mensagem de alguém: sem buscar o contato, a lista mostrava o
+      // número no lugar do nome até recarregar a página.
+      const cache = qc.getQueryData<DadosDoAtendimento>(atendimentoKeys.tudo(orgId));
+      if (m.contact_id && cache && !cache.contatos[m.contact_id]) {
+        void atendimentoApi.listarContatos([m.contact_id]).then(([c]) => {
+          if (!c) return;
+          qc.setQueryData<DadosDoAtendimento>(atendimentoKeys.tudo(orgId), (antes) =>
+            antes ? { ...antes, contatos: { ...antes.contatos, [c.id]: c } } : antes);
+        }).catch(() => { /* o nome chega na próxima leitura */ });
+      }
     };
 
     const assinar = (canal: Exclude<CanalAtendimento, "email">, tabela: string) =>
@@ -140,49 +177,73 @@ export function useAtendimentoAoVivo() {
         )
         .subscribe();
 
+    // Uma sincronização do Gmail grava dezenas de linhas: relê uma vez só, no fim.
+    let espera: ReturnType<typeof setTimeout> | undefined;
+    const deEmail = supabase
+      .channel(`atendimento-email-${orgId}`)
+      .on("postgres_changes", { event: "*", schema: "public", table: "emails", filter: `org_id=eq.${orgId}` }, () => {
+        clearTimeout(espera);
+        espera = setTimeout(() => void reler(qc, orgId), 1500);
+      })
+      .subscribe();
+
     const canais = [
+      deEmail,
       assinar("whatsapp", "whatsapp_messages"),
       assinar("instagram", "instagram_messages"),
     ];
-    return () => { for (const c of canais) supabase.removeChannel(c); };
+    return () => { clearTimeout(espera); for (const c of canais) supabase.removeChannel(c); };
   }, [orgId, qc]);
 }
 
 /**
- * Marca o e-mail como lido ao abrir a conversa, como a caixa completa faz.
+ * Abrir a conversa é ler, nos três canais.
  *
- * Grava nos DOIS caches: esta tela e `/inbox` leem a mesma tabela por chaves
- * diferentes, e sem isto o mesmo e-mail apareceria lido aqui e não lido lá até
- * alguém recarregar.
+ * A tela muda na hora e o banco vem atrás; em seguida caem os números da lateral
+ * e a caixa de e-mail completa, que leem as mesmas linhas por outras chaves.
  */
-export function useMarcarEmailLido() {
+export function useMarcarConversaLida() {
   const { orgId } = useOrg();
   const qc = useQueryClient();
 
   return useMutation({
-    mutationFn: (id: string) => emailsApi.update(id, { is_read: true }),
-    onMutate: (id) => {
+    mutationFn: (c: { canal: CanalAtendimento; contactId: string | null; identidade: string; ids: string[] }) =>
+      atendimentoApi.marcarLida(c.canal, c.contactId, c.identidade, c.ids),
+    onMutate: ({ ids }) => {
       if (!orgId) return;
+      const lidas = new Set(ids);
       qc.setQueryData<DadosDoAtendimento>(atendimentoKeys.tudo(orgId), (antes) =>
         antes
-          ? {
-            ...antes,
-            mensagens: antes.mensagens.map((m) => (m.id === id ? { ...m, lido: true } : m)),
-          }
+          ? { ...antes, mensagens: antes.mensagens.map((m) => (lidas.has(m.id) ? { ...m, lido: true } : m)) }
           : antes,
       );
     },
     /*
-     * Erro aqui NÃO vira alarme na tela.
-     *
-     * Marcar como lido é efeito de ter aberto a conversa, não algo que a pessoa
-     * pediu -- e a rede de segurança do `MutationCache` mostraria "Erro ao
-     * salvar" por uma falha que não atrapalha a leitura de nada. Declarar
-     * `onError` é o que tira esta mutação de lá.
+     * Erro aqui NÃO vira alarme na tela: marcar como lida é efeito de ter aberto a
+     * conversa, não algo que a pessoa pediu. Declarar `onError` tira esta mutação
+     * da rede de segurança do `MutationCache`.
      */
-    onError: (e) => console.warn("[Atendimento] não consegui marcar como lido", mensagemErro(e)),
-    onSettled: () => {
-      if (orgId) void qc.invalidateQueries({ queryKey: emailsKeys.all(orgId) });
+    onError: (e) => console.warn("[Atendimento] não consegui marcar como lida", mensagemErro(e)),
+    onSettled: (_r, _e, c) => {
+      if (!orgId) return;
+      void qc.invalidateQueries({ queryKey: [...atendimentoKeys.tudo(orgId), "lateral-nao-lidas"] });
+      if (c.canal === "email") void qc.invalidateQueries({ queryKey: emailsKeys.all(orgId) });
     },
+  });
+}
+
+/** Cadastra quem escreveu; a conversa passa a ter nome e ficha. */
+export function useCadastrarDaConversa() {
+  const { orgId } = useOrg();
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (c: { canal: CanalAtendimento; identidade: string; nome: string }) =>
+      atendimentoApi.cadastrarDaConversa(c.canal, c.identidade, c.nome),
+    onSuccess: async () => {
+      if (!orgId) return;
+      void qc.invalidateQueries({ queryKey: ["contacts"] });
+      await reler(qc, orgId);
+    },
+    onError: () => { /* a janela mostra o motivo */ },
   });
 }

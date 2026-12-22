@@ -1,5 +1,6 @@
-import { useRef, useState } from "react";
-import { Loader2, Table2, Upload } from "lucide-react";
+import { useState } from "react";
+import { Loader2 } from "@/components/icones";
+import { EscolherArquivo } from "@/components/padrao";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
@@ -11,7 +12,7 @@ import { SeloComPonto } from "@/components/layout/ListaV1";
 import { useToast } from "@/hooks/use-toast";
 import { mensagemErro } from "@/lib/erro-supabase";
 import { detectarSeparador, lerTexto, parseCSV } from "@/lib/csv";
-import { formatarMoeda, pluralizar } from "@/lib/formato";
+import { formatarMoeda, formatarNumero, pluralizar } from "@/lib/formato";
 import { produtosApi, type Produto } from "@/lib/api/produtos";
 import { useOrg } from "@/hooks/useOrg";
 import { useQueryClient } from "@tanstack/react-query";
@@ -40,7 +41,6 @@ export function ImportarProdutosModal({
   const { toast } = useToast();
   const { orgId } = useOrg();
   const qc = useQueryClient();
-  const entrada = useRef<HTMLInputElement>(null);
   const [lendo, setLendo] = useState(false);
   const [gravando, setGravando] = useState(false);
   const [arquivo, setArquivo] = useState("");
@@ -69,13 +69,10 @@ export function ImportarProdutosModal({
     setPlano(planejarProdutos(naoVazias.slice(1), mapa, existentes));
   };
 
-  const aoEscolher = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
-    e.target.value = "";
+  const lerArquivo = async (file: File) => {
     setLendo(true);
     try {
-      if (/\.xlsx?$/i.test(file.name)) {
+      if (/\.xlsx$/i.test(file.name)) {
         // Import dinâmico: a biblioteca de planilha só baixa para quem importa.
         const { readSheet } = await import("read-excel-file/browser");
         const linhas = await readSheet(file);
@@ -111,46 +108,34 @@ export function ImportarProdutosModal({
 
   return (
     <Dialog open={aberto} onOpenChange={(o) => !o && fechar()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent className="sm:max-w-2xl">
         <DialogHeader>
-          <DialogTitle className="text-sm">Importar produtos</DialogTitle>
-          <DialogDescription className="text-xs">
+          <DialogTitle>Importar produtos</DialogTitle>
+          <DialogDescription>
             {plano
-              ? `Prévia de ${arquivo}: confira antes de importar.`
-              : "Envie um .csv ou .xlsx com nome, descrição, preço e categoria."}
+              ? `Colunas lidas de ${arquivo}: ${colunas.join(", ").toLowerCase()}.`
+              : "A primeira linha precisa ter o nome das colunas. Só a do nome do produto é obrigatória."}
           </DialogDescription>
         </DialogHeader>
 
         {!plano ? (
-          <button
-            type="button"
-            onClick={() => entrada.current?.click()}
-            disabled={lendo}
-            className="flex min-h-32 w-full flex-col items-center justify-center gap-2 rounded-lg border border-dashed border-border bg-card text-xs text-muted-foreground transition-colors hover:border-primary/40 hover:text-foreground"
-          >
-            {lendo ? <Loader2 className="h-5 w-5 animate-spin" /> : <Upload className="h-5 w-5" />}
-            <span>{lendo ? "Lendo o arquivo…" : "Escolher arquivo"}</span>
-            <span className="text-label">Primeira linha = cabeçalho. Só a coluna de nome é obrigatória.</span>
-          </button>
+          <EscolherArquivo aceita=".xlsx,.csv" dica="Planilha do Excel (.xlsx) ou .csv, com nome, descrição, preço e categoria" lendo={lendo} onArquivo={(f) => void lerArquivo(f)} />
         ) : (
-          <div className="space-y-3">
-            <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
-              <Table2 className="h-4 w-4" aria-hidden="true" />
-              <span>Colunas lidas: {colunas.join(", ")}</span>
+          <>
+            <p className="text-sm">
+              {[
+                [novos.length, pluralizar(novos.length, "novo")],
+                [contar("existe"), `já ${pluralizar(contar("existe"), "existe", "existem")}`],
+                [contar("repetido"), pluralizar(contar("repetido"), "repetido")],
+                [contar("invalido"), pluralizar(contar("invalido"), "inválido")],
+              ].filter(([n], i) => i === 0 || Number(n) > 0).map(([n, t]) => `${n} ${t}`).join(" · ")}
             </p>
-            <p className="text-xs">
-              <strong>{novos.length}</strong> {pluralizar(novos.length, "novo")} ·{" "}
-              {contar("existe")} já {pluralizar(contar("existe"), "existe", "existem")} ·{" "}
-              {contar("repetido")} {pluralizar(contar("repetido"), "repetido")} ·{" "}
-              {contar("invalido")} {pluralizar(contar("invalido"), "inválido")}
-            </p>
-            <div className="vx-table max-h-72 overflow-auto rounded-lg border border-border">
+            <div className="vx-table">
               <Table>
                 <TableHeader>
                   <TableRow>
-                    <TableHead className="w-12">Linha</TableHead>
-                    <TableHead>Nome</TableHead>
-                    <TableHead>Categoria</TableHead>
+                    <TableHead>Produto</TableHead>
+                    <TableHead className="hidden sm:table-cell">Categoria</TableHead>
                     <TableHead className="text-right">Preço</TableHead>
                     <TableHead>Situação</TableHead>
                   </TableRow>
@@ -158,44 +143,30 @@ export function ImportarProdutosModal({
                 <TableBody>
                   {plano.slice(0, 100).map((l) => (
                     <TableRow key={l.linha}>
-                      <TableCell className="text-xs tabular-nums text-muted-foreground">{l.linha}</TableCell>
-                      <TableCell className="text-xs font-medium">{l.nomeBruto || "—"}</TableCell>
-                      <TableCell className="text-xs text-muted-foreground">{l.produto?.categoria ?? "—"}</TableCell>
-                      <TableCell className="text-right text-xs tabular-nums">
-                        {l.produto ? formatarMoeda(l.produto.preco) : "—"}
-                      </TableCell>
+                      <TableCell className="font-semibold">{l.nomeBruto || <span className="font-normal text-muted-foreground">Linha {l.linha}</span>}</TableCell>
+                      <TableCell className="hidden sm:table-cell">{l.produto?.categoria ?? "—"}</TableCell>
+                      <TableCell className="whitespace-nowrap text-right tabular-nums">{l.produto ? formatarMoeda(l.produto.preco) : "—"}</TableCell>
                       <TableCell>
                         <SeloComPonto tom={TOM[l.situacao]}>{ROTULO[l.situacao]}</SeloComPonto>
-                        {l.motivo && l.situacao === "invalido" && (
-                          <span className="ml-2 text-label text-muted-foreground">{l.motivo}</span>
-                        )}
+                        {l.motivo && l.situacao === "invalido" && <p className="text-xs text-muted-foreground">{l.motivo}</p>}
                       </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
               </Table>
             </div>
-            {plano.length > 100 && (
-              <p className="text-label text-muted-foreground">Mostrando as 100 primeiras de {plano.length} linhas.</p>
-            )}
-          </div>
+            {plano.length > 100 && <p className="text-xs text-muted-foreground">As 100 primeiras de {formatarNumero(plano.length)} linhas.</p>}
+          </>
         )}
 
-        <input ref={entrada} type="file" accept=".csv,.xlsx,.xls,text/csv" className="hidden" onChange={aoEscolher} />
-
-        <DialogFooter className="gap-2">
+        <DialogFooter>
+          {plano
+            ? <Button variant="outline" onClick={() => setPlano(null)} disabled={gravando}>Trocar arquivo</Button>
+            : <Button variant="outline" onClick={fechar}>Cancelar</Button>}
           {plano && (
-            <Button variant="ghost" size="sm" className="h-8 text-label" onClick={() => setPlano(null)} disabled={gravando}>
-              Trocar arquivo
-            </Button>
-          )}
-          <Button variant="outline" size="sm" className="h-8 text-label" onClick={fechar} disabled={gravando}>
-            Cancelar
-          </Button>
-          {plano && (
-            <Button size="sm" className="h-8 text-label" onClick={importar} disabled={gravando || novos.length === 0}>
-              {gravando && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}
-              Importar {novos.length} {pluralizar(novos.length, "produto")}
+            <Button onClick={importar} disabled={gravando || novos.length === 0}>
+              {gravando && <Loader2 aria-hidden="true" className="animate-spin" />}
+              {novos.length === 0 ? "Nada a importar" : `Importar ${formatarNumero(novos.length)} ${pluralizar(novos.length, "produto")}`}
             </Button>
           )}
         </DialogFooter>

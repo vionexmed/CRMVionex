@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { TABLES, FIELDS, CURRENCIES, DEFAULT_PAGE_SIZE } from "@/lib/constants";
+import { TABLES, DEFAULT_PAGE_SIZE } from "@/lib/constants";
 
 describe("TABLES", () => {
   it("contains no duplicate values", () => {
@@ -19,22 +19,6 @@ describe("TABLES", () => {
   it("exports pipeline tables", () => {
     expect(TABLES.PIPELINES).toBe("pipelines");
     expect(TABLES.PIPELINE_STAGES).toBe("pipeline_stages");
-  });
-});
-
-describe("FIELDS", () => {
-  it("exports common column names", () => {
-    expect(FIELDS.ORG_ID).toBe("org_id");
-    expect(FIELDS.OWNER_ID).toBe("owner_id");
-    expect(FIELDS.CREATED_AT).toBe("created_at");
-  });
-});
-
-describe("CURRENCIES", () => {
-  it("includes BRL, USD and EUR", () => {
-    expect(CURRENCIES).toContain("BRL");
-    expect(CURRENCIES).toContain("USD");
-    expect(CURRENCIES).toContain("EUR");
   });
 });
 

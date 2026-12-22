@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Search } from "lucide-react";
+import { Search } from "@/components/icones";
 
 import { cn } from "@/lib/utils";
 
@@ -12,6 +12,8 @@ export function textoDeContagem(n: number): string {
 }
 
 export interface BarraDeFerramentasProps {
+  /** O que a lista mostra, antes da busca: o seletor de funil. No celular fica na linha de cima. */
+  inicio?: React.ReactNode;
   busca?: {
     valor: string;
     onChange: (valor: string) => void;
@@ -25,14 +27,20 @@ export interface BarraDeFerramentasProps {
   className?: string;
 }
 
-/** Linha de ferramentas da lista: busca + contador à esquerda, controles à direita. */
-export function BarraDeFerramentas({ busca, contador, children, className }: BarraDeFerramentasProps) {
+/**
+ * Linha de ferramentas da lista: busca + contador à esquerda, controles à direita.
+ *
+ * No celular tudo cabe em UMA linha: a busca encolhe e os controles ficam só no ícone
+ * (o `BotaoTracejado` esconde o texto). A contagem desce para baixo da busca.
+ */
+export function BarraDeFerramentas({ inicio, busca, contador, children, className }: BarraDeFerramentasProps) {
   return (
-    <div className={cn("flex flex-wrap items-center gap-3", className)}>
+    <div className={cn("flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2", className)}>
+      {inicio && <div className="flex min-w-0 items-center max-sm:w-full">{inicio}</div>}
       {busca && (
-        <div className="relative w-full max-w-xs sm:w-72">
+        <div className="relative min-w-0 flex-1 sm:w-72 sm:flex-none">
           <Search
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -mt-2 text-muted-foreground"
+            className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -mt-2 text-muted-foreground"
             aria-hidden="true"
           />
           <input
@@ -41,16 +49,16 @@ export function BarraDeFerramentas({ busca, contador, children, className }: Bar
             onChange={(e) => busca.onChange(e.target.value)}
             placeholder={busca.placeholder ?? "Pesquisar…"}
             aria-label={busca.rotulo ?? "Pesquisar"}
-            className="h-9 w-full rounded-md border border-input bg-card pl-9 pr-3 text-sm text-foreground outline-none placeholder:text-muted-foreground focus-visible:ring-2 focus-visible:ring-ring"
+            className="vx-campo h-control w-full rounded-md bg-card pl-8 pr-2.5 text-sm text-foreground max-md:h-11 max-md:text-base placeholder:text-muted-foreground"
           />
         </div>
       )}
       {contador !== undefined && (
-        <span className="text-sm text-muted-foreground" aria-live="polite">
+        <span className="text-sm tabular-nums text-muted-foreground max-sm:order-last max-sm:w-full" aria-live="polite">
           {textoDeContagem(contador)}
         </span>
       )}
-      {children && <div className="ml-auto flex flex-wrap items-center gap-2">{children}</div>}
+      {children && <div className="ml-auto flex items-center gap-1">{children}</div>}
     </div>
   );
 }

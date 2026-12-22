@@ -32,7 +32,10 @@ describe("supabase.rpc nunca destacado do cliente", () => {
       const txt = readFileSync(f, "utf8");
       // `const x = supabase.rpc` em qualquer forma, com ou sem cast na frente.
       if (/(?:const|let|var)\s+\w+\s*(?::[^=]+)?=\s*\(?\s*supabase\.rpc\b(?!\s*\()/.test(txt)) {
-        culpados.push(f);
+        // Destacar é seguro quando a chamada devolve o `this`: `rpc.call(supabase, …)`.
+        const nome = txt.match(/(?:const|let|var)\s+(\w+)\s*(?::[^=]+)?=\s*\(?\s*supabase\.rpc\b(?!\s*\()/)![1];
+        const semThis = new RegExp(`(?<![\\w.])${nome}(?:<[^>]*>)?\\(`).test(txt);
+        if (semThis || !txt.includes(`${nome}.call(supabase,`)) culpados.push(f);
       }
     }
 

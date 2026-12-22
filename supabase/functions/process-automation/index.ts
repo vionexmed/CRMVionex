@@ -1,6 +1,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { captureException } from "../_shared/sentry.ts";
 import { createLogger } from "../_shared/logger.ts";
+import { fireWebhooks } from "../_shared/fire-webhooks.ts";
 import { sendViaOrgAccount, renderTemplate } from "../_shared/gmail-sender.ts";
 import {
   carregarCredencial,
@@ -9,6 +10,12 @@ import {
 } from "../_shared/whatsapp/index.ts";
 
 const log = createLogger("process-automation");
+
+/**
+ * Avisos que só a fila enxerga: mudança de negócio acontece na tela, e nenhuma outra função a
+ * vê. Os de criação NÃO entram aqui, porque `lead-capture` e `public-api` já os enviam.
+ */
+const AVISOS_DA_FILA = ["deal.won", "deal.lost", "deal.stage_changed"];
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -159,6 +166,7 @@ async function runScheduledBatch(supabase: any) {
       .select("*")
       .eq("is_active", true);
 
+    const avisos: Promise<void>[] = [];
     for (const event of events) {
       const matching = (autos || []).filter(
         (a: any) => a.org_id === event.org_id && automationMatchesEvent(a, event)
@@ -176,7 +184,12 @@ async function runScheduledBatch(supabase: any) {
         .update({ processed_at: new Date().toISOString() })
         .eq("id", event.id);
       summary.events++;
+      // Depois de marcar como processado: se a função cair no meio, o aviso não sai em dobro.
+      if (AVISOS_DA_FILA.includes(event.event_type)) {
+        avisos.push(fireWebhooks(supabase, event.org_id, event.event_type, event.payload));
+      }
     }
+    await Promise.allSettled(avisos);
   }
 
   // 2. Gatilhos de data relativa (inatividade) — avaliados a cada execução

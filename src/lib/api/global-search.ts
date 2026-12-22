@@ -1,17 +1,16 @@
 import { supabase } from "@/integrations/supabase/client";
 import { mensagemErro } from "@/lib/erro-supabase";
-import { nomeDoContato } from "@/lib/contato-formato";
+import { filtrosPorPalavra } from "@/lib/api/busca";
+import { formatarTelefone, nomeDoContato } from "@/lib/contato-formato";
 import { formatarMoedaInteira } from "@/lib/formato";
 
 export type SearchResult = { id: string; kind: "contact" | "company" | "deal"; title: string; subtitle?: string; href: string };
 export type SearchCategory = "contacts" | "companies" | "deals";
 export type EntitySearch = Record<SearchCategory, SearchResult[]> & { errors?: Partial<Record<SearchCategory, string>> };
 
-/** imatch evita o alias * de LIKE. Primeiro escapa regex, depois a string PostgREST. */
-function literalFilter(fields: string[], term: string) {
-  const literal = term.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  const quoted = JSON.stringify(literal);
-  return fields.map((field) => `${field}.imatch.${quoted}`).join(",");
+/** Encadeia um `.or()` por palavra: o PostgREST soma os parâmetros `or` com E. */
+function comBusca<Q extends { or: (f: string) => Q }>(consulta: Q, campos: string[], termo: string, telefone?: string): Q {
+  return filtrosPorPalavra(campos, termo, telefone).reduce((q, f) => q.or(f), consulta);
 }
 
 export async function searchEntities(orgId: string, term: string, signal?: AbortSignal): Promise<EntitySearch> {
@@ -20,14 +19,14 @@ export async function searchEntities(orgId: string, term: string, signal?: Abort
   if (!orgId || text.length < 2) return result;
   if (signal?.aborted) throw new DOMException("Busca cancelada", "AbortError");
 
-  const contacts = supabase.from("contacts").select("id, first_name, last_name, email")
-    .eq("org_id", orgId).or(literalFilter(["first_name", "last_name", "email"], text))
+  const contacts = comBusca(supabase.from("contacts").select("id, first_name, last_name, email, phone")
+    .eq("org_id", orgId), ["first_name", "last_name", "email"], text, "phone")
     .order("first_name").order("id").limit(5);
-  const companies = supabase.from("companies").select("id, name, domain")
-    .eq("org_id", orgId).or(literalFilter(["name", "domain"], text))
+  const companies = comBusca(supabase.from("companies").select("id, name, domain")
+    .eq("org_id", orgId), ["name", "domain"], text)
     .order("name").order("id").limit(5);
-  const deals = supabase.from("deals").select("id, title, value")
-    .eq("org_id", orgId).or(literalFilter(["title"], text))
+  const deals = comBusca(supabase.from("deals").select("id, title, value")
+    .eq("org_id", orgId), ["title"], text)
     .order("title").order("id").limit(5);
   if (signal) { contacts.abortSignal(signal); companies.abortSignal(signal); deals.abortSignal(signal); }
 
@@ -40,7 +39,7 @@ export async function searchEntities(orgId: string, term: string, signal?: Abort
   });
   const [c, co, d] = settled;
   if (c.status === "fulfilled" && !c.value.error) result.contacts = (c.value.data ?? []).map((row) => ({
-    id: row.id, kind: "contact", title: nomeDoContato(row.first_name, row.last_name), subtitle: row.email ?? undefined,
+    id: row.id, kind: "contact", title: nomeDoContato(row.first_name, row.last_name), subtitle: row.email || (row.phone ? formatarTelefone(row.phone) : undefined),
     href: `/contacts?id=${encodeURIComponent(row.id)}`,
   }));
   if (co.status === "fulfilled" && !co.value.error) result.companies = (co.value.data ?? []).map((row) => ({

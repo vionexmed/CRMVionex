@@ -1,4 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
+import { useQueryClient } from "@tanstack/react-query";
+import type { Database } from "@/integrations/supabase/types";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -7,172 +9,246 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
-import { Plus, Trash2, X } from "lucide-react";
-import { useToast } from "@/hooks/use-toast";
-import type { Database } from "@/integrations/supabase/types";
-import { LinhaDeEtapa, COR_PADRAO_DE_ETAPA } from "@/components/crm/LinhaDeEtapa";
+import { Plus, Trash2, X } from "@/components/icones";
+import { COR_PADRAO_DE_ETAPA, LinhaDeEtapa } from "@/components/crm/LinhaDeEtapa";
+import { ErrorState, LoadingState } from "@/components/layout/EstadoDaLista";
+import { ConfirmarExclusao } from "@/components/padrao/ConfirmarExclusao";
+import { useAcao } from "@/hooks/useAcao";
+import { gravar } from "@/lib/erro-supabase";
+import { pluralizar } from "@/lib/formato";
 
-type PipelineStage = Database["public"]["Tables"]["pipeline_stages"]["Row"];
+type Funil = Database["public"]["Tables"]["pipelines"]["Row"];
+type Etapa = Database["public"]["Tables"]["pipeline_stages"]["Row"];
+type Motivo = Database["public"]["Tables"]["loss_reasons"]["Row"];
+type MudancaDeEtapa = Partial<{ name: string; win_probability: number }>;
+
+/** O que está para ser apagado, com o que já se sabe que impede. */
+type Exclusao = { tipo: "funil" | "etapa" | "motivo"; id: string; nome: string; impedimento: string | null };
 
 export function PipelinesTab({ orgId }: { orgId: string | null }) {
-  const { toast } = useToast();
-  const [pipelines, setPipelines] = useState<Database["public"]["Tables"]["pipelines"]["Row"][]>([]);
-  const [stages, setStages] = useState<PipelineStage[]>([]);
+  const agir = useAcao();
+  const cache = useQueryClient();
+  const [pipelines, setPipelines] = useState<Funil[]>([]);
+  const [stages, setStages] = useState<Etapa[]>([]);
   const [selectedPipeline, setSelectedPipeline] = useState("");
   const [newPipelineName, setNewPipelineName] = useState("");
   const [newStageName, setNewStageName] = useState("");
-  const [newStageColor, setNewStageColor] = useState("#3b82f6");
-  const [newStageProb, setNewStageProb] = useState("0");
-  // Loss reasons
-  const [lossReasons, setLossReasons] = useState<any[]>([]);
+  const [newStageProb, setNewStageProb] = useState("");
+  const [lossReasons, setLossReasons] = useState<Motivo[]>([]);
   const [newLossReason, setNewLossReason] = useState("");
+  const [excluindo, setExcluindo] = useState<Exclusao | null>(null);
+  const [estado, setEstado] = useState<"carregando" | "falhou" | "pronto">("carregando");
+
+  // Edições ainda não gravadas, por id de etapa. Sem isto, cada tecla digitada
+  // no nome seria um UPDATE.
+  const [rascunho, setRascunho] = useState<Record<string, MudancaDeEtapa>>({});
 
   const fetchAll = useCallback(async () => {
     if (!orgId) return;
-    const [{ data: p }, { data: s }, { data: lr }] = await Promise.all([
-      supabase.from("pipelines").select("*").eq("org_id", orgId),
+    const [fp, fs, fl] = await Promise.all([
+      supabase.from("pipelines").select("*").eq("org_id", orgId).order("created_at"),
       supabase.from("pipeline_stages").select("*").eq("org_id", orgId).order("order"),
-      supabase.from("loss_reasons").select("*").eq("org_id", orgId) as any,
+      supabase.from("loss_reasons").select("*").eq("org_id", orgId).order("label"),
     ]);
-    setPipelines(p || []);
-    setStages(s || []);
-    setLossReasons(lr || []);
-    if (p?.length && !selectedPipeline) setSelectedPipeline(p[0].id);
-  }, [orgId, selectedPipeline]);
+    // Falha de leitura não é "nenhum funil": a tela oferecia criar o primeiro a quem já tinha três.
+    if (fp.error || fs.error || fl.error) { setEstado("falhou"); return; }
+    const p = fp.data;
+    setPipelines(p ?? []);
+    setStages(fs.data ?? []);
+    setLossReasons(fl.data ?? []);
+    setEstado("pronto");
+    setSelectedPipeline((atual) => (p?.some((f) => f.id === atual) ? atual : p?.[0]?.id ?? ""));
+  }, [orgId]);
 
-  useEffect(() => { fetchAll(); }, [fetchAll]);
+  useEffect(() => { void fetchAll(); }, [fetchAll]);
 
-  const createPipeline = async () => {
-    if (!orgId || !newPipelineName) return;
-    const { data } = await supabase.from("pipelines").insert({ org_id: orgId, name: newPipelineName, is_default: pipelines.length === 0 }).select().single();
-    setNewPipelineName("");
-    if (data) setSelectedPipeline(data.id);
-    fetchAll();
-    toast({ title: "Funil criado" });
+  /**
+   * Relê a tela E derruba o cache das outras. Sem a segunda parte, o Pipeline e o
+   * diálogo de perda continuavam com os funis e motivos de antes até recarregar.
+   */
+  const atualizar = async () => {
+    for (const chave of ["pipelines", "pipeline_stages", "loss-reasons"]) {
+      void cache.invalidateQueries({ queryKey: [chave] });
+    }
+    await fetchAll();
   };
 
-  const deletePipeline = async (id: string) => {
-    await supabase.from("pipeline_stages").delete().eq("pipeline_id", id);
-    await supabase.from("pipelines").delete().eq("id", id);
-    setSelectedPipeline("");
-    fetchAll();
-    toast({ title: "Funil excluído" });
+  const createPipeline = async () => {
+    const nome = newPipelineName.trim();
+    if (!orgId || !nome) return;
+    const ok = await agir(async () => {
+      const criado = await gravar(
+        supabase.from("pipelines").insert({ org_id: orgId, name: nome, is_default: pipelines.length === 0 }).select().single(),
+      );
+      if (criado) setSelectedPipeline(criado.id);
+    }, { ok: "Funil criado", detalhe: "Agora acrescente as etapas.", erro: "Não foi possível criar o funil" });
+    if (ok) setNewPipelineName("");
+    await atualizar();
   };
 
   const addStage = async () => {
-    if (!orgId || !selectedPipeline || !newStageName) return;
+    const nome = newStageName.trim();
+    if (!orgId || !selectedPipeline || !nome) return;
     const maxOrder = stages.filter((s) => s.pipeline_id === selectedPipeline).reduce((max, s) => Math.max(max, s.order), -1);
-    await supabase.from("pipeline_stages").insert({
-      org_id: orgId, pipeline_id: selectedPipeline, name: newStageName,
-      order: maxOrder + 1, color: newStageColor, win_probability: parseFloat(newStageProb) || 0,
-    });
-    setNewStageName("");
-    fetchAll();
-    toast({ title: "Etapa adicionada" });
-  };
-
-  const deleteStage = async (id: string) => {
-    await supabase.from("pipeline_stages").delete().eq("id", id);
-    fetchAll();
-    toast({ title: "Etapa excluída" });
+    const ok = await agir(() => gravar(supabase.from("pipeline_stages").insert({
+      org_id: orgId, pipeline_id: selectedPipeline, name: nome,
+      order: maxOrder + 1, color: COR_PADRAO_DE_ETAPA,
+      win_probability: Math.max(0, Math.min(100, parseFloat(newStageProb) || 0)),
+    })), { ok: "Etapa adicionada", erro: "Não foi possível adicionar a etapa" });
+    if (ok) { setNewStageName(""); setNewStageProb(""); }
+    await atualizar();
   };
 
   /**
-   * Renomear, recolorir e mudar a probabilidade -- que esta tela NÃO permitia.
+   * Renomear e mudar a probabilidade -- que esta tela NÃO permitia.
    * Só mostrava o valor e um botão de apagar; para corrigir um nome, era
    * preciso apagar a etapa e criar de novo, perdendo os negócios nela.
    *
    * Grava no `blur`, não a cada tecla: um `update` por caractere digitado é
    * uma consulta por caractere.
    */
-  const salvarEtapa = async (id: string, mudanca: Partial<{ name: string; color: string; win_probability: number }>) => {
-    await supabase.from("pipeline_stages").update(mudanca).eq("id", id);
-    fetchAll();
+  const salvarEtapa = async (id: string, mudanca: MudancaDeEtapa) => {
+    // Nome vazio volta ao que era: etapa sem nome vira coluna sem título no quadro.
+    const { name, ...resto } = mudanca;
+    const patch: MudancaDeEtapa = name === undefined ? resto : name.trim() ? { ...resto, name: name.trim() } : resto;
+    if (Object.keys(patch).length > 0) {
+      await agir(() => gravar(supabase.from("pipeline_stages").update(patch).eq("id", id)),
+        { erro: "Não foi possível salvar a etapa" });
+    }
+    await atualizar();
+    // Só descarta o que foi gravado: quem já está digitando no campo ao lado criou um
+    // rascunho novo, e ele não pode sumir quando esta gravação volta.
+    setRascunho((r) => {
+      if (r[id] !== mudanca) return r;
+      const { [id]: _, ...outras } = r;
+      return outras;
+    });
   };
 
   const moveStage = async (stageId: string, direction: "up" | "down") => {
-    const pStages = stages.filter((s) => s.pipeline_id === selectedPipeline).sort((a, b) => a.order - b.order);
-    const idx = pStages.findIndex((s) => s.id === stageId);
-    if ((direction === "up" && idx === 0) || (direction === "down" && idx === pStages.length - 1)) return;
-    const swapIdx = direction === "up" ? idx - 1 : idx + 1;
-    await Promise.all([
-      supabase.from("pipeline_stages").update({ order: pStages[swapIdx].order }).eq("id", pStages[idx].id),
-      supabase.from("pipeline_stages").update({ order: pStages[idx].order }).eq("id", pStages[swapIdx].id),
-    ]);
-    fetchAll();
+    const lista = pipelineStages;
+    const de = lista.findIndex((s) => s.id === stageId);
+    const para = direction === "up" ? de - 1 : de + 1;
+    if (de < 0 || para < 0 || para >= lista.length) return;
+    const nova = [...lista];
+    [nova[de], nova[para]] = [nova[para], nova[de]];
+    // Regrava pela POSIÇÃO: trocar os dois valores de `order` não fazia nada quando as
+    // duas etapas tinham o mesmo número, o que acontece em funil importado.
+    const mudaram = nova.map((s, i) => ({ s, i })).filter(({ s, i }) => s.order !== i);
+    setStages((todas) => todas.map((s) => {
+      const i = nova.findIndex((n) => n.id === s.id);
+      return i < 0 ? s : { ...s, order: i };
+    }));
+    await agir(() => Promise.all(mudaram.map(({ s, i }) =>
+      gravar(supabase.from("pipeline_stages").update({ order: i }).eq("id", s.id)))),
+    { erro: "Não foi possível mudar a ordem" });
+    await atualizar();
   };
 
   const addLossReason = async () => {
-    if (!orgId || !newLossReason) return;
-    await supabase.from("loss_reasons").insert({ org_id: orgId, label: newLossReason } as any);
-    setNewLossReason("");
-    fetchAll();
-    toast({ title: "Razão de perda adicionada" });
+    const motivo = newLossReason.trim();
+    if (!orgId || !motivo) return;
+    const ok = await agir(() => gravar(supabase.from("loss_reasons").insert({ org_id: orgId, label: motivo })),
+      { ok: "Motivo adicionado", erro: "Não foi possível adicionar o motivo" });
+    if (ok) setNewLossReason("");
+    await atualizar();
   };
 
-  const deleteLossReason = async (id: string) => {
-    await supabase.from("loss_reasons").delete().eq("id", id);
-    fetchAll();
+  /**
+   * Conta os negócios ANTES de perguntar. `deals.stage_id` não tem `ON DELETE`, então o
+   * banco recusa -- e a tela dizia "Etapa excluída" mesmo assim, porque ninguém lia o erro.
+   */
+  const pedirExclusao = async (tipo: "funil" | "etapa", id: string, nome: string) => {
+    const { count, error } = await supabase.from("deals").select("id", { count: "exact", head: true })
+      .match(tipo === "funil" ? { pipeline_id: id } : { stage_id: id });
+    const n = count ?? 0;
+    setExcluindo({
+      tipo, id, nome,
+      impedimento: error
+        ? "Não foi possível conferir se há negócios vinculados. Tente de novo."
+        : n > 0
+          ? `Há ${n} ${pluralizar(n, "negócio")} ${tipo === "funil" ? "neste funil" : "nesta etapa"}, contando ganhos e perdidos. Mova-os antes de excluir.`
+          : null,
+    });
   };
 
-  // Edições ainda não gravadas, por id de etapa. Sem isto, cada tecla digitada
-  // no nome seria um UPDATE.
-  const [rascunho, setRascunho] = useState<Record<string, Partial<{ name: string; color: string; win_probability: number }>>>({});
+  const confirmarExclusao = async () => {
+    if (!excluindo) return;
+    const { tipo, id } = excluindo;
+    await agir(async () => {
+      if (tipo === "funil") {
+        await gravar(supabase.from("pipeline_stages").delete().eq("pipeline_id", id));
+        await gravar(supabase.from("pipelines").delete().eq("id", id));
+      } else if (tipo === "etapa") {
+        await gravar(supabase.from("pipeline_stages").delete().eq("id", id));
+      } else {
+        await gravar(supabase.from("loss_reasons").delete().eq("id", id));
+      }
+    }, {
+      ok: tipo === "funil" ? "Funil excluído" : tipo === "etapa" ? "Etapa excluída" : "Motivo excluído",
+      erro: "Não foi possível excluir",
+    });
+    setExcluindo(null);
+    await atualizar();
+  };
 
   const pipelineStages = stages.filter((s) => s.pipeline_id === selectedPipeline).sort((a, b) => a.order - b.order);
+  const funilAtual = pipelines.find((p) => p.id === selectedPipeline);
+  const aoTeclarEnter = (acao: () => void) => (e: React.KeyboardEvent) => {
+    if (e.key === "Enter") { e.preventDefault(); acao(); }
+  };
+
+  if (estado === "falhou") return <ErrorState titulo="Não foi possível carregar os funis" onTentarNovamente={() => void fetchAll()} />;
+  if (estado === "carregando") return <LoadingState linhas={5} />;
 
   return (
-    <div className="space-y-4">
+    <>
       <Card>
         <CardHeader>
-          <CardTitle className="vx-titulo-secao">Funis e etapas</CardTitle>
-          <CardDescription>Gerencie seus funis de venda e as etapas de cada um</CardDescription>
+          <CardTitle>Funis</CardTitle>
+          <CardDescription>Escolha um funil para editar as etapas ou crie outro</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
-          <div className="flex gap-2">
-            <Input placeholder="Nome do funil" value={newPipelineName} onChange={(e) => setNewPipelineName(e.target.value)} className="h-8 text-xs" />
-            <Button size="sm" className="h-8 text-xs" onClick={createPipeline}><Plus className="mr-1 h-3 w-3" />Criar</Button>
-          </div>
           {pipelines.length > 0 && (
             <div className="flex gap-2">
               <Select value={selectedPipeline} onValueChange={setSelectedPipeline}>
-                <SelectTrigger className="h-8 text-xs"><SelectValue placeholder="Selecione" /></SelectTrigger>
+                <SelectTrigger aria-label="Funil"><SelectValue placeholder="Selecione" /></SelectTrigger>
                 <SelectContent>
                   {pipelines.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
                 </SelectContent>
               </Select>
-              {selectedPipeline && (
-                <Button variant="destructive" size="sm" className="h-8 text-label" onClick={() => deletePipeline(selectedPipeline)}>
-                  <Trash2 className="h-3 w-3" />
+              {funilAtual && (
+                <Button variant="outline" onClick={() => void pedirExclusao("funil", funilAtual.id, funilAtual.name)}>
+                  <Trash2 aria-hidden="true" />Excluir
                 </Button>
               )}
             </div>
           )}
+          <div className="flex gap-2">
+            <Input placeholder="Nome do novo funil" aria-label="Nome do novo funil" value={newPipelineName}
+              onChange={(e) => setNewPipelineName(e.target.value)} onKeyDown={aoTeclarEnter(createPipeline)} />
+            <Button variant="outline" onClick={createPipeline} disabled={!newPipelineName.trim()}>
+              <Plus aria-hidden="true" />Criar
+            </Button>
+          </div>
         </CardContent>
       </Card>
 
-      {selectedPipeline && (
+      {funilAtual && (
         <Card>
           <CardHeader>
-            <CardTitle className="vx-titulo-secao">Etapas</CardTitle>
+            <CardTitle>Etapas de {funilAtual.name}</CardTitle>
             {/* Dizia "Arraste para reordenar" e não havia arraste nenhum. */}
-            <CardDescription>Configure as etapas do funil selecionado. Use as setas para reordenar.</CardDescription>
+            <CardDescription>Nome e chance de ganho de cada etapa. A cor acompanha a posição; use as setas para reordenar.</CardDescription>
           </CardHeader>
           <CardContent className="space-y-3">
-            <div className="flex gap-2">
-              <Input placeholder="Nome" value={newStageName} onChange={(e) => setNewStageName(e.target.value)} className="h-8 text-xs flex-1" />
-              <Input type="color" value={newStageColor} onChange={(e) => setNewStageColor(e.target.value)} className="w-10 h-8 p-0.5" />
-              <Input type="number" placeholder="Prob %" value={newStageProb} onChange={(e) => setNewStageProb(e.target.value)} className="h-8 text-xs w-20" min="0" max="100" />
-              <Button size="sm" className="h-8" onClick={addStage}><Plus className="h-3 w-3" /></Button>
-            </div>
-            <div className="space-y-1">
+            <div className="space-y-1.5">
               {pipelineStages.map((s, i) => (
                 <LinhaDeEtapa
                   key={s.id}
                   etapa={{
                     id: s.id,
                     name: rascunho[s.id]?.name ?? s.name,
-                    color: rascunho[s.id]?.color ?? s.color ?? COR_PADRAO_DE_ETAPA,
                     win_probability: rascunho[s.id]?.win_probability ?? (Number(s.win_probability) || 0),
                   }}
                   indice={i}
@@ -182,19 +258,23 @@ export function PipelinesTab({ orgId }: { orgId: string | null }) {
                   onChange={(mudanca) =>
                     setRascunho((r) => ({ ...r, [s.id]: { ...r[s.id], ...mudanca } }))
                   }
-                  onSalvar={() => {
-                    const pendente = rascunho[s.id];
-                    if (!pendente) return;
-                    setRascunho((r) => {
-                      const { [s.id]: _, ...resto } = r;
-                      return resto;
-                    });
-                    salvarEtapa(s.id, pendente);
-                  }}
-                  onRemover={() => deleteStage(s.id)}
-                  onMover={(direcao) => moveStage(s.id, direcao === "cima" ? "up" : "down")}
+                  onSalvar={() => { if (rascunho[s.id]) void salvarEtapa(s.id, rascunho[s.id]); }}
+                  onRemover={() => void pedirExclusao("etapa", s.id, s.name)}
+                  onMover={(direcao) => void moveStage(s.id, direcao === "cima" ? "up" : "down")}
                 />
               ))}
+              {pipelineStages.length === 0 && (
+                <p className="py-4 text-center text-sm text-muted-foreground">Este funil ainda não tem etapas.</p>
+              )}
+            </div>
+            <div className="flex flex-wrap gap-2">
+              <Input placeholder="Nome da nova etapa" aria-label="Nome da nova etapa" value={newStageName}
+                onChange={(e) => setNewStageName(e.target.value)} onKeyDown={aoTeclarEnter(addStage)} className="min-w-40 flex-1" />
+              <Input type="number" placeholder="0%" aria-label="Chance de ganho da nova etapa, em porcento" value={newStageProb}
+                onChange={(e) => setNewStageProb(e.target.value)} onKeyDown={aoTeclarEnter(addStage)} className="w-20" min="0" max="100" />
+              <Button variant="outline" onClick={addStage} disabled={!newStageName.trim()}>
+                <Plus aria-hidden="true" />Adicionar
+              </Button>
             </div>
           </CardContent>
         </Card>
@@ -202,24 +282,45 @@ export function PipelinesTab({ orgId }: { orgId: string | null }) {
 
       <Card>
         <CardHeader>
-          <CardTitle className="vx-titulo-secao">Razões de Perda</CardTitle>
-          <CardDescription>Motivos customizáveis quando um negócio é marcado como perdido</CardDescription>
+          <CardTitle>Motivos de perda</CardTitle>
+          <CardDescription>O que aparece para escolher quando um negócio é marcado como perdido</CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
           <div className="flex gap-2">
-            <Input placeholder="Ex: Preço alto" value={newLossReason} onChange={(e) => setNewLossReason(e.target.value)} className="h-8 text-xs flex-1" />
-            <Button size="sm" className="h-8" onClick={addLossReason}><Plus className="h-3 w-3" /></Button>
+            <Input placeholder="Ex.: preço alto" aria-label="Novo motivo de perda" value={newLossReason}
+              onChange={(e) => setNewLossReason(e.target.value)} onKeyDown={aoTeclarEnter(addLossReason)} className="flex-1" />
+            <Button variant="outline" onClick={addLossReason} disabled={!newLossReason.trim()}>
+              <Plus aria-hidden="true" />Adicionar
+            </Button>
           </div>
           <div className="flex flex-wrap gap-1.5">
-            {lossReasons.map((lr: any) => (
-              <Badge key={lr.id} variant="secondary" className="text-label gap-1">
+            {lossReasons.map((lr) => (
+              <Badge key={lr.id} variant="secondary" className="gap-1 pr-1">
                 {lr.label}
-                <button onClick={() => deleteLossReason(lr.id)} className="hover:text-destructive"><X className="h-2.5 w-2.5" /></button>
+                <button type="button" aria-label={`Excluir o motivo ${lr.label}`}
+                  onClick={() => setExcluindo({ tipo: "motivo", id: lr.id, nome: lr.label, impedimento: null })}
+                  className="flex h-5 w-5 items-center justify-center rounded text-muted-foreground hover:bg-pressionado hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                  <X aria-hidden="true" className="h-3 w-3" />
+                </button>
               </Badge>
             ))}
           </div>
         </CardContent>
       </Card>
-    </div>
+
+      <ConfirmarExclusao
+        aberto={!!excluindo}
+        titulo={excluindo ? `Excluir ${excluindo.tipo === "funil" ? "o funil" : excluindo.tipo === "etapa" ? "a etapa" : "o motivo"} “${excluindo.nome}”?` : ""}
+        impedimento={excluindo?.impedimento}
+        onConfirmar={confirmarExclusao}
+        onFechar={() => setExcluindo(null)}
+      >
+        {excluindo?.tipo === "funil"
+          ? "As etapas dele são excluídas junto. Não dá para desfazer."
+          : excluindo?.tipo === "etapa"
+            ? "Nenhum negócio está nela. Não dá para desfazer."
+            : "Negócios já perdidos por este motivo ficam sem motivo registrado. Não dá para desfazer."}
+      </ConfirmarExclusao>
+    </>
   );
 }

@@ -1,3 +1,4 @@
+import { filtrosPorPalavra } from "@/lib/api/busca";
 import { supabase } from "@/integrations/supabase/client";
 import { TABLES, DEFAULT_PAGE_SIZE } from "@/lib/constants";
 import { type LifecycleStage } from "@/lib/contact-options";
@@ -6,7 +7,6 @@ import { buscarEmBlocos } from "@/lib/paginar";
 
 type Contact = Database["public"]["Tables"]["contacts"]["Row"];
 type ContactInsert = Database["public"]["Tables"]["contacts"]["Insert"];
-type ContactUpdate = Database["public"]["Tables"]["contacts"]["Update"];
 
 export const PAGE_SIZE = DEFAULT_PAGE_SIZE;
 
@@ -21,7 +21,7 @@ export type ContactRow = Contact & { ultimo_contato?: string | null };
 export const DIAS_SEM_RESPOSTA = 3;
 
 export type ContactSortKey =
-  | "name" | "email" | "status" | "created_at" | "title"
+  | "name" | "email" | "created_at" | "title"
   | "lifecycle_stage" | "lead_score" | "last_contact";
 
 /**
@@ -45,7 +45,7 @@ export interface ContactListParams {
    */
   lifecycleStage?: string;
   /**
-   * Vários estágios de uma vez ("Estágio: Lead, Qualificado, Oportunidade").
+   * Vários estágios de uma vez ("Estágio: Lead, Qualificado, Em negociação").
    * Vazio = sem filtro. Se `lifecycleStage` também vier, os dois valem (AND).
    */
   lifecycleStages?: string[];
@@ -75,7 +75,7 @@ export interface ContactListParams {
    * `listarCidades`, então a contagem ao lado de cada um bate com o resultado.
    */
   city?: string;
-  sortKey?: ContactSortKey;  // "status" mantido: é a coluna de ordenação do cabeçalho da tabela
+  sortKey?: ContactSortKey;
   sortDir?: "asc" | "desc";
 }
 
@@ -83,12 +83,6 @@ export interface ContactListResult {
   data: ContactRow[];
   count: number;
 }
-
-/**
- * Sanitiza o termo de busca para uso em filtros .or() do PostgREST.
- * Vírgulas, parênteses, aspas e barras quebram (ou alteram) a sintaxe do filtro.
- */
-const sanitizeSearch = (s: string) => s.replace(/[,()"\\]/g, " ").trim();
 
 const buildListQuery = (orgId: string, params: ContactListParams, fonte: string = TABLES.CONTACTS) => {
   const naVisao = fonte === VISAO_COM_ULTIMO_CONTATO;
@@ -165,13 +159,8 @@ const buildListQuery = (orgId: string, params: ContactListParams, fonte: string 
       query = query.eq("metadata->>source", origin.slice(PREFIXO_ORIGEM_EXATA.length));
     }
   }
-  if (search) {
-    const term = sanitizeSearch(search);
-    if (term) {
-      query = query.or(
-        `first_name.ilike.%${term}%,last_name.ilike.%${term}%,email.ilike.%${term}%`
-      );
-    }
+  if (search?.trim()) {
+    for (const filtro of filtrosPorPalavra(["first_name", "last_name", "email"], search, "phone")) query = query.or(filtro);
   }
 
   const ascending = sortDir === "asc";
@@ -234,6 +223,14 @@ export function agruparCidades(valores: (string | null | undefined)[]): CidadeDe
     })
     .sort((a, b) => a.cidade.trim().localeCompare(b.cidade.trim(), "pt-BR"));
 }
+
+const negociosDosContatos = async (ids: string[]): Promise<string[]> =>
+  (await buscarEmBlocos((inicio, fim) =>
+    supabase.from(TABLES.DEALS).select("id").in("contact_id", ids).order("id").range(inicio, fim))).map((d) => d.id);
+
+/** As atividades do contato e as que só citam um negócio dele. */
+const atividadesLigadas = (contatos: string[], negocios: string[]) =>
+  [`contact_id.in.(${contatos.join(",")})`, ...(negocios.length > 0 ? [`deal_id.in.(${negocios.join(",")})`] : [])].join(",");
 
 export const contactsApi = {
   getById: async (orgId: string, id: string, signal?: AbortSignal): Promise<Contact | null> => {
@@ -365,17 +362,6 @@ export const contactsApi = {
     return data;
   },
 
-  update: async (id: string, contact: ContactUpdate): Promise<Contact> => {
-    const { data, error } = await supabase
-      .from("contacts")
-      .update(contact)
-      .eq("id", id)
-      .select()
-      .single();
-    if (error) throw error;
-    return data;
-  },
-
   /**
    * O que impede a exclusão destes contatos.
    *
@@ -388,19 +374,18 @@ export const contactsApi = {
    * banco recusar com "violates foreign key constraint".
    */
   contarVinculos: async (ids: string[]): Promise<{ negocios: number; atividades: number }> => {
-    const [d, a] = await Promise.all([
-      supabase.from(TABLES.DEALS).select("id", { count: "exact", head: true }).in("contact_id", ids),
-      supabase.from("activities").select("id", { count: "exact", head: true }).in("contact_id", ids),
-    ]);
-    if (d.error) throw d.error;
-    if (a.error) throw a.error;
-    return { negocios: d.count ?? 0, atividades: a.count ?? 0 };
+    const negocios = await negociosDosContatos(ids);
+    const { count, error } = await supabase
+      .from("activities").select("id", { count: "exact", head: true }).or(atividadesLigadas(ids, negocios));
+    if (error) throw error;
+    return { negocios: negocios.length, atividades: count ?? 0 };
   },
 
   /**
    * Exclui contatos e, quando `comVinculos`, os negócios e atividades deles.
    *
-   * A ordem importa: os filhos primeiro, senão o Postgres recusa. E não há
+   * A ordem importa: os filhos primeiro, senão o Postgres recusa. As atividades vão
+   * antes de TUDO, porque também prendem o negócio (`activities.deal_id`). E não há
    * transação aqui -- o PostgREST não expõe uma. Se o passo do contato falhar
    * depois de apagar negócios, o resultado é um contato sem negócios, não uma
    * exclusão pela metade que se possa desfazer. É o motivo de a tela pedir
@@ -408,13 +393,16 @@ export const contactsApi = {
    */
   deleteMany: async (ids: string[], comVinculos = false): Promise<void> => {
     if (comVinculos) {
+      const { error: eAct } = await supabase.from("activities").delete()
+        .or(atividadesLigadas(ids, await negociosDosContatos(ids)));
+      if (eAct) throw eAct;
       const { error: eDeals } = await supabase.from(TABLES.DEALS).delete().in("contact_id", ids);
       if (eDeals) throw eDeals;
-      const { error: eAct } = await supabase.from("activities").delete().in("contact_id", ids);
-      if (eAct) throw eAct;
     }
-    const { error } = await supabase.from(TABLES.CONTACTS).delete().in("id", ids);
+    // A RLS (só admin exclui) não dá erro: apaga zero linhas e responde sucesso.
+    const { data, error } = await supabase.from(TABLES.CONTACTS).delete().in("id", ids).select("id");
     if (error) throw error;
+    if (!data?.length) throw new Error("Só administradores podem excluir contatos.");
   },
 
   // `updateStatus` saiu. Era o ÚLTIMO caminho da aplicação para escrever na

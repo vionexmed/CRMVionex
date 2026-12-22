@@ -1,7 +1,8 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { activitiesApi } from "@/lib/api/activities";
 import { useOrg } from "@/hooks/useOrg";
-import type { ActivityInsert, ActivityUpdate } from "@/lib/api/activities";
+import type { Activity, ActivityInsert, ActivityUpdate } from "@/lib/api/activities";
+import { invalidarPainel } from "@/lib/invalidar-painel";
 
 /**
  * Mexer em atividade também invalida os NEGÓCIOS.
@@ -18,8 +19,13 @@ function invalidarAtividadeENegocios(
   qc: ReturnType<typeof useQueryClient>,
   orgId: string | null | undefined,
 ) {
-  qc.invalidateQueries({ queryKey: activitiesKeys.all(orgId ?? "") });
+  // O prefixo inteiro, e não só a chave da organização: a linha do tempo do negócio
+  // mora em ["activities", "deal", id], que a chave da organização não alcança. Concluir
+  // ou excluir ali gravava no banco e a tela continuava igual.
+  qc.invalidateQueries({ queryKey: ["activities"] });
   qc.invalidateQueries({ queryKey: ["deals"] });
+  // Reunião feita, ligação feita: o painel conta as duas.
+  invalidarPainel(qc, orgId);
 }
 
 export const activitiesKeys = {
@@ -55,13 +61,44 @@ export function useCreateActivity() {
   });
 }
 
+/**
+ * A mudança aparece na hora em toda lista de atividades aberta; se o banco recusar, volta.
+ * Esperar a base inteira ser relida deixava a caixa de "concluir" marcada um segundo depois.
+ */
 export function useUpdateActivity() {
   const qc = useQueryClient();
   const { orgId } = useOrg();
   return useMutation({
     mutationFn: ({ id, activity }: { id: string; activity: ActivityUpdate }) =>
       activitiesApi.update(id, activity),
-    onSuccess: () => invalidarAtividadeENegocios(qc, orgId),
+    onMutate: async ({ id, activity }) => {
+      await qc.cancelQueries({ queryKey: ["activities"] });
+      const antes = qc.getQueriesData<unknown>({ queryKey: ["activities"] });
+      qc.setQueriesData<unknown>({ queryKey: ["activities"] }, (lista: unknown) =>
+        Array.isArray(lista) ? (lista as Activity[]).map((a) => (a.id === id ? { ...a, ...activity } : a)) : lista);
+      return { antes };
+    },
+    onError: (_erro, _mudanca, contexto) => {
+      for (const [chave, dados] of contexto?.antes ?? []) qc.setQueryData(chave, dados);
+    },
+    onSettled: () => invalidarAtividadeENegocios(qc, orgId),
+  });
+}
+
+/**
+ * Várias de uma vez, com uma releitura só no fim. O PostgREST não tem transação e cada linha
+ * tem o próprio valor (o adiamento parte do prazo DE CADA UMA), então são N gravações: a
+ * resposta diz quais falharam, para a tela não esconder que as outras já foram.
+ */
+export function useUpdateActivities() {
+  const qc = useQueryClient();
+  const { orgId } = useOrg();
+  return useMutation({
+    mutationFn: async (mudancas: { id: string; activity: ActivityUpdate }[]) => {
+      const res = await Promise.allSettled(mudancas.map((m) => activitiesApi.update(m.id, m.activity)));
+      return res.flatMap((r, i) => (r.status === "rejected" ? [{ id: mudancas[i].id, erro: r.reason as unknown }] : []));
+    },
+    onSettled: () => invalidarAtividadeENegocios(qc, orgId),
   });
 }
 

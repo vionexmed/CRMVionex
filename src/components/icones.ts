@@ -1,0 +1,376 @@
+/**
+ * OS ÍCONES DO CRM: Fluent System Icons, num lugar só.
+ *
+ * Nenhuma tela importa biblioteca de ícone; importa daqui. Os nomes são os que
+ * o projeto já usava, então trocar de família é mexer SÓ neste arquivo.
+ *
+ * Cada ícone tem as duas variantes do Fluent: contorno (padrão) e cheia
+ * (`filled`), que é como o sistema marca o item SELECIONADO de navegação e aba.
+ *
+ * O import é por ícone (`headless/svg/<nome>`) de propósito: o índice do pacote
+ * reexporta milhares de módulos, e o Vite teria de varrer todos no arranque.
+ *
+ * Marcas de terceiros não existem no Fluent e continuam vindo do lucide.
+ */
+import { createElement, forwardRef, type ComponentType, type ForwardRefExoticComponent, type RefAttributes, type SVGProps } from "react";
+import { Chrome as ChromeMarca, Facebook as FacebookMarca, Instagram as InstagramMarca, Linkedin as LinkedinMarca } from "lucide-react";
+import { AddRegular, AddFilled } from "@fluentui/react-icons/headless/svg/add";
+import { AddCircleRegular, AddCircleFilled } from "@fluentui/react-icons/headless/svg/add-circle";
+import { AlertRegular, AlertFilled } from "@fluentui/react-icons/headless/svg/alert";
+import { AppsListRegular, AppsListFilled } from "@fluentui/react-icons/headless/svg/apps-list";
+import { ArchiveRegular, ArchiveFilled } from "@fluentui/react-icons/headless/svg/archive";
+import { ArrowCounterclockwiseRegular, ArrowCounterclockwiseFilled } from "@fluentui/react-icons/headless/svg/arrow-counterclockwise";
+import { ArrowDownRegular, ArrowDownFilled } from "@fluentui/react-icons/headless/svg/arrow-down";
+import { ArrowDownloadRegular, ArrowDownloadFilled } from "@fluentui/react-icons/headless/svg/arrow-download";
+import { ArrowForwardRegular, ArrowForwardFilled } from "@fluentui/react-icons/headless/svg/arrow-forward";
+import { ArrowLeftRegular, ArrowLeftFilled } from "@fluentui/react-icons/headless/svg/arrow-left";
+import { ArrowMaximizeRegular, ArrowMaximizeFilled } from "@fluentui/react-icons/headless/svg/arrow-maximize";
+import { ArrowMinimizeRegular, ArrowMinimizeFilled } from "@fluentui/react-icons/headless/svg/arrow-minimize";
+import { ArrowRepeatAllRegular, ArrowRepeatAllFilled } from "@fluentui/react-icons/headless/svg/arrow-repeat-all";
+import { ArrowReplyRegular, ArrowReplyFilled } from "@fluentui/react-icons/headless/svg/arrow-reply";
+import { ArrowReplyAllRegular, ArrowReplyAllFilled } from "@fluentui/react-icons/headless/svg/arrow-reply-all";
+import { ArrowRightRegular, ArrowRightFilled } from "@fluentui/react-icons/headless/svg/arrow-right";
+import { ArrowSortRegular, ArrowSortFilled } from "@fluentui/react-icons/headless/svg/arrow-sort";
+import { ArrowSwapRegular, ArrowSwapFilled } from "@fluentui/react-icons/headless/svg/arrow-swap";
+import { ArrowSyncRegular, ArrowSyncFilled } from "@fluentui/react-icons/headless/svg/arrow-sync";
+import { ArrowTrendingDownRegular, ArrowTrendingDownFilled } from "@fluentui/react-icons/headless/svg/arrow-trending-down";
+import { ArrowTrendingLinesRegular, ArrowTrendingLinesFilled } from "@fluentui/react-icons/headless/svg/arrow-trending-lines";
+import { ArrowUpRegular, ArrowUpFilled } from "@fluentui/react-icons/headless/svg/arrow-up";
+import { ArrowUpRightRegular, ArrowUpRightFilled } from "@fluentui/react-icons/headless/svg/arrow-up-right";
+import { ArrowUploadRegular, ArrowUploadFilled } from "@fluentui/react-icons/headless/svg/arrow-upload";
+import { AttachRegular, AttachFilled } from "@fluentui/react-icons/headless/svg/attach";
+import { BoardRegular, BoardFilled } from "@fluentui/react-icons/headless/svg/board";
+import { BookOpenRegular, BookOpenFilled } from "@fluentui/react-icons/headless/svg/book-open";
+import { BookmarkRegular, BookmarkFilled } from "@fluentui/react-icons/headless/svg/bookmark";
+import { BookmarkAddRegular, BookmarkAddFilled } from "@fluentui/react-icons/headless/svg/bookmark-add";
+import { BotRegular, BotFilled } from "@fluentui/react-icons/headless/svg/bot";
+import { BoxRegular, BoxFilled } from "@fluentui/react-icons/headless/svg/box";
+import { BracesVariableRegular, BracesVariableFilled } from "@fluentui/react-icons/headless/svg/braces-variable";
+import { BranchForkRegular, BranchForkFilled } from "@fluentui/react-icons/headless/svg/branch-fork";
+import { BriefcaseRegular, BriefcaseFilled } from "@fluentui/react-icons/headless/svg/briefcase";
+import { BugRegular, BugFilled } from "@fluentui/react-icons/headless/svg/bug";
+import { BuildingRegular, BuildingFilled } from "@fluentui/react-icons/headless/svg/building";
+import { CalendarCheckmarkRegular, CalendarCheckmarkFilled } from "@fluentui/react-icons/headless/svg/calendar-checkmark";
+import { CalendarClockRegular, CalendarClockFilled } from "@fluentui/react-icons/headless/svg/calendar-clock";
+import { CalendarLtrRegular, CalendarLtrFilled } from "@fluentui/react-icons/headless/svg/calendar-ltr";
+import { CallRegular, CallFilled } from "@fluentui/react-icons/headless/svg/call";
+import { ChatRegular, ChatFilled } from "@fluentui/react-icons/headless/svg/chat";
+import { ChatMultipleRegular, ChatMultipleFilled } from "@fluentui/react-icons/headless/svg/chat-multiple";
+import { CheckboxCheckedRegular, CheckboxCheckedFilled } from "@fluentui/react-icons/headless/svg/checkbox-checked";
+import { CheckmarkRegular, CheckmarkFilled } from "@fluentui/react-icons/headless/svg/checkmark";
+import { CheckmarkCircleRegular, CheckmarkCircleFilled } from "@fluentui/react-icons/headless/svg/checkmark-circle";
+import { ChevronDownRegular, ChevronDownFilled } from "@fluentui/react-icons/headless/svg/chevron-down";
+import { ChevronLeftRegular, ChevronLeftFilled } from "@fluentui/react-icons/headless/svg/chevron-left";
+import { ChevronRightRegular, ChevronRightFilled } from "@fluentui/react-icons/headless/svg/chevron-right";
+import { ChevronUpRegular, ChevronUpFilled } from "@fluentui/react-icons/headless/svg/chevron-up";
+import { ChevronUpDownRegular, ChevronUpDownFilled } from "@fluentui/react-icons/headless/svg/chevron-up-down";
+import { CircleRegular, CircleFilled } from "@fluentui/react-icons/headless/svg/circle";
+import { ClipboardTextLtrRegular, ClipboardTextLtrFilled } from "@fluentui/react-icons/headless/svg/clipboard-text-ltr";
+import { ImportantRegular, ImportantFilled } from "@fluentui/react-icons/headless/svg/important";
+import { MailReadRegular, MailReadFilled } from "@fluentui/react-icons/headless/svg/mail-read";
+import { MailUnreadRegular, MailUnreadFilled } from "@fluentui/react-icons/headless/svg/mail-unread";
+import { MoneyRegular, MoneyFilled } from "@fluentui/react-icons/headless/svg/money";
+import { ClockRegular, ClockFilled } from "@fluentui/react-icons/headless/svg/clock";
+import { CodeRegular, CodeFilled } from "@fluentui/react-icons/headless/svg/code";
+import { ColorRegular, ColorFilled } from "@fluentui/react-icons/headless/svg/color";
+import { ColumnTripleRegular, ColumnTripleFilled } from "@fluentui/react-icons/headless/svg/column-triple";
+import { CommentRegular, CommentFilled } from "@fluentui/react-icons/headless/svg/comment";
+import { CopyRegular, CopyFilled } from "@fluentui/react-icons/headless/svg/copy";
+import { CrownRegular, CrownFilled } from "@fluentui/react-icons/headless/svg/crown";
+import { CursorClickRegular, CursorClickFilled } from "@fluentui/react-icons/headless/svg/cursor-click";
+import { DataBarVerticalRegular, DataBarVerticalFilled } from "@fluentui/react-icons/headless/svg/data-bar-vertical";
+import { DataLineRegular, DataLineFilled } from "@fluentui/react-icons/headless/svg/data-line";
+import { DatabaseRegular, DatabaseFilled } from "@fluentui/react-icons/headless/svg/database";
+import { DeleteRegular, DeleteFilled } from "@fluentui/react-icons/headless/svg/delete";
+import { DesktopRegular, DesktopFilled } from "@fluentui/react-icons/headless/svg/desktop";
+import { DismissRegular, DismissFilled } from "@fluentui/react-icons/headless/svg/dismiss";
+import { DismissCircleRegular, DismissCircleFilled } from "@fluentui/react-icons/headless/svg/dismiss-circle";
+import { DocumentArrowDownRegular, DocumentArrowDownFilled } from "@fluentui/react-icons/headless/svg/document-arrow-down";
+import { DocumentTextRegular, DocumentTextFilled } from "@fluentui/react-icons/headless/svg/document-text";
+import { EditRegular, EditFilled } from "@fluentui/react-icons/headless/svg/edit";
+import { EraserRegular, EraserFilled } from "@fluentui/react-icons/headless/svg/eraser";
+import { ErrorCircleRegular, ErrorCircleFilled } from "@fluentui/react-icons/headless/svg/error-circle";
+import { EyeRegular, EyeFilled } from "@fluentui/react-icons/headless/svg/eye";
+import { EyeOffRegular, EyeOffFilled } from "@fluentui/react-icons/headless/svg/eye-off";
+import { FireRegular, FireFilled } from "@fluentui/react-icons/headless/svg/fire";
+import { FlashRegular, FlashFilled } from "@fluentui/react-icons/headless/svg/flash";
+import { FolderRegular, FolderFilled } from "@fluentui/react-icons/headless/svg/folder";
+import { FolderArrowRightRegular, FolderArrowRightFilled } from "@fluentui/react-icons/headless/svg/folder-arrow-right";
+import { FilterRegular, FilterFilled } from "@fluentui/react-icons/headless/svg/filter";
+import { FolderOpenRegular, FolderOpenFilled } from "@fluentui/react-icons/headless/svg/folder-open";
+import { FormRegular, FormFilled } from "@fluentui/react-icons/headless/svg/form";
+import { GlobeRegular, GlobeFilled } from "@fluentui/react-icons/headless/svg/globe";
+import { GridRegular, GridFilled } from "@fluentui/react-icons/headless/svg/grid";
+import { HandshakeRegular, HandshakeFilled } from "@fluentui/react-icons/headless/svg/handshake";
+import { HomeRegular, HomeFilled } from "@fluentui/react-icons/headless/svg/home";
+import { HourglassRegular, HourglassFilled } from "@fluentui/react-icons/headless/svg/hourglass";
+import { ImageRegular, ImageFilled } from "@fluentui/react-icons/headless/svg/image";
+import { InfoRegular, InfoFilled } from "@fluentui/react-icons/headless/svg/info";
+import { KeyRegular, KeyFilled } from "@fluentui/react-icons/headless/svg/key";
+import { LayerRegular, LayerFilled } from "@fluentui/react-icons/headless/svg/layer";
+import { LinkRegular, LinkFilled } from "@fluentui/react-icons/headless/svg/link";
+import { MailRegular, MailFilled } from "@fluentui/react-icons/headless/svg/mail";
+import { MailCheckmarkRegular, MailCheckmarkFilled } from "@fluentui/react-icons/headless/svg/mail-checkmark";
+import { MailInboxRegular, MailInboxFilled } from "@fluentui/react-icons/headless/svg/mail-inbox";
+import { MegaphoneRegular, MegaphoneFilled } from "@fluentui/react-icons/headless/svg/megaphone";
+import { MentionRegular, MentionFilled } from "@fluentui/react-icons/headless/svg/mention";
+import { MoreHorizontalRegular, MoreHorizontalFilled } from "@fluentui/react-icons/headless/svg/more-horizontal";
+import { MoreVerticalRegular, MoreVerticalFilled } from "@fluentui/react-icons/headless/svg/more-vertical";
+import { NavigationRegular, NavigationFilled } from "@fluentui/react-icons/headless/svg/navigation";
+import { NoteRegular, NoteFilled } from "@fluentui/react-icons/headless/svg/note";
+import { OpenRegular, OpenFilled } from "@fluentui/react-icons/headless/svg/open";
+import { OptionsRegular, OptionsFilled } from "@fluentui/react-icons/headless/svg/options";
+import { PanelLeftRegular, PanelLeftFilled } from "@fluentui/react-icons/headless/svg/panel-left";
+import { PanelRightRegular, PanelRightFilled } from "@fluentui/react-icons/headless/svg/panel-right";
+import { PanelLeftContractRegular, PanelLeftContractFilled } from "@fluentui/react-icons/headless/svg/panel-left-contract";
+import { PanelLeftExpandRegular, PanelLeftExpandFilled } from "@fluentui/react-icons/headless/svg/panel-left-expand";
+import { PaymentRegular, PaymentFilled } from "@fluentui/react-icons/headless/svg/payment";
+import { PeopleRegular, PeopleFilled } from "@fluentui/react-icons/headless/svg/people";
+import { PeopleTeamRegular, PeopleTeamFilled } from "@fluentui/react-icons/headless/svg/people-team";
+import { PersonRegular, PersonFilled } from "@fluentui/react-icons/headless/svg/person";
+import { PersonAddRegular, PersonAddFilled } from "@fluentui/react-icons/headless/svg/person-add";
+import { PersonAvailableRegular, PersonAvailableFilled } from "@fluentui/react-icons/headless/svg/person-available";
+import { PersonDeleteRegular, PersonDeleteFilled } from "@fluentui/react-icons/headless/svg/person-delete";
+import { PhoneRegular, PhoneFilled } from "@fluentui/react-icons/headless/svg/phone";
+import { PhoneDesktopRegular, PhoneDesktopFilled } from "@fluentui/react-icons/headless/svg/phone-desktop";
+import { PlugConnectedRegular, PlugConnectedFilled } from "@fluentui/react-icons/headless/svg/plug-connected";
+import { PlugConnectedSettingsRegular, PlugConnectedSettingsFilled } from "@fluentui/react-icons/headless/svg/plug-connected-settings";
+import { PlugDisconnectedRegular, PlugDisconnectedFilled } from "@fluentui/react-icons/headless/svg/plug-disconnected";
+import { PrintRegular, PrintFilled } from "@fluentui/react-icons/headless/svg/print";
+import { PulseRegular, PulseFilled } from "@fluentui/react-icons/headless/svg/pulse";
+import { PuzzlePieceRegular, PuzzlePieceFilled } from "@fluentui/react-icons/headless/svg/puzzle-piece";
+import { QrCodeRegular, QrCodeFilled } from "@fluentui/react-icons/headless/svg/qr-code";
+import { QuestionCircleRegular, QuestionCircleFilled } from "@fluentui/react-icons/headless/svg/question-circle";
+import { RadarRegular, RadarFilled } from "@fluentui/react-icons/headless/svg/radar";
+import { ReOrderDotsVerticalRegular, ReOrderDotsVerticalFilled } from "@fluentui/react-icons/headless/svg/re-order-dots-vertical";
+import { ReceiptRegular, ReceiptFilled } from "@fluentui/react-icons/headless/svg/receipt";
+import { RocketRegular, RocketFilled } from "@fluentui/react-icons/headless/svg/rocket";
+import { SaveRegular, SaveFilled } from "@fluentui/react-icons/headless/svg/save";
+import { SearchRegular, SearchFilled } from "@fluentui/react-icons/headless/svg/search";
+import { SendRegular, SendFilled } from "@fluentui/react-icons/headless/svg/send";
+import { SettingsRegular, SettingsFilled } from "@fluentui/react-icons/headless/svg/settings";
+import { ShieldRegular, ShieldFilled } from "@fluentui/react-icons/headless/svg/shield";
+import { ShieldCheckmarkRegular, ShieldCheckmarkFilled } from "@fluentui/react-icons/headless/svg/shield-checkmark";
+import { ShieldDismissRegular, ShieldDismissFilled } from "@fluentui/react-icons/headless/svg/shield-dismiss";
+import { SignOutRegular, SignOutFilled } from "@fluentui/react-icons/headless/svg/sign-out";
+import { SparkleRegular, SparkleFilled } from "@fluentui/react-icons/headless/svg/sparkle";
+import { StarRegular, StarFilled } from "@fluentui/react-icons/headless/svg/star";
+import { SubtractRegular, SubtractFilled } from "@fluentui/react-icons/headless/svg/subtract";
+import { TableRegular, TableFilled } from "@fluentui/react-icons/headless/svg/table";
+import { TabletRegular, TabletFilled } from "@fluentui/react-icons/headless/svg/tablet";
+import { TagRegular, TagFilled } from "@fluentui/react-icons/headless/svg/tag";
+import { TargetRegular, TargetFilled } from "@fluentui/react-icons/headless/svg/target";
+import { LayoutColumnThreeRegular, LayoutColumnThreeFilled } from "@fluentui/react-icons/headless/svg/layout-column-three";
+import { TextBulletListLtrRegular, TextBulletListLtrFilled } from "@fluentui/react-icons/headless/svg/text-bullet-list-ltr";
+import { TimerRegular, TimerFilled } from "@fluentui/react-icons/headless/svg/timer";
+import { TrophyRegular, TrophyFilled } from "@fluentui/react-icons/headless/svg/trophy";
+import { WarningRegular, WarningFilled } from "@fluentui/react-icons/headless/svg/warning";
+import { WeatherMoonRegular, WeatherMoonFilled } from "@fluentui/react-icons/headless/svg/weather-moon";
+import { WeatherSnowflakeRegular, WeatherSnowflakeFilled } from "@fluentui/react-icons/headless/svg/weather-snowflake";
+import { WeatherSunnyRegular, WeatherSunnyFilled } from "@fluentui/react-icons/headless/svg/weather-sunny";
+import { WifiOffRegular, WifiOffFilled } from "@fluentui/react-icons/headless/svg/wifi-off";
+
+export type PropsDoIcone = Omit<SVGProps<SVGSVGElement>, "ref"> & {
+  /** Lado em px. As telas costumam dimensionar por classe (`h-4 w-4`), que vence. */
+  size?: number | string;
+  /** Variante cheia: item selecionado. */
+  filled?: boolean;
+};
+export type TipoIcone = ForwardRefExoticComponent<PropsDoIcone & RefAttributes<SVGSVGElement>>;
+
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- os pacotes de ícone tipam `ref` de formas incompatíveis
+type Desenho = ComponentType<any>;
+
+function icone(nome: string, Contorno: Desenho, Cheio: Desenho = Contorno): TipoIcone {
+  const Componente = forwardRef<SVGSVGElement, PropsDoIcone>(({ size = 20, filled = false, strokeWidth: _traco, ...resto }, ref) =>
+    createElement(filled ? Cheio : Contorno, {
+      ref, width: size, height: size,
+      // Sem nome acessível o ícone é decoração: o texto ao lado já diz tudo.
+      "aria-hidden": resto["aria-label"] ? undefined : true,
+      ...resto,
+    }));
+  Componente.displayName = nome;
+  return Componente;
+}
+
+/** O Spinner do Fluent: trilho suave e cauda na cor do texto. Gira com `animate-spin`. */
+export const Loader2: TipoIcone = forwardRef<SVGSVGElement, PropsDoIcone>(({ size = 20, filled: _cheio, ...resto }, ref) =>
+  createElement("svg", { ref, width: size, height: size, viewBox: "0 0 20 20", fill: "none", stroke: "currentColor", strokeWidth: 2, "aria-hidden": true, ...resto },
+    createElement("circle", { cx: 10, cy: 10, r: 8, opacity: 0.25 }),
+    createElement("path", { d: "M10 2a8 8 0 0 1 8 8", strokeLinecap: "round" })));
+Loader2.displayName = "Loader2";
+
+export const Activity = icone("Activity", PulseRegular, PulseFilled);
+export const AlertCircle = icone("AlertCircle", ErrorCircleRegular, ErrorCircleFilled);
+export const AlertOctagon = icone("AlertOctagon", ErrorCircleRegular, ErrorCircleFilled);
+export const AlertTriangle = icone("AlertTriangle", WarningRegular, WarningFilled);
+export const Archive = icone("Archive", ArchiveRegular, ArchiveFilled);
+export const ArrowDown = icone("ArrowDown", ArrowDownRegular, ArrowDownFilled);
+export const ArrowLeft = icone("ArrowLeft", ArrowLeftRegular, ArrowLeftFilled);
+export const ArrowLeftRight = icone("ArrowLeftRight", ArrowSwapRegular, ArrowSwapFilled);
+export const ArrowRight = icone("ArrowRight", ArrowRightRegular, ArrowRightFilled);
+export const ArrowUp = icone("ArrowUp", ArrowUpRegular, ArrowUpFilled);
+export const ArrowUpDown = icone("ArrowUpDown", ArrowSortRegular, ArrowSortFilled);
+export const ArrowUpRight = icone("ArrowUpRight", ArrowUpRightRegular, ArrowUpRightFilled);
+export const AtSign = icone("AtSign", MentionRegular, MentionFilled);
+export const BarChart3 = icone("BarChart3", DataBarVerticalRegular, DataBarVerticalFilled);
+export const Bell = icone("Bell", AlertRegular, AlertFilled);
+export const BookOpen = icone("BookOpen", BookOpenRegular, BookOpenFilled);
+export const Bookmark = icone("Bookmark", BookmarkRegular, BookmarkFilled);
+export const BookmarkPlus = icone("BookmarkPlus", BookmarkAddRegular, BookmarkAddFilled);
+export const Bot = icone("Bot", BotRegular, BotFilled);
+export const Box = icone("Box", BoxRegular, BoxFilled);
+export const Briefcase = icone("Briefcase", BriefcaseRegular, BriefcaseFilled);
+export const Bug = icone("Bug", BugRegular, BugFilled);
+export const Building2 = icone("Building2", BuildingRegular, BuildingFilled);
+export const Calendar = icone("Calendar", CalendarLtrRegular, CalendarLtrFilled);
+export const CalendarCheck = icone("CalendarCheck", CalendarCheckmarkRegular, CalendarCheckmarkFilled);
+export const CalendarClock = icone("CalendarClock", CalendarClockRegular, CalendarClockFilled);
+export const CalendarDays = icone("CalendarDays", CalendarLtrRegular, CalendarLtrFilled);
+export const Check = icone("Check", CheckmarkRegular, CheckmarkFilled);
+export const CheckCheck = icone("CheckCheck", CheckmarkCircleRegular, CheckmarkCircleFilled);
+export const CheckCircle2 = icone("CheckCircle2", CheckmarkCircleRegular, CheckmarkCircleFilled);
+export const CheckSquare = icone("CheckSquare", CheckboxCheckedRegular, CheckboxCheckedFilled);
+export const ChevronDown = icone("ChevronDown", ChevronDownRegular, ChevronDownFilled);
+export const ChevronLeft = icone("ChevronLeft", ChevronLeftRegular, ChevronLeftFilled);
+export const ChevronRight = icone("ChevronRight", ChevronRightRegular, ChevronRightFilled);
+export const ChevronUp = icone("ChevronUp", ChevronUpRegular, ChevronUpFilled);
+export const ChevronsUpDown = icone("ChevronsUpDown", ChevronUpDownRegular, ChevronUpDownFilled);
+export const Circle = icone("Circle", CircleRegular, CircleFilled);
+export const CircleCheck = icone("CircleCheck", CheckmarkCircleRegular, CheckmarkCircleFilled);
+export const CircleHelp = icone("CircleHelp", QuestionCircleRegular, QuestionCircleFilled);
+export const DollarSign = icone("DollarSign", MoneyRegular, MoneyFilled);
+export const Target = icone("Target", TargetRegular, TargetFilled);
+export const Clock = icone("Clock", ClockRegular, ClockFilled);
+export const Code = icone("Code", CodeRegular, CodeFilled);
+export const Columns3 = icone("Columns3", ColumnTripleRegular, ColumnTripleFilled);
+export const Copy = icone("Copy", CopyRegular, CopyFilled);
+export const CreditCard = icone("CreditCard", PaymentRegular, PaymentFilled);
+export const Crown = icone("Crown", CrownRegular, CrownFilled);
+export const Database = icone("Database", DatabaseRegular, DatabaseFilled);
+export const Download = icone("Download", ArrowDownloadRegular, ArrowDownloadFilled);
+export const Edit2 = icone("Edit2", EditRegular, EditFilled);
+export const Eraser = icone("Eraser", EraserRegular, EraserFilled);
+export const ExternalLink = icone("ExternalLink", OpenRegular, OpenFilled);
+export const Eye = icone("Eye", EyeRegular, EyeFilled);
+export const EyeOff = icone("EyeOff", EyeOffRegular, EyeOffFilled);
+export const FileDown = icone("FileDown", DocumentArrowDownRegular, DocumentArrowDownFilled);
+export const FileText = icone("FileText", DocumentTextRegular, DocumentTextFilled);
+export const Flame = icone("Flame", FireRegular, FireFilled);
+export const Folder = icone("Folder", FolderRegular, FolderFilled);
+export const FolderInput = icone("FolderInput", FolderArrowRightRegular, FolderArrowRightFilled);
+export const Filter = icone("Filter", FilterRegular, FilterFilled);
+export const FolderOpen = icone("FolderOpen", FolderOpenRegular, FolderOpenFilled);
+export const FormInput = icone("FormInput", FormRegular, FormFilled);
+export const Forward = icone("Forward", ArrowForwardRegular, ArrowForwardFilled);
+export const GitBranch = icone("GitBranch", BranchForkRegular, BranchForkFilled);
+export const Globe = icone("Globe", GlobeRegular, GlobeFilled);
+export const GripVertical = icone("GripVertical", ReOrderDotsVerticalRegular, ReOrderDotsVerticalFilled);
+export const Handshake = icone("Handshake", HandshakeRegular, HandshakeFilled);
+export const HelpCircle = icone("HelpCircle", QuestionCircleRegular, QuestionCircleFilled);
+export const Home = icone("Home", HomeRegular, HomeFilled);
+export const Hourglass = icone("Hourglass", HourglassRegular, HourglassFilled);
+export const Image = icone("Image", ImageRegular, ImageFilled);
+export const Importante = icone("Importante", ImportantRegular, ImportantFilled);
+export const Inbox = icone("Inbox", MailInboxRegular, MailInboxFilled);
+export const Info = icone("Info", InfoRegular, InfoFilled);
+export const Key = icone("Key", KeyRegular, KeyFilled);
+export const KeyRound = icone("KeyRound", KeyRegular, KeyFilled);
+export const Layers = icone("Layers", LayerRegular, LayerFilled);
+export const LayoutDashboard = icone("LayoutDashboard", BoardRegular, BoardFilled);
+export const LayoutGrid = icone("LayoutGrid", GridRegular, GridFilled);
+export const LayoutList = icone("LayoutList", AppsListRegular, AppsListFilled);
+export const LineChart = icone("LineChart", DataLineRegular, DataLineFilled);
+export const Link2 = icone("Link2", LinkRegular, LinkFilled);
+export const List = icone("List", TextBulletListLtrRegular, TextBulletListLtrFilled);
+export const LogOut = icone("LogOut", SignOutRegular, SignOutFilled);
+export const Magnet = icone("Magnet", TargetRegular, TargetFilled);
+export const Mail = icone("Mail", MailRegular, MailFilled);
+export const MailCheck = icone("MailCheck", MailCheckmarkRegular, MailCheckmarkFilled);
+export const MailOpen = icone("MailOpen", MailReadRegular, MailReadFilled);
+export const MailUnread = icone("MailUnread", MailUnreadRegular, MailUnreadFilled);
+export const Maximize2 = icone("Maximize2", ArrowMaximizeRegular, ArrowMaximizeFilled);
+export const Megaphone = icone("Megaphone", MegaphoneRegular, MegaphoneFilled);
+export const Menu = icone("Menu", NavigationRegular, NavigationFilled);
+export const MessageCircle = icone("MessageCircle", ChatRegular, ChatFilled);
+export const MessageSquare = icone("MessageSquare", CommentRegular, CommentFilled);
+export const MessagesSquare = icone("MessagesSquare", ChatMultipleRegular, ChatMultipleFilled);
+export const Minimize2 = icone("Minimize2", ArrowMinimizeRegular, ArrowMinimizeFilled);
+export const Minus = icone("Minus", SubtractRegular, SubtractFilled);
+export const Monitor = icone("Monitor", DesktopRegular, DesktopFilled);
+export const MonitorSmartphone = icone("MonitorSmartphone", PhoneDesktopRegular, PhoneDesktopFilled);
+export const Moon = icone("Moon", WeatherMoonRegular, WeatherMoonFilled);
+export const MoreHorizontal = icone("MoreHorizontal", MoreHorizontalRegular, MoreHorizontalFilled);
+export const MoreVertical = icone("MoreVertical", MoreVerticalRegular, MoreVerticalFilled);
+export const MousePointerClick = icone("MousePointerClick", CursorClickRegular, CursorClickFilled);
+export const Package = icone("Package", BoxRegular, BoxFilled);
+export const Palette = icone("Palette", ColorRegular, ColorFilled);
+export const PanelLeft = icone("PanelLeft", PanelLeftRegular, PanelLeftFilled);
+export const PanelRight = icone("PanelRight", PanelRightRegular, PanelRightFilled);
+export const PanelLeftClose = icone("PanelLeftClose", PanelLeftContractRegular, PanelLeftContractFilled);
+export const PanelLeftOpen = icone("PanelLeftOpen", PanelLeftExpandRegular, PanelLeftExpandFilled);
+export const Paperclip = icone("Paperclip", AttachRegular, AttachFilled);
+export const Pencil = icone("Pencil", EditRegular, EditFilled);
+export const Phone = icone("Phone", CallRegular, CallFilled);
+export const Plug = icone("Plug", PlugConnectedRegular, PlugConnectedFilled);
+export const PlugZap = icone("PlugZap", PlugConnectedSettingsRegular, PlugConnectedSettingsFilled);
+export const Plus = icone("Plus", AddRegular, AddFilled);
+export const PlusCircle = icone("PlusCircle", AddCircleRegular, AddCircleFilled);
+export const Printer = icone("Printer", PrintRegular, PrintFilled);
+export const Puzzle = icone("Puzzle", PuzzlePieceRegular, PuzzlePieceFilled);
+export const QrCode = icone("QrCode", QrCodeRegular, QrCodeFilled);
+export const Radar = icone("Radar", RadarRegular, RadarFilled);
+export const Receipt = icone("Receipt", ReceiptRegular, ReceiptFilled);
+export const RefreshCw = icone("RefreshCw", ArrowSyncRegular, ArrowSyncFilled);
+export const Repeat = icone("Repeat", ArrowRepeatAllRegular, ArrowRepeatAllFilled);
+export const Reply = icone("Reply", ArrowReplyRegular, ArrowReplyFilled);
+export const ReplyAll = icone("ReplyAll", ArrowReplyAllRegular, ArrowReplyAllFilled);
+export const Rocket = icone("Rocket", RocketRegular, RocketFilled);
+export const RotateCcw = icone("RotateCcw", ArrowCounterclockwiseRegular, ArrowCounterclockwiseFilled);
+export const Save = icone("Save", SaveRegular, SaveFilled);
+export const ScrollText = icone("ScrollText", ClipboardTextLtrRegular, ClipboardTextLtrFilled);
+export const Search = icone("Search", SearchRegular, SearchFilled);
+export const Send = icone("Send", SendRegular, SendFilled);
+export const SendHorizonal = icone("SendHorizonal", SendRegular, SendFilled);
+export const Settings = icone("Settings", SettingsRegular, SettingsFilled);
+export const Settings2 = icone("Settings2", OptionsRegular, OptionsFilled);
+export const Shield = icone("Shield", ShieldRegular, ShieldFilled);
+export const ShieldCheck = icone("ShieldCheck", ShieldCheckmarkRegular, ShieldCheckmarkFilled);
+export const ShieldOff = icone("ShieldOff", ShieldDismissRegular, ShieldDismissFilled);
+export const SlidersHorizontal = icone("SlidersHorizontal", OptionsRegular, OptionsFilled);
+export const Smartphone = icone("Smartphone", PhoneRegular, PhoneFilled);
+export const Snowflake = icone("Snowflake", WeatherSnowflakeRegular, WeatherSnowflakeFilled);
+export const Sparkles = icone("Sparkles", SparkleRegular, SparkleFilled);
+export const SquareKanban = icone("SquareKanban", LayoutColumnThreeRegular, LayoutColumnThreeFilled);
+export const Star = icone("Star", StarRegular, StarFilled);
+export const StickyNote = icone("StickyNote", NoteRegular, NoteFilled);
+export const Sun = icone("Sun", WeatherSunnyRegular, WeatherSunnyFilled);
+export const Table2 = icone("Table2", TableRegular, TableFilled);
+export const Tablet = icone("Tablet", TabletRegular, TabletFilled);
+export const Tag = icone("Tag", TagRegular, TagFilled);
+export const Timer = icone("Timer", TimerRegular, TimerFilled);
+export const Trash2 = icone("Trash2", DeleteRegular, DeleteFilled);
+export const TrendingDown = icone("TrendingDown", ArrowTrendingDownRegular, ArrowTrendingDownFilled);
+export const TrendingUp = icone("TrendingUp", ArrowTrendingLinesRegular, ArrowTrendingLinesFilled);
+export const TriangleAlert = icone("TriangleAlert", WarningRegular, WarningFilled);
+export const Trophy = icone("Trophy", TrophyRegular, TrophyFilled);
+export const Unplug = icone("Unplug", PlugDisconnectedRegular, PlugDisconnectedFilled);
+export const Upload = icone("Upload", ArrowUploadRegular, ArrowUploadFilled);
+export const User = icone("User", PersonRegular, PersonFilled);
+export const UserCheck = icone("UserCheck", PersonAvailableRegular, PersonAvailableFilled);
+export const UserPlus = icone("UserPlus", PersonAddRegular, PersonAddFilled);
+export const UserRound = icone("UserRound", PersonRegular, PersonFilled);
+export const UserX = icone("UserX", PersonDeleteRegular, PersonDeleteFilled);
+export const Users = icone("Users", PeopleRegular, PeopleFilled);
+export const UsersRound = icone("UsersRound", PeopleTeamRegular, PeopleTeamFilled);
+export const Variable = icone("Variable", BracesVariableRegular, BracesVariableFilled);
+export const Webhook = icone("Webhook", PlugConnectedRegular, PlugConnectedFilled);
+export const WifiOff = icone("WifiOff", WifiOffRegular, WifiOffFilled);
+export const X = icone("X", DismissRegular, DismissFilled);
+export const XCircle = icone("XCircle", DismissCircleRegular, DismissCircleFilled);
+export const Zap = icone("Zap", FlashRegular, FlashFilled);
+
+export const Chrome = icone("Chrome", ChromeMarca);
+export const Facebook = icone("Facebook", FacebookMarca);
+export const Instagram = icone("Instagram", InstagramMarca);
+export const Linkedin = icone("Linkedin", LinkedinMarca);

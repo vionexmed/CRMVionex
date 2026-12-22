@@ -7,6 +7,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { readFileSync, existsSync } from "node:fs";
+import { CORES_DE_DESTAQUE, COR_PADRAO } from "@/lib/cores-de-destaque";
 
 const ler = (p: string) => readFileSync(p, "utf8");
 const CSS = ler("src/index.css");
@@ -54,7 +55,7 @@ describe("o tema é aplicado antes do primeiro pixel", () => {
   it("existe script síncrono no head", () => {
     // Arquivo externo chegaria tarde demais para evitar a piscada.
     const head = HTML.slice(0, HTML.indexOf("</head>"));
-    expect(head).toContain('localStorage.getItem("fc-theme")');
+    expect(head).toContain('localStorage.getItem("vionex-theme")');
     expect(head).toContain("prefers-color-scheme: dark");
   });
 
@@ -77,20 +78,22 @@ describe("a cor de destaque chega em todo lugar", () => {
    * três sombras. Trocar a cor em Configurações mudava tudo menos o botão mais
    * importante da tela.
    */
-  it("o botão primário deriva de --primary", () => {
+  it("o botão primário deriva da cor de destaque", () => {
     const bloco = CSS.slice(CSS.indexOf(".vx-btn-primary"), CSS.indexOf(".vx-card"));
-    expect(bloco).toContain("hsl(var(--primary))");
+    expect(bloco).toContain("hsl(var(--primary-fill))");
     expect(bloco).not.toMatch(/hsl\(187 \d+% \d+%\)/);
     expect(bloco).not.toMatch(/rgba\(0, ?123, ?138/);
   });
 
-  /**
-   * `teal` é o padrão do ThemeContext e a cor da marca, e estava ausente do
-   * seletor: quem trocasse não voltava pela interface.
-   */
-  it("teal está no seletor de cor", () => {
-    const aba = ler("src/components/settings/AppearanceTab.tsx");
-    expect(aba).toMatch(/value: "teal"/);
+  /** A folha de estilo desenha o primeiro quadro; o ThemeContext, os seguintes. Diferentes, a tela pisca de cor. */
+  it("a rampa do CSS é a da cor padrão", () => {
+    const { rampa } = CORES_DE_DESTAQUE.find((c) => c.value === COR_PADRAO)!;
+    for (const [degrau, valor] of Object.entries(rampa)) expect(CSS, `--marca-${degrau}`).toContain(`--marca-${degrau}: ${valor};`);
+  });
+
+  it("o seletor oferece todas as cores, e a padrão é uma delas", () => {
+    expect(ler("src/components/settings/AppearanceTab.tsx")).toContain("CORES_DE_DESTAQUE.map(");
+    expect(CORES_DE_DESTAQUE.map((c) => c.value)).toContain(COR_PADRAO);
   });
 });
 
@@ -168,15 +171,14 @@ describe("a lateral ancora a tela", () => {
     bloco(escopo).match(new RegExp(`${token}:\\s*([^;]+);`))?.[1]?.trim();
 
   /**
-   * A LATERAL É BRANCA NO CLARO, com o logo original no topo (pedido do dono;
-   * era navy). Ela precisa ficar MAIS CLARA que a página para se ler como um
-   * plano acima dela, sem depender de sombra. O teste trava a relação, não o
-   * hex: um ajuste para 99% não reprova.
+   * A moldura (barra de cima e lateral) é um tom de cinza, e a folha de conteúdo, mais clara,
+   * se lê como o plano da frente. O teste trava a relação, não o valor.
    */
-  it("no claro a lateral é mais clara que a página, para se destacar dela", () => {
-    const lum = (v?: string) => Number(v?.match(/(\d+)%\s*$/)?.[1] ?? 0);
-    expect(lum(valor(":root {", "--sidebar-background")))
-      .toBeGreaterThan(lum(valor(":root {", "--background")));
+  it("no claro a moldura é mais escura que a folha, sem virar cinza pesado", () => {
+    const lum = (v?: string) => Number(v?.match(/([\d.]+)%\s*$/)?.[1] ?? 0);
+    const moldura = lum(valor(":root {", "--sidebar-background"));
+    expect(moldura).toBeLessThan(lum(valor(":root {", "--background")));
+    expect(moldura).toBeGreaterThan(90);
   });
 
   /** O texto da lateral clara tem contraste: item e rótulo escuros, nunca branco. */
@@ -188,49 +190,33 @@ describe("a lateral ancora a tela", () => {
   });
 
   /**
-   * Era `0 0% 60%`: cinza PURO sobre um fundo azulado, o que faz o texto
-   * parecer sujo. Mesma claridade, com o azul do fundo dentro dele.
+   * O texto tem de ter a MESMA temperatura do fundo. Já foi cinza puro sobre
+   * fundo azulado, que parece sujo; no Fluent os dois são neutros puros, então
+   * agora o tingido é que destoaria.
    */
-  it("o texto da lateral não é cinza puro", () => {
-    const v = valor(":root {", "--sidebar-foreground");
-    expect(v).not.toMatch(/^0 0%/);
-    const [matiz, sat] = v!.split(" ");
-    expect(Number(matiz)).toBeGreaterThan(180);
-    expect(Number(sat.replace("%", ""))).toBeGreaterThan(0);
+  it("o texto da lateral tem a temperatura do fundo dela", () => {
+    const saturacao = (v?: string) => Number(v?.split(" ")[1]?.replace("%", ""));
+    expect(saturacao(valor(":root {", "--sidebar-foreground"))).toBe(saturacao(valor(":root {", "--sidebar-background")));
+  });
+
+  /** Um `var()`, e não o mesmo valor copiado: trocar a cor de destaque muda as duas juntas. */
+  it("a cor de destaque da lateral é a do conteúdo", () => {
+    expect(valor(":root {", "--sidebar-primary")).toBe("var(--primary)");
   });
 
   /**
-   * O teal claro existia porque o escuro sumia CONTRA O NAVY. Sem navy, a lateral
-   * usa o mesmo teal do conteúdo -- duas variantes da cor da marca sem motivo
-   * seria justamente o tipo de divergência que o `--sidebar-primary` foi criado
-   * para resolver.
+   * Fundo neutro ("você está aqui" é orientação) e a cor de destaque só na marca à esquerda
+   * e no ícone. Tudo de token: valor cravado deixaria o item na cor antiga.
    */
-  it("a cor de destaque da lateral acompanha a do conteúdo", () => {
-    expect(valor(":root {", "--sidebar-primary")).toBe(valor(":root {", "--primary"));
-  });
-
-  /**
-   * O ITEM ATIVO É PREENCHIDO NA COR DE MARCA.
-   *
-   * Contra o navy, uma pílula neutra some; o ativo é a única coisa saturada da
-   * lateral. Tem de ler `--sidebar-primary` e não um valor cravado, senão a
-   * troca de cor de destaque deixaria o item ativo na cor antiga.
-   */
-  it("o item ativo usa a cor de destaque da lateral, sem preenchimento", () => {
-    // Lido SEM comentários (CSS_LIMPO): a regra tem prosa dentro do bloco, e
-    // medir a prosa foi exatamente o que deixou um teste anterior verde
-    // guardando uma regra que não existia mais.
-    const i = CSS_LIMPO.indexOf(".vx-nav-active {");
-    expect(i, "regra .vx-nav-active não encontrada").toBeGreaterThan(-1);
-    const b = CSS_LIMPO.slice(i, CSS_LIMPO.indexOf("}", i));
-    // Padrão da plataforma: TEXTO na cor de marca, fundo transparente -- nada
-    // de pastilha preenchida.
-    expect(b).toMatch(/(^|[^-])color: hsl\(var\(--sidebar-primary\)\)/m);
-    expect(b).not.toMatch(/background: hsl\(var\(--sidebar-primary\)\)/);
-    expect(b).not.toMatch(/#[0-9a-f]{3,6}|rgba?\(/i);
-    // Sem barra lateral colorida: era um traço de 2px competindo com a linha
-    // de separação da coluna.
-    expect(b).not.toContain("border-left");
+  it("no item ativo, a cor de destaque fica na marca e no ícone", () => {
+    const regra = (seletor: string) => {
+      const i = CSS_LIMPO.indexOf(seletor);
+      expect(i, `regra ${seletor} não encontrada`).toBeGreaterThan(-1);
+      return CSS_LIMPO.slice(i, CSS_LIMPO.indexOf("}", i));
+    };
+    expect(regra(".vx-nav-active, .vx-nav-active:hover {")).toContain("background: hsl(var(--sidebar-ativo))");
+    expect(regra(".vx-nav-active::before {")).toContain("background: hsl(var(--sidebar-primary))");
+    expect(regra(".vx-nav-active svg {")).toContain("color: hsl(var(--sidebar-primary))");
   });
 
   /**

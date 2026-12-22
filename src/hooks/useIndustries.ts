@@ -1,35 +1,14 @@
-import { useEffect, useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
-import { useOrg } from "@/hooks/useOrg";
+import { useOrganizacao } from "@/hooks/queries/useOrganizacao";
 
-const DEFAULT_INDUSTRIES = [
-  "Tecnologia", "SaaS", "Serviços", "E-commerce", "Indústria",
-  "Consultoria", "Educação", "Saúde", "Financeiro", "Varejo",
-  "Logística", "Agronegócio", "Imobiliário", "Jurídico", "Marketing",
+export const DEFAULT_INDUSTRIES = [
+  "Clínica", "Hospital", "Fisioterapia", "Ortopedia", "Medicina esportiva",
+  "Reabilitação", "Estética", "Veterinária", "Diagnóstico por imagem", "Distribuidor",
+  "Ensino e pesquisa", "Outro",
 ];
 
+/** Os segmentos de empresa que a organização usa; sem lista própria, os de fábrica. */
 export function useIndustries() {
-  const { orgId } = useOrg();
-  const [industries, setIndustries] = useState<string[]>(DEFAULT_INDUSTRIES);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    if (!orgId) return;
-    supabase
-      .from("organizations")
-      .select("settings")
-      .eq("id", orgId)
-      .single()
-      .then(({ data }) => {
-        const settings = data?.settings as Record<string, unknown> | null;
-        if (settings?.industries && Array.isArray(settings.industries) && settings.industries.length > 0) {
-          setIndustries(settings.industries as string[]);
-        }
-        setLoading(false);
-      });
-  }, [orgId]);
-
-  return { industries, loading };
+  const { data, isPending } = useOrganizacao();
+  const salvos = data?.settings.industries;
+  return { industries: Array.isArray(salvos) && salvos.length > 0 ? (salvos as string[]) : DEFAULT_INDUSTRIES, loading: isPending };
 }
-
-export { DEFAULT_INDUSTRIES };

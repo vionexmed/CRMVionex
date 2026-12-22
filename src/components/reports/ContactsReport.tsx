@@ -1,156 +1,112 @@
 import { useMemo } from "react";
-import { FaixaDeIndicadores, Indicador } from "@/components/layout/ListaV1";
-import { CartaoDeRelatorio, GradeDeRelatorio, VazioDoBloco } from "@/components/reports/CartaoDeRelatorio";
-import { Button } from "@/components/ui/button";
 import { AreaSeries } from "@/components/dashboard/svg/AreaSeries";
-import { RoscaComLegenda } from "@/components/dashboard/svg/RoscaComLegenda";
-import { BarrasAgrupadas } from "@/components/dashboard/svg/BarrasAgrupadas";
-import { formatarNumero } from "@/lib/formato";
-import { Download } from "lucide-react";
-import { LIFECYCLE_LABELS, type LifecycleStage } from "@/lib/contact-options";
+import { RankingEmBarras } from "@/components/dashboard/svg/RankingEmBarras";
+import { Download } from "@/components/icones";
+import { CartaoDeIndicador, GradeDeIndicadores } from "@/components/padrao";
+import { CartaoDeRelatorio, GradeDeRelatorio, VazioDoBloco } from "@/components/reports/CartaoDeRelatorio";
 import {
-  Contact, Profile,
-  pct, CHART_COLORS, MONTHS_PT,
-  downloadCSV,
+  CHART_COLORS, downloadCSV, eixoDosDados, inPeriod, taxa, type Contact, type PeriodRange, type Profile,
 } from "@/components/reports/types";
+import { Button } from "@/components/ui/button";
+import { LIFECYCLE_LABELS, type LifecycleStage } from "@/lib/contact-options";
+import { chaveDoDia, formatarNumero, lerData } from "@/lib/formato";
 
-export function ContactsReport({ contacts, members }: { contacts: Contact[]; members: Profile[] }) {
-  // Monthly growth (last 12 months)
-  const monthlyGrowth = useMemo(() => {
-    const now = new Date();
-    const data: { month: string; novos: number; total: number }[] = [];
-    let cumulative = 0;
-    for (let i = 11; i >= 0; i--) {
-      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
-      const nextMonth = new Date(d.getFullYear(), d.getMonth() + 1, 1);
-      const newInMonth = contacts.filter((c) => {
-        if (!c.created_at) return false;
-        const cd = new Date(c.created_at);
-        return cd >= d && cd < nextMonth;
-      }).length;
-      cumulative += newInMonth;
-      data.push({ month: MONTHS_PT[d.getMonth()], novos: newInMonth, total: cumulative });
-    }
-    return data;
-  }, [contacts]);
+const estagioDe = (c: Contact) => (c.lifecycle_stage || "lead") as LifecycleStage;
 
-  /**
-   * Por estágio do CICLO DE VIDA, não pela coluna legada `status`.
-   *
-   * `status` tem 4 valores e `lifecycle_stage` tem 6, e o gatilho que
-   * sincroniza as duas mapeia COM PERDA: `contacted` colapsa em `lead`, e
-   * `opportunity` colapsa em `prospect`. Este gráfico mostrava quatro fatias
-   * onde a tela de Contatos mostra seis -- "Contatado" e "Em negociação"
-   * simplesmente não existiam aqui.
-   *
-   * Os rótulos também eram três em inglês ("Lead", "Prospect", "Churned") numa
-   * interface em português.
-   */
-  const byStatus = useMemo(() => {
-    const map = new Map<LifecycleStage, number>();
+/**
+ * Duas perguntas: quantos CHEGARAM no período, e como a base está HOJE. Os títulos dizem
+ * qual é qual, para "contatos" não ser lido como "criados neste mês".
+ */
+export function ContactsReport({ contacts, periodo, members }: {
+  /** A base inteira, já filtrada por responsável. */
+  contacts: Contact[]; periodo: PeriodRange; members: Profile[];
+}) {
+  const novos = useMemo(() => contacts.filter((c) => c.created_at && inPeriod(c.created_at, periodo)), [contacts, periodo]);
+
+  const chegadas = useMemo(() => {
+    const datas = novos.map((c) => lerData(c.created_at!));
+    const eixo = eixoDosDados(periodo, datas);
+    const pontos = eixo.rotulos.map(() => 0);
+    for (const d of datas) { const i = eixo.chave(d); if (i >= 0) pontos[i]++; }
+    return { ...eixo, pontos };
+  }, [novos, periodo]);
+
+  /** O tamanho da base no fim de cada um dos últimos doze meses. */
+  const base = useMemo(() => {
+    const hoje = new Date();
+    const inicio = new Date(hoje.getFullYear(), hoje.getMonth() - 11, 1);
+    const eixo = eixoDosDados({ start: inicio, end: null }, []);
+    const pontos = eixo.rotulos.map(() => 0);
+    // Parte de quem já estava na base: a linha termina no total, e não na soma dos doze meses.
+    let acumulado = 0;
     for (const c of contacts) {
-      const estagio = (c.lifecycle_stage || "lead") as LifecycleStage;
-      map.set(estagio, (map.get(estagio) || 0) + 1);
+      const d = c.created_at ? lerData(c.created_at) : null;
+      const i = d && d >= inicio ? eixo.chave(d) : -1;
+      if (i >= 0) pontos[i]++; else acumulado++;
     }
-    // Ordem do avanço, não ordem de aparição: a fatia maior mudava de cor
-    // conforme o dado, porque a cor vem do índice.
-    return (Object.keys(LIFECYCLE_LABELS) as LifecycleStage[])
-      .filter((e) => map.has(e))
-      .map((e) => ({ name: LIFECYCLE_LABELS[e], value: map.get(e)! }));
+    return { rotulos: eixo.rotulos, pontos: pontos.map((p) => (acumulado += p)) };
   }, [contacts]);
 
-  const totalCustomers = contacts.filter((c) => c.lifecycle_stage === "customer").length;
-
   /**
-   * Conversão lead → cliente.
-   *
-   * O denominador era `lead + prospect + customer`, ou seja, TODOS menos os
-   * descartados -- e descartado é justamente quem entrou e não converteu.
-   * Tirá-lo da conta inflava a taxa: dez contatos, um cliente e cinco
-   * descartados davam 20% em vez de 10%.
-   *
-   * Todo contato entra como lead, então o denominador honesto é o total.
+   * Por estágio do CICLO DE VIDA, não pela coluna legada `status`, que tem quatro valores
+   * onde existem seis. Na ordem do avanço, e não na de tamanho: é um caminho.
    */
-  const conversionRate = pct(totalCustomers, contacts.length);
+  const porEstagio = useMemo(() => {
+    const conta = new Map<LifecycleStage, number>();
+    for (const c of contacts) conta.set(estagioDe(c), (conta.get(estagioDe(c)) ?? 0) + 1);
+    return (Object.keys(LIFECYCLE_LABELS) as LifecycleStage[]).map((e) => ({ nome: LIFECYCLE_LABELS[e], valor: conta.get(e) ?? 0 }));
+  }, [contacts]);
 
-  // By owner
-  const byOwner = useMemo(() =>
-    members.map((m) => ({
-      name: m.name || m.email || "—",
-      count: contacts.filter((c) => c.owner_id === m.id).length,
-    })).filter((m) => m.count > 0).sort((a, b) => b.count - a.count),
-    [members, contacts]
-  );
+  const nomes = useMemo(() => new Map(members.map((m) => [m.id, m.name || m.email || "—"])), [members]);
+  const porPessoa = useMemo(() => {
+    const conta = new Map<string, number>();
+    for (const c of contacts) {
+      const id = c.owner_id && nomes.has(c.owner_id) ? c.owner_id : "";
+      conta.set(id, (conta.get(id) ?? 0) + 1);
+    }
+    return [...conta].map(([id, valor]) => ({ nome: nomes.get(id) ?? "Sem responsável", valor })).sort((a, b) => b.valor - a.valor);
+  }, [contacts, nomes]);
 
-  const exportCSV = () => {
-    downloadCSV(contacts.map((c) => ({
-      Nome: `${c.first_name} ${c.last_name || ""}`.trim(),
-      "Ciclo de vida": LIFECYCLE_LABELS[(c.lifecycle_stage || "lead") as LifecycleStage], Score: c.lead_score,
-      Dono: members.find((m) => m.id === c.owner_id)?.name || "",
-      Criado: c.created_at,
-    })), "relatorio-contatos");
-  };
+  const clientes = contacts.filter((c) => c.lifecycle_stage === "customer").length;
+
+  const exportar = () => downloadCSV(novos.map((c) => ({
+    Nome: `${c.first_name} ${c.last_name || ""}`.trim(), "Ciclo de vida": LIFECYCLE_LABELS[estagioDe(c)], Pontuação: c.lead_score,
+    Responsável: (c.owner_id && nomes.get(c.owner_id)) || "", "Criado em": c.created_at ? chaveDoDia(c.created_at) : "",
+  })), "relatorio-contatos");
 
   return (
     <div className="min-w-0 space-y-4">
-      {/* Esta aba não segue o período: crescimento mensal já é uma linha do
-          tempo, e a distribuição é a foto da base hoje. Dizer isso evita ler
-          "Total de contatos" como "contatos criados neste mês". */}
-      <FaixaDeIndicadores>
-        <Indicador rotulo="Total de contatos" valor={formatarNumero(contacts.length)} apoio="toda a base" />
-        <Indicador rotulo="Clientes" valor={formatarNumero(totalCustomers)} apoio="no ciclo de vida" tom={totalCustomers > 0 ? "sucesso" : undefined} />
-        <Indicador rotulo="Lead → cliente" valor={`${conversionRate}%`} apoio="clientes sobre o total" />
-      </FaixaDeIndicadores>
+      <GradeDeIndicadores>
+        <CartaoDeIndicador rotulo="Novos contatos" valor={formatarNumero(novos.length)} subtexto="No período" />
+        <CartaoDeIndicador rotulo="Contatos na base" valor={formatarNumero(contacts.length)} subtexto="Hoje" />
+        <CartaoDeIndicador rotulo="Clientes" valor={formatarNumero(clientes)} subtexto="Hoje, pelo ciclo de vida" />
+        {/* Sobre TODOS, descartados inclusive: tirá-los da conta inflava a taxa, e é justamente
+            quem entrou e não converteu. */}
+        <CartaoDeIndicador rotulo="Conversão em cliente" valor={taxa(clientes, contacts.length)} subtexto="Clientes sobre a base" />
+      </GradeDeIndicadores>
 
       <GradeDeRelatorio>
         <CartaoDeRelatorio
-          titulo="Crescimento mensal"
-          descricao="Últimos 12 meses"
-          acoes={<Button variant="outline" size="sm" onClick={exportCSV}><Download aria-hidden />Exportar CSV</Button>}
+          titulo={chegadas.porMes ? "Novos contatos por mês" : "Novos contatos por dia"}
+          acoes={<Button variant="outline" size="sm" className="vx-nao-imprime" onClick={exportar} disabled={novos.length === 0}><Download aria-hidden="true" />Exportar CSV</Button>}
         >
-          {/* A série "Novos" NUNCA foi desenhada.
-              Era um `<Bar>` dentro de um `<AreaChart>`, e o recharts descarta
-              filhos que o tipo do gráfico não conhece -- só `ComposedChart`
-              aceita barra e área juntas. A legenda mostrava "Novos" e a linha
-              não existia. Agora as duas séries aparecem. */}
-          <AreaSeries
-            formatar={formatarNumero}
-            rotulos={monthlyGrowth.map((m) => m.month)}
-            series={[
-              { nome: "Cumulativo", cor: CHART_COLORS[0], pontos: monthlyGrowth.map((m) => m.total), preencher: true },
-              { nome: "Novos no mês", cor: CHART_COLORS[1], pontos: monthlyGrowth.map((m) => m.novos) },
-            ]}
-          />
+          {novos.length > 0 ? (
+            <AreaSeries titulo="Novos contatos no período" formatar={formatarNumero} rotulos={chegadas.rotulos}
+              series={[{ nome: "Novos contatos", cor: CHART_COLORS[0], pontos: chegadas.pontos, preencher: true }]} />
+          ) : <VazioDoBloco>Nenhum contato novo no período.</VazioDoBloco>}
+        </CartaoDeRelatorio>
+        <CartaoDeRelatorio titulo="Ciclo de vida" descricao="A base hoje">
+          {contacts.length > 0 ? <RankingEmBarras itens={porEstagio} parte /> : <VazioDoBloco>Nenhum contato cadastrado.</VazioDoBloco>}
         </CartaoDeRelatorio>
 
-        <CartaoDeRelatorio titulo="Distribuição por ciclo de vida">
-          {byStatus.length > 0 ? (
-            <RoscaComLegenda
-              formatar={formatarNumero}
-              tamanho={140}
-              fatias={byStatus.map((b, i) => ({
-                nome: b.name,
-                valor: b.value,
-                cor: CHART_COLORS[i % CHART_COLORS.length],
-              }))}
-            />
-          ) : (
-            <VazioDoBloco>Nenhum contato cadastrado.</VazioDoBloco>
-          )}
+        <CartaoDeRelatorio titulo="Tamanho da base" descricao="Últimos 12 meses">
+          <AreaSeries titulo="Contatos na base nos últimos 12 meses" formatar={formatarNumero} rotulos={base.rotulos}
+            series={[{ nome: "Contatos na base", cor: CHART_COLORS[0], pontos: base.pontos, preencher: true }]} />
+        </CartaoDeRelatorio>
+        <CartaoDeRelatorio titulo="Por responsável" descricao="A base hoje">
+          {porPessoa.length > 0 ? <RankingEmBarras itens={porPessoa} parte /> : <VazioDoBloco>Nenhum contato cadastrado.</VazioDoBloco>}
         </CartaoDeRelatorio>
       </GradeDeRelatorio>
-
-      {byOwner.length > 0 && (
-        <CartaoDeRelatorio titulo="Contatos por responsável">
-          <BarrasAgrupadas
-            linhas={byOwner}
-            rotulo={(o) => o.name}
-            formatar={formatarNumero}
-            vazio="Nenhum contato com responsável definido"
-            series={[{ nome: "Contatos", cor: CHART_COLORS[0], valor: (o) => o.count }]}
-          />
-        </CartaoDeRelatorio>
-      )}
     </div>
   );
 }

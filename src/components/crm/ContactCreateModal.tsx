@@ -1,20 +1,23 @@
-import { useState, useEffect } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useOrg } from "@/hooks/useOrg";
 import { useAuth } from "@/contexts/AuthContext";
 import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
+  Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle, DialogDescription,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from "@/components/ui/select";
+import { CamposExtras } from "@/components/crm/CamposExtras";
+import { Escolher } from "@/components/crm/Ficha";
+import { Loader2 } from "@/components/icones";
+import { Campo, SeletorComBusca } from "@/components/padrao";
 import { useToast } from "@/hooks/use-toast";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { AREAS_ATUACAO, PAISES } from "@/lib/contact-options";
 import { SeletorDeOrigem } from "@/components/crm/SeletorDeOrigem";
+import { useCamposPersonalizados } from "@/hooks/queries/useCamposPersonalizados";
+import { obrigatorioFaltando, type ValoresExtras } from "@/lib/campos-extras";
+import { mensagemErro } from "@/lib/erro-supabase";
 import type { Database } from "@/integrations/supabase/types";
 
 type Company = Database["public"]["Tables"]["companies"]["Row"];
@@ -48,12 +51,16 @@ export function ContactCreateModal({ open, onOpenChange, onCreated, companies }:
      sabe disso na hora, e era a única hora em que se sabia. Depois vira
      arqueologia. */
   const [origem, setOrigem] = useState("manual");
+  /** Aqui, só os obrigatórios: os outros se completam na ficha. */
+  const campos = useCamposPersonalizados("contacts").filter((c) => c.is_required);
+  const [extras, setExtras] = useState<ValoresExtras>({});
+  const empresas = useMemo(() => companies.map((c) => ({ valor: c.id, rotulo: c.name, busca: c.domain })), [companies]);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const reset = () => {
     setFullName(""); setEmail(""); setPhone(""); setPhoneValid(false);
     setCompanyId("none"); setCompanyName(""); setPais(""); setCidade("");
-    setAreaAtuacao(""); setInteresse(""); setOrigem("manual"); setErrors({});
+    setAreaAtuacao(""); setInteresse(""); setOrigem("manual"); setErrors({}); setExtras({});
   };
 
   useEffect(() => {
@@ -63,14 +70,17 @@ export function ContactCreateModal({ open, onOpenChange, onCreated, companies }:
   const validate = () => {
     const errs: Record<string, string> = {};
     if (!fullName.trim()) errs.fullName = "Nome é obrigatório";
-    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errs.email = "Email inválido";
+    if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errs.email = "E-mail inválido";
     if (phone && !phoneValid) errs.phone = "Telefone inválido (inclua DDI + DDD)";
     setErrors(errs);
     return Object.keys(errs).length === 0;
   };
 
-  const handleCreate = async () => {
-    if (!orgId || !validate()) return;
+  const handleCreate = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!orgId || saving || !validate()) return;
+    const faltando = obrigatorioFaltando(campos, extras);
+    if (faltando) { toast({ title: `Preencha “${faltando.field_label}”`, variant: "destructive" }); return; }
     setSaving(true);
 
     const [first, ...rest] = fullName.trim().split(/\s+/);
@@ -99,6 +109,7 @@ export function ContactCreateModal({ open, onOpenChange, onCreated, companies }:
       owner_id: user?.id,
       company_id: resolvedCompanyId,
       metadata: {
+        ...extras,
         source: origem || "manual",
         pais,
         cidade,
@@ -111,138 +122,60 @@ export function ContactCreateModal({ open, onOpenChange, onCreated, companies }:
 
     setSaving(false);
     if (error) {
-      toast({ title: "Erro ao criar contato", description: error.message, variant: "destructive" });
+      toast({ title: "Não foi possível criar o contato", description: mensagemErro(error), variant: "destructive" });
       return;
     }
     onOpenChange(false);
     onCreated();
-    toast({ title: "Contato criado com sucesso" });
+    toast({ title: "Contato criado" });
   };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto">
+      <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Novo Contato</DialogTitle>
-          <DialogDescription>Preencha os dados do contato</DialogDescription>
+          <DialogTitle>Novo contato</DialogTitle>
+          <DialogDescription>{campos.length > 0 ? "Só o nome e os campos marcados são obrigatórios." : "Só o nome é obrigatório."}</DialogDescription>
         </DialogHeader>
-
-        <div className="space-y-3 mt-1">
-          {/* Nome */}
-          <Field label="Nome completo *" error={errors.fullName}>
-            <Input
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
-              placeholder="Ex: Ana Beatriz Costa"
-              autoFocus
-            />
-          </Field>
-
-          {/* Empresa */}
-          <Field label="Empresa">
-            {companies.length > 0 ? (
-              <Select value={companyId} onValueChange={setCompanyId}>
-                <SelectTrigger><SelectValue placeholder="Selecione ou deixe em branco" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="none">— Nenhuma cadastrada —</SelectItem>
-                  {companies.map((c) => (
-                    <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            ) : (
-              <Input
-                value={companyName}
-                onChange={(e) => setCompanyName(e.target.value)}
-                placeholder="Nome da empresa"
-              />
-            )}
-          </Field>
-
-          {/* País + Cidade — lado a lado */}
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="País">
-              <Select value={pais || "__none__"} onValueChange={(v) => setPais(v === "__none__" ? "" : v)}>
-                <SelectTrigger><SelectValue placeholder="Selecione" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="__none__">— Nenhum —</SelectItem>
-                  {PAISES.map((p) => (
-                    <SelectItem key={p} value={p}>{p}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
-
-            <Field label="Cidade">
-              <Input
-                value={cidade}
-                onChange={(e) => setCidade(e.target.value)}
-                placeholder="Ex: São Paulo"
-              />
-            </Field>
+        <form onSubmit={handleCreate} noValidate className="space-y-3">
+          <Campo rotulo="Nome completo" erro={errors.fullName}>
+            <Input value={fullName} onChange={(e) => { setFullName(e.target.value); setErrors({}); }} placeholder="Ex.: Ana Beatriz Costa" autoFocus />
+          </Campo>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            <Campo rotulo="Telefone" erro={errors.phone}>
+              <PhoneInput value={phone} onChange={(e164, valid) => { setPhone(e164); setPhoneValid(valid); }} />
+            </Campo>
+            <Campo rotulo="E-mail" erro={errors.email}>
+              <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="nome@clinica.com.br" />
+            </Campo>
           </div>
-
-          {/* Número */}
-          <Field label="Número de telefone" error={errors.phone}>
-            <PhoneInput
-              value={phone}
-              onChange={(e164, valid) => { setPhone(e164); setPhoneValid(valid); }}
-            />
-          </Field>
-
-          {/* Email */}
-          <Field label="Email" error={errors.email}>
-            <Input
-              type="email"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              placeholder="contato@email.com"
-            />
-          </Field>
-
-          {/* Origem */}
-          <Field label="Origem">
-            <SeletorDeOrigem valor={origem} aoMudar={setOrigem} permitirVazio={false} />
-          </Field>
-
-          {/* Mesmo campo (`title`) que a lista de Contatos rotula
-              "Especialidade" -- um termo por conceito. */}
-          <Field label="Especialidade (opcional)">
-            <Select value={areaAtuacao || "__none__"} onValueChange={(v) => setAreaAtuacao(v === "__none__" ? "" : v)}>
-              <SelectTrigger><SelectValue placeholder="Selecione ou deixe em branco" /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="__none__">— Nenhuma —</SelectItem>
-                {AREAS_ATUACAO.map((a) => (
-                  <SelectItem key={a} value={a}>{a}</SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </Field>
-
-          {/* Interesse */}
-          <Field label="Produto / Interesse">
-            <Input
-              value={interesse}
-              onChange={(e) => setInteresse(e.target.value)}
-              placeholder="Ex: Likawave Pro, consultoria, assinatura..."
-            />
-          </Field>
-
-          <Button onClick={handleCreate} className="w-full mt-2" disabled={saving}>
-            {saving ? "Salvando..." : "Criar Contato"}
-          </Button>
-        </div>
+          <Campo rotulo="Empresa">
+            {(p) => companies.length > 0 ? (
+              <SeletorComBusca id={p.id} opcoes={empresas} valor={companyId} aoMudar={setCompanyId} permitirNenhum rotuloNenhum="Nenhuma"
+                textoDaBusca="Buscar empresa" textoVazio="Nenhuma empresa encontrada." />
+            ) : (
+              <Input {...p} value={companyName} onChange={(e) => setCompanyName(e.target.value)} placeholder="Nome da empresa" />
+            )}
+          </Campo>
+          <div className="grid grid-cols-2 gap-3">
+            <Campo rotulo="Cidade"><Input value={cidade} onChange={(e) => setCidade(e.target.value)} placeholder="Ex.: São Paulo" /></Campo>
+            <Campo rotulo="País"><Escolher valor={pais} aoMudar={setPais} opcoes={PAISES.map((v) => [v, v])} /></Campo>
+          </div>
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {/* O mesmo campo (`title`) que a lista de Contatos chama de "Especialidade". */}
+            <Campo rotulo="Especialidade"><Escolher valor={areaAtuacao} aoMudar={setAreaAtuacao} opcoes={AREAS_ATUACAO.map((v) => [v, v])} vazio="Nenhuma" /></Campo>
+            <Campo rotulo="Origem">{(p) => <SeletorDeOrigem id={p.id} valor={origem} aoMudar={setOrigem} permitirVazio={false} />}</Campo>
+          </div>
+          <Campo rotulo="Produto de interesse">
+            <Input value={interesse} onChange={(e) => setInteresse(e.target.value)} placeholder="Ex.: ondas de choque" />
+          </Campo>
+          <CamposExtras campos={campos} valores={extras} onChange={(k, v) => setExtras((x) => ({ ...x, [k]: v }))} />
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>Cancelar</Button>
+            <Button type="submit" disabled={saving}>{saving && <Loader2 aria-hidden="true" className="animate-spin" />}Criar contato</Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
-  );
-}
-
-function Field({ label, error, children }: { label: string; error?: string; children: React.ReactNode }) {
-  return (
-    <div className="space-y-1.5">
-      <Label className="text-sm">{label}</Label>
-      {children}
-      {error && <p className="text-xs text-destructive">{error}</p>}
-    </div>
   );
 }

@@ -42,11 +42,12 @@ export function useAtrasadasDaLateral() {
 }
 
 /**
- * Mensagens de WhatsApp RECEBIDAS que ninguém abriu (`lida_em` nulo).
+ * Mensagens de WhatsApp e Instagram RECEBIDAS que ninguém abriu (`lida_em` nulo).
+ * E-mail fica de fora: boletim não lido não é gente esperando resposta.
  *
- * A coluna nasce na migração 20261021120000. Enquanto ela não estiver aplicada
- * o PostgREST responde 42703, e o selo some em vez de mostrar um número
- * inventado.
+ * A coluna nasce em 20261021120000 (WhatsApp) e 20261222130000 (Instagram). Sem
+ * ela o PostgREST responde 42703: o canal sai da soma, e sem o WhatsApp o selo
+ * some em vez de mostrar um número inventado.
  */
 export function useNaoLidasDaLateral() {
   const { orgId } = useOrg();
@@ -56,45 +57,14 @@ export function useNaoLidasDaLateral() {
     refetchInterval: MINUTO,
     retry: false,
     queryFn: async (): Promise<number | null> => {
-      const { count, error } = await supabase
-        .from("whatsapp_messages")
+      const contar = (tabela: "whatsapp_messages" | "instagram_messages") => supabase
+        .from(tabela)
         .select("id", { count: "exact", head: true })
         .eq("org_id", orgId!)
         .eq("direction", "inbound")
         .is("lida_em", null);
-      return error ? null : count ?? 0;
-    },
-  });
-}
-
-/** Rótulo do plano como a cobrança o chama; valor desconhecido sai como veio. */
-const PLANOS: Record<string, string> = { free: "Free", pro: "Pro", enterprise: "Enterprise" };
-
-export type OrganizacaoDaLateral = { nome: string; detalhe: string | null };
-
-/**
- * "Vionex" e "Clínicas · Plano Pro": o nome da organização, o segmento escolhido
- * no cadastro da empresa (`settings.segment`) e o plano. Só o que existe entra;
- * sem nenhum dos dois, o detalhe fica nulo e quem desenha decide o substituto.
- */
-export function useOrganizacaoDaLateral() {
-  const { orgId } = useOrg();
-  return useQuery({
-    queryKey: ["organizacao-lateral", orgId ?? ""],
-    enabled: !!orgId,
-    staleTime: 10 * MINUTO,
-    queryFn: async (): Promise<OrganizacaoDaLateral | null> => {
-      const { data, error } = await supabase
-        .from("organizations")
-        .select("name, plan, settings")
-        .eq("id", orgId!)
-        .maybeSingle();
-      if (error || !data) return null;
-      const settings = (data.settings ?? {}) as { segment?: unknown };
-      const segmento = typeof settings.segment === "string" && settings.segment.trim() ? settings.segment.trim() : null;
-      const plano = data.plan ? `Plano ${PLANOS[data.plan] ?? data.plan}` : null;
-      const detalhe = [segmento, plano].filter(Boolean).join(" · ") || null;
-      return { nome: data.name, detalhe };
+      const [whatsapp, instagram] = await Promise.all([contar("whatsapp_messages"), contar("instagram_messages")]);
+      return whatsapp.error ? null : (whatsapp.count ?? 0) + (instagram.count ?? 0);
     },
   });
 }

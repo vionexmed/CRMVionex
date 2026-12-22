@@ -10,20 +10,20 @@ const badgeVariants = cva(
   //
   // Raio do token (o mesmo de tudo), menos preenchimento lateral, e peso médio
   // em vez de semibold: o selo passa a ser uma marca, não um botão.
-  "inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-label font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2",
+  "inline-flex items-center gap-1 rounded border px-1.5 py-0.5 text-xs font-medium transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2",
   {
     variants: {
       variant: {
-        default: "border-transparent bg-primary text-primary-foreground",
+        default: "border-transparent bg-primary-fill text-primary-foreground",
         secondary: "border-transparent bg-secondary text-secondary-foreground",
         destructive: "border-transparent bg-destructive text-destructive-foreground",
         outline: "border-input text-foreground",
-        /* Estado em fundo suave: o selo do Visual 01. Texto curto, sem pílula. */
-        success: "border-transparent bg-success-soft text-success",
-        warning: "border-transparent bg-warning-soft text-warning",
-        danger: "border-transparent bg-destructive-soft text-destructive",
-        info: "border-transparent bg-info-soft text-info",
-        neutral: "border-transparent bg-neutral-soft text-neutral",
+        /* Estado: o Badge "tint" do Fluent, fundo suave com traço da mesma cor. */
+        success: "border-success-border bg-success-soft text-success",
+        warning: "border-warning-border bg-warning-soft text-warning",
+        danger: "border-destructive-border bg-destructive-soft text-destructive",
+        info: "border-info-border bg-info-soft text-info",
+        neutral: "border-border bg-neutral-soft text-neutral",
       },
     },
     defaultVariants: {

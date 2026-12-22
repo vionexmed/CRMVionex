@@ -22,8 +22,6 @@ import {
   formatarMesAno,
   formatarMoedaInteira,
   formatarNumero,
-  diasAte,
-  textoDeHtml,
 } from "@/lib/formato";
 
 // O Intl em pt-BR separa símbolo e número com espaço NÃO SEPARÁVEL (U+00A0),
@@ -60,7 +58,7 @@ describe("moeda", () => {
   it("forma curta para eixo de gráfico", () => {
     expect(formatarMoedaCurta(1_500)).toContain("mil");
     expect(formatarMoedaCurta(2_400_000)).toContain("mi");
-    expect(normalizar(formatarMoedaCurta(50))).toBe("R$ 50,00");
+    expect(normalizar(formatarMoedaCurta(50))).toBe("R$ 50");
   });
 });
 
@@ -120,32 +118,6 @@ describe("tempo relativo", () => {
 
   it("data ausente não quebra", () => {
     expect(formatarTempoRelativo(null)).toBe("—");
-  });
-});
-
-describe("diasAte", () => {
-  /**
-   * Comparação por DIA, não por instante: vencer hoje não está atrasado. É o
-   * mesmo critério do chip de prazo no card do kanban.
-   */
-  it("hoje é zero, independente da hora", () => {
-    const hojeCedo = new Date();
-    hojeCedo.setHours(1, 0, 0, 0);
-    expect(diasAte(hojeCedo)).toBe(0);
-    const hojeTarde = new Date();
-    hojeTarde.setHours(23, 0, 0, 0);
-    expect(diasAte(hojeTarde)).toBe(0);
-  });
-
-  it("ontem é negativo, amanhã é positivo", () => {
-    expect(diasAte(new Date(Date.now() - 86_400_000))).toBe(-1);
-    expect(diasAte(new Date(Date.now() + 86_400_000))).toBe(1);
-  });
-
-  it("ausência devolve null, não zero", () => {
-    // Zero significaria "vence hoje", que é afirmação diferente de "não sei".
-    expect(diasAte(null)).toBeNull();
-    expect(diasAte("qualquer coisa")).toBeNull();
   });
 });
 
@@ -213,66 +185,6 @@ describe("mês e ano", () => {
   it("mês por extenso, para navegador de mês", () => {
     expect(formatarMesAno(new Date("2026-09-12T12:00:00"))).toContain("setembro");
     expect(formatarMesAno(new Date("2026-09-12T12:00:00"))).toContain("2026");
-  });
-});
-
-describe("HTML de e-mail virando prévia", () => {
-  it("tira as tags", () => {
-    expect(textoDeHtml("<p>Bom dia, <b>doutor</b></p>")).toBe("Bom dia, doutor");
-  });
-
-  /**
-   * O DEFEITO QUE MOTIVOU A FUNÇÃO.
-   *
-   * Havia três cópias de `body_html.replace(/<[^>]*>/g, "")`, e nas três a
-   * entidade sobrevivia -- e-mail de cliente quase sempre vem de editor web,
-   * onde o espaço é `&nbsp;` e o "&" do nome da empresa é `&amp;`.
-   */
-  it("decodifica as entidades, não só as tags", () => {
-    expect(textoDeHtml("<p>Silva&nbsp;&amp;&nbsp;Souza</p>")).toBe("Silva & Souza");
-  });
-
-  /**
-   * `&amp;` é decodificado por ÚLTIMO. Aqui o remetente escapou um `<` de
-   * propósito: o texto literal que ele digitou é "&lt;". Decodificar `&amp;`
-   * primeiro daria "&lt;", e a passada seguinte o transformaria em "<" --
-   * ressuscitando a tag que ele havia neutralizado.
-   */
-  it("não ressuscita tag escapada de propósito", () => {
-    expect(textoDeHtml("<p>escreva &amp;lt;b&amp;gt; para negrito</p>"))
-      .toBe("escreva &lt;b&gt; para negrito");
-  });
-
-  it("assinatura com CSS embutido não vaza a folha de estilo", () => {
-    const html = "<style>.x{color:red;font-size:12px}</style><p>Atenciosamente</p>";
-    const texto = textoDeHtml(html);
-    expect(texto).toBe("Atenciosamente");
-    expect(texto).not.toContain("color");
-  });
-
-  /**
-   * Sem isto, `<p>Linha 1</p><p>Linha 2</p>` vira "Linha 1Linha 2" -- as tags
-   * saem e não sobra nada no lugar da quebra que elas representavam.
-   */
-  it("fim de bloco vira espaço, não emenda de palavras", () => {
-    expect(textoDeHtml("<p>Linha 1</p><p>Linha 2</p>")).toBe("Linha 1 Linha 2");
-    expect(textoDeHtml("Linha 1<br>Linha 2")).toBe("Linha 1 Linha 2");
-  });
-
-  it("corta no limite e sinaliza com reticência", () => {
-    const texto = textoDeHtml("<p>" + "a".repeat(200) + "</p>", 20);
-    expect(texto).toHaveLength(21);
-    expect(texto.endsWith("…")).toBe(true);
-  });
-
-  it("não corta o que já cabe", () => {
-    expect(textoDeHtml("<p>curto</p>", 20)).toBe("curto");
-  });
-
-  it("ausência é string vazia, para o chamador poder esconder a linha", () => {
-    for (const v of [null, undefined, ""]) expect(textoDeHtml(v)).toBe("");
-    // HTML que só tem marcação também não tem prévia.
-    expect(textoDeHtml("<div><br></div>")).toBe("");
   });
 });
 

@@ -24,6 +24,7 @@ const semComentarios = (s: string) =>
 
 const deals = semComentarios(ler("src/pages/Deals.tsx"));
 const dealDetail = semComentarios(ler("src/pages/DealDetail.tsx"));
+const dialogo = semComentarios(ler("src/components/negocios/PerderNegocio.tsx"));
 const api = semComentarios(ler("src/lib/api/deals.ts"));
 const hooks = semComentarios(ler("src/hooks/queries/useDeals.ts"));
 const lossReasonsApi = semComentarios(ler("src/lib/api/loss-reasons.ts"));
@@ -50,11 +51,13 @@ describe("motivo de perda vem do catálogo, não de lista fixa", () => {
     expect(dealDetail).not.toContain(`>${motivo}</SelectItem>`);
   });
 
-  it("Deals.tsx lê o catálogo pelo hook compartilhado", () => {
-    expect(deals).toContain("useLossReasons(");
+  it("um diálogo só, nas duas telas, e ele lê o catálogo", () => {
+    expect(dialogo).toContain("useLossReasons(true)");
+    for (const tela of [deals, dealDetail]) expect(tela).toContain("<PerderNegocio");
+    for (const motivo of MOTIVOS_HARDCODED) expect(dialogo).not.toContain(motivo);
   });
 
-  it("DealDetail.tsx lê o catálogo pelo hook compartilhado", () => {
+  it("DealDetail.tsx traduz o motivo gravado pelo mesmo catálogo", () => {
     expect(dealDetail).toContain("useLossReasons(");
   });
 
@@ -74,9 +77,8 @@ describe("categoria e nota não são mais concatenadas", () => {
   });
 
   it("dealsApi.updateStatus grava loss_reason_id e loss_reason separados", () => {
-    const bloco = api.slice(api.indexOf("updateStatus:"));
-    expect(bloco).toContain("payload.loss_reason_id");
-    expect(bloco).toContain("payload.loss_reason");
+    expect(api).toContain("payload.loss_reason_id = lossReasonId ?? null");
+    expect(api).toContain("payload.loss_reason = lossReasonNote ?? null");
   });
 
   it("useUpdateDealStatus expõe lossReasonId e lossReasonNote, não lossReason concatenado", () => {
@@ -85,27 +87,19 @@ describe("categoria e nota não são mais concatenadas", () => {
     expect(bloco).toContain("lossReasonNote");
   });
 
-  it("Deals.tsx não concatena motivo e nota antes de salvar", () => {
-    expect(deals).not.toMatch(/lossReason(Id)?\s*\+|`\$\{lossReason(Id)?\}:/);
-    const bloco = deals.slice(deals.indexOf("const confirmLoss"));
-    expect(bloco.slice(0, bloco.indexOf("};"))).not.toMatch(/:\s*\$\{lossNote\}|\$\{lossReasonId\}:\s*\$\{/);
+  it("o diálogo devolve categoria e observação separadas", () => {
+    expect(dialogo).toContain("onConfirmar(motivo || null, observacao.trim() || null)");
   });
 
-  it("DealDetail.tsx não concatena motivo e nota antes de salvar", () => {
-    const bloco = dealDetail.slice(dealDetail.indexOf("const confirmLoss"));
-    expect(bloco.slice(0, bloco.indexOf("};"))).not.toMatch(/:\s*\$\{lossNote\}|\$\{lossReasonId\}:\s*\$\{/);
+  it("reabrir limpa o motivo e a data", () => {
+    expect(api).toContain('status === "open") return { status, close_date: null, loss_reason_id: null, loss_reason: null }');
   });
 });
 
-describe("estado vazio/erro do catálogo nos modais", () => {
-  it("Deals.tsx trata catálogo vazio e erro de carregamento", () => {
-    expect(deals).toContain("lossReasonsIsError");
-    expect(deals).toContain("lossReasonsLoading");
-  });
-
-  it("DealDetail.tsx trata catálogo vazio e erro de carregamento", () => {
-    expect(dealDetail).toContain("lossReasonsIsError");
-    expect(dealDetail).toContain("lossReasonsLoading");
+describe("estado vazio/erro do catálogo no diálogo", () => {
+  it("falha oferece tentar de novo, e catálogo vazio não trava o botão", () => {
+    expect(dialogo).toContain("refetch()");
+    expect(dialogo).toContain("(!semCatalogo && !motivo)");
   });
 });
 

@@ -6,7 +6,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
-import { indexarPorId, indexarPor } from "@/lib/utils";
+import { indexarPorId } from "@/lib/utils";
 
 describe("indexarPorId", () => {
   const itens = [{ id: "a", n: 1 }, { id: "b", n: 2 }];
@@ -39,10 +39,6 @@ describe("indexarPorId", () => {
     expect(indexarPorId([{ id: "a", n: 1 }, { id: "a", n: 9 }]).get("a")?.n).toBe(9);
   });
 
-  it("indexarPor aceita chave que não é id", () => {
-    const i = indexarPor([{ email: "x@y.z", n: 1 }], (o) => o.email);
-    expect(i.get("x@y.z")?.n).toBe(1);
-  });
 });
 
 describe("as buscas onde os dois lados crescem usam índice", () => {
@@ -80,7 +76,6 @@ describe("nenhum .sort() muta array que veio de fora", () => {
   const ARQUIVOS = [
     "src/pages/Deals.tsx",
     "src/pages/Activities.tsx",
-    "src/components/reports/ForecastReport.tsx",
     "src/components/crm/DealsForecast.tsx",
     "src/components/crm/DealsKanban.tsx",
     "src/components/crm/AtRiskPanel.tsx",

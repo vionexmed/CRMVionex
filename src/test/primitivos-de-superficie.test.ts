@@ -110,38 +110,6 @@ describe("os primitivos foram recalibrados para a base de 13px", () => {
     const base = src.slice(src.indexOf("cva("), src.indexOf("{", src.indexOf("cva(")));
     expect(base).not.toContain("rounded-full");
     expect(base).not.toContain("font-semibold");
-    expect(base).toContain("text-label");
-  });
-});
-
-describe("a seção tem primitivo", () => {
-  const SECAO = semComentarios(readFileSync("src/components/layout/Secao.tsx", "utf8"));
-
-  /**
-   * `<Card>` como seção significa que todo bloco vira caixa, e uma página com
-   * cinco blocos vira cinco caixas dentro de uma caixa.
-   */
-  it("sem moldura por padrão", () => {
-    expect(SECAO).toMatch(/contornada = false/);
-  });
-
-  it("usa a mesma hierarquia de título das páginas", () => {
-    // O bloco muda de embalagem, não de nível.
-    expect(SECAO).toContain("vx-titulo-secao");
-    expect(SECAO).toContain("vx-subtitulo");
-  });
-
-  /**
-   * Uma linha vertical entre blocos EMPILHADOS aponta para o nada. Ela só
-   * existe quando há duas colunas de verdade.
-   */
-  it("a divisória lateral é só no desktop", () => {
-    expect(SECAO).toMatch(/lg:divide-x/);
-    expect(SECAO).not.toMatch(/[^:]\bdivide-x\b/);
-  });
-
-  it("é um <section>, não um <div>", () => {
-    // O bloco tem título; o elemento certo diz isso a quem navega por leitor.
-    expect(SECAO).toMatch(/<section\n/);
+    expect(base).toContain("text-xs");
   });
 });

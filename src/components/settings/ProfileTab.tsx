@@ -1,86 +1,70 @@
-import { useState, useEffect } from "react";
-import { supabase } from "@/integrations/supabase/client";
-import { useAuth } from "@/contexts/AuthContext";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { PhoneInput } from "@/components/ui/phone-input";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useEffect, useState, type FormEvent } from "react";
 import { LogoUploadField } from "@/components/crm/LogoUploadField";
-import { useToast } from "@/hooks/use-toast";
-import { mensagemErro } from "@/lib/erro-supabase";
+import { Campo } from "@/components/padrao";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
+import { Input } from "@/components/ui/input";
+import { PhoneInput } from "@/components/ui/phone-input";
+import { useAuth } from "@/contexts/AuthContext";
+import { useAcao } from "@/hooks/useAcao";
+import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
+import { gravar } from "@/lib/erro-supabase";
 
 type Profile = Database["public"]["Tables"]["profiles"]["Row"];
 
 /**
- * Perfil pessoal: visível a QUALQUER papel. Antes morava em Geral, que só o
- * admin vê, e um funcionário não conseguia trocar o próprio nome.
+ * Perfil pessoal: visível a QUALQUER papel.
  *
  * `profiles` não tem coluna de telefone; ele fica nos metadados do usuário
  * (auth), que o próprio usuário pode escrever sem migração.
  */
 export function ProfileTab({ userId, profile }: { userId?: string; profile: Profile | null }) {
-  const { toast } = useToast();
+  const agir = useAcao();
   const { user, refreshProfile } = useAuth();
-  const [form, setForm] = useState({ name: "", title: "", timezone: "UTC", avatar: "", phone: "" });
+  const [form, setForm] = useState({ name: "", title: "", avatar: "", phone: "" });
   const [salvando, setSalvando] = useState(false);
 
   useEffect(() => {
     if (!profile) return;
-    const phone = (user?.user_metadata?.phone as string | undefined) ?? "";
     setForm({
-      name: profile.name || "", title: profile.title || "", timezone: profile.timezone || "UTC",
-      avatar: profile.avatar_url || "", phone,
+      name: profile.name || "", title: profile.title || "", 
+      avatar: profile.avatar_url || "", phone: (user?.user_metadata?.phone as string | undefined) ?? "",
     });
   }, [profile, user]);
 
-  const salvar = async () => {
-    if (!userId) return;
+  const salvar = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!userId || !form.name.trim()) return;
     setSalvando(true);
-    try {
-      const { error } = await supabase.from("profiles").update({
-        name: form.name, title: form.title, timezone: form.timezone, avatar_url: form.avatar || null,
-      }).eq("id", userId);
+    await agir(async () => {
+      await gravar(supabase.from("profiles").update({
+        name: form.name.trim(), title: form.title.trim(), avatar_url: form.avatar || null,
+      }).eq("id", userId));
+      const { error } = await supabase.auth.updateUser({ data: { phone: form.phone } });
       if (error) throw error;
-      const { error: erroTel } = await supabase.auth.updateUser({ data: { phone: form.phone } });
-      if (erroTel) throw erroTel;
       await refreshProfile();
-      toast({ title: "Perfil atualizado" });
-    } catch (e) {
-      toast({ title: "Erro", description: mensagemErro(e), variant: "destructive" });
-    } finally {
-      setSalvando(false);
-    }
+    }, { ok: "Perfil atualizado", erro: "Não foi possível salvar o perfil" });
+    setSalvando(false);
   };
 
   return (
     <Card>
-      <CardHeader>
-        <CardTitle className="vx-titulo-secao">Perfil</CardTitle>
-        <CardDescription>Suas informações pessoais</CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-3">
-        <LogoUploadField value={form.avatar} onChange={(avatar) => setForm({ ...form, avatar })} bucket="email-logos" rotulo="foto" redondo />
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div className="space-y-1"><Label className="text-xs">Nome</Label><Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="h-8 text-xs" /></div>
-          <div className="space-y-1"><Label className="text-xs">Cargo</Label><Input value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className="h-8 text-xs" /></div>
-          <div className="space-y-1"><Label className="text-xs">Telefone</Label><PhoneInput value={form.phone} onChange={(v) => setForm({ ...form, phone: v })} className="h-8 text-xs" /></div>
-          <div className="space-y-1">
-            <Label className="text-xs">Fuso horário</Label>
-            <Select value={form.timezone} onValueChange={(v) => setForm({ ...form, timezone: v })}>
-              <SelectTrigger className="h-8 text-xs"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="America/Sao_Paulo">São Paulo (BRT)</SelectItem>
-                <SelectItem value="America/New_York">New York (EST)</SelectItem>
-                <SelectItem value="Europe/London">London (GMT)</SelectItem>
-                <SelectItem value="UTC">UTC</SelectItem>
-              </SelectContent>
-            </Select>
+      <CardContent className="pt-[var(--respiro)]">
+        <form onSubmit={salvar} className="space-y-5">
+          <LogoUploadField value={form.avatar} onChange={(avatar) => setForm({ ...form, avatar })} bucket="email-logos" rotulo="foto" redondo nome={form.name} />
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <Campo rotulo="Nome" erro={profile && !form.name.trim() ? "Informe o seu nome." : null}>
+              <Input autoComplete="name" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+            </Campo>
+            <Campo rotulo="E-mail" ajuda="É com ele que você entra no sistema.">
+              <Input value={user?.email ?? ""} readOnly className="bg-secondary" />
+            </Campo>
+            <Campo rotulo="Cargo"><Input autoComplete="organization-title" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} /></Campo>
+            <Campo rotulo="Telefone"><PhoneInput autoComplete="tel" value={form.phone} onChange={(phone) => setForm({ ...form, phone })} /></Campo>
           </div>
-        </div>
-        <div className="flex justify-end"><Button size="sm" className="h-8 text-xs" onClick={salvar} disabled={salvando}>Salvar perfil</Button></div>
+          <div className="flex justify-end"><Button type="submit" disabled={salvando || !form.name.trim()}>Salvar</Button></div>
+        </form>
       </CardContent>
     </Card>
   );

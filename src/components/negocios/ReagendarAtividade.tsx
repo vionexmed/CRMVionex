@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Loader2 } from "lucide-react";
+import { Loader2 } from "@/components/icones";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -9,14 +9,9 @@ import {
 import { useUpdateActivity } from "@/hooks/queries/useActivities";
 import { useToast } from "@/hooks/use-toast";
 import { mensagemErro } from "@/lib/erro-supabase";
+import { paraCampoDeDataHora } from "@/lib/formato";
 import type { AtividadeDoNegocio } from "@/lib/api/deals";
 import { ATIVIDADE_ROTULO } from "@/lib/atividade-tipos";
-
-/** `Date` → valor de `<input type="datetime-local">`, no fuso de quem usa. */
-function paraCampo(d: Date): string {
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}`;
-}
 
 /**
  * Novo prazo para uma atividade vencida.
@@ -43,7 +38,7 @@ export function ReagendarAtividade({ atividade, onFechar }: {
     const antes = atividade.due_date ? new Date(atividade.due_date) : null;
     if (antes && !Number.isNaN(antes.getTime())) sugestao.setHours(antes.getHours(), antes.getMinutes(), 0, 0);
     else sugestao.setHours(9, 0, 0, 0);
-    setQuando(paraCampo(sugestao));
+    setQuando(paraCampoDeDataHora(sugestao));
   }, [atividade]);
 
   const salvar = () => {
@@ -71,7 +66,7 @@ export function ReagendarAtividade({ atividade, onFechar }: {
         <DialogFooter>
           <Button variant="outline" onClick={onFechar}>Cancelar</Button>
           <Button onClick={salvar} disabled={!quando || isPending}>
-            {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+            {isPending && <Loader2 className="animate-spin" />}
             Reagendar
           </Button>
         </DialogFooter>

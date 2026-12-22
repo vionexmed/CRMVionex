@@ -70,9 +70,9 @@ describe("os degraus têm nome", () => {
    * Um teste que passa depois da mudança que deveria pegar não estava testando
    * nada. Agora lê o valor da declaração.
    */
-  it("três degraus abaixo do corpo, e o menor é 11px", () => {
-    expect(px("label")).toBe(11);
+  it("legenda de 12px e corpo de 14px, como no Fluent", () => {
     expect(px("xs")).toBe(12);
+    expect(px("sm")).toBe(14);
   });
 
   /**
@@ -111,10 +111,11 @@ describe("os degraus têm nome", () => {
   });
 
   /** 9px é menor que o mínimo legível confortável. */
-  it("nada abaixo de 11px na escala", () => {
-    for (const nome of ["label", "xs"]) {
-      expect(px(nome), `${nome} abaixo do piso`).toBeGreaterThanOrEqual(11);
-    }
+  it("nada abaixo de 12px na escala", () => {
+    const bloco = CFG.slice(CFG.indexOf("fontSize: {"), CFG.indexOf("\n      },", CFG.indexOf("fontSize: {")));
+    const degraus = [...bloco.matchAll(/"([\d.]+)rem", /g)].map((m) => Number(m[1]) * 16);
+    expect(degraus.length).toBeGreaterThan(5);
+    expect(Math.min(...degraus)).toBe(12);
   });
 
   /**

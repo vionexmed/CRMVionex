@@ -4,10 +4,14 @@ import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Loader2 } from "lucide-react";
+import { Loader2 } from "@/components/icones";
 import { AuthShell, AuthTitulo, CampoSenha } from "@/components/auth/AuthShell";
 import { useToast } from "@/hooks/use-toast";
+import { erroDoLink, mensagemErroAuth } from "@/lib/erro-auth";
 import { mensagemErro } from "@/lib/erro-supabase";
+
+/** O motivo do Supabase vem em inglês e não muda o que fazer: a saída é sempre um convite novo. */
+const LINK_SEM_VALOR = "Este link não vale mais. Cada convite serve uma vez e expira: peça um novo a quem convidou você.";
 
 /**
  * Página de aceite de convite. O convidado chega aqui autenticado pelo
@@ -48,12 +52,8 @@ export default function AcceptInvite() {
         // caía na tela de entrada.
         const hash = window.location.hash;
         const code = new URLSearchParams(window.location.search).get("code");
-        const erroUrl =
-          new URLSearchParams(window.location.search).get("error_description") ||
-          new URLSearchParams(hash.replace(/^#/, "")).get("error_description");
-
-        if (erroUrl) {
-          setErro(decodeURIComponent(erroUrl.replace(/\+/g, " ")));
+        if (erroDoLink()) {
+          setErro(LINK_SEM_VALOR);
           setChecking(false);
           return;
         }
@@ -61,7 +61,7 @@ export default function AcceptInvite() {
         if (code) {
           const { error } = await supabase.auth.exchangeCodeForSession(code);
           if (error) {
-            setErro(`Este link não é mais válido: ${error.message}`);
+            setErro(/fetch|network/i.test(error.message) ? mensagemErroAuth(error) : LINK_SEM_VALOR);
             setChecking(false);
             return;
           }
@@ -71,19 +71,13 @@ export default function AcceptInvite() {
         }
 
         if (!hash.includes("access_token")) {
-          setErro(
-            "O link do convite não trouxe credencial nenhuma. Links de convite " +
-            "valem uma vez só e expiram — peça um novo para quem te convidou.",
-          );
+          setErro(LINK_SEM_VALOR);
           setChecking(false);
           return;
         }
 
         if (++tentativas >= MAX) {
-          setErro(
-            "Não conseguimos validar o link. Ele pode ter expirado ou já ter " +
-            "sido usado. Peça um novo convite.",
-          );
+          setErro(LINK_SEM_VALOR);
           setChecking(false);
           return;
         }

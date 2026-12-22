@@ -8,7 +8,7 @@ import { useSearchParams } from "react-router-dom";
  * porque `?aba=qualquer-coisa` chegaria ao Radix como valor sem conteúdo
  * correspondente: a barra ficaria sem aba ativa e o corpo, em branco. Em
  * Configurações isso também protege o acesso -- um funcionário que cole
- * `?aba=billing` cai no padrão em vez de numa aba que ele não vê.
+ * `?aba=pipelines` cai no padrão em vez de numa aba que ele não vê.
  */
 export function resolverAba<T extends string>(
   valor: string | null,

@@ -17,7 +17,7 @@ export interface AbasSegmentadasProps {
 }
 
 /**
- * Grupo com borda e divisores; a aba ativa tem fundo azul-claro e texto azul.
+ * TabList do Fluent: a aba ativa tem semibold e o traço de marca embaixo.
  * Teclado (padrão WAI-ARIA de abas, ativação automática): setas movem e ativam,
  * Home/End vão às pontas, e só a aba ativa entra na ordem do Tab.
  */
@@ -43,7 +43,7 @@ export function AbasSegmentadas({ abas, valor, onChange, rotulo, className }: Ab
     <div
       role="tablist"
       aria-label={rotulo}
-      className={cn("inline-flex h-9 divide-x divide-border overflow-hidden rounded-md border border-input bg-card", className)}
+      className={cn("flex h-10 max-w-full shrink-0 gap-6 overflow-x-auto", className)}
     >
       {abas.map((a, i) => {
         const ativa = a.valor === valor;
@@ -58,8 +58,7 @@ export function AbasSegmentadas({ abas, valor, onChange, rotulo, className }: Ab
             onClick={() => onChange(a.valor)}
             onKeyDown={(e) => aoTeclar(e, i)}
             className={cn(
-              "inline-flex items-center gap-2 px-4 text-sm font-medium outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-              ativa ? "bg-primary/10 text-primary" : "text-foreground hover:bg-accent",
+              "vx-aba inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded px-0.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
             )}
           >
             {a.icone}

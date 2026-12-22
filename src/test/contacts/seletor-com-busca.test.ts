@@ -32,22 +32,14 @@ const TSX = (function varrer(dir: string, saida: string[] = []): string[] {
 const SELETOR = semComentarios(readFileSync("src/components/crm/SeletorDeContato.tsx", "utf8"));
 
 describe("o seletor de contato tem busca", () => {
-  it("existe campo de busca", () => {
-    expect(SELETOR).toContain("<CommandInput");
-    expect(SELETOR).toMatch(/placeholder="Buscar por nome/);
-  });
-
-  /**
-   * O `value` do cmdk é ao mesmo tempo o texto que a busca compara E a
-   * identidade do item. Sem o e-mail, buscar por endereço não acha nada; sem o
-   * id, dois homônimos viram o mesmo item e escolher um seleciona o outro.
-   */
-  it("a busca casa nome e e-mail, e o item é único", () => {
-    expect(SELETOR).toContain("value={`${nome} ${c.email || \"\"} ${c.id}`}");
+  it("usa o seletor com busca do sistema, por nome e e-mail, e o item é a pessoa", () => {
+    expect(SELETOR).toContain("<SeletorComBusca");
+    expect(SELETOR).toContain("valor: c.id,");
+    expect(SELETOR).toContain("busca: c.email,");
+    expect(SELETOR).toMatch(/textoDaBusca="Buscar por nome/);
   });
 
   it("diz quando não achou, em vez de mostrar lista vazia", () => {
-    expect(SELETOR).toContain("<CommandEmpty");
     expect(SELETOR).toContain("Nenhum contato encontrado.");
   });
 });
@@ -76,10 +68,11 @@ describe("nenhuma tela monta o próprio seletor de contato", () => {
     expect(infratores, infratores.join("\n")).toEqual([]);
   });
 
-  /** As quatro telas que tinham o problema usam o componente. */
+  /** Todo formulário que liga alguma coisa a uma pessoa usa o componente. */
   it.each([
-    "src/pages/Activities.tsx",
-    "src/pages/Deals.tsx",
+    "src/components/atividades/FormularioDeAtividade.tsx",
+    "src/components/negocios/FormularioDeNegocio.tsx",
+    "src/components/orcamentos/ConstrutorDeOrcamento.tsx",
     "src/components/crm/EmailComposeModal.tsx",
   ])("%s usa SeletorDeContato", (arquivo) => {
     expect(semComentarios(readFileSync(arquivo, "utf8"))).toContain("<SeletorDeContato");

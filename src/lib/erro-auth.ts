@@ -21,7 +21,7 @@ const TRECHOS: [RegExp, string][] = [
   [/email rate limit exceeded|rate limit/i, "Muitas tentativas seguidas. Aguarde um minuto e tente de novo."],
   [/unable to validate email address|invalid email/i, "Este e-mail não parece válido. Confira o endereço."],
   [/signups not allowed|signup is disabled/i, "O cadastro aberto está desativado. Peça um convite a quem administra o CRM."],
-  [/auth session missing|session.*expired|token.*expired|otp.*expired/i, "O link expirou ou já foi usado. Peça um novo."],
+  [/auth session missing|session.*expired|token.*expired|otp.*expired|link.*(invalid|expired)/i, "O link expirou ou já foi usado. Peça um novo."],
   [/failed to fetch|network/i, "Sem conexão com o servidor. Verifique a internet e tente de novo."],
 ];
 
@@ -32,4 +32,17 @@ export function mensagemErroAuth(e: unknown): string {
     if (m) return frase.replace("$1", m[1] ?? "");
   }
   return original;
+}
+
+/**
+ * Link de acesso vencido: o Supabase devolve a pessoa à página com o motivo no
+ * endereço (`#error_description=…` ou `?error_description=…`), e sem ler isso ela via
+ * a tela de entrada como se o clique não tivesse funcionado.
+ */
+export function erroDoLink(endereco: Pick<Location, "hash" | "search"> = window.location): string | null {
+  const motivo = [endereco.search, endereco.hash.replace(/^#/, "")]
+    .map((trecho) => new URLSearchParams(trecho))
+    .map((p) => p.get("error_description") ?? p.get("error"))
+    .find(Boolean);
+  return motivo ? mensagemErroAuth(motivo) : null;
 }

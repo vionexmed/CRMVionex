@@ -1,5 +1,4 @@
 import type { Produto } from "@/lib/api/produtos";
-import type { Tom } from "@/components/layout/ListaV1";
 
 /**
  * Regras de apresentação do catálogo, fora do componente para serem testáveis.
@@ -59,12 +58,6 @@ export function categoriasDoCatalogo(produtos: Pick<Produto, "created_at" | "cat
 
 export function chaveDaCategoria(categoria: string): string {
   return categoria.normalize("NFD").replace(/[̀-ͯ]/g, "").trim().toLowerCase();
-}
-
-/** Cor do ponto do selo: uma por categoria, em rodízio, na ordem das abas. */
-const TONS: Tom[] = ["marca", "sucesso", "atencao", "neutro", "info"];
-export function tomDaCategoria(indice: number): Tom {
-  return TONS[((indice % TONS.length) + TONS.length) % TONS.length];
 }
 
 /** "out" para outubro: mês curto, sem o ponto que o Intl põe ("out."). */

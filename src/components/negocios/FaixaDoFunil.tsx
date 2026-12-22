@@ -1,11 +1,11 @@
 import { useState, type ReactNode } from "react";
-import { ArrowRight, Loader2 } from "lucide-react";
+import { ArrowRight, Loader2 } from "@/components/icones";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
-import { formatarMoeda, formatarMoedaCurta, formatarMoedaInteira, pluralizar } from "@/lib/formato";
+import { formatarMoeda, formatarMoedaCurta, formatarMoedaInteira, lerNumero, pluralizar } from "@/lib/formato";
 import { mensagemErro } from "@/lib/erro-supabase";
 import { useToast } from "@/hooks/use-toast";
 import type { ResumoDoFunil } from "@/components/negocios/sinais";
@@ -41,7 +41,7 @@ export function FaixaDoFunil({ resumo, onVerParados, meta, podeEditarMeta = fals
   return (
     <div className="grid shrink-0 grid-cols-1 gap-4 sm:grid-cols-2 lg:auto-cols-fr lg:grid-flow-col lg:grid-cols-none">
       <Cartao>
-        <p className="truncate font-medium text-muted-foreground">Em aberto</p>
+        <p className="truncate text-sm text-muted-foreground">Em aberto</p>
         <p className="mt-1.5 flex min-w-0 items-baseline gap-2">
           <Valor>{formatarMoedaInteira(aberto.total)}</Valor>
           <span className="truncate text-xs text-muted-foreground">
@@ -69,7 +69,7 @@ export function FaixaDoFunil({ resumo, onVerParados, meta, podeEditarMeta = fals
 
       {ponderada !== null && (
         <Cartao>
-          <p className="truncate font-medium text-muted-foreground">Previsão ponderada</p>
+          <p className="truncate text-sm text-muted-foreground">Previsão ponderada</p>
           <p className="mt-1.5 flex min-w-0 items-baseline gap-2">
             <Valor>{formatarMoedaInteira(ponderada)}</Valor>
             {pctMeta !== null && (
@@ -78,7 +78,7 @@ export function FaixaDoFunil({ resumo, onVerParados, meta, podeEditarMeta = fals
           </p>
           {/* Sem meta, sem trilho: uma barra vazia diria "0% de algo" sem dizer de quê. */}
           {pctMeta !== null && (
-            <div className="mt-2 h-2 w-full overflow-hidden rounded-full bg-muted" aria-hidden="true">
+            <div className="mt-2 h-1 w-full overflow-hidden rounded-full bg-pressionado" aria-hidden="true">
               <div className="h-full rounded-full bg-primary" style={{ width: `${Math.min(100, pctMeta)}%` }} />
             </div>
           )}
@@ -96,8 +96,8 @@ export function FaixaDoFunil({ resumo, onVerParados, meta, podeEditarMeta = fals
       <Cartao className="flex items-center">
        <div className="flex w-full min-w-0 items-end justify-between gap-3">
         <div className="min-w-0">
-          <p className="truncate font-medium text-muted-foreground">Ganhos em {mes}</p>
-          <p className="mt-1.5"><Valor className={ganhosNoMes.total > 0 ? "text-success" : undefined}>{formatarMoedaInteira(ganhosNoMes.total)}</Valor></p>
+          <p className="truncate text-sm text-muted-foreground">Ganhos em {mes}</p>
+          <p className="mt-1.5"><Valor>{formatarMoedaInteira(ganhosNoMes.total)}</Valor></p>
           <p className="mt-1.5 text-xs text-muted-foreground">
             {ganhosNoMes.quantidade > 0
               ? `${ganhosNoMes.quantidade} ${pluralizar(ganhosNoMes.quantidade, "negócio")} · ticket ${formatarMoedaInteira(ganhosNoMes.total / ganhosNoMes.quantidade)}`
@@ -116,7 +116,7 @@ export function FaixaDoFunil({ resumo, onVerParados, meta, podeEditarMeta = fals
                   <div className={cn("w-full rounded-sm", i === ganhosNoMes.semanaAtual ? "bg-success" : "bg-success/35")}
                     style={{ height: maiorSemana > 0 && v > 0 ? `${Math.max(8, (v / maiorSemana) * 100)}%` : "2px" }} />
                 </div>
-                <span className="text-label text-muted-foreground">S{i + 1}</span>
+                <span className="text-xs text-muted-foreground">S{i + 1}</span>
               </div>
             ))}
           </div>
@@ -127,7 +127,7 @@ export function FaixaDoFunil({ resumo, onVerParados, meta, podeEditarMeta = fals
       <Cartao className="flex items-center gap-4">
         {taxa && <Anel percentual={taxa.percentual} />}
         <div className="min-w-0">
-          <p className="truncate font-medium text-muted-foreground">Taxa de ganho</p>
+          <p className="truncate text-sm text-muted-foreground">Taxa de ganho</p>
           {taxa ? (
             <p className="mt-1 text-sm leading-5 text-foreground">
               {Math.round(taxa.percentual / 10)} de cada 10 negócios viram venda
@@ -157,12 +157,8 @@ function Cartao({ children, className }: { children: ReactNode; className?: stri
   );
 }
 
-function Valor({ children, className }: { children: ReactNode; className?: string }) {
-  return (
-    <span className={cn("whitespace-nowrap text-2xl font-bold tabular-nums tracking-tight text-foreground", className)}>
-      {children}
-    </span>
-  );
+function Valor({ children }: { children: ReactNode }) {
+  return <span className="whitespace-nowrap font-heading text-2xl font-semibold tabular-nums text-foreground">{children}</span>;
 }
 
 /** Anel da taxa de ganho. Recorte por traço do SVG, sem transform no wrapper. */
@@ -172,12 +168,12 @@ function Anel({ percentual }: { percentual: number }) {
   return (
     <div className="relative h-[62px] w-[62px] shrink-0" aria-hidden="true">
       <svg viewBox="0 0 62 62" className="h-full w-full">
-        <circle cx="31" cy="31" r={r} fill="none" strokeWidth="6" className="stroke-muted" />
+        <circle cx="31" cy="31" r={r} fill="none" strokeWidth="6" className="stroke-pressionado" />
         <circle cx="31" cy="31" r={r} fill="none" strokeWidth="6" strokeLinecap="round"
           className="stroke-primary" strokeDasharray={`${(Math.min(100, percentual) / 100) * volta} ${volta}`}
           style={{ transformOrigin: "center", transformBox: "fill-box", rotate: "-90deg" }} />
       </svg>
-      <span className="absolute inset-0 flex items-center justify-center text-sm font-bold tabular-nums text-foreground">
+      <span className="absolute inset-0 flex items-center justify-center text-sm font-semibold tabular-nums text-foreground">
         {percentual}%
       </span>
     </div>
@@ -198,7 +194,7 @@ function EditarMeta({ meta }: { meta: number | null }) {
     onSuccess: () => { toast({ title: valor === null ? "Meta removida" : "Meta mensal salva" }); setAberto(false); },
     onError: (e) => toast({ title: "Não foi possível salvar a meta", description: mensagemErro(e), variant: "destructive" }),
   });
-  const numero = Number(texto.replace(/\./g, "").replace(",", "."));
+  const numero = lerNumero(texto) ?? 0;
 
   return (
     <Popover open={aberto} onOpenChange={(o) => { setAberto(o); if (o) setTexto(meta ? String(meta) : ""); }}>
@@ -215,14 +211,14 @@ function EditarMeta({ meta }: { meta: number | null }) {
           <Input id="meta-mensal" inputMode="decimal" autoFocus value={texto} placeholder="200000"
             onChange={(e) => setTexto(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && numero > 0) salvar(numero); }} />
-          <p className="text-label text-muted-foreground">Vale para a organização inteira.</p>
+          <p className="text-xs text-muted-foreground">Vale para a organização inteira.</p>
         </div>
         <div className="flex justify-between gap-2">
           {meta !== null
             ? <Button variant="ghost" size="sm" disabled={isPending} onClick={() => salvar(null)}>Remover</Button>
             : <span />}
           <Button size="sm" disabled={isPending || !(numero > 0)} onClick={() => salvar(numero)}>
-            {isPending && <Loader2 className="mr-1 h-3.5 w-3.5 animate-spin" />}Salvar
+            {isPending && <Loader2 className="animate-spin" />}Salvar
           </Button>
         </div>
       </PopoverContent>

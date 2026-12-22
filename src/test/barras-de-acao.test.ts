@@ -45,7 +45,8 @@ describe("a barra de seleção diz que é um estado", () => {
    * pista de que ainda havia trinta linhas marcadas.
    */
   it("usa a cor de destaque, não cinza", () => {
-    expect(BARRA).toMatch(/border-primary\/30 bg-primary\/5/);
+    // O tint de marca (`--accent`), que muda junto com o destaque escolhido.
+    expect(BARRA).toMatch(/rounded-lg bg-accent/);
   });
 
   /** `aria-live` para quem não vê a faixa aparecer. */

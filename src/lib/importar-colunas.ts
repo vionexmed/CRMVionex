@@ -23,7 +23,7 @@ export type CampoDestino = { key: string; label: string };
 export const CAMPOS_DE_CONTATO: CampoDestino[] = [
   { key: "first_name", label: "Nome" },
   { key: "last_name", label: "Sobrenome" },
-  { key: "email", label: "Email" },
+  { key: "email", label: "E-mail" },
   { key: "phone", label: "WhatsApp / Telefone" },
   { key: "title", label: "Especialidade / Cargo" },
   { key: "lifecycle_stage", label: "Ciclo de vida" },

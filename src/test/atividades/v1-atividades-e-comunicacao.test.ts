@@ -11,26 +11,25 @@ const sem = (s: string) =>
 const ler = (p: string) => sem(readFileSync(p, "utf8"));
 
 const ATIV = ler("src/pages/Activities.tsx");
+const TABELA = ler("src/components/atividades/TabelaDeAtividades.tsx");
 // As três telas de canal viraram Atendimento (main): os contratos do V1 seguem
 // valendo na tela única.
 const CONV = ler("src/pages/Atendimento.tsx");
+const MENSAGENS = ler("src/components/atendimento/Mensagens.tsx");
+const LISTA = ler("src/components/atendimento/ListaDeConversas.tsx");
 const INBOX = ler("src/pages/Inbox.tsx");
 const SINO = ler("src/components/crm/NotificationBell.tsx");
 const PALETA = ler("src/components/CommandPalette.tsx");
 
 describe("Atividades", () => {
-  it("o período vira abas de visão e os nove filtros seguem lá", () => {
-    expect(ATIV).toContain("<VisoesDaLista<DateFilter>");
-    expect(ATIV).toContain('tom: key === "overdue"');
-  });
   it("mantém seleção em lote e conclusão separadas", () => {
-    expect(ATIV).toContain("Selecionar atividade");
-    expect(ATIV).toContain("Marcar como concluída");
+    expect(TABELA).toContain("rotulo={`Selecionar ${a.title}`}");
+    expect(TABELA).toContain("onConcluir(");
     for (const a of ["Concluir", "Adiar 1 dia", "Adiar 1 semana"]) expect(ATIV).toContain(a);
   });
   it("atraso é dito em dias e pintado com token", () => {
-    expect(ATIV).toContain("textoDeAtraso(a.due_date)");
-    expect(ATIV).toContain("text-destructive");
+    expect(TABELA).toContain("textoDeAtraso(instante)");
+    expect(TABELA).toContain("text-destructive");
   });
 });
 
@@ -39,13 +38,13 @@ describe("Conversas", () => {
     expect(CONV).toContain('parametros.get("thread")');
     expect(CONV).toContain('parametros.get("q")');
   });
-  it("bolhas: saída em primary, entrada em card com borda", () => {
-    expect(CONV).toContain('"bg-primary text-primary-foreground"');
-    expect(CONV).toContain('"border border-border bg-card text-foreground"');
+  it("bolhas: saída no preenchimento de destaque, entrada em card com borda", () => {
+    expect(MENSAGENS).toContain('"bg-primary-fill text-primary-foreground"');
+    expect(MENSAGENS).toContain('"border border-border bg-card text-foreground"');
   });
   it("sem Avatar do shadcn: iniciais do V1", () => {
-    expect(CONV).not.toContain("AvatarFallback");
-    expect(CONV).toContain("<Iniciais");
+    expect(CONV + LISTA).not.toContain("AvatarFallback");
+    expect(LISTA).toContain("<Iniciais");
   });
 });
 
@@ -58,9 +57,10 @@ describe("E-mail, sino e busca", () => {
     expect(SINO).toContain("bg-primary");
     expect(SINO).toContain("Não lido");
   });
-  it("paleta mantém os nomes acessíveis e agrupa com rótulo em caixa-alta", () => {
+  it("paleta mantém os nomes acessíveis e agrupa com rótulo em caixa normal (Fluent)", () => {
     expect(PALETA).toContain("Busca global");
     expect(PALETA).toContain("Resultados da busca");
-    expect(PALETA).toContain("uppercase");
+    expect(PALETA).toContain("[&_[cmdk-group-heading]]:font-semibold");
+    expect(PALETA).not.toContain("uppercase");
   });
 });

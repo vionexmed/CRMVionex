@@ -30,6 +30,10 @@ const COM_CASCA = [
   "src/pages/Orcamentos.tsx",
   "src/pages/Activities.tsx",
   "src/pages/Reports.tsx",
+];
+
+/** Seções de Configurações: menu ao lado e título lidos de `secoes.ts`. */
+const EM_CONFIGURACOES = [
   "src/pages/MyEmail.tsx",
   "src/pages/Team.tsx",
   "src/pages/Settings.tsx",
@@ -60,9 +64,6 @@ const SEM_CASCA: Record<string, string> = {
   // cabeçalho de página, é um controle.
   "src/pages/DealDetail.tsx": "título editável",
 
-  // Só redirecionamento e <Outlet/>. Não desenha nada.
-  "src/pages/Marketing.tsx": "casca de rota",
-
   // Pagina do CLIENTE, fora do CRM: ele nao tem conta. Barra lateral, busca e
   // menu da conta so criariam portas fechadas para quem abriu um link.
   "src/pages/OrcamentoPublico.tsx": "pagina publica, sem sessao",
@@ -78,7 +79,7 @@ describe("as telas internas usam a mesma casca", () => {
     const todas = readdirSync("src/pages")
       .filter((f) => f.endsWith(".tsx"))
       .map((f) => `src/pages/${f}`);
-    const classificadas = new Set([...COM_CASCA, ...Object.keys(SEM_CASCA)]);
+    const classificadas = new Set([...COM_CASCA, ...EM_CONFIGURACOES, ...Object.keys(SEM_CASCA)]);
     const orfas = todas.filter((f) => !classificadas.has(f));
     expect(orfas, `sem classificação:\n${orfas.join("\n")}`).toEqual([]);
   });
@@ -94,6 +95,13 @@ describe("as telas internas usam a mesma casca", () => {
     if (noPadrao) return;
     expect(src).toContain('from "@/components/layout/PageShell"');
     expect(src).toContain("<PageShell");
+  });
+
+  it.each(EM_CONFIGURACOES)("%s monta TelaDaSecao, sem título próprio", (arquivo) => {
+    const src = semComentarios(readFileSync(arquivo, "utf8"));
+    expect(src).toContain('from "@/components/settings/ConfiguracoesLayout"');
+    expect(src).toContain("<TelaDaSecao");
+    expect(src).not.toContain("<h1");
   });
 
   /**
@@ -114,7 +122,9 @@ describe("as telas internas usam a mesma casca", () => {
    * essas decidem o próprio espaçamento com razão.
    */
   it.each(COM_CASCA)("%s abre direto na casca", (arquivo) => {
-    const src = semComentarios(readFileSync(arquivo, "utf8"));
+    const inteiro = semComentarios(readFileSync(arquivo, "utf8")).replace(/\n\s*(?=\n)/g, "");
+    const src = inteiro.slice(inteiro.indexOf("export default function"));
+    // Um fragmento em volta é só para as janelas que moram ao lado da casca.
     // Ancorado na indentação da raiz -- `  return (` com o elemento em quatro
     // espaços. As auxiliares ficam mais fundas, ou devolvem JSX de dentro de um
     // `if`, e não são confundidas com a raiz. (`Automations` tem uma
@@ -125,7 +135,7 @@ describe("as telas internas usam a mesma casca", () => {
     // no arquivo inteiro reprovaria `SecuritySettings`, que tem `AuditLogTab` e
     // `SessionsTab` no escopo do módulo -- sub-componentes que decidem o
     // próprio respiro com razão.
-    expect(src, "a raiz não abre em PageShell").toMatch(/\n {2}return \(\n {4}<(PageShell|Pagina)\b/);
+    expect(src, "a raiz não abre em PageShell").toMatch(/\n {2}return \(\n {4}(<>\n\s+)?<(PageShell|Pagina)\b/);
   });
 
   it("o PageShell é quem fixa o ritmo vertical", () => {
@@ -136,7 +146,7 @@ describe("as telas internas usam a mesma casca", () => {
      * o invariante tivesse mudado -- o ritmo continua saindo daqui. Teste que
      * quebra por quebra de linha é teste que alguém desliga.
      */
-    expect(src).toMatch(/cn\(\s*"min-w-0 space-y-6"/);
+    expect(src).toMatch(/cn\(\s*"flex min-w-0 flex-col gap-4"/);
   });
 
   /**
@@ -189,10 +199,10 @@ describe("Negócios usa um controle compartilhado para a visão", () => {
    * de rádio do menu (`aria-checked`), e não pílulas escritas à mão.
    */
   it("a visão é um grupo de rádio do menu compartilhado", () => {
-    expect(src).toContain("<DropdownMenuRadioGroup value={viewMode}");
-    for (const v of ["kanban", "list", "forecast"]) {
-      expect(src).toContain(`<DropdownMenuRadioItem value="${v}">`);
-    }
+    expect(src).toContain("<MenuExibir");
+    expect(src).toContain("valor: viewMode,");
+    expect(src).toContain('const VISOES: ViewMode[] = ["kanban", "list", "forecast"]');
+    expect(semComentarios(readFileSync("src/components/padrao/MenuExibir.tsx", "utf8"))).toContain("<DropdownMenuRadioGroup");
   });
 
   it("não sobrou grupo de pílulas à mão", () => {

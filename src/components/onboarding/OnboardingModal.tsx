@@ -1,279 +1,102 @@
-import { useState, useEffect, useCallback, useRef } from "react";
-import { useNavigate } from "react-router-dom";
-import { useAuth } from "@/contexts/AuthContext";
-import { supabase } from "@/integrations/supabase/client";
+import { useState } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
+import { ChevronRight, Mail, Upload, Users } from "@/components/icones";
+import { PassoDaEmpresa } from "@/components/onboarding/PassoDaEmpresa";
+import { PassoDoFunil } from "@/components/onboarding/PassoDoFunil";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { ArrowLeft, ArrowRight } from "lucide-react";
-import confetti from "canvas-confetti";
-import { WelcomeStep } from "./WelcomeStep";
-import { CompanyStep } from "./CompanyStep";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useAuth } from "@/contexts/AuthContext";
+import { useOrganizacao } from "@/hooks/queries/useOrganizacao";
+import { usePipelines } from "@/hooks/queries/usePipelines";
+import { useAcao } from "@/hooks/useAcao";
+import { supabase } from "@/integrations/supabase/client";
+import { gravar } from "@/lib/erro-supabase";
+import { cn } from "@/lib/utils";
 
-import { PipelineStep } from "./PipelineStep";
-import { EmailStep } from "./EmailStep";
-import { CompleteStep } from "./CompleteStep";
-import { getResumeStep, loadPersistedOnboardingState } from "./persistence";
-import type { OnboardingStepProps } from "./types";
+const TITULOS = [
+  ["", "Confirme os dados da empresa para começar."],
+  ["Como sua equipe vende?", "Escolha um modelo de funil. As etapas podem mudar depois, em Configurações."],
+  ["Tudo pronto", "Escolha por onde continuar, ou vá direto ao Painel."],
+] as const;
 
-const STEPS = [
-  { key: "welcome", label: "Boas-vindas", required: true },
-  { key: "company", label: "Empresa", required: true },
-  { key: "pipeline", label: "Funil", required: true },
-  { key: "email", label: "Email", required: false },
-  { key: "complete", label: "Conclusão", required: true },
+const PROXIMOS = [
+  { rotulo: "Conectar meu e-mail", icone: Mail, para: "/settings/email" },
+  { rotulo: "Importar contatos", icone: Upload, para: "/settings/integrations?aba=import-export" },
+  { rotulo: "Convidar a equipe", icone: Users, para: "/team" },
 ];
 
+/**
+ * Primeiro acesso: empresa, funil e pronto.
+ *
+ * Só para o PROPRIETÁRIO. Ele renomeia a empresa e cria o funil de todo mundo, e o banco recusa
+ * a gravação dos demais. O passo em que abre vem do que já existe no banco, não de um número
+ * guardado: quem fechou o navegador no meio continua do ponto certo.
+ *
+ * `?configurar=1` reabre por escolha (é o destino do antigo `/setup`).
+ */
 export function OnboardingModal() {
-  const { user, profile, isAdmin } = useAuth();
+  const { user, profile, role, refreshProfile } = useAuth();
   const navigate = useNavigate();
-  const modalRef = useRef<HTMLDivElement>(null);
+  const [params, setParams] = useSearchParams();
+  const agir = useAcao();
+  const pedido = params.get("configurar") === "1";
+  const [fechado, setFechado] = useState(false);
+  const [escolhido, setEscolhido] = useState<number | null>(null);
 
-  const [isOpen, setIsOpen] = useState(false);
-  const [currentStep, setCurrentStep] = useState(0);
-  const [canContinue, setCanContinue] = useState(false);
-  const [direction, setDirection] = useState<"left" | "right">("left");
-  const [stepData, setStepData] = useState<Record<string, any>>({});
-  const [orgId, setOrgId] = useState<string | null>(null);
-  const [completedSteps, setCompletedSteps] = useState<Set<string>>(new Set());
+  const mostrar = !!user && role === "owner" && !!profile && !(profile.onboarding_completed && !pedido) && (pedido || !fechado);
+  const { data: organizacao } = useOrganizacao();
+  const { data: funis } = usePipelines();
+  if (!mostrar || !organizacao || !funis) return null;
 
-  // Track which user we've loaded persisted state for, so logout+login resets cleanly.
-  const persistenceLoadedForUserRef = useRef<string | null>(null);
+  const ajustes = organizacao.settings;
+  const empresaPronta = !!(ajustes.currency ?? ajustes.default_currency ?? ajustes.segment);
+  const temFunil = funis.length > 0;
+  const passo = escolhido ?? (pedido || !empresaPronta ? 0 : temFunil ? 2 : 1);
 
-  // Abre para owner/admin com onboarding pendente. NUNCA para funcionário.
-  //
-  // Antes a única condição era `onboarding_completed`, sem checagem de papel —
-  // e este wizard é bloqueante (sem Escape, sem fechar) e configura a EMPRESA:
-  // CompanyStep renomeia a organização do dono, ou cria uma nova se org_id for
-  // null; PipelineStep troca o pipeline padrão de todo mundo. Um convidado que
-  // caísse aqui destruía a configuração da empresa.
-  useEffect(() => {
-    if (!user || !profile || !isAdmin) {
-      setIsOpen(false);
-      return;
+  const concluir = async (destino?: string) => {
+    setFechado(true);
+    setEscolhido(null);
+    if (!profile.onboarding_completed) {
+      await agir(() => gravar(supabase.from("profiles").update({ onboarding_completed: true }).eq("id", user.id)), { erro: "Não foi possível guardar a conclusão" });
+      void refreshProfile();
     }
-    const p = profile as any;
-    if (profile.org_id) setOrgId(profile.org_id);
-
-    // `?configurar=1` reabre por escolha. É o destino de `/setup`, que era uma
-    // segunda implementação do MESMO wizard -- mesmas edge functions, sem ler o
-    // que já está configurado e sem gravar progresso.
-    const pedido = new URLSearchParams(window.location.search).get("configurar") === "1";
-
-    if (p.onboarding_completed && !pedido) {
-      setIsOpen(false);
-      return;
-    }
-
-    setIsOpen(true);
-  }, [user, profile, isAdmin]);
-
-  // Load persisted state once per user.id (resets on logout/login).
-  useEffect(() => {
-    if (!user || !profile) return;
-    const p = profile as any;
-    if (p.onboarding_completed) return;
-    if (persistenceLoadedForUserRef.current === user.id) return;
-    persistenceLoadedForUserRef.current = user.id;
-
-    void (async () => {
-      const persisted = await loadPersistedOnboardingState(user.id, profile.org_id ?? null);
-      const resumeStep = getResumeStep(p.onboarding_step, persisted.completedSteps);
-
-      if (persisted.orgId) setOrgId(persisted.orgId);
-      if (persisted.completedSteps.size > 0) setCompletedSteps(new Set(persisted.completedSteps));
-      if (Object.keys(persisted.stepData).length > 0) {
-        setStepData((prev) => ({ ...prev, ...persisted.stepData }));
-      }
-
-      setCurrentStep(resumeStep);
-
-      if ((p.onboarding_step ?? 1) < resumeStep + 1) {
-        await supabase.from("profiles").update({ onboarding_step: resumeStep + 1 } as any).eq("id", user.id);
-      }
-    })();
-  }, [user, profile]);
-
-  // Focus trap + block Escape
-  useEffect(() => {
-    if (!isOpen) return;
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === "Escape") { e.preventDefault(); return; }
-      if (e.key === "Tab" && modalRef.current) {
-        const els = modalRef.current.querySelectorAll<HTMLElement>(
-          'button,input,select,textarea,[tabindex]:not([tabindex="-1"])'
-        );
-        if (!els.length) return;
-        const first = els[0], last = els[els.length - 1];
-        if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
-        else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
-      }
-    };
-    document.addEventListener("keydown", handleKeyDown);
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", handleKeyDown);
-      document.body.style.overflow = "";
-    };
-  }, [isOpen]);
-
-  const advancingRef = useRef(false);
-
-  const handleNext = useCallback(() => {
-    if (advancingRef.current) return;
-    if (currentStep < STEPS.length - 1) {
-      advancingRef.current = true;
-      const next = currentStep + 1;
-      setDirection("left");
-      setCompletedSteps(prev => new Set([...prev, STEPS[currentStep].key]));
-      setCurrentStep(next);
-      setCanContinue(false);
-      // Save progress to profile (non-blocking, using setTimeout to avoid re-fetch loop)
-      if (user) {
-        setTimeout(() => {
-          supabase.from("profiles").update({ onboarding_step: next + 1 } as any).eq("id", user.id);
-        }, 0);
-      }
-      setTimeout(() => { advancingRef.current = false; }, 300);
-    }
-  }, [currentStep, user]);
-
-  const handleBack = useCallback(() => {
-    if (currentStep > 0) {
-      setDirection("right");
-      setCurrentStep(currentStep - 1);
-      setCanContinue(true);
-    }
-  }, [currentStep]);
-
-  const handleComplete = useCallback(async (navigateTo?: string) => {
-    if (!user) return;
-    confetti({ particleCount: 150, spread: 80, origin: { y: 0.6 } });
-
-    // Mark onboarding as completed in profile
-    await supabase.from("profiles").update({ onboarding_completed: true, onboarding_step: STEPS.length } as any).eq("id", user.id);
-
-    // Update onboarding_progress table for full tracking
-    if (orgId) {
-      const progressData: Record<string, any> = {
-        user_id: user.id,
-        org_id: orgId,
-        completed: true,
-        profile_configured: completedSteps.has("company") || !!stepData.orgName,
-        pipeline_created: completedSteps.has("pipeline") || !!stepData.pipelineName,
-        email_connected: !!stepData.emailConfigured,
-      };
-      const { data: existing } = await supabase
-        .from("onboarding_progress")
-        .select("id")
-        .eq("user_id", user.id)
-        .maybeSingle();
-      if (existing) {
-        await supabase.from("onboarding_progress").update(progressData).eq("id", existing.id);
-      } else {
-        await supabase.from("onboarding_progress").insert(progressData as any);
-      }
-    }
-
-    setTimeout(() => {
-      setIsOpen(false);
-      if (navigateTo) navigate(navigateTo);
-    }, 600);
-  }, [user, navigate, orgId, completedSteps, stepData]);
-
-  const updateStepData = useCallback((key: string, value: any) => {
-    setStepData(prev => ({ ...prev, [key]: value }));
-  }, []);
-
-  if (!isOpen) return null;
-
-  const step = STEPS[currentStep];
-  const progress = ((currentStep + 1) / STEPS.length) * 100;
-  const isWelcome = step.key === "welcome";
-  const isComplete = step.key === "complete";
-  const showFooter = !isWelcome && !isComplete;
-
-  const stepProps: OnboardingStepProps = {
-    orgId,
-    userId: user?.id ?? "",
-    userEmail: user?.email ?? "",
-    userName: (profile as any)?.name ?? user?.email?.split("@")[0] ?? "",
-    stepData,
-    setStepData: updateStepData,
-    setCanContinue,
-    onNext: handleNext,
-    onComplete: handleComplete,
-    setOrgId,
-    completedSteps,
+    if (destino) navigate(destino);
+    else if (pedido) setParams((p) => { p.delete("configurar"); return p; }, { replace: true });
   };
 
-  const renderStep = () => {
-    switch (step.key) {
-      case "welcome": return <WelcomeStep {...stepProps} />;
-      case "company": return <CompanyStep {...stepProps} />;
-      case "pipeline": return <PipelineStep {...stepProps} />;
-      case "email": return <EmailStep {...stepProps} />;
-      case "complete": return <CompleteStep {...stepProps} />;
-      default: return null;
-    }
-  };
-
+  const podeFechar = pedido || passo === 2;
+  const primeiroNome = profile.name?.trim().split(" ")[0];
+  const [titulo, descricao] = TITULOS[passo];
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center" role="dialog" aria-modal="true" aria-label="Configuração inicial">
-      <div className="absolute inset-0 bg-black/70 backdrop-blur-sm" />
-      <div
-        ref={modalRef}
-        className="relative w-full h-full md:w-[92vw] md:max-w-[640px] md:h-auto md:max-h-[85vh] md:rounded-lg border border-border bg-card flex flex-col overflow-hidden"
-      >
-        {showFooter && (
-          <div className="px-6 pt-5 pb-3 border-b border-border shrink-0">
-            <div className="h-1.5 w-full rounded-full bg-secondary overflow-hidden mb-3">
-              <div
-                className="h-full bg-primary rounded-full transition-all duration-500 ease-out"
-                style={{ width: `${progress}%` }}
-              />
-            </div>
-            <div className="flex items-center justify-between">
-              <span className="text-sm text-muted-foreground">
-                Passo {currentStep + 1} de {STEPS.length} · {step.label}
-              </span>
-              <Badge variant={step.required ? "destructive" : "secondary"} className="text-xs">
-                {step.required ? "Obrigatório" : "Opcional"}
-              </Badge>
-            </div>
-          </div>
+    <Dialog open onOpenChange={(aberto) => { if (!aberto && podeFechar) void concluir(); }}>
+      <DialogContent className={cn("sm:max-w-md", !podeFechar && "[&>.vx-overlay-close]:hidden")}>
+        <DialogHeader>
+          <p className="text-xs text-muted-foreground">Passo {passo + 1} de 3</p>
+          <DialogTitle>{titulo || (primeiroNome ? `Boas-vindas, ${primeiroNome}` : "Boas-vindas")}</DialogTitle>
+          <DialogDescription>{descricao}</DialogDescription>
+        </DialogHeader>
+        {passo === 0 && (
+          <PassoDaEmpresa nome={organizacao.nome} moeda={String(ajustes.currency ?? ajustes.default_currency ?? "BRL")} onSeguir={() => setEscolhido(temFunil ? 2 : 1)} />
         )}
-
-        <div className="flex-1 overflow-y-auto">
-          <div
-            key={currentStep}
-            className="px-6 py-6 onboarding-slide-in"
-            style={{ animationName: direction === "left" ? "onboardingSlideLeft" : "onboardingSlideRight" }}
-          >
-            {renderStep()}
-          </div>
-        </div>
-
-        {showFooter && (
-          <div className="border-t border-border px-6 py-4 flex items-center justify-between shrink-0">
-            <Button variant="ghost" size="sm" onClick={handleBack} disabled={currentStep <= 1}>
-              <ArrowLeft className="mr-1 h-4 w-4" /> Voltar
-            </Button>
-            <div className="flex flex-col items-end gap-1">
-              <Button size="sm" onClick={handleNext} disabled={step.required && !canContinue}>
-                Continuar <ArrowRight className="ml-1 h-4 w-4" />
-              </Button>
-              {!step.required && (
-                <button
-                  onClick={handleNext}
-                  className="text-xs text-muted-foreground hover:text-foreground transition-colors mt-1"
-                >
-                  Pular por agora
-                </button>
-              )}
-            </div>
-          </div>
+        {passo === 1 && <PassoDoFunil onVoltar={() => setEscolhido(0)} onSeguir={() => setEscolhido(2)} />}
+        {passo === 2 && (
+          <>
+            <ul className="divide-y divide-border rounded-lg border border-border">
+              {PROXIMOS.map(({ rotulo, icone: Icone, para }) => (
+                <li key={para}>
+                  <button type="button" onClick={() => void concluir(para)}
+                    className="flex min-h-row w-full items-center gap-3 px-3 text-left text-sm transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
+                    <Icone aria-hidden="true" className="h-5 w-5 text-muted-foreground" />
+                    <span className="flex-1">{rotulo}</span>
+                    <ChevronRight aria-hidden="true" className="h-4 w-4 text-muted-foreground" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+            <DialogFooter><Button onClick={() => void concluir("/dashboard")}>Ir para o Painel</Button></DialogFooter>
+          </>
         )}
-      </div>
-    </div>
+      </DialogContent>
+    </Dialog>
   );
 }

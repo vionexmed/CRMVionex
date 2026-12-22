@@ -1,4 +1,4 @@
-import { Calendar, Mail, MessageCircle, Pencil, Phone } from "lucide-react";
+import { Calendar, Mail, MessageCircle, Pencil, Phone } from "@/components/icones";
 import type { DealWithRelations } from "@/lib/api/deals";
 import type { AcaoRapida } from "@/components/negocios/ResumoDoNegocio";
 

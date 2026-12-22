@@ -1,11 +1,16 @@
 import { useState, useEffect, useMemo } from "react";
 import {
-  Pagina, BarraDeFerramentas, SeletorTracejado, BotaoTracejado, TabelaDeCartoes,
-  CelulaDeNome, SeloDeTipo, AnelDeContagem, MenuDeLinha,
+  Pagina, BarraDeFerramentas, SeletorTracejado, BotaoTracejado, BotaoDeIcone, TabelaDeCartoes,
+  CaixaDeSelecao, CartaoDeRegistro, CelulaDeNome, ConfirmarExclusao, GradeDeRegistros, MenuDeLinha,
+  MenuExibir, Pontuacao,
+  SeletorComBusca,
 } from "@/components/padrao";
 import { LoadingState, ErrorState, EmptyState } from "@/components/layout/EstadoDaLista";
-import { formatarData, formatarDataPorExtenso } from "@/lib/formato";
-import { Users as UsersIcon, FolderOpen, PlusCircle, Plus, User } from "lucide-react";
+import { formatarData, formatarDataPorExtenso, formatarNumero, pluralizar } from "@/lib/formato";
+import {
+  Bookmark, Download, Filter, LayoutGrid, Loader2, MoreHorizontal, Plus, Table2, Trash2, Upload, UserCheck,
+  Users as UsersIcon, X,
+} from "@/components/icones";
 import { useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useOrg } from "@/hooks/useOrg";
@@ -27,19 +32,16 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Card, CardContent } from "@/components/ui/card";
+import { ChipDeFiltro } from "@/components/layout/ListaV1";
 import {
-  ChipDeFiltro, type Visao,
-} from "@/components/layout/ListaV1";
-import {
-  CabecalhoOrdenavel, CaixaDeSelecao, EstagioSelo, OrigemSelo, ProximaAtividade,
-  ResponsavelCelula, UltimoContato,
+  EstagioSelo, OrigemSelo, ProximaAtividade, ResponsavelCelula, UltimoContato,
 } from "@/components/clientes/CelulasDeCliente";
 import {
-  ChipDeResponsavel, MenuDaLista, NovaVisaoDialog,
-  SeletorDeEstagios, textoDosEstagios,
+  ChipDeResponsavel, NovaVisaoDialog, SeletorDeEstagios, textoDosEstagios,
 } from "@/components/clientes/FiltrosDeContatos";
-import { useColunasVisiveis, useVisoesSalvas, type FiltrosSalvos } from "@/components/clientes/preferenciasDeContatos";
+import {
+  COLUNAS_ESCONDIVEIS, useColunasVisiveis, useVisoesSalvas, type ColunaId, type FiltrosSalvos,
+} from "@/components/clientes/preferenciasDeContatos";
 import { useProximasAtividades } from "@/components/clientes/useProximasAtividades";
 import { useContagensDeContatos } from "@/components/clientes/useContagensDeContatos";
 import {
@@ -48,9 +50,6 @@ import {
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import {
-  Trash2, X, Loader2,
-} from "lucide-react";
 import { ContactsKanbanByOwner } from "@/components/crm/ContactsKanbanByOwner";
 import { useToast } from "@/hooks/use-toast";
 import { ContactDrawer } from "@/components/crm/ContactDrawer";
@@ -58,11 +57,9 @@ import { ContactCreateModal } from "@/components/crm/ContactCreateModal";
 import { CSVImportModal } from "@/components/crm/CSVImportModal";
 import { useDebounce } from "@/hooks/useDebounce";
 import { mensagemErro } from "@/lib/erro-supabase";
-import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
-} from "@/components/ui/dialog";
 import type { Database } from "@/integrations/supabase/types";
-import { useOrdenacao } from "@/components/layout/SortHeader";
+import { SortHeader, useOrdenacao } from "@/components/layout/SortHeader";
+import { useIsMobile } from "@/hooks/use-mobile";
 import { SemOrganizacao } from "@/components/layout/SemOrganizacao";
 import { exportarCSV } from "@/lib/csv";
 import { PREFIXO_ORIGEM_EXATA } from "@/lib/api/contacts";
@@ -74,7 +71,7 @@ import { Paginacao } from "@/components/layout/Paginacao";
 
 type Contact = Database["public"]["Tables"]["contacts"]["Row"];
 
-type SortKey = "name" | "email" | "status" | "created_at" | "title" | "lifecycle_stage" | "lead_score" | "last_contact";
+type SortKey = "name" | "email" | "created_at" | "title" | "lifecycle_stage" | "lead_score" | "last_contact";
 const NOVA_VISAO = "__nova_visao__";
 type ViewMode = "table" | "cards" | "owner";
 
@@ -130,7 +127,8 @@ export default function Contacts() {
   const [search, setSearch] = useState("");
   const [viewMode, setViewMode] = useState<ViewMode>("table");
   const [novaVisaoAberta, setNovaVisaoAberta] = useState(false);
-  const { sortKey, sortDir, toggleSort } = useOrdenacao<SortKey>("last_contact");
+  const { sortKey, sortDir, toggleSort, setSortDir } = useOrdenacao<SortKey>("last_contact");
+  const celular = useIsMobile();
   const [page, setPage] = useState(0);
   const [filters, setFilters] = useState<ContactFilters>({});
   /** Exclusão aguardando confirmação, com o que será apagado junto. */
@@ -188,8 +186,9 @@ export default function Contacts() {
   useEffect(() => { setSelectedContacts(new Set()); }, [page, debouncedSearch, filters]);
 
   useEffect(() => {
-    if (searchParams.get("action") === "new") {
-      setCreateOpen(true);
+    const acao = searchParams.get("action");
+    if (acao === "new" || acao === "import") {
+      if (acao === "new") setCreateOpen(true); else setCsvOpen(true);
       const next = new URLSearchParams(searchParams);
       next.delete("action");
       setSearchParams(next, { replace: true });
@@ -207,12 +206,18 @@ export default function Contacts() {
    * Diferente do `action=new`, o parâmetro NÃO é apagado da URL: apagá-lo faria
    * um F5 perder o filtro, e o link salvo deixaria de significar o que dizia.
    */
+  const estagioNaUrl = searchParams.get("estagio");
+  /** "Ver mais" na ficha da empresa. */
+  const empresaNaUrl = searchParams.get("empresa");
+  // Pelos VALORES, e não por `searchParams`: abrir uma ficha muda a URL, e o filtro que a
+  // pessoa tinha acabado de tirar voltava.
   useEffect(() => {
+    if (empresaNaUrl) setFilters((f) => (f.companyId === empresaNaUrl ? f : { ...f, companyId: empresaNaUrl }));
     // `?estagio=lead` ou, com vários, `?estagio=lead,qualified`.
-    const estagios = (searchParams.get("estagio") ?? "").split(",").filter((e) => e in LIFECYCLE_LABELS);
+    const estagios = (estagioNaUrl ?? "").split(",").filter((e) => e in LIFECYCLE_LABELS);
     if (estagios.length === 0) return;
     setFilters((f) => (f.lifecycleStages?.join(",") === estagios.join(",") ? f : { ...f, lifecycleStages: estagios }));
-  }, [searchParams]);
+  }, [estagioNaUrl, empresaNaUrl]);
 
   // Server-side query — all filtering, sorting and pagination on Postgres
   const queryParams = {
@@ -231,6 +236,7 @@ export default function Contacts() {
     refetch,
   } = useContacts(queryParams);
   const contacts = result?.data ?? [];
+  const { data: lastActivityMap = new Map() } = useLastActivities(contacts.length > 0 && contacts[0].ultimo_contato === undefined);
   const totalCount = result?.count ?? 0;
   const totalPages = Math.ceil(totalCount / PAGE_SIZE);
   /** Sem nenhuma pontuação na página a coluna seria uma fileira de traços. */
@@ -254,12 +260,12 @@ export default function Contacts() {
    * e refazia tudo a cada tecla digitada na busca. O mapa é O(1) por linha e
    * só é reconstruído quando a lista de empresas muda.
    */
+  const opcoesDeEmpresa = useMemo(() => companies.map((c) => ({ valor: c.id, rotulo: c.name, busca: c.domain })), [companies]);
   const empresaPorId = useMemo(
     () => new Map(companies.map((co) => [co.id, co])),
     [companies],
   );
   const { data: members = [] } = useMembers();
-  const { data: lastActivityMap = new Map() } = useLastActivities();
 
   // Mutations
   const { mutateAsync: deleteMany } = useDeleteContacts();
@@ -385,14 +391,9 @@ export default function Contacts() {
   const pedirExclusaoDe = async (ids: string[]) => {
     if (ids.length === 0) return;
     try {
-      const vinculos = await contactsApi.contarVinculos(ids);
-      if (vinculos.negocios === 0 && vinculos.atividades === 0) {
-        await executarExclusao(ids, false);
-        return;
-      }
-      // Só pergunta quando há o que perder. Confirmação para exclusão sem
-      // consequência é ruído, e ruído treina as pessoas a clicar sem ler.
-      setExclusao({ ids, ...vinculos });
+      // Pergunta SEMPRE. Sem vínculo a exclusão ia direto, e "Excluir" fica no mesmo menu
+      // de "Editar": um clique errado apagava a pessoa, sem volta.
+      setExclusao({ ids, ...(await contactsApi.contarVinculos(ids)) });
     } catch (e: unknown) {
       toast({ title: "Erro ao verificar vínculos", description: mensagemErro(e), variant: "destructive" });
     }
@@ -427,8 +428,6 @@ export default function Contacts() {
       toast({ title: "Erro ao mover contatos", description: mensagemErro(e), variant: "destructive" });
     }
   };
-
-  // Escapa célula CSV: aspas duplicadas + prefixo contra injeção de fórmula (Excel)
 
   const [exporting, setExporting] = useState(false);
   const exportCSV = async () => {
@@ -477,11 +476,11 @@ export default function Contacts() {
     : null;
   const algumFiltro = Object.values(filters).some(Boolean);
 
-  const visoes: Visao<string>[] = [
-    { valor: "todos", rotulo: "Todos", contagem: contagens?.todos },
+  const visoes: { valor: string; rotulo: string; contagem?: number }[] = [
+    { valor: "todos", rotulo: "Todos os contatos", contagem: contagens?.todos },
     { valor: "leads", rotulo: "Leads novos", contagem: contagens?.leads },
     { valor: "meus", rotulo: "Meus contatos", contagem: contagens?.meus },
-    { valor: "semresposta", rotulo: "Sem resposta há 3+ dias", contagem: contagens?.semResposta ?? undefined, tom: "alerta" },
+    { valor: "semresposta", rotulo: "Sem resposta há 3+ dias", contagem: contagens?.semResposta ?? undefined },
     ...visoesSalvas.map((v) => ({ valor: `salva:${v.id}`, rotulo: v.nome })),
   ];
   const resumoDoFiltro = [
@@ -494,15 +493,14 @@ export default function Contacts() {
     periodo ? `Período: ${periodo}` : null,
   ].filter(Boolean).join(" · ");
   const colunasDaTabela = (["estagio", "empresa", "origem", "pontuacao", "responsavel", "ultimoContato", "proximaAtividade"] as const)
-    .filter((id) => visivel(id) && (id !== "pontuacao" || temPontuacao));
+    // No celular a linha é nome, e-mail e estágio empilhados: nove colunas em 390px só
+    // podiam ser vistas arrastando para o lado.
+    .filter((id) => !celular && visivel(id) && (id !== "pontuacao" || temPontuacao));
 
 
   const opcoesDeVisao = [
-    ...visoes.map((v) => ({
-      valor: v.valor,
-      rotulo: v.contagem != null ? `${v.rotulo} (${v.contagem})` : v.rotulo,
-    })),
-    { valor: NOVA_VISAO, rotulo: "+ Nova visão", icone: <Plus aria-hidden="true" className="h-4 w-4" /> },
+    ...visoes.map((v) => ({ valor: v.valor, rotulo: v.rotulo, detalhe: v.contagem != null ? formatarNumero(v.contagem) : undefined })),
+    { valor: NOVA_VISAO, rotulo: "Nova visão", icone: <Plus aria-hidden="true" />, separada: true },
   ];
   const opcoesDeOrdenacao: [SortKey, string][] = [
     ["last_contact", "Último contato"],
@@ -511,25 +509,23 @@ export default function Contacts() {
     ["lifecycle_stage", "Estágio"],
     ["lead_score", "Pontuação"],
     ["title", "Especialidade"],
-    ["status", "Situação"],
     ["created_at", "Criado em"],
   ];
   const larguraDaColuna: Record<(typeof colunasDaTabela)[number], string> = {
-    estagio: "8rem", empresa: "minmax(9rem,1.2fr)", origem: "minmax(10.5rem,12rem)", pontuacao: "5rem",
+    estagio: "8rem", empresa: "minmax(9rem,1.2fr)", origem: "minmax(10.5rem,12rem)", pontuacao: "6.5rem",
     responsavel: "7rem", ultimoContato: "8rem", proximaAtividade: "minmax(13rem,1.2fr)",
   };
-  const colunasDaGrade = [
-    "2rem", "minmax(13rem,2fr)", "6rem",
+  const colunasDaGrade = celular ? "1rem minmax(0,1fr) 2.75rem" : [
+    "1rem", "minmax(14rem,2fr)",
     ...colunasDaTabela.map((id) => larguraDaColuna[id]),
-    "10.5rem", "2.5rem",
+    "9rem", "2.5rem",
   ].join(" ");
   const ordenavel = (rotulo: string, chave: SortKey) => (
-    <CabecalhoOrdenavel rotulo={rotulo} ativo={sortKey === chave} direcao={sortDir} onClick={() => toggleSort(chave)} />
+    <SortHeader rotulo={rotulo} campo={chave} sortKey={sortKey} sortDir={sortDir} onToggle={toggleSort} />
   );
   const rotulosDoCabecalho = [
-    <CaixaDeSelecao key="sel" rotulo="Selecionar todos" estado={allSelected ? true : algumaSelecionada ? "parcial" : false} onChange={toggleAll} />,
+    <CaixaDeSelecao key="sel" cabecalho rotulo="Selecionar todos" estado={allSelected ? true : algumaSelecionada ? "parcial" : false} onChange={toggleAll} />,
     ordenavel("Nome", "name"),
-    "Tipo",
     ...colunasDaTabela.map((id) => ({
       estagio: ordenavel("Estágio", "lifecycle_stage"),
       empresa: "Empresa",
@@ -539,7 +535,7 @@ export default function Contacts() {
       ultimoContato: ordenavel("Último contato", "last_contact"),
       proximaAtividade: "Próxima atividade",
     })[id]),
-    ordenavel("Data de criação", "created_at"),
+    ...(celular ? [] : [ordenavel("Criado em", "created_at")]),
     "",
   ];
   const vazioOuErro = (
@@ -562,8 +558,7 @@ export default function Contacts() {
     <Pagina
       preencher
       titulo="Contatos"
-      subtitulo="Consulte, crie, modifique ou remova seus contatos"
-      acao={<Button onClick={() => setCreateOpen(true)}>Novo contato</Button>}
+      acao={<Button onClick={() => setCreateOpen(true)}><Plus aria-hidden="true" />Novo contato</Button>}
     >
       {recordId && detail.isPending && <p role="status" className="text-sm text-muted-foreground">Abrindo contato…</p>}
       {recordId && (detail.isError || (detail.isSuccess && !drawerContact)) && (
@@ -584,44 +579,58 @@ export default function Contacts() {
         busca={{ valor: search, onChange: setSearch, placeholder: "Pesquisar…", rotulo: "Buscar contatos" }}
         contador={totalCount}
       >
-        {isFetching && <Loader2 aria-label="Atualizando" className="h-4 w-4 animate-spin text-muted-foreground" />}
+        {isFetching && <Loader2 aria-label="Atualizando" className="mx-1 h-4 w-4 animate-spin text-muted-foreground" />}
         <SeletorTracejado
-          rotulo="Visões"
-          icone={<FolderOpen aria-hidden="true" />}
+          rotulo={visoes.find((v) => v.valor === visaoAtiva)?.rotulo ?? "Todos os contatos"}
+          rotuloDaLista="Visão"
+          icone={<Bookmark aria-hidden="true" />}
           opcoes={opcoesDeVisao}
           valor={visaoAtiva}
           onChange={(v) => (v === NOVA_VISAO ? setNovaVisaoAberta(true) : escolherVisao(v))}
         />
-        <BotaoTracejado icone={<PlusCircle aria-hidden="true" />} aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}>
+        <BotaoTracejado icone={<Filter aria-hidden="true" />} aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}>
           Filtros
         </BotaoTracejado>
-        <MenuDaLista<ViewMode, SortKey>
-          visivel={visivel}
-          onAlternar={alternarColuna}
-          visualizacao={viewMode}
-          onVisualizacao={setViewMode}
-          visualizacoes={[["table", "Tabela"], ["cards", "Cartões"], ["owner", "Vendedor"]]}
-          ordenacao={sortKey}
-          opcoesDeOrdenacao={opcoesDeOrdenacao}
-          onOrdenar={(k) => { if (k !== sortKey) toggleSort(k); }}
-          onImportar={() => setCsvOpen(true)}
-          onExportar={isAdmin ? exportCSV : undefined}
-          exportando={exporting}
+        <MenuExibir<ViewMode, SortKey>
+          visualizacao={{
+            valor: viewMode,
+            onChange: setViewMode,
+            opcoes: [
+              { valor: "table", rotulo: "Tabela", icone: <Table2 aria-hidden="true" /> },
+              { valor: "cards", rotulo: "Cartões", icone: <LayoutGrid aria-hidden="true" /> },
+              { valor: "owner", rotulo: "Por responsável", icone: <UserCheck aria-hidden="true" /> },
+            ],
+          }}
+          ordenacao={{
+            valor: sortKey, opcoes: opcoesDeOrdenacao, direcao: { valor: sortDir, onChange: setSortDir },
+            onChange: (k) => { if (k !== sortKey) toggleSort(k); },
+          }}
+          colunas={celular || viewMode !== "table" ? undefined : {
+            opcoes: COLUNAS_ESCONDIVEIS, visivel: (id) => visivel(id as ColunaId), onAlternar: (id) => alternarColuna(id as ColunaId),
+          }}
         />
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <BotaoDeIcone aria-label="Importar e exportar" icone={<MoreHorizontal aria-hidden="true" />} />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={() => setCsvOpen(true)}><Upload aria-hidden="true" />Importar planilha</DropdownMenuItem>
+            {isAdmin && (
+              <DropdownMenuItem onSelect={exportCSV} disabled={exporting}><Download aria-hidden="true" />Exportar planilha</DropdownMenuItem>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
       </BarraDeFerramentas>
-      {visaoAtiva.startsWith("salva:") && (
-        <p className="sr-only">Visão salva ativa. <button type="button" onClick={() => removerVisao(visaoAtiva.slice(6))}>Excluir visão</button></p>
-      )}
 
       {algumFiltro && (
-        <div role="group" aria-label="Filtros aplicados" className="flex flex-wrap items-center gap-2">
+        <div role="group" aria-label="Filtros aplicados" className="flex shrink-0 flex-wrap items-center gap-2">
           {filters.lifecycleStages && (
-            <ChipDeFiltro ativo className="bg-primary/15 text-primary" onClick={() => setShowFilters(true)} onRemover={limparEstagio} rotuloRemover="Remover filtro de estágio">
+            <ChipDeFiltro ativo onClick={() => setShowFilters(true)} onRemover={limparEstagio} rotuloRemover="Remover filtro de estágio">
               Estágio: {textoDosEstagios(filters.lifecycleStages)}
             </ChipDeFiltro>
           )}
           {filters.semResposta && (
-            <ChipDeFiltro ativo className="bg-primary/15 text-primary" onRemover={() => aplicarFiltros({ semResposta: undefined })} rotuloRemover="Remover filtro de sem resposta">
+            <ChipDeFiltro ativo onRemover={() => aplicarFiltros({ semResposta: undefined })} rotuloRemover="Remover filtro de sem resposta">
               Sem resposta há 3+ dias
             </ChipDeFiltro>
           )}
@@ -646,26 +655,31 @@ export default function Contacts() {
               Período: {periodo}
             </ChipDeFiltro>
           )}
+          {visaoAtiva.startsWith("salva:") && (
+            <Button variant="ghost" size="sm" className="text-muted-foreground" onClick={() => removerVisao(visaoAtiva.slice(6))}>
+              <Trash2 />Excluir visão
+            </Button>
+          )}
         </div>
       )}
-      {/* O painel completo: o chip "+ Filtro" abre isto. Os chips acima só
-          mostram o que está ligado; para ligar algo novo, é aqui. */}
+      {/* O painel completo. Os chips acima só mostram o que está ligado; para ligar
+          algo novo, é aqui. */}
       {showFilters && (
         <BarraDeFiltros>
           {/* Os seis estágios, na ordem do avanço, e VÁRIOS de uma vez. O seletor
               antigo era por `status` (coluna legada, quatro opções) e depois por
-              um estágio só; "Lead, Qualificado e Oportunidade" juntos -- a fila
+              um estágio só; "Lead, Qualificado e Em negociação" juntos -- a fila
               de quem ainda não é cliente -- não tinha como ser pedida. */}
           <div className="space-y-1">
-            <Label className="text-xs">Estágio</Label>
+            <Label>Estágio</Label>
             <SeletorDeEstagios valor={filters.lifecycleStages ?? []} onChange={(v) => aplicarFiltros({ lifecycleStages: v })} />
           </div>
           {/* Filtrar por responsável é o que devolve a carteira de cada um
               depois que a base passou a ser da organização inteira. */}
           <div className="space-y-1">
-            <Label className="text-xs">Responsável</Label>
+            <Label>Responsável</Label>
             <Select value={filters.ownerId || "all"} onValueChange={(v) => aplicarFiltros({ ownerId: v === "all" ? undefined : v })}>
-              <SelectTrigger className="w-40 h-8 text-xs"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Todos</SelectItem>
                 {members.map((m) => <SelectItem key={m.id} value={m.id}>{m.name || m.email}</SelectItem>)}
@@ -673,19 +687,14 @@ export default function Contacts() {
             </Select>
           </div>
           <div className="space-y-1">
-            <Label className="text-xs">Empresa</Label>
-            <Select value={filters.companyId || "all"} onValueChange={(v) => aplicarFiltros({ companyId: v === "all" ? undefined : v })}>
-              <SelectTrigger className="w-40 h-8 text-xs"><SelectValue /></SelectTrigger>
-              <SelectContent>
-                <SelectItem value="all">Todas</SelectItem>
-                {companies.map((c) => <SelectItem key={c.id} value={c.id}>{c.name}</SelectItem>)}
-              </SelectContent>
-            </Select>
+            <Label>Empresa</Label>
+            <SeletorComBusca className="w-52" opcoes={opcoesDeEmpresa} valor={filters.companyId ?? "none"} aoMudar={(v) => aplicarFiltros({ companyId: v === "none" ? undefined : v })}
+              permitirNenhum rotuloNenhum="Todas" textoDaBusca="Buscar empresa" textoVazio="Nenhuma empresa encontrada." />
           </div>
           <div className="space-y-1">
-            <Label className="text-xs">Origem</Label>
+            <Label>Origem</Label>
             <Select value={filters.origin || "all"} onValueChange={(v) => aplicarFiltros({ origin: v === "all" ? undefined : v })}>
-              <SelectTrigger className="w-40 h-8 text-xs"><SelectValue /></SelectTrigger>
+              <SelectTrigger className="w-40"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Todas</SelectItem>
                 {ORIGIN_OPTIONS.map((o) => <SelectItem key={o.value} value={o.value}>{o.label}</SelectItem>)}
@@ -707,9 +716,9 @@ export default function Contacts() {
             </Select>
           </div>
           <div className="space-y-1">
-            <Label htmlFor="contact-country" className="text-xs">País</Label>
+            <Label htmlFor="contact-country">País</Label>
             <Select value={filters.country || "all"} onValueChange={(v) => aplicarFiltros({ country: v === "all" ? undefined : v })}>
-              <SelectTrigger id="contact-country" className="w-40 h-8 text-xs"><SelectValue /></SelectTrigger>
+              <SelectTrigger id="contact-country" className="w-40"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Todos os países</SelectItem>
                 {PAISES.map((pais) => <SelectItem key={pais} value={pais}>{pais}</SelectItem>)}
@@ -719,9 +728,9 @@ export default function Contacts() {
           {/* A cidade é escolhida entre as que existem na base, com contagem --
               e a contagem bate com o filtro, que compara a cidade inteira. */}
           <div className="space-y-1">
-            <Label htmlFor="filtro-cidade" className="text-xs">Cidade</Label>
+            <Label htmlFor="filtro-cidade">Cidade</Label>
             <Select value={filters.city || "all"} onValueChange={(v) => aplicarFiltros({ city: v === "all" ? undefined : v })}>
-              <SelectTrigger id="filtro-cidade" className="w-44 h-8 text-xs"><SelectValue /></SelectTrigger>
+              <SelectTrigger id="filtro-cidade" className="w-44"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">Todas as cidades</SelectItem>
                 {cidadeForaDaLista && <SelectItem value={filters.city!}>{filters.city!.trim()}</SelectItem>}
@@ -734,21 +743,20 @@ export default function Contacts() {
             </Select>
           </div>
           <div className="space-y-1">
-            <Label className="text-xs">Criado de</Label>
-            <Input type="date" className="w-36 h-8 text-xs" value={filters.createdFrom ?? ""} onChange={(e) => aplicarFiltros({ createdFrom: e.target.value || undefined })} />
+            <Label>Criado de</Label>
+            <Input type="date" className="w-36" value={filters.createdFrom ?? ""} onChange={(e) => aplicarFiltros({ createdFrom: e.target.value || undefined })} />
           </div>
           <div className="space-y-1">
-            <Label className="text-xs">até</Label>
-            <Input type="date" className="w-36 h-8 text-xs" value={filters.createdTo ?? ""} onChange={(e) => aplicarFiltros({ createdTo: e.target.value || undefined })} />
+            <Label>até</Label>
+            <Input type="date" className="w-36" value={filters.createdTo ?? ""} onChange={(e) => aplicarFiltros({ createdTo: e.target.value || undefined })} />
           </div>
           {algumFiltro && (
-            <Button variant="ghost" size="sm" className="h-8 self-end text-xs" onClick={() => aplicarFiltros({ lifecycleStages: undefined, semResposta: undefined, ownerId: undefined, companyId: undefined, origin: undefined, country: undefined, city: undefined, createdFrom: undefined, createdTo: undefined })}>
-              <X className="mr-1 h-3 w-3" />Limpar filtros
+            <Button variant="ghost" size="sm" className="self-end" onClick={() => aplicarFiltros({ lifecycleStages: undefined, semResposta: undefined, ownerId: undefined, companyId: undefined, origin: undefined, country: undefined, city: undefined, createdFrom: undefined, createdTo: undefined })}>
+              <X />Limpar filtros
             </Button>
           )}
         </BarraDeFiltros>
       )}
-
 
       {selectedContacts.size > 0 && (
         <BarraDeSelecao
@@ -762,15 +770,13 @@ export default function Contacts() {
               <Button size="sm" variant="outline">Mudar estágio</Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent>
-              {/* "Novo lead" fica por último e nomeado pelo efeito: é o único
+              {/* "Lead" fica por último e nomeado pelo efeito: é o único
                   item que ANDA PARA TRÁS no ciclo de vida, e devolve a pessoa
                   para a fila de qualificação. Estava misturado aos outros como
                   "Lead", indistinguível de um avanço. */}
-              <DropdownMenuItem onClick={() => batchChangeLifecycle("contacted")}>Contatado</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => batchChangeLifecycle("qualified")}>Qualificado</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => batchChangeLifecycle("opportunity")}>Em negociação</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => batchChangeLifecycle("customer")}>Cliente</DropdownMenuItem>
-              <DropdownMenuItem onClick={() => batchChangeLifecycle("disqualified")}>Descartado</DropdownMenuItem>
+              {(["contacted", "qualified", "opportunity", "customer", "disqualified"] as const).map((e) => (
+                <DropdownMenuItem key={e} onClick={() => batchChangeLifecycle(e)}>{LIFECYCLE_LABELS[e]}</DropdownMenuItem>
+              ))}
               <DropdownMenuItem onClick={() => batchChangeLifecycle("lead")}>
                 Devolver para a fila de leads
               </DropdownMenuItem>
@@ -778,14 +784,14 @@ export default function Contacts() {
           </DropdownMenu>
           {isAdmin && (
             <Button size="sm" variant="destructive" onClick={pedirExclusao}>
-              <Trash2 className="mr-1 h-3.5 w-3.5" />Excluir
+              <Trash2 />Excluir
             </Button>
           )}
         </BarraDeSelecao>
       )}
 
       {viewMode === "table" && (
-        <TabelaDeCartoes preencher colunas={colunasDaGrade} larguraMinima={colunasDaTabela.length * 130 + 620} rotulo="Contatos">
+        <TabelaDeCartoes preencher selecionando={algumaSelecionada} colunas={colunasDaGrade} larguraMinima={celular ? 0 : colunasDaTabela.length * 130 + 520} rotulo="Contatos">
           <TabelaDeCartoes.Cabecalho rotulos={rotulosDoCabecalho} />
           {contacts.map((c: ContactRow) => {
             const comp = empresaPorId.get((c as Record<string, unknown>).company_id as string);
@@ -804,8 +810,8 @@ export default function Contacts() {
                 <CelulaDeNome
                   nome={nome}
                   apoio={c.email ? formatarEmail(c.email) : c.phone ? formatarTelefone(c.phone) : undefined}
+                  detalhe={celular ? <EstagioSelo compacto stage={c.lifecycle_stage} /> : undefined}
                 />
-                <SeloDeTipo icone={<User aria-hidden="true" />}>Pessoa</SeloDeTipo>
                 {colunasDaTabela.includes("estagio") && <LifecycleBadge stage={c.lifecycle_stage} />}
                 {colunasDaTabela.includes("empresa") && (
                   nomeEmpresa ? <span className="block truncate text-sm">{nomeEmpresa}</span> : <span className="text-muted-foreground">—</span>
@@ -814,7 +820,7 @@ export default function Contacts() {
                 {colunasDaTabela.includes("pontuacao") && (
                   c.lead_score == null
                     ? <span className="text-muted-foreground">—</span>
-                    : <AnelDeContagem valor={c.lead_score} rotulo="Pontos" tom={c.lead_score >= 80 ? "sucesso" : c.lead_score >= 50 ? "destaque" : "neutro"} />
+                    : <Pontuacao valor={c.lead_score} />
                 )}
                 {colunasDaTabela.includes("responsavel") && (
                   <div onClick={(e) => e.stopPropagation()}>
@@ -828,7 +834,7 @@ export default function Contacts() {
                 )}
                 {colunasDaTabela.includes("ultimoContato") && <UltimoContato data={ultimo} />}
                 {colunasDaTabela.includes("proximaAtividade") && <ProximaAtividade info={proximas?.get(c.id)} />}
-                <span className="block truncate text-xs text-muted-foreground">{formatarDataPorExtenso(c.created_at)}</span>
+                {!celular && <span className="block truncate text-muted-foreground">{formatarDataPorExtenso(c.created_at)}</span>}
                 <MenuDeLinha
                   rotulo={`Mais ações de ${nome}`}
                   acoes={[
@@ -844,29 +850,26 @@ export default function Contacts() {
               </TabelaDeCartoes.Linha>
             );
           })}
-          {contacts.length === 0 && <div className="rounded-lg bg-card shadow-card">{vazioOuErro}</div>}
+          {contacts.length === 0 && vazioOuErro}
         </TabelaDeCartoes>
       )}
 
       {viewMode === "cards" && (
-        <div className="grid min-h-0 flex-1 auto-rows-min grid-cols-2 content-start gap-3 overflow-y-auto p-1 md:grid-cols-3 lg:grid-cols-4">
+        <GradeDeRegistros>
           {contacts.map((c) => (
-            <Card key={c.id} className="cursor-pointer border-transparent shadow-card" onClick={() => setDrawerContact(c)}>
-              <CardContent className="space-y-3">
-                <CelulaDeNome
-                  nome={nomeDoContato(c.first_name, c.last_name)}
-                  apoio={c.title || (c.email ? formatarEmail(c.email) : undefined)}
-                />
-                <div className="flex flex-wrap items-center gap-2">
-                  <SeloDeTipo icone={<User aria-hidden="true" />}>Pessoa</SeloDeTipo>
-                  <LifecycleBadge stage={c.lifecycle_stage} />
-                  <OriginBadge metadata={(c as Record<string, unknown>).metadata} />
-                </div>
-              </CardContent>
-            </Card>
+            <CartaoDeRegistro key={c.id} onClick={() => setDrawerContact(c)}>
+              <CelulaDeNome
+                nome={nomeDoContato(c.first_name, c.last_name)}
+                apoio={c.title || (c.email ? formatarEmail(c.email) : undefined)}
+              />
+              <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+                <LifecycleBadge stage={c.lifecycle_stage} />
+                <OriginBadge metadata={(c as Record<string, unknown>).metadata} />
+              </span>
+            </CartaoDeRegistro>
           ))}
           {contacts.length === 0 && <div className="col-span-full">{vazioOuErro}</div>}
-        </div>
+        </GradeDeRegistros>
       )}
 
       {viewMode === "owner" && (
@@ -897,47 +900,23 @@ export default function Contacts() {
           Sem transação no PostgREST: os filhos são apagados antes do contato, e
           se o último passo falhar sobra um contato sem negócios. Por isso a
           contagem aparece aqui, e não um "tem certeza?" genérico. */}
-      <Dialog open={!!exclusao} onOpenChange={(o) => !o && setExclusao(null)}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>
-              Excluir {exclusao?.ids.length} contato{(exclusao?.ids.length ?? 0) !== 1 ? "s" : ""}?
-            </DialogTitle>
-            <DialogDescription asChild>
-              <div className="space-y-2 text-sm">
-                <p>Isto vai apagar também:</p>
-                <ul className="list-disc pl-5">
-                  {!!exclusao?.negocios && (
-                    <li>
-                      {exclusao.negocios} negócio{exclusao.negocios !== 1 ? "s" : ""} — valor e
-                      histórico de etapas incluídos
-                    </li>
-                  )}
-                  {!!exclusao?.atividades && (
-                    <li>
-                      {exclusao.atividades} atividade{exclusao.atividades !== 1 ? "s" : ""} —
-                      ligações, reuniões e notas registradas
-                    </li>
-                  )}
-                </ul>
-                <p className="text-muted-foreground">
-                  E-mails e mensagens de WhatsApp são preservados, apenas deixam de estar
-                  vinculados. Nada disso pode ser desfeito.
-                </p>
-              </div>
-            </DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button variant="outline" onClick={() => setExclusao(null)}>Cancelar</Button>
-            <Button
-              variant="destructive"
-              onClick={() => exclusao && executarExclusao(exclusao.ids, true)}
-            >
-              Excluir tudo
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+      <ConfirmarExclusao
+        aberto={!!exclusao}
+        titulo={`Excluir ${exclusao?.ids.length === 1 ? "este contato" : `${exclusao?.ids.length} contatos`}?`}
+        rotulo={exclusao && exclusao.negocios + exclusao.atividades > 0 ? "Excluir tudo" : "Excluir"}
+        onConfirmar={() => exclusao && executarExclusao(exclusao.ids, exclusao.negocios + exclusao.atividades > 0)}
+        onFechar={() => setExclusao(null)}
+      >
+        {[
+          exclusao && exclusao.negocios + exclusao.atividades > 0
+            ? `Também serão apagados ${[
+                exclusao.negocios > 0 && `${exclusao.negocios} ${pluralizar(exclusao.negocios, "negócio")} (com valor e histórico de etapas)`,
+                exclusao.atividades > 0 && `${exclusao.atividades} ${pluralizar(exclusao.atividades, "atividade")}`,
+              ].filter(Boolean).join(" e ")}.`
+            : null,
+          "E-mails e mensagens de WhatsApp ficam guardados, só deixam de estar ligados à pessoa. Não dá para desfazer.",
+        ].filter(Boolean).join(" ")}
+      </ConfirmarExclusao>
 
       <NovaVisaoDialog
         aberto={novaVisaoAberta}

@@ -13,6 +13,7 @@ const ler = (f: string) =>
 
 const deals = ler("src/pages/Deals.tsx");
 const detalhe = ler("src/pages/DealDetail.tsx");
+const historico = ler("src/components/negocios/HistoricoDoNegocio.tsx");
 const atividades = ler("src/pages/Activities.tsx");
 
 describe("Negócios", () => {
@@ -26,7 +27,7 @@ describe("Negócios", () => {
   });
   it("avisa quando o quadro é truncado", () => {
     expect(deals).toMatch(/count\s*>\s*allDealsResult\.data\.length/);
-    expect(deals).toContain("refine os filtros");
+    expect(deals).toMatch(/quadroTruncado|<BarraDeMensagem/);
   });
   it("visão e filtros vivem na URL, com replace", () => {
     expect(deals).not.toMatch(/useState<DealFilters>/);
@@ -38,15 +39,18 @@ describe("Negócios", () => {
 
 describe("Detalhe do negócio", () => {
   it("registra atividade com 'Quando' mapeado para due_date e trata erro", () => {
-    expect(detalhe).toContain("datetime-local");
-    expect(detalhe).toMatch(/due_date:/);
-    expect(detalhe).toMatch(/onError:[^\n]*mensagemErro/);
+    expect(historico).toContain("datetime-local");
+    expect(historico).toMatch(/due_date:/);
+    expect(historico).toMatch(/const ok = await agir\(\(\) => criar\(/);
   });
   it("conclui e exclui atividade da linha do tempo sem window.confirm", () => {
-    expect(detalhe).toContain("useUpdateActivity");
-    expect(detalhe).toContain("useDeleteActivities");
-    expect(detalhe).not.toContain("window.confirm");
-    expect(detalhe).not.toMatch(/instanceof Error/);
+    expect(historico).toContain("useUpdateActivity");
+    expect(historico).toContain("useDeleteActivities");
+    expect(historico).toContain("<ConfirmarExclusao");
+    for (const src of [detalhe, historico]) {
+      expect(src).not.toContain("window.confirm");
+      expect(src).not.toMatch(/instanceof Error/);
+    }
   });
 });
 

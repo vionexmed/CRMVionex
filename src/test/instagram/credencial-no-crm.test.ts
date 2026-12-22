@@ -128,6 +128,6 @@ describe("o segredo nunca volta para a tela", () => {
   });
 
   it("o campo é do tipo password", () => {
-    expect(CARTAO).toMatch(/id="ig-app-secret" type="password"/);
+    expect(CARTAO).toMatch(/<Input type="password" autoComplete="off"/);
   });
 });

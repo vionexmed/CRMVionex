@@ -29,22 +29,5 @@ export const TABLES = {
   ORCAMENTO_ITENS: "orcamento_itens",
 } as const;
 
-export type TableName = (typeof TABLES)[keyof typeof TABLES];
-
-/** Campos comuns presentes em quase todas as tabelas. */
-export const FIELDS = {
-  ID: "id",
-  ORG_ID: "org_id",
-  OWNER_ID: "owner_id",
-  USER_ID: "user_id",
-  CREATED_AT: "created_at",
-  UPDATED_AT: "updated_at",
-  IS_ACTIVE: "is_active",
-} as const;
-
-/** Moedas suportadas na criação de deals. */
-export const CURRENCIES = ["BRL", "USD", "EUR", "GBP"] as const;
-export type Currency = (typeof CURRENCIES)[number];
-
 /** Página padrão para listagens paginadas. */
 export const DEFAULT_PAGE_SIZE = 50;

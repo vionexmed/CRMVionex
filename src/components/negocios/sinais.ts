@@ -1,8 +1,10 @@
+import { atrasadoOuAtrasada } from "@/components/atividades/prazo";
 import type { AtividadeDoNegocio, DealWithRelations } from "@/lib/api/deals";
 import type { Database } from "@/integrations/supabase/types";
 import { aconteceuEm, ATIVIDADE_ROTULO } from "@/lib/atividade-tipos";
 import { getContactOrigin } from "@/lib/contact-options";
 import { formatarDataHoraCurta, pluralizar } from "@/lib/formato";
+import { chanceDoNegocio } from "@/lib/previsao";
 
 /**
  * Os sinais que o quadro de Negócios lê de cada negócio, num lugar só.
@@ -36,12 +38,12 @@ export const CLASSES_DE_ETAPA = [
 /**
  * A cor da etapa pela POSIÇÃO no funil, não pelo `pipeline_stages.color`.
  *
- * A escala vai da marca (entrada) ao verde (fechamento). Distribuída pela
- * posição relativa, a primeira etapa é sempre a marca e a última é sempre o
- * verde -- num funil de 4 ou de 9 etapas. Prender ao índice cru pintaria
- * todas as etapas depois da sexta da mesma cor.
+ * Etapa é ORDEM, então a escala é uma cor só, da mais clara (entrada) à mais
+ * escura (fechamento). Distribuída pela posição relativa, as pontas são sempre as
+ * mesmas -- num funil de 4 ou de 9 etapas. Prender ao índice cru pintaria todas
+ * as etapas depois da sexta da mesma cor.
  */
-export function corDaEtapa(indice: number, total: number): string {
+export function corDaEtapa(indice: number, total: number): (typeof CLASSES_DE_ETAPA)[number] {
   if (total <= 1) return CLASSES_DE_ETAPA[0];
   const passo = Math.round((indice / (total - 1)) * (CLASSES_DE_ETAPA.length - 1));
   return CLASSES_DE_ETAPA[Math.min(CLASSES_DE_ETAPA.length - 1, Math.max(0, passo))];
@@ -150,8 +152,8 @@ export function nomeDaAtividade(a: Pick<AtividadeDoNegocio, "type" | "title">): 
 export function rotuloDaProxima(p: ProximaAtividade, agora: number = Date.now()): string {
   const tipo = nomeDaAtividade(p.atividade);
   if (!p.atrasada) return `${tipo} ${quandoCurto(p.atividade.due_date!, agora)}`;
-  if (p.diasDeAtraso === 0) return `${tipo} atrasada`;
-  return `${tipo} atrasada ${p.diasDeAtraso} ${pluralizar(p.diasDeAtraso, "dia")}`;
+  if (p.diasDeAtraso === 0) return `${tipo} ${atrasadoOuAtrasada(tipo)}`;
+  return `${tipo} ${atrasadoOuAtrasada(tipo)} ${p.diasDeAtraso} ${pluralizar(p.diasDeAtraso, "dia")}`;
 }
 
 /* ── Parado ────────────────────────────────────────────────────────────────── */
@@ -326,16 +328,13 @@ export type ResumoDoFunil = {
 /**
  * Os quatro números do topo do funil, a partir do que o quadro já carregou.
  *
- * GANHOS NO MÊS: `status = 'won'` E `close_date` no mês corrente. O banco não
- * guarda o instante da vitória (não há `won_at`), e `close_date` é o mesmo
- * critério que as funções do painel usam para "vendas" (`d.status = 'won' AND
- * d.close_date ...` em sdr_metrics) -- seguir outro aqui faria o funil e o
- * painel discordarem do mesmo mês. A conclusão é o `status`; a data é a única
- * que existe.
+ * GANHOS NO MÊS: `status = 'won'` E `close_date` no mês corrente. Fechar o
+ * negócio grava nela o dia em que fechou (gatilho `deals_marca_conclusao`), e é
+ * o mesmo critério das "vendas" do painel em sdr_metrics -- seguir outro aqui
+ * faria o funil e o painel discordarem do mesmo mês.
  *
  * TAXA DE GANHO: sobre os encerrados que o quadro tem (respeita os filtros),
- * sem janela de tempo -- negócio perdido raramente ganha `close_date`, e cortar
- * por ela tiraria quase todos os perdidos da conta, inflando a taxa.
+ * sem janela de tempo: é a taxa do funil, e não a do mês.
  */
 export function resumirFunil({
   abertos, ganhos, perdidos, etapas, agora = Date.now(),
@@ -359,8 +358,8 @@ export function resumirFunil({
   const temProbabilidade = ordenadas.some((e) => (Number(e.win_probability) || 0) > 0);
   let ponderada: number | null = null;
   if (temProbabilidade) {
-    const chance = new Map(ordenadas.map((e) => [e.id, (Number(e.win_probability) || 0) / 100]));
-    ponderada = abertos.reduce((s, d) => s + valor(d) * (chance.get(d.stage_id ?? "") ?? 0), 0);
+    const porEtapa = new Map(ordenadas.map((e) => [e.id, e]));
+    ponderada = abertos.reduce((s, d) => s + valor(d) * (chanceDoNegocio(d, porEtapa) / 100), 0);
   }
 
   const hoje = new Date(agora);
@@ -409,19 +408,25 @@ export function resumirFunil({
 /* ── Tom da pessoa ─────────────────────────────────────────────────────────── */
 
 /**
- * Cada pessoa da equipe com um tom fixo nas iniciais, o mesmo na pilha "Time"
- * e no card: bater o olho e reconhecer "é da Carla" sem ler.
+ * Cada pessoa da equipe com um tom fixo nas iniciais, o mesmo em Contatos, no
+ * quadro e na pilha "Time": bater o olho e reconhecer "é da Carla" sem ler.
  *
- * Pela posição na equipe ORDENADA POR NOME, e não por hash do id: com cinco
- * pessoas e cinco tons, hash repetiria tom entre duas delas. Lista literal
- * pelo mesmo motivo de CLASSES_DE_ETAPA (Tailwind só gera a classe inteira).
+ * São os oito pares da paleta Persona do Fluent (avatar "colorful"), e não cores de
+ * estado: verde e laranja aqui diziam "ganho" e "atenção" sobre uma pessoa.
+ *
+ * Pela posição na equipe ORDENADA POR NOME, e não por hash do id: com oito pessoas e
+ * oito tons, hash repetiria tom entre duas delas. Lista literal pelo mesmo motivo de
+ * CLASSES_DE_ETAPA (Tailwind só gera a classe inteira).
  */
 export const TONS_DE_PESSOA = [
-  "bg-accent text-accent-foreground",
-  "bg-success-soft text-success",
-  "bg-warning-soft text-warning",
-  "bg-secondary text-neutral",
-  "bg-info-soft text-info",
+  "bg-pastel-6 text-pastel-6-fg",
+  "bg-pastel-2 text-pastel-2-fg",
+  "bg-pastel-4 text-pastel-4-fg",
+  "bg-pastel-7 text-pastel-7-fg",
+  "bg-pastel-3 text-pastel-3-fg",
+  "bg-pastel-8 text-pastel-8-fg",
+  "bg-pastel-5 text-pastel-5-fg",
+  "bg-pastel-1 text-pastel-1-fg",
 ] as const;
 
 export function tonsDaEquipe(membros: readonly { id: string; name: string | null; email?: string | null }[]): Map<string, string> {

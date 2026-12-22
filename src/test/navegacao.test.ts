@@ -8,9 +8,12 @@
  */
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
-import { NAV_GRUPOS, ABAS_CELULAR, MENU_DA_CONTA, gruposDoMenuMais } from "@/components/layout/navegacao";
+import { NAV_SECTIONS, ABAS_CELULAR, MENU_DA_CONTA, gruposDoMenuMais } from "@/components/layout/navegacao";
+import { GRUPOS_DE_SECOES, gruposVisiveis, secaoAberta } from "@/components/settings/secoes";
 
 const APP = readFileSync("src/App.tsx", "utf8");
+/** Área e destinos como o menu os mostra. */
+const NAV_GRUPOS = NAV_SECTIONS.map((s) => ({ label: s.label, items: s.items.map((i) => ({ title: i.label, url: i.path, adminOnly: i.adminOnly })) }));
 
 /** Os `path=` do roteador, que é o que de fato existe. */
 const ROTAS = new Set(
@@ -78,7 +81,7 @@ describe("todo destino do menu existe no roteador", () => {
     expect(APP).toMatch(/path="\/inbox" element=\{<SuspenseRoute><Inbox \/><\/SuspenseRoute>\}/);
     const destinos = NAV_GRUPOS.flatMap((g) => g.items.map((i) => i.url));
     expect(destinos).not.toContain("/inbox");
-    expect(readFileSync("src/pages/Atendimento.tsx", "utf8")).toContain('to="/inbox"');
+    expect(readFileSync("src/pages/Atendimento.tsx", "utf8")).toContain("/inbox");
   });
 
   it("nenhum destino é a raiz", () => {
@@ -184,78 +187,50 @@ describe("as rotas que mandam para a raiz querem mesmo o login", () => {
   });
 });
 
-describe("configuração sai da navegação sem sumir", () => {
-  /**
-   * Eram cinco itens ocupando um sexto do menu lateral — e configuração não é
-   * destino de trabalho: ninguém abre o CRM para ir em Segurança. Foram para o
-   * menu da conta, no rodapé da lateral, que é onde Linear e Attio as põem.
-   *
-   * O plano previa fundi-las em abas de Configurações. **Não procede**:
-   * Integrações tem seis abas próprias e Segurança duas — fundir faria uma tela
-   * de quinze abas, que é pior que o problema. Verifiquei antes de mexer, e é a
-   * quarta vez que uma dessas "X é aba de Y" não se sustenta.
-   */
-  it("as cinco continuam sendo rotas de verdade", () => {
-    for (const item of MENU_DA_CONTA) {
-      const caminho = item.url.split("?")[0];
-      const existe = ROTAS.has(caminho) || ROTAS.has(caminho.split("/").pop()!);
-      expect(existe, `${item.url} não está no roteador`).toBe(true);
+describe("configuração fica fora da navegação, num destino só", () => {
+  it("toda seção tem rota de verdade", () => {
+    for (const secao of GRUPOS_DE_SECOES.flatMap((g) => g.secoes)) {
+      expect(ROTAS.has(secao.rota), `${secao.rotulo}: ${secao.rota} não está no roteador`).toBe(true);
     }
   });
 
-  it("o rodapé da lateral as monta", () => {
-    const src = readFileSync("src/components/layout/AppSidebar.tsx", "utf8");
+  it("o menu da conta as monta a partir do catálogo", () => {
+    const src = readFileSync("src/components/layout/MenuDaConta.tsx", "utf8");
     expect(src).toContain("ACCOUNT_ITEMS");
     expect(src).toContain("DropdownMenu");
   });
 
   it("não estão duplicadas na navegação principal", () => {
     const naNav = new Set(NAV_GRUPOS.flatMap((g) => g.items.map((i) => i.url)));
-    for (const item of MENU_DA_CONTA) {
-      expect(naNav.has(item.url), `${item.title} em dois lugares`).toBe(false);
-    }
+    for (const item of MENU_DA_CONTA) expect(naNav.has(item.url), `${item.title} em dois lugares`).toBe(false);
+  });
+
+  it("seção de administrador some para quem não é, e a aba proibida cai no próprio perfil", () => {
+    const deMembro = gruposVisiveis(false).flatMap((g) => g.secoes);
+    expect(deMembro.some((s) => s.admin)).toBe(false);
+    expect(secaoAberta("/settings", "pipelines", false).aba).toBe("profile");
+    expect(secaoAberta("/settings", "pipelines", true).aba).toBe("pipelines");
+  });
+
+  it("o endereço antigo de webhooks abre API e webhooks", () => {
+    expect(secaoAberta("/settings/integrations", "webhooks", true).aba).toBe("api");
   });
 });
 
-/**
- * Marketing está no menu, e o que não funciona diz que não funciona.
- *
- * Eu a tinha tirado da navegação inteira, por causa dos cartões sem fonte de
- * dado. Errei a avaliação: o painel do **Meta funciona** — lê `meta_campaigns` e
- * `meta_insights`, que são tabelas sincronizadas de verdade. Só o Google não
- * está integrado.
- *
- * Tirar a tela inteira escondeu o que funciona junto com o que não funciona.
- */
-describe("Marketing está no menu, com o que não funciona declarado", () => {
-  it("é um destino da navegação", () => {
-    const destinos = NAV_GRUPOS.flatMap((g) => g.items.map((i) => i.url));
-    expect(destinos).toContain("/marketing/visao-geral");
+/** Marketing deixou de ser página: é uma aba de Relatórios, e o link antigo continua abrindo. */
+describe("Marketing mora em Relatórios", () => {
+  it("o endereço antigo leva à aba", () => {
+    expect(APP).toContain('<Route path="/marketing/*" element={<Navigate to="/reports?aba=marketing" replace />} />');
   });
 
-  /**
-   * `google.campaigns` é `[]` CRAVADO no código, e o tipo `MarketingSource`
-   * tinha um valor só — `"real"` — que os dois canais usavam. Um tipo de um
-   * valor não distingue nada, e ali ele afirmava que dado inexistente era real.
-   */
-  it("o Google é marcado como não integrado, não como real", () => {
-    const hook = readFileSync("src/hooks/useMarketingData.ts", "utf8");
-    expect(hook).toContain('"nao-integrado"');
-    expect(hook).not.toMatch(/google: \{ campaigns: \[\], source: "real" \}/);
+  it("não é um segundo destino no menu", () => {
+    expect(NAV_GRUPOS.flatMap((g) => g.items.map((i) => i.url)).some((u) => u.startsWith("/marketing"))).toBe(false);
   });
 
-  /**
-   * A tela dizia "Conecte sua conta Google Ads" e oferecia um botão para
-   * Integrações — onde não existe integração de Google Ads para conectar.
-   * Mandava a pessoa procurar uma coisa que não está lá.
-   */
-  it("a tela do Google não promete uma conexão que não existe", () => {
-    const src = readFileSync("src/pages/marketing/Overview.tsx", "utf8");
-    expect(src).toContain('integrado={false}');
-    expect(src).toMatch(/ainda não integrado/);
+  it("só oferece Google quando há dado dele", () => {
+    expect(readFileSync("src/components/reports/MarketingReport.tsx", "utf8")).toContain("data.temGoogle");
   });
 });
-
 
 describe("a estrutura de grupos", () => {
   /**
@@ -279,28 +254,10 @@ describe("a estrutura de grupos", () => {
   });
 });
 
-describe("o cabeçalho não mantém lista própria", () => {
-  const HEADER = readFileSync("src/components/layout/AppHeader.tsx", "utf8");
-
-  /**
-   * Havia um `routeLabels` escrito à mão — uma TERCEIRA lista de destinos,
-   * depois da lateral e da barra do celular. E já tinha divergido: continha
-   * `/tasks`, que virou redirecionamento, e "Templates de Email", renomeado
-   * dois commits antes.
-   */
-  it("deriva do catálogo de áreas", () => {
-    expect(HEADER).toContain("NAV_SECTIONS");
-    expect(HEADER).not.toMatch(/const routeLabels/);
-  });
-
-  /**
-   * `/` é o Login — o mesmo defeito que NotFound e Setup tinham. No Visual 01 o
-   * caminho começa pela ÁREA (a marca está no topo da lateral), e nenhum elo
-   * pode apontar para a raiz.
-   */
-  it("nenhum elo do caminho leva ao login", () => {
-    // A trilha saiu com a barra superior do desktop; a barra do celular só
-    // nomeia a tela. Se voltar a ter elo, ele não pode apontar para a raiz.
-    expect(HEADER).not.toMatch(/href: "\/"|to="\/"/);
+describe("as barras não mantêm lista própria", () => {
+  it.each(["AppHeader", "BarraSuperior"])("%s não repete destinos nem aponta para o login", (nome) => {
+    const src = readFileSync(`src/components/layout/${nome}.tsx`, "utf8");
+    expect(src).not.toMatch(/const routeLabels/);
+    expect(src).not.toMatch(/href: "\/"|to="\/"/);
   });
 });

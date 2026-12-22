@@ -22,7 +22,9 @@ export function BarraDeFiltros({
   return (
     <div
       className={cn(
-        "flex flex-wrap items-end gap-3 border-y border-border bg-muted/30 py-3",
+        "flex shrink-0 flex-wrap items-end gap-x-3 gap-y-4 rounded-lg bg-card p-4 shadow-card",
+        // No celular cada campo ocupa a linha: 160px fixos deixavam um degrau torto à direita.
+        "max-sm:[&>div]:w-full max-sm:[&_[role=combobox]]:w-full max-sm:[&_input]:w-full",
         className,
       )}
       // O painel aparece e some com um botão. Sem `role`/`aria-label`, quem usa
@@ -59,13 +61,13 @@ export function BarraDeSelecao({
       className={cn(
         // Cor de destaque em vez de cinza: a seleção é um ESTADO, e a faixa
         // precisa dizer isso sem depender de o usuário lembrar que marcou algo.
-        "flex flex-wrap items-center gap-2 border-y border-primary/30 bg-primary/5 px-3 py-2",
+        "flex shrink-0 flex-wrap items-center gap-2 rounded-lg bg-accent px-4 py-2",
         className,
       )}
       role="status"
       aria-live="polite"
     >
-      <span className="text-sm font-medium">
+      <span className="mr-2 text-sm font-semibold text-accent-foreground">
         {quantidade} {quantidade === 1 ? substantivo : plural}
       </span>
       {children}
@@ -75,7 +77,7 @@ export function BarraDeSelecao({
         <button
           type="button"
           onClick={onLimpar}
-          className="vx-control ml-auto min-h-9 px-2 text-xs text-muted-foreground underline underline-offset-2 transition-colors hover:text-foreground"
+          className="vx-control ml-auto min-h-8 px-2 text-sm text-primary transition-colors hover:underline"
         >
           Limpar seleção
         </button>

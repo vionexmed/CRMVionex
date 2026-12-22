@@ -21,7 +21,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
-import { LIFECYCLE_LABELS, LEAD_STAGES } from "@/lib/contact-options";
+import { LIFECYCLE_LABELS } from "@/lib/contact-options";
 
 const ler = (p: string) => readFileSync(p, "utf8");
 
@@ -73,7 +73,7 @@ describe("a gaveta do contato edita o ciclo de vida", () => {
    */
   it("não inventa um padrão acima de lead", () => {
     expect(gaveta).not.toMatch(/form\.status\s*\|\|\s*["']prospect["']/);
-    expect(gaveta).toMatch(/form\.lifecycle_stage\s*\?\?\s*["']lead["']/);
+    expect(semComentarios(ler("src/components/crm/FormularioDoContato.tsx"))).toMatch(/form\.lifecycle_stage\s*\?\?\s*["']lead["']/);
   });
 });
 
@@ -85,9 +85,6 @@ describe("os seis estágios têm rótulo", () => {
     expect(LIFECYCLE_LABELS[e as keyof typeof LIFECYCLE_LABELS]).toBeTruthy();
   });
 
-  it("a fila de leads é só o começo do ciclo", () => {
-    expect(LEAD_STAGES).toEqual(["lead", "contacted"]);
-  });
 });
 
 describe("nenhum select de contato tem teto silencioso", () => {

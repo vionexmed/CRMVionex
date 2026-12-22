@@ -16,23 +16,14 @@
  * trocável e o tema escuro redefine as duas. E vão em `style`, não em atributo
  * de apresentação, porque `var()` em atributo SVG não é garantido.
  */
-import { useId, type CSSProperties, type ReactNode } from "react";
+import { useId } from "react";
 import { cn } from "@/lib/utils";
 import { formatarNumero, pluralizar } from "@/lib/formato";
+import { tetoDoEixo } from "./svg/eixo";
 import { useHoverTooltip } from "./svg/useHoverTooltip";
 import { dataDoDia, diaComSemana, diaCurto, projetar } from "./periodo-do-painel";
 
 export type PontoDoDia = { dia: string; valor: number };
-
-/** Um teto "redondo" para o eixo: 21 vira 25, 340 vira 400. */
-function tetoDoEixo(max: number): { teto: number; passo: number } {
-  if (max <= 0) return { teto: 4, passo: 1 };
-  const bruto = max / 5;
-  const ordem = 10 ** Math.floor(Math.log10(bruto));
-  const passo = [1, 2, 2.5, 5, 10].map((m) => m * ordem).find((p) => p >= bruto) ?? 10 * ordem;
-  const passoInteiro = Math.max(1, Math.round(passo));
-  return { teto: Math.ceil(max / passoInteiro) * passoInteiro, passo: passoInteiro };
-}
 
 function caminho(valores: number[], teto: number, total: number, fechar: boolean): string {
   if (valores.length < 2) return "";
@@ -51,10 +42,9 @@ export function GraficoEvolucao({
   legendaAnterior,
   rotuloComparacao,
   projecao,
-  acao,
-  altura = 174,
-  embutido = false,
+  altura = 200,
 }: {
+  /** Para leitor de tela: o título visível é o do cartão. */
   titulo: string;
   /** Singular e plural do que se conta: "lead"/"leads". */
   unidade: { singular: string; plural: string };
@@ -68,10 +58,7 @@ export function GraficoEvolucao({
   rotuloComparacao: string | null;
   /** Dias do período inteiro, quando ele ainda está correndo. */
   projecao: { diasNoPeriodo: number; nomeDoPeriodo: string } | null;
-  acao?: ReactNode;
   altura?: number;
-  /** Dentro de um cartão que já tem título: sem título nem respiro lateral. */
-  embutido?: boolean;
 }) {
   const idGrad = useId().replace(/:/g, "");
   const total = pontos.length;
@@ -101,9 +88,8 @@ export function GraficoEvolucao({
     : null;
 
   return (
-    <div className="min-w-0" style={embutido ? ({ "--respiro": "0px" } as CSSProperties) : undefined}>
-      <div className={cn("flex flex-wrap items-center gap-x-4 gap-y-2 px-[var(--respiro)] pt-[calc(var(--respiro)-3px)]", embutido ? "justify-end" : "justify-between")}>
-        {!embutido && <p className="text-sm font-semibold">{titulo}</p>}
+    <div className="min-w-0">
+      <div className="flex justify-end">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-neutral">
           <span className="flex items-center gap-1.5">
             <span aria-hidden className="h-[3px] w-3.5 rounded-full bg-primary" />
@@ -115,18 +101,17 @@ export function GraficoEvolucao({
               {legendaAnterior}
             </span>
           )}
-          {acao}
         </div>
       </div>
 
       {total < 2 ? (
-        <p className="mx-[var(--respiro)] my-6 border-l-2 border-border pl-4 text-xs text-muted-foreground">
+        <p className="py-12 text-center text-sm text-muted-foreground">
           O gráfico aparece a partir do segundo dia do período.
         </p>
       ) : (
-        <div className="flex gap-3 px-[var(--respiro)] pb-1.5 pt-6">
+        <div className="flex gap-3 pb-1.5 pt-5">
           {/* Eixo Y fora do SVG: não distorce com preserveAspectRatio="none". */}
-          <div className="relative w-5 shrink-0 text-right text-label tabular-nums text-muted-foreground" style={{ height: altura }} aria-hidden>
+          <div className="relative w-5 shrink-0 text-right text-xs tabular-nums text-muted-foreground" style={{ height: altura }} aria-hidden>
             {marcas.map((m) => (
               <span key={m} className="absolute right-0 -translate-y-1/2" style={{ top: `${yDe(m)}%` }}>
                 {formatarNumero(m)}
@@ -208,7 +193,7 @@ export function GraficoEvolucao({
                       o tema, então ela sempre contrasta com o cartão embaixo. */}
                   <div
                     className={cn(
-                      "pointer-events-none absolute top-3.5 z-10 min-w-[140px] rounded-md bg-foreground px-3 py-2 text-label text-background shadow-md",
+                      "pointer-events-none absolute top-3.5 z-10 min-w-[140px] rounded-md bg-foreground px-3 py-2 text-xs text-background shadow-md",
                       iHover > total * 0.6 ? "-translate-x-[calc(100%+14px)]" : "translate-x-3.5",
                     )}
                     style={{ left: `${xDe(iHover)}%` }}
@@ -228,7 +213,7 @@ export function GraficoEvolucao({
               )}
             </div>
 
-            <div className="relative mt-2 h-4 text-label tabular-nums text-muted-foreground" aria-hidden>
+            <div className="relative mt-2 h-4 text-xs tabular-nums text-muted-foreground" aria-hidden>
               {pontos.map((p, i) => {
                 const ultimo = i === total - 1;
                 if (!ultimo && i % passoRotulo !== 0) return null;
@@ -251,7 +236,7 @@ export function GraficoEvolucao({
       )}
 
       {total > 0 && (
-        <dl className="flex flex-wrap gap-x-6 gap-y-1 border-t border-border px-[var(--respiro)] py-3 text-xs text-muted-foreground">
+        <dl className="flex flex-wrap gap-x-6 gap-y-1 border-t border-border pt-3 text-xs text-muted-foreground">
           <div className="flex gap-1">
             <dt>Média</dt>
             <dd className="font-semibold text-foreground tabular-nums">
@@ -270,7 +255,7 @@ export function GraficoEvolucao({
               o período correndo: em período fechado ela seria o próprio total. */}
           {projecao && total < projecao.diasNoPeriodo && (
             <div className="flex gap-1">
-              <dt>Projeção do {projecao.nomeDoPeriodo}</dt>
+              <dt>Projeção {projecao.nomeDoPeriodo === "semana" ? "da" : "do"} {projecao.nomeDoPeriodo}</dt>
               <dd className="font-semibold text-foreground tabular-nums">
                 ≈ {formatarNumero(projetar(media, projecao.diasNoPeriodo))} {unidade.plural}
               </dd>

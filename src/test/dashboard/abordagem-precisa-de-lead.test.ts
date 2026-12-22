@@ -112,7 +112,10 @@ describe.each(FUNCOES)("%s", (fn) => {
 
   it.each(FONTES)("toda leitura de $tabela que conta abordagem exige contact_id", (fonte) => {
     const relevantes = blocosQueLeem(sql, fonte.tabela)
-      .filter((b) => fonte.predicado.every((p) => p.test(b)));
+      .filter((b) => fonte.predicado.every((p) => p.test(b)))
+      // `x.contact_id = c.id` já amarra ao contato: é o EXISTS da fila de espera,
+      // que não conta abordagem.
+      .filter((b) => !b.includes(`${fonte.alias}.contact_id = c.id`));
     // Nem toda função lê as três tabelas para abordagem; o que não pode é ler e
     // não filtrar.
     for (const bloco of relevantes) {

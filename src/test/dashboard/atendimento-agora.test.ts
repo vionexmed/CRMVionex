@@ -73,13 +73,13 @@ describe("projeção usa a média que a tela mostra", () => {
 });
 
 describe("a maior perda dita em português", () => {
-  it("63% dos abordados não respondem", () => {
+  it("63% dos contatados não entraram em negociação", () => {
     const p = maiorPerda([
-      { etapa: "Lead", ordem: 1, total: 144 },
-      { etapa: "Abordado", ordem: 2, total: 121 },
-      { etapa: "Respondeu", ordem: 3, total: 45 },
+      { etapa: "Recebidos", ordem: 1, total: 144 },
+      { etapa: "Contatados", ordem: 2, total: 121 },
+      { etapa: "Em negociação", ordem: 3, total: 45 },
     ])!;
-    expect(fraseDaPerda(p)).toBe("63% dos abordados não respondem");
+    expect(fraseDaPerda(p)).toBe("63% dos contatados não entraram em negociação");
   });
 
   it("etapa desconhecida cai na forma neutra", () => {
@@ -98,7 +98,8 @@ describe("a comparação escolhida é a que a consulta usa", () => {
     const r = rangeDeComparacao("this_month", "ano_anterior")!;
     expect(r.start).toEqual(new Date(2025, 9, 1));
     expect(r.end).toEqual(new Date(2025, 10, 1));
-    expect(rotulosDoPeriodo("this_month", new Date(), "ano_anterior").comparacao).toBe("outubro de 2025");
+    expect(rotulosDoPeriodo("this_month", new Date(), "ano_anterior").nomeDaComparacao).toBe("outubro de 2025");
+    expect(rotulosDoPeriodo("this_month", new Date(), "ano_anterior").comparacao).toBe("1–11 out 2025");
   });
 
   it("sem comparação não busca nada e não rotula nada", () => {

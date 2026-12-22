@@ -1,5 +1,5 @@
 import * as React from "react";
-import { MoreHorizontal } from "lucide-react";
+import { MoreHorizontal } from "@/components/icones";
 
 import {
   DropdownMenu,
@@ -7,79 +7,41 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { iniciais } from "@/components/layout/ListaV1";
 import { cn } from "@/lib/utils";
-
-/* ---------- Avatar pastel ---------- */
-
-/** Quantos pares `--pastel-N` / `--pastel-N-fg` o index.css define (oito matizes). */
-export const TOTAL_DE_PASTEIS = 8;
-
-/**
- * Cor estável derivada do nome: mesmo nome, mesma cor, em qualquer tela e sessão.
- * Os valores vêm dos tokens `--pastel-N` (fundo) e `--pastel-N-fg` (texto), que
- * têm par claro e escuro: fundo pastel com texto escuro no claro, fundo profundo
- * com texto claro no escuro, ambos acima de 7:1.
- */
-export function corPastel(nome: string): { fundo: string; texto: string } {
-  let h = 0;
-  for (const ch of nome.trim().toLowerCase()) h = (h * 31 + ch.charCodeAt(0)) >>> 0;
-  const n = (h % TOTAL_DE_PASTEIS) + 1;
-  return { fundo: `hsl(var(--pastel-${n}))`, texto: `hsl(var(--pastel-${n}-fg))` };
-}
 
 export interface CelulaDeNomeProps {
   nome: string;
   /** Linha pequena de apoio; aceita nós (ex.: valor em verde). */
   apoio?: React.ReactNode;
+  /** Terceira linha, para o celular: o que no computador tem coluna própria. */
+  detalhe?: React.ReactNode;
   className?: string;
 }
 
-/** Avatar circular com a inicial + nome em negrito (truncado) + apoio opcional. */
-export function CelulaDeNome({ nome, apoio, className }: CelulaDeNomeProps) {
-  const cor = corPastel(nome);
-  const inicial = nome.trim().charAt(0).toUpperCase() || "?";
+/** Avatar circular com as iniciais + nome em negrito (truncado) + apoio opcional. */
+export function CelulaDeNome({ nome, apoio, detalhe, className }: CelulaDeNomeProps) {
   return (
     <div className={cn("flex min-w-0 items-center gap-3", className)}>
       <span
         data-avatar
         aria-hidden="true"
-        className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-sm font-semibold"
-        style={{ backgroundColor: cor.fundo, color: cor.texto }}
+        className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-secondary text-xs font-semibold text-neutral"
       >
-        {inicial}
+        {iniciais(nome)}
       </span>
       <div className="min-w-0">
-        <p className="truncate text-sm font-bold text-foreground" title={nome}>
+        <p className="truncate text-sm font-semibold text-foreground" title={nome}>
           {nome}
         </p>
-        {apoio && <p className="truncate text-label text-muted-foreground">{apoio}</p>}
+        {apoio && <p className="truncate text-xs text-muted-foreground">{apoio}</p>}
+        {detalhe && <div className="mt-0.5 truncate text-xs text-foreground">{detalhe}</div>}
       </div>
     </div>
   );
 }
 
-/* ---------- Selo, métrica, anel ---------- */
-
-export interface SeloDeTipoProps {
-  icone?: React.ReactNode;
-  children: React.ReactNode;
-  className?: string;
-}
-
-/** Pílula azul-clara com ícone, ex.: "Pessoa". */
-export function SeloDeTipo({ icone, children, className }: SeloDeTipoProps) {
-  return (
-    <span
-      className={cn(
-        "inline-flex h-6 items-center gap-1 rounded-full border border-primary/30 bg-primary/10 px-2 text-xs font-medium text-primary",
-        className,
-      )}
-    >
-      {icone && <span className="flex [&>svg]:h-3 [&>svg]:w-3">{icone}</span>}
-      {children}
-    </span>
-  );
-}
+/* ---------- Selo, métrica, pontuação ---------- */
 
 const TONS_DO_TEXTO = {
   neutro: "text-foreground",
@@ -99,42 +61,21 @@ export interface MetricaProps {
 export function Metrica({ rotulo, valor, tom = "neutro", className }: MetricaProps) {
   return (
     <div className={cn("flex flex-col", className)}>
-      <span className="text-label text-muted-foreground">{rotulo}</span>
+      <span className="text-xs text-muted-foreground">{rotulo}</span>
       <span className={cn("text-sm font-semibold tabular-nums", TONS_DO_TEXTO[tom])}>{valor}</span>
     </div>
   );
 }
 
-const TONS_DO_ANEL = {
-  sucesso: "text-success",
-  neutro: "text-muted-foreground",
-  alerta: "text-warning",
-  perigo: "text-destructive",
-  destaque: "text-primary",
-} as const;
-
-export interface AnelDeContagemProps {
-  valor: number;
-  rotulo: string;
-  tom?: keyof typeof TONS_DO_ANEL;
-  className?: string;
-}
-
-/**
- * Anel com o número dentro e o rótulo embaixo.
- * O traçado é um círculo desenhado a partir do topo (caminho começa em 12h), em
- * vez de girar o elemento, para não depender de CSS de movimento.
- */
-export function AnelDeContagem({ valor, rotulo, tom = "sucesso", className }: AnelDeContagemProps) {
+/** Pontuação de 0 a 100: o número e uma barra curta que se compara de relance na coluna. */
+export function Pontuacao({ valor, className }: { valor: number; className?: string }) {
+  const pct = Math.max(0, Math.min(100, valor));
   return (
-    <div className={cn("flex flex-col items-center gap-0.5", TONS_DO_ANEL[tom], className)}>
-      <span className="relative flex h-9 w-9 items-center justify-center">
-        <svg viewBox="0 0 36 36" className="absolute inset-0 h-full w-full" aria-hidden="true" fill="none">
-          <path d="M18 2.5 A15.5 15.5 0 1 1 17.99 2.5" stroke="currentColor" strokeWidth="2.5" />
-        </svg>
-        <span className="text-sm font-semibold tabular-nums text-foreground">{valor}</span>
+    <div className={cn("flex items-center gap-2", className)}>
+      <span className="w-6 text-right text-sm tabular-nums text-foreground">{valor}</span>
+      <span aria-hidden="true" className="h-1 w-8 overflow-hidden rounded-full bg-muted">
+        <span className={cn("block h-full rounded-full", pct >= 50 ? "bg-primary" : "bg-muted-foreground")} style={{ width: `${pct}%` }} />
       </span>
-      <span className="text-label text-muted-foreground">{rotulo}</span>
     </div>
   );
 }
@@ -164,7 +105,7 @@ export function MenuDeLinha({ acoes, rotulo = "Mais ações", className }: MenuD
           aria-label={rotulo}
           onClick={(e) => e.stopPropagation()}
           className={cn(
-            "flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
+            "flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-secondary hover:text-primary data-[state=open]:bg-secondary data-[state=open]:text-primary focus-visible:ring-2 focus-visible:ring-ring",
             className,
           )}
         >

@@ -33,7 +33,9 @@ describe("o rótulo do período é o mesmo intervalo da consulta", () => {
     const r = rotulosDoPeriodo("this_month");
     expect(r.intervalo).toBe("1–21 out");
     expect(r.intervaloPorExtenso).toBe("1 a 21 de outubro");
-    expect(r.comparacao).toBe("setembro");
+    // O mesmo trecho do mês anterior, e o nome dele na legenda do gráfico.
+    expect(r.comparacao).toBe("1–21 set");
+    expect(r.nomeDaComparacao).toBe("setembro");
     expect(r.legendaAtual).toBe("Outubro");
     expect(r.legendaAnterior).toBe("Setembro");
     expect(r.diasNoPeriodo).toBe(31);

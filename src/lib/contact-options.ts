@@ -43,27 +43,15 @@ export const PAISES = [
 export type LifecycleStage =
   | "lead" | "contacted" | "qualified" | "opportunity" | "customer" | "disqualified";
 
+/** Um nome só por estágio: lista, filtro, ficha, relatório e planilha leem daqui. */
 export const LIFECYCLE_LABELS: Record<LifecycleStage, string> = {
-  lead: "Novo lead",
+  lead: "Lead",
   contacted: "Contatado",
   qualified: "Qualificado",
   opportunity: "Em negociação",
   customer: "Cliente",
   disqualified: "Descartado",
 };
-
-/** Cor da bolinha do selo de ciclo de vida, na ordem do avanço. */
-export const LIFECYCLE_COLORS: Record<LifecycleStage, string> = {
-  lead: "#64748B",
-  contacted: "#2563EB",
-  qualified: "#7C3AED",
-  opportunity: "#D97706",
-  customer: "#059669",
-  disqualified: "#DC2626",
-};
-
-/** Estágios que a tela de Leads mostra — antes de o lead ser qualificado. */
-export const LEAD_STAGES: LifecycleStage[] = ["lead", "contacted"];
 
 /**
  * Origem do contato, derivada de metadata.source. Usada para diferenciar
@@ -77,11 +65,13 @@ export interface ContactOrigin {
 
 export function getContactOrigin(metadata: Record<string, unknown> | null | undefined): ContactOrigin {
   const src = String((metadata as { source?: unknown } | null)?.source ?? "").toLowerCase();
-  if (src === "cadastro_likawave") return { key: "cadastro_likawave", label: "Cadastro Likawave", color: "#7C3AED" };
-  if (src === "csv_import" || src === "import" || src === "importacao") return { key: "import", label: "Importação", color: "#D97706" };
-  if (/landing|site|form|web|utm|ads?$/.test(src)) return { key: "landing", label: "Landing Page", color: "#2563EB" };
-  if (!src || src === "manual") return { key: "manual", label: "Manual", color: "#64748B" };
-  return { key: "other", label: String((metadata as { source?: unknown }).source), color: "#0D9488" };
+  if (src === "cadastro_likawave") return { key: "cadastro_likawave", label: "Cadastro Likawave", color: "hsl(var(--chart-3))" };
+  if (src === "csv_import" || src === "import" || src === "importacao") return { key: "import", label: "Importação", color: "hsl(var(--chart-4))" };
+  if (/landing|site|form|web|utm|ads?$/.test(src)) return { key: "landing", label: "Landing Page", color: "hsl(var(--chart-1))" };
+  if (!src || src === "manual") return { key: "manual", label: "Manual", color: "hsl(var(--muted-foreground))" };
+  // Os canais do próprio CRM são gravados em minúscula; o resto é texto da pessoa.
+  const canal = { whatsapp: "WhatsApp", instagram: "Instagram", email: "E-mail" }[src];
+  return { key: "other", label: canal ?? String((metadata as { source?: unknown }).source), color: "hsl(var(--chart-5))" };
 }
 
 /**

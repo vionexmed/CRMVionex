@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { Card, CardContent } from "@/components/ui/card";
 import { Iniciais } from "@/components/layout/ListaV1";
 import { EstagioSelo } from "@/components/clientes/CelulasDeCliente";
-import { GripVertical, UserX } from "lucide-react";
+import { GripVertical, UserX } from "@/components/icones";
 import {
   DndContext, closestCenter, DragEndEvent, DragOverlay, DragStartEvent,
   PointerSensor, TouchSensor, KeyboardSensor, useSensor, useSensors,
@@ -158,10 +158,10 @@ function OwnerColumn({
               <UserX className="h-3.5 w-3.5 text-muted-foreground" />
             </div>
           )}
-          <h3 className="vx-titulo-secao truncate max-w-[140px]">
+          <h3 className="max-w-[140px] truncate vx-titulo-item">
             {owner?.name || "Sem responsável"}
           </h3>
-          <span className="rounded-full bg-card px-1.5 py-0.5 text-label font-medium text-muted-foreground">
+          <span className="rounded-full bg-card px-1.5 py-0.5 text-xs font-medium text-muted-foreground">
             {contacts.length}
           </span>
         </div>
@@ -249,7 +249,7 @@ export function ContactsKanbanByOwner({
       onDragStart={handleDragStart}
       onDragEnd={handleDragEnd}
     >
-      <div className="flex gap-3 overflow-x-auto pb-4">
+      <div className="flex gap-3 vx-quadro overflow-x-auto pb-4">
         {/* Unassigned column */}
         <OwnerColumn
           owner={null}

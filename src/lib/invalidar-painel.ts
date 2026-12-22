@@ -22,11 +22,11 @@ import type { QueryClient } from "@tanstack/react-query";
  * TUDO o que o painel conta passa por contatos, negócios, atividades, e-mails ou
  * mensagens. Então qualquer mutação nessas cinco tabelas deve chamar isto.
  */
-const PREFIXOS = ["sdr-metrics", "sdr-charts", "sdr-metric-leads"] as const;
+export const PREFIXOS_DO_PAINEL = ["sdr-metrics", "sdr-charts", "sdr-metric-leads"] as const;
 
 export function invalidarPainel(qc: QueryClient, orgId: string | null | undefined) {
   if (!orgId) return;
-  for (const prefixo of PREFIXOS) {
+  for (const prefixo of PREFIXOS_DO_PAINEL) {
     // Prefixo e não chave exata: as consultas carregam período e perfil na
     // chave (`["sdr-metrics", orgId, "mes"]`), e invalidar por igualdade
     // deixaria de fora todo período que a pessoa não estava vendo -- ela
@@ -34,6 +34,3 @@ export function invalidarPainel(qc: QueryClient, orgId: string | null | undefine
     qc.invalidateQueries({ queryKey: [prefixo, orgId] });
   }
 }
-
-/** Os prefixos, para o teste conferir que a lista não divergiu dos hooks. */
-export const PREFIXOS_DO_PAINEL = PREFIXOS;

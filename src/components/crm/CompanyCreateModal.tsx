@@ -1,26 +1,24 @@
-import { useState, useEffect, useMemo } from "react";
-import { supabase } from "@/integrations/supabase/client";
-import { useOrg } from "@/hooks/useOrg";
-import { useAuth } from "@/contexts/AuthContext";
-import { useIndustries } from "@/hooks/useIndustries";
-import {
-  Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription,
-} from "@/components/ui/dialog";
-import { ScrollArea } from "@/components/ui/scroll-area";
+import { useState, type FormEvent } from "react";
+import { CamposDaEmpresa, dadosDaEmpresa, paraGravar } from "@/components/crm/CamposDaEmpresa";
+import { CamposExtras } from "@/components/crm/CamposExtras";
+import { SeletorDeContato } from "@/components/crm/SeletorDeContato";
+import { Loader2, X } from "@/components/icones";
+import { Campo } from "@/components/padrao";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
-import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from "@/components/ui/select";
-import {
-  Popover, PopoverContent, PopoverTrigger,
-} from "@/components/ui/popover";
-import { Building2, X, Search, Users, Check } from "lucide-react";
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { useAuth } from "@/contexts/AuthContext";
+import { useCamposPersonalizados } from "@/hooks/queries/useCamposPersonalizados";
+import { useContactsPicker } from "@/hooks/queries/useContacts";
+import { useCreateCompany } from "@/hooks/queries/useCompanies";
+import { useAcao } from "@/hooks/useAcao";
+import { useOrg } from "@/hooks/useOrg";
 import { useToast } from "@/hooks/use-toast";
-import { contactsApi } from "@/lib/api/contacts";
+import { supabase } from "@/integrations/supabase/client";
+import type { Json } from "@/integrations/supabase/types";
+import { obrigatorioFaltando, type ValoresExtras } from "@/lib/campos-extras";
+import { nomeDoContato } from "@/lib/contato-formato";
+import { gravar, mensagemErro } from "@/lib/erro-supabase";
+import { pluralizar } from "@/lib/formato";
 
 interface CompanyCreateModalProps {
   open: boolean;
@@ -28,230 +26,89 @@ interface CompanyCreateModalProps {
   onCreated: () => void;
 }
 
-type Contact = { id: string; first_name: string; last_name: string | null; email: string | null; company_id: string | null };
-
 export function CompanyCreateModal({ open, onOpenChange, onCreated }: CompanyCreateModalProps) {
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-lg">
+        {/* Só existe aberto: cada cadastro começa em branco. */}
+        <NovaEmpresa onFechar={() => onOpenChange(false)} onCreated={onCreated} />
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function NovaEmpresa({ onFechar, onCreated }: { onFechar: () => void; onCreated: () => void }) {
   const { orgId } = useOrg();
   const { user } = useAuth();
   const { toast } = useToast();
-  const { industries } = useIndustries();
-  const [form, setForm] = useState({
-    name: "", domain: "", industry: "", size: "", revenue: "",
-    website: "", linkedin_url: "",
-  });
-  const [logoUrl, setLogoUrl] = useState<string | null>(null);
-  const [errors, setErrors] = useState<Record<string, string>>({});
+  const agir = useAcao();
+  const { mutateAsync: criar } = useCreateCompany();
+  const { data: contatos = [] } = useContactsPicker();
+  /** Aqui, só os obrigatórios: os outros se completam na ficha. */
+  const campos = useCamposPersonalizados("companies").filter((c) => c.is_required);
+  const [dados, setDados] = useState(() => dadosDaEmpresa());
+  const [extras, setExtras] = useState<ValoresExtras>({});
+  const [ligados, setLigados] = useState<string[]>([]);
+  const [salvando, setSalvando] = useState(false);
 
-  // Contacts multi-select
-  const [contacts, setContacts] = useState<Contact[]>([]);
-  const [selectedContactIds, setSelectedContactIds] = useState<string[]>([]);
-  const [contactSearch, setContactSearch] = useState("");
-  const [contactsOpen, setContactsOpen] = useState(false);
-
-  useEffect(() => {
-    if (!open || !orgId) return;
-    // `listAll` pagina em blocos de 1000 -- a consulta direta com `.limit(1000)`
-    // cortava em silêncio acima disso, e o contato simplesmente não aparecia
-    // no seletor, sem nada explicar por quê.
-    contactsApi.listAll(orgId, { sortKey: "name", sortDir: "asc" }).then((data) => {
-      setContacts(data);
-    });
-  }, [open, orgId]);
-
-  useEffect(() => {
-    if (form.domain && form.domain.includes(".")) {
-      setLogoUrl(`https://logo.clearbit.com/${form.domain}`);
-    } else {
-      setLogoUrl(null);
-    }
-  }, [form.domain]);
-
-  const filteredContacts = useMemo(() => {
-    const q = contactSearch.toLowerCase();
-    return contacts.filter((c) => {
-      const name = `${c.first_name} ${c.last_name || ""}`.toLowerCase();
-      return name.includes(q) || (c.email || "").toLowerCase().includes(q);
-    });
-  }, [contacts, contactSearch]);
-
-  const selectedContacts = useMemo(() =>
-    contacts.filter((c) => selectedContactIds.includes(c.id)),
-    [contacts, selectedContactIds]
-  );
-
-  const toggleContact = (id: string) => {
-    setSelectedContactIds((prev) =>
-      prev.includes(id) ? prev.filter((x) => x !== id) : [...prev, id]
-    );
-  };
-
-  const validate = () => {
-    const errs: Record<string, string> = {};
-    if (!form.name.trim()) errs.name = "Nome é obrigatório";
-    setErrors(errs);
-    return Object.keys(errs).length === 0;
-  };
-
-  const handleCreate = async () => {
-    if (!orgId || !validate()) return;
-    const { data, error } = await supabase.from("companies").insert({
-      org_id: orgId, name: form.name, domain: form.domain || null,
-      industry: form.industry || null, size: form.size || null,
-      revenue: form.revenue ? Number(form.revenue) : null,
-      website: form.website || null, linkedin_url: form.linkedin_url || null,
-      owner_id: user?.id,
-    }).select("id").single();
-    if (error || !data) { toast({ title: "Erro", description: error?.message, variant: "destructive" }); return; }
-
-    // Link selected contacts to the new company
-    if (selectedContactIds.length > 0) {
-      const updates = selectedContactIds.map((cid) =>
-        supabase.from("contacts").update({ company_id: data.id }).eq("id", cid)
-      );
-      await Promise.all(updates);
-    }
-
-    onOpenChange(false);
-    setForm({ name: "", domain: "", industry: "", size: "", revenue: "", website: "", linkedin_url: "" });
-    setSelectedContactIds([]);
-    setContactSearch("");
+  const salvar = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!orgId || !dados.name.trim() || salvando) return;
+    const faltando = obrigatorioFaltando(campos, extras);
+    if (faltando) { toast({ title: `Preencha “${faltando.field_label}”`, variant: "destructive" }); return; }
+    setSalvando(true);
+    let erroDoVinculo: unknown = null;
+    const ok = await agir(async () => {
+      const nova = await criar({
+        org_id: orgId, owner_id: user?.id, ...paraGravar(dados), ...(campos.length > 0 ? { campos_extras: extras as Json } : {}),
+      });
+      // A empresa já existe: uma falha aqui é só do vínculo, e é isso que o aviso diz.
+      if (ligados.length > 0) await gravar(supabase.from("contacts").update({ company_id: nova.id }).in("id", ligados)).catch((x: unknown) => { erroDoVinculo = x; });
+    }, { erro: "Não foi possível criar a empresa" });
+    setSalvando(false);
+    if (!ok) return;
+    if (erroDoVinculo) toast({ title: "Empresa criada, mas os contatos não foram ligados a ela", description: mensagemErro(erroDoVinculo), variant: "destructive" });
+    else toast({ title: "Empresa criada", description: ligados.length > 0 ? `${ligados.length} ${pluralizar(ligados.length, "contato ligado", "contatos ligados")}.` : undefined });
+    onFechar();
     onCreated();
-    toast({ title: "Empresa criada", description: selectedContactIds.length > 0 ? `${selectedContactIds.length} contato(s) vinculado(s)` : undefined });
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md p-0">
-        <DialogHeader className="px-6 pt-6">
-          <DialogTitle>Nova Empresa</DialogTitle>
-          <DialogDescription>Preencha os dados da nova empresa</DialogDescription>
-        </DialogHeader>
-        <ScrollArea className="max-h-[70vh] px-6 pb-6">
-          <div className="space-y-4 mt-2">
-            {/* Logo preview */}
-            <div className="flex justify-center">
-              {logoUrl ? (
-                <img src={logoUrl} alt="" className="h-16 w-16 rounded-lg bg-muted object-contain" onError={() => setLogoUrl(null)} />
-              ) : (
-                <Avatar className="h-16 w-16"><AvatarFallback className="bg-primary/10 text-primary"><Building2 className="h-8 w-8" /></AvatarFallback></Avatar>
-              )}
-            </div>
-
-            <div className="space-y-1">
-              <Label className="text-xs">Nome *</Label>
-              <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className={errors.name ? "border-destructive" : ""} />
-              {errors.name && <p className="text-xs text-destructive">{errors.name}</p>}
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs">Domínio (para logo automático)</Label>
-              <Input value={form.domain} onChange={(e) => setForm({ ...form, domain: e.target.value })} placeholder="empresa.com.br" />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs">Indústria</Label>
-              <Select value={form.industry} onValueChange={(v) => setForm({ ...form, industry: v })}>
-                <SelectTrigger><SelectValue placeholder="Selecionar indústria" /></SelectTrigger>
-                <SelectContent>
-                  {industries.map((ind) => (
-                    <SelectItem key={ind} value={ind}>{ind}</SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs">Tamanho</Label>
-              <Select value={form.size} onValueChange={(v) => setForm({ ...form, size: v })}>
-                <SelectTrigger><SelectValue placeholder="Selecionar" /></SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="1-10">1-10</SelectItem>
-                  <SelectItem value="11-50">11-50</SelectItem>
-                  <SelectItem value="51-200">51-200</SelectItem>
-                  <SelectItem value="201-500">201-500</SelectItem>
-                  <SelectItem value="500+">500+</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs">Receita anual</Label>
-              <Input type="number" value={form.revenue} onChange={(e) => setForm({ ...form, revenue: e.target.value })} />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs">Website</Label>
-              <Input value={form.website} onChange={(e) => setForm({ ...form, website: e.target.value })} />
-            </div>
-            <div className="space-y-1">
-              <Label className="text-xs">LinkedIn</Label>
-              <Input value={form.linkedin_url} onChange={(e) => setForm({ ...form, linkedin_url: e.target.value })} />
-            </div>
-
-            {/* Contacts multi-select */}
-            <div className="space-y-1">
-              <Label className="text-xs flex items-center gap-1">
-                <Users className="h-3 w-3" /> Contatos vinculados
-              </Label>
-              {selectedContacts.length > 0 && (
-                <div className="flex flex-wrap gap-1 mb-2">
-                  {selectedContacts.map((c) => (
-                    <Badge key={c.id} variant="secondary" className="gap-1 pr-1">
-                      {c.first_name} {c.last_name || ""}
-                      <button onClick={() => toggleContact(c.id)} className="ml-0.5 rounded-full hover:bg-muted-foreground/20 p-0.5">
-                        <X className="h-3 w-3" />
-                      </button>
-                    </Badge>
-                  ))}
-                </div>
-              )}
-              <Popover open={contactsOpen} onOpenChange={setContactsOpen}>
-                <PopoverTrigger asChild>
-                  <Button variant="outline" size="sm" className="w-full justify-start text-muted-foreground font-normal">
-                    <Search className="h-3.5 w-3.5 mr-2" />
-                    {selectedContactIds.length > 0 ? `${selectedContactIds.length} selecionado(s)` : "Buscar contatos..."}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-[320px] p-0" align="start">
-                  <div className="p-2 border-b">
-                    <Input
-                      placeholder="Buscar por nome ou email..."
-                      value={contactSearch}
-                      onChange={(e) => setContactSearch(e.target.value)}
-                      className="h-8 text-sm"
-                      autoFocus
-                    />
-                  </div>
-                  <ScrollArea className="max-h-48">
-                    {filteredContacts.length === 0 ? (
-                      <p className="text-xs text-muted-foreground p-3 text-center">Nenhum contato encontrado</p>
-                    ) : (
-                      filteredContacts.map((c) => {
-                        const selected = selectedContactIds.includes(c.id);
-                        return (
-                          <button
-                            key={c.id}
-                            onClick={() => toggleContact(c.id)}
-                            className="flex items-center gap-2 w-full px-3 py-2 text-left text-sm hover:bg-accent transition-colors"
-                          >
-                            <div className={`h-4 w-4 rounded-sm border flex items-center justify-center shrink-0 ${selected ? "bg-primary border-primary text-primary-foreground" : "border-input"}`}>
-                              {selected && <Check className="h-3 w-3" />}
-                            </div>
-                            <div className="min-w-0 flex-1">
-                              <p className="truncate font-medium">{c.first_name} {c.last_name || ""}</p>
-                              {c.email && <p className="text-xs text-muted-foreground truncate">{c.email}</p>}
-                            </div>
-                            {c.company_id && (
-                              <Badge variant="outline" className="text-label shrink-0">já vinculado</Badge>
-                            )}
-                          </button>
-                        );
-                      })
-                    )}
-                  </ScrollArea>
-                </PopoverContent>
-              </Popover>
-            </div>
-
-            <Button onClick={handleCreate} className="w-full">Criar Empresa</Button>
-          </div>
-        </ScrollArea>
-      </DialogContent>
-    </Dialog>
+    <>
+      <DialogHeader>
+        <DialogTitle>Nova empresa</DialogTitle>
+        <DialogDescription>{campos.length > 0 ? "Só o nome e os campos marcados são obrigatórios." : "Só o nome é obrigatório."}</DialogDescription>
+      </DialogHeader>
+      <form onSubmit={salvar} className="space-y-3">
+        <CamposDaEmpresa dados={dados} mudar={(p) => setDados((d) => ({ ...d, ...p }))} />
+        <CamposExtras campos={campos} valores={extras} onChange={(k, v) => setExtras((x) => ({ ...x, [k]: v }))} />
+        <Campo rotulo="Contatos desta empresa">
+          {(p) => (
+            <SeletorDeContato id={p.id} contatos={contatos.filter((c) => !ligados.includes(c.id))} valor="" placeholder="Adicionar contato"
+              aoMudar={(id) => setLigados((l) => [...l, id])} />
+          )}
+        </Campo>
+        {ligados.length > 0 && (
+          <ul className="flex flex-wrap gap-1.5">
+            {contatos.filter((c) => ligados.includes(c.id)).map((c) => {
+              const nome = nomeDoContato(c.first_name, c.last_name);
+              return (
+                <li key={c.id} className="flex h-8 items-center rounded-md border border-border pl-2.5 text-sm">
+                  {nome}
+                  <button type="button" aria-label={`Tirar ${nome}`} onClick={() => setLigados((l) => l.filter((x) => x !== c.id))}
+                    className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:text-foreground">
+                    <X aria-hidden="true" className="h-3.5 w-3.5" />
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={onFechar} disabled={salvando}>Cancelar</Button>
+          <Button type="submit" disabled={!dados.name.trim() || salvando}>{salvando && <Loader2 aria-hidden="true" className="animate-spin" />}Criar empresa</Button>
+        </DialogFooter>
+      </form>
+    </>
   );
 }

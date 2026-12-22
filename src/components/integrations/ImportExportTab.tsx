@@ -1,95 +1,78 @@
 import { useState } from "react";
-import { supabase } from "@/integrations/supabase/client";
+import { Link } from "react-router-dom";
+import { Briefcase, Building2, CheckSquare, Download, Loader2, Upload, Users, type TipoIcone } from "@/components/icones";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Loader2 } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { supabase } from "@/integrations/supabase/client";
 import { exportarCSV } from "@/lib/csv";
+import { mensagemErro } from "@/lib/erro-supabase";
+import { buscarEmBlocos } from "@/lib/paginar";
+import { chaveDoDia, formatarNumero, pluralizar } from "@/lib/formato";
+
+type Tabela = { tabela: "contacts" | "companies" | "deals" | "activities"; rotulo: string; arquivo: string; unidade: string; Icone: TipoIcone; importar?: string };
+const TABELAS: Tabela[] = [
+  { tabela: "contacts", rotulo: "Contatos", arquivo: "contatos", unidade: "contato", Icone: Users, importar: "/contacts" },
+  { tabela: "companies", rotulo: "Empresas", arquivo: "empresas", unidade: "empresa", Icone: Building2, importar: "/companies" },
+  { tabela: "deals", rotulo: "Negócios", arquivo: "negocios", unidade: "negócio", Icone: Briefcase },
+  { tabela: "activities", rotulo: "Atividades", arquivo: "atividades", unidade: "atividade", Icone: CheckSquare },
+];
 
 export function ImportExportTab({ orgId }: { orgId: string | null }) {
   const { toast } = useToast();
-  const [exporting, setExporting] = useState<string | null>(null);
+  const [exportando, setExportando] = useState<string | null>(null);
 
-  const exportEntity = async (entity: string) => {
+  const exportar = async (t: Tabela) => {
     if (!orgId) return;
-    setExporting(entity);
+    setExportando(t.tabela);
     try {
-      const { data, error } = await supabase.from(entity as any).select("*").eq("org_id", orgId);
-      if (error) throw error;
-      if (!data || data.length === 0) { toast({ title: "Sem dados para exportar" }); return; }
-
-      // Escrevia sem BOM: o Excel abria "São Paulo" como "SÃ£o Paulo". Aqui as
-      // colunas vêm do banco e não são conhecidas de antemão, então
-      // `exportarCSV` deriva os cabeçalhos da primeira linha, que é o mesmo que
-      // este bloco fazia.
-      const hoje = new Date().toISOString().slice(0, 10);
-      exportarCSV(data as unknown as Record<string, unknown>[], `${entity}_export_${hoje}`);
-      toast({ title: `${data.length} registros exportados` });
-    } catch (e: any) {
-      toast({ title: "Erro na exportação", description: e.message, variant: "destructive" });
+      // Em blocos: o servidor corta em 1000 linhas sem avisar, e a planilha saía pela metade.
+      const linhas = await buscarEmBlocos<Record<string, unknown>>((de, ate) =>
+        supabase.from(t.tabela).select("*").eq("org_id", orgId).order("id").range(de, ate));
+      if (linhas.length === 0) { toast({ title: "Nada para exportar", description: `Ainda não há ${t.rotulo.toLowerCase()}.` }); return; }
+      exportarCSV(linhas, `${t.arquivo}-${chaveDoDia(new Date())}`);
+      toast({ title: `${formatarNumero(linhas.length)} ${pluralizar(linhas.length, t.unidade)} na planilha` });
+    } catch (e: unknown) {
+      toast({ title: "Não foi possível exportar", description: mensagemErro(e), variant: "destructive" });
+    } finally {
+      setExportando(null);
     }
-    setExporting(null);
   };
 
-  const entities = [
-    { key: "contacts", label: "Contatos", icon: "👤" },
-    { key: "companies", label: "Empresas", icon: "🏢" },
-    { key: "deals", label: "Negócios", icon: "💼" },
-    { key: "activities", label: "Atividades", icon: "📋" },
-  ];
-
   return (
-    <div className="space-y-4">
+    <>
       <Card>
         <CardHeader>
-          <CardTitle className="vx-titulo-secao">Exportar Dados</CardTitle>
-          <CardDescription>
-            Exporte qualquer entidade como arquivo CSV
-          </CardDescription>
+          <CardTitle>Planilhas</CardTitle>
+          <CardDescription>A exportação leva todos os registros da empresa, em CSV que abre no Excel.</CardDescription>
         </CardHeader>
         <CardContent>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
-            {entities.map((ent) => (
-              <Button
-                key={ent.key}
-                variant="outline"
-                className="h-auto py-3 flex flex-col gap-1"
-                onClick={() => exportEntity(ent.key)}
-                disabled={exporting === ent.key}
-              >
-                {exporting === ent.key ? (
-                  <Loader2 className="h-5 w-5 animate-spin" />
-                ) : (
-                  <span className="text-lg">{ent.icon}</span>
+          <ul className="divide-y divide-border">
+            {TABELAS.map((t) => (
+              <li key={t.tabela} className="flex items-center gap-3 py-2.5 first:pt-0 last:pb-0">
+                <t.Icone aria-hidden="true" className="h-5 w-5 shrink-0 text-muted-foreground" />
+                <span className="min-w-0 flex-1 text-sm">{t.rotulo}</span>
+                {t.importar && (
+                  <Button asChild variant="ghost" size="sm"><Link to={`${t.importar}?action=import`} aria-label={`Importar ${t.rotulo.toLowerCase()}`}><Upload aria-hidden="true" />Importar</Link></Button>
                 )}
-                <span className="text-label">{ent.label}</span>
-              </Button>
+                <Button variant="outline" size="sm" disabled={exportando !== null} onClick={() => void exportar(t)} aria-label={`Exportar ${t.rotulo.toLowerCase()}`}>
+                  {exportando === t.tabela ? <Loader2 aria-hidden="true" className="animate-spin" /> : <Download aria-hidden="true" />}Exportar
+                </Button>
+              </li>
             ))}
-          </div>
+          </ul>
         </CardContent>
       </Card>
 
       <Card>
         <CardHeader>
-          <CardTitle className="vx-titulo-secao">Importar Dados</CardTitle>
+          <CardTitle>Antes de importar</CardTitle>
           <CardDescription>
-            Importe contatos e empresas via CSV. Acesse a lista de contatos ou empresas e use o botão "Importar CSV".
+            Qualquer CSV serve. Você diz a que campo cada coluna corresponde e vê uma amostra antes de gravar. Contato que já existe,
+            pelo e-mail ou telefone, pode ser atualizado ou ignorado, sem entrar em dobro.
           </CardDescription>
         </CardHeader>
-        <CardContent>
-          <div className="rounded-md bg-muted p-4 space-y-2">
-            <p className="text-label font-medium">Formatos suportados:</p>
-            <ul className="text-label text-muted-foreground space-y-1">
-              <li>• <strong>CSV genérico</strong> — mapeamento de colunas manual</li>
-              <li>• <strong>HubSpot Export</strong> — detecta automaticamente colunas "First Name", "Last Name", "Email"</li>
-              <li>• <strong>Pipedrive Export</strong> — detecta "Person - Name", "Organization - Name"</li>
-            </ul>
-            <p className="text-label text-muted-foreground mt-2">
-              A importação inclui preview, mapeamento e detecção de duplicatas por email.
-            </p>
-          </div>
-        </CardContent>
       </Card>
-    </div>
+    </>
   );
 }

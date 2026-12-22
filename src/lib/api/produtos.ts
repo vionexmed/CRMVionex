@@ -1,5 +1,6 @@
 import { supabase } from "@/integrations/supabase/client";
 import { TABLES } from "@/lib/constants";
+import { buscarEmBlocos } from "@/lib/paginar";
 import type { Database } from "@/integrations/supabase/types";
 
 export type Produto = Database["public"]["Tables"]["produtos"]["Row"];
@@ -38,19 +39,11 @@ export const produtosApi = {
    * padrão é o contrário -- mostrar todos, senão o desativado desaparece e não
    * há como reativá-lo.
    */
-  list: async (orgId: string, apenasAtivos = false): Promise<Produto[]> => {
-    let q = supabase
-      .from(TABLES.PRODUTOS)
-      .select("*")
-      .eq("org_id", orgId)
-      .order("nome");
-
-    if (apenasAtivos) q = q.eq("ativo", true);
-
-    const { data, error } = await q;
-    if (error) throw error;
-    return data ?? [];
-  },
+  list: async (orgId: string, apenasAtivos = false): Promise<Produto[]> =>
+    buscarEmBlocos((de, ate) => {
+      const q = supabase.from(TABLES.PRODUTOS).select("*").eq("org_id", orgId);
+      return (apenasAtivos ? q.eq("ativo", true) : q).order("nome").order("id").range(de, ate);
+    }),
 
   create: async (produto: ProdutoInsert): Promise<Produto> => {
     const { data, error } = await supabase
@@ -111,7 +104,9 @@ export const produtosApi = {
   },
 
   delete: async (id: string): Promise<void> => {
-    const { error } = await supabase.from(TABLES.PRODUTOS).delete().eq("id", id);
+    const { data, error } = await supabase.from(TABLES.PRODUTOS).delete().eq("id", id).select("id");
     if (error) throw error;
+    // A linha barrada pela RLS não vira erro: volta uma lista vazia.
+    if (!data?.length) throw new Error("Você não pode excluir este produto.");
   },
 };

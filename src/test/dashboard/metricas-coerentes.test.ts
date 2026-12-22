@@ -120,7 +120,7 @@ describe("venda ganha tem o mesmo critério no card e no gráfico", () => {
   /** Janela pelo fechamento nas duas: por `created_at` um mês fechado mudaria. */
   it("as duas janelam por close_date", () => {
     for (const bloco of [BY_OWNER, METRICS]) {
-      expect(ramoDeVenda(bloco)).toMatch(/_from IS NULL OR d\.close_date >= _from/);
+      expect(ramoDeVenda(bloco)).toMatch(/_from IS NULL OR d\.close_date >= \(_from AT TIME ZONE 'America\/Sao_Paulo'\)::date/);
       expect(ramoDeVenda(bloco)).not.toMatch(/_from IS NULL OR d\.created_at >= _from/);
     }
   });
@@ -200,7 +200,7 @@ describe("o card de abordagens mostra toques E pessoas", () => {
     expect(hook).toContain("pessoasAbordadas: atual?.pessoas_abordadas");
 
     const painel = semComentarios(fontesDoPainel());
-    expect(painel).toMatch(/k === "abordagens"[\s\S]{0,120}pessoasAbordadas/);
+    expect(painel).toMatch(/abordagens: d\.pessoasAbordadas === null \? null : /);
   });
 });
 
@@ -211,8 +211,8 @@ describe("registrar atividade vincula os DOIS lados", () => {
    * espelho: gravava só `contact_id`, e a atividade não aparecia no card do
    * kanban.
    */
-  it("DealDetail grava o contato do negócio", () => {
-    const tela = semComentarios(ler("src/pages/DealDetail.tsx"));
+  it("o negócio grava o contato dele", () => {
+    const tela = semComentarios(ler("src/components/negocios/HistoricoDoNegocio.tsx"));
     expect(tela).toContain("contact_id: deal.contact_id");
   });
 
@@ -230,28 +230,16 @@ describe("a data da abordagem não depende de por onde foi registrada", () => {
    * de prazo é o sinal de que é registro, e não agendamento — e a regra fica
    * mais precisa lá, em vez de mais frouxa.
    */
-  it("Activities marca conclusão quando não há prazo", () => {
-    const tela = semComentarios(ler("src/pages/Activities.tsx"));
-    expect(tela).toMatch(/!isEdit && !dueDate && ATIVIDADE_JA_ACONTECEU\.includes\(type\)/);
+  const formulario = semComentarios(ler("src/components/atividades/FormularioDeAtividade.tsx"));
+
+  it("sem prazo, o que já aconteceu entra como concluído", () => {
+    expect(formulario).toContain("const jaAconteceu = !form.quando && ATIVIDADE_JA_ACONTECEU.includes(form.tipo);");
+    expect(formulario).toContain("...(jaAconteceu ? { completed_at: agora } : {}),");
   });
 
   it("editar não marca conclusão em silêncio", () => {
-    // A conclusão é do checkbox: é decisão de quem clica.
-    const tela = semComentarios(ler("src/pages/Activities.tsx"));
-    expect(tela).toContain("!isEdit &&");
-  });
-});
-
-describe("as cores de atividade sobrevivem ao tema escuro", () => {
-  /**
-   * Eu escrevi este mapa com paleta fixa do Tailwind, justamente no módulo criado
-   * para acabar com divergência. Cor fixa não tem variante escura.
-   */
-  it("ATIVIDADE_COR usa só token semântico", () => {
-    const tipos = semComentarios(ler("src/lib/atividade-tipos.ts"));
-    const mapa = tipos.slice(tipos.indexOf("ATIVIDADE_COR"), tipos.indexOf("ATIVIDADE_TIPOS"));
-    expect(mapa).not.toMatch(/text-(emerald|blue|amber|violet|red|green|slate|gray|zinc)-\d/);
-    expect(mapa).toMatch(/text-(success|primary|warning|muted-foreground|foreground)/);
+    // A conclusão é da caixa: é decisão de quem clica.
+    expect(formulario).toContain("completed_at: form.concluida ? atividade.completed_at ?? agora : null,");
   });
 });
 
@@ -271,7 +259,7 @@ describe("os textos de ajuda descrevem o que a SQL faz", () => {
   });
 
   it("reuniões fala em conclusão", () => {
-    const i = painel.indexOf('label: "Reuniões geradas"');
+    const i = painel.indexOf('key: "reunioes"');
     expect(i).toBeGreaterThan(-1);
     expect(painel.slice(i, i + 400)).toContain("concluídas");
   });
@@ -338,6 +326,6 @@ describe("reunião saiu de abordagens", () => {
   it("o texto do card diz que reunião não entra", () => {
     const painelSrc = fontesDoPainel();
     const i = painelSrc.indexOf('key: "abordagens"');
-    expect(painelSrc.slice(i, i + 500)).toMatch(/REUNIÃO NÃO ENTRA/);
+    expect(painelSrc.slice(i, i + 500)).toMatch(/Reunião não entra/);
   });
 });

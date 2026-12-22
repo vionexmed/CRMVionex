@@ -1,334 +1,155 @@
-import { useEffect, useState } from "react";
-import { Loader2, Trash2 } from "lucide-react";
-import {
-  Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
-} from "@/components/ui/dialog";
+import { useId, useState, type FormEvent } from "react";
+import { Loader2, Trash2 } from "@/components/icones";
+import { Campo, CampoDeValor } from "@/components/padrao";
+import { LogoUploadField } from "@/components/crm/LogoUploadField";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
-import { LogoUploadField } from "@/components/crm/LogoUploadField";
-import { useToast } from "@/hooks/use-toast";
-import { mensagemErro } from "@/lib/erro-supabase";
-import { produtosApi, type Produto } from "@/lib/api/produtos";
-import {
-  useCriarProduto, useAtualizarProduto, useExcluirProduto,
-} from "@/hooks/queries/useProdutos";
-import { pluralizar } from "@/lib/formato";
+import { useAtualizarProduto, useCriarProduto } from "@/hooks/queries/useProdutos";
+import { useOrganizacao } from "@/hooks/queries/useOrganizacao";
+import { useAcao } from "@/hooks/useAcao";
+import { useEnquantoAberto } from "@/hooks/useEnquantoAberto";
+import type { Produto } from "@/lib/api/produtos";
+import { MOEDAS } from "@/lib/formato";
+import { ROTULO_DO_TIPO } from "@/lib/produtos-catalogo";
 
-const VAZIO = {
-  nome: "", descricao: "", foto_url: "", preco: "", unidade: "un", sku: "", ativo: true,
-  categoria: "", tipo: "", rotulo_clientes: "",
-};
-
-/** "" = não classificado: a tela deduz da unidade (ver `tipoDoProduto`). */
-const TIPOS = [
-  { valor: "", rotulo: "Automático (pela unidade)" },
-  { valor: "recorrente", rotulo: "Recorrente" },
-  { valor: "unico", rotulo: "Único" },
-  { valor: "adicional", rotulo: "Adicional" },
-];
-
-/**
- * Cadastro de produto.
- *
- * A FOTO usa `LogoUploadField`, que já sobe para o Storage e devolve URL
- * pública -- com bucket próprio (`produtos`), para a política de acesso do
- * catálogo não se misturar com a dos logos de e-mail.
- *
- * O PREÇO é `string` no estado, não `number`. Com número, digitar "12," some o
- * caractere no meio da digitação e o campo briga com quem escreve centavos; a
- * conversão acontece uma vez, ao salvar.
- */
-export function FormularioDeProduto({
-  aberto,
-  produto,
-  categorias = [],
-  aoFechar,
-}: {
-  /** Categorias já usadas, sugeridas ao digitar. */
-  categorias?: string[];
+/** Cadastrar e editar produto. */
+export function FormularioDeProduto({ aberto, produto, categorias, aoFechar, aoExcluir }: {
   aberto: boolean;
-  /** `null` cria; um produto edita. */
+  /** `null` cria. */
   produto: Produto | null;
+  /** Categorias já usadas, sugeridas ao digitar. */
+  categorias: string[];
   aoFechar: () => void;
+  aoExcluir: (p: Produto) => void;
 }) {
-  const { toast } = useToast();
-  const criar = useCriarProduto();
-  const atualizar = useAtualizarProduto();
-  const excluir = useExcluirProduto();
+  const atual = useEnquantoAberto(aberto, produto);
+  return (
+    <Sheet open={aberto} onOpenChange={(o) => !o && aoFechar()}>
+      <SheetContent
+        className="sm:max-w-md"
+        onOpenAutoFocus={(e) => { if (atual) { e.preventDefault(); (e.currentTarget as HTMLElement).focus(); } }}
+      >
+        <Formulario produto={atual} categorias={categorias} aoFechar={aoFechar} aoExcluir={aoExcluir} />
+      </SheetContent>
+    </Sheet>
+  );
+}
 
-  const [form, setForm] = useState(VAZIO);
-  const [vinculos, setVinculos] = useState<number | null>(null);
-  const [confirmando, setConfirmando] = useState(false);
+/** Só existe com a gaveta aberta: abrir de novo é sempre um formulário novo. */
+function Formulario({ produto, categorias, aoFechar, aoExcluir }: Omit<Parameters<typeof FormularioDeProduto>[0], "aberto">) {
+  const agir = useAcao();
+  const sugestoes = useId();
+  const { data: organizacao } = useOrganizacao();
+  const { mutateAsync: criar } = useCriarProduto();
+  const { mutateAsync: atualizar } = useAtualizarProduto();
+  const moedaDaEmpresa = organizacao?.settings.currency;
 
-  const editando = !!produto;
+  const [nome, setNome] = useState(produto?.nome ?? "");
+  const [descricao, setDescricao] = useState(produto?.descricao ?? "");
+  const [foto, setFoto] = useState(produto?.foto_url ?? "");
+  const [preco, setPreco] = useState<number | null>(produto ? Number(produto.preco) : null);
+  const [moedaEscolhida, setMoeda] = useState<string | null>(produto?.moeda ?? null);
+  const [unidade, setUnidade] = useState(produto?.unidade ?? "un");
+  const [sku, setSku] = useState(produto?.sku ?? "");
+  const [categoria, setCategoria] = useState(produto?.categoria ?? "");
+  const [tipo, setTipo] = useState(produto?.tipo_cobranca ?? "");
+  const [rotuloClientes, setRotuloClientes] = useState(produto?.rotulo_clientes ?? "");
+  const [ativo, setAtivo] = useState(produto?.ativo ?? true);
+  const [salvando, setSalvando] = useState(false);
+  const moeda = moedaEscolhida ?? (typeof moedaDaEmpresa === "string" ? moedaDaEmpresa : "BRL");
 
-  useEffect(() => {
-    if (!aberto) return;
-    setConfirmando(false);
-    setVinculos(null);
-    setForm(
-      produto
-        ? {
-            nome: produto.nome,
-            descricao: produto.descricao ?? "",
-            foto_url: produto.foto_url ?? "",
-            preco: String(produto.preco ?? ""),
-            unidade: produto.unidade,
-            sku: produto.sku ?? "",
-            ativo: produto.ativo,
-            // Colunas da migração 20261021140000: ausentes até ela ser aplicada.
-            categoria: produto.categoria ?? "",
-            tipo: produto.tipo_cobranca ?? "",
-            rotulo_clientes: produto.rotulo_clientes ?? "",
-          }
-        : VAZIO,
-    );
-  }, [aberto, produto]);
-
-  const salvar = async () => {
-    const preco = Number(String(form.preco).replace(",", "."));
-    if (!form.nome.trim()) {
-      toast({ title: "Dê um nome ao produto", variant: "destructive" });
-      return;
-    }
-    if (!Number.isFinite(preco) || preco < 0) {
-      toast({ title: "Preço inválido", description: "Use número, como 1200 ou 1200,50.", variant: "destructive" });
-      return;
-    }
-
+  const salvar = async (e: FormEvent) => {
+    e.preventDefault();
+    if (salvando || !nome.trim()) return;
     const patch = {
-      nome: form.nome.trim(),
-      descricao: form.descricao.trim() || null,
-      foto_url: form.foto_url || null,
-      preco,
-      unidade: form.unidade.trim() || "un",
-      // SKU vazio vira null e não "": o índice único é parcial
-      // (`WHERE sku IS NOT NULL`), então dois produtos sem código não
-      // conflitam. Com string vazia, o segundo seria recusado.
-      sku: form.sku.trim() || null,
-      ativo: form.ativo,
-      // Só vão quando preenchidas (ou ao limpar um que existia): antes da
-      // migração a coluna não existe, e mandá-la vazia faria TODO salvamento
-      // falhar com 42703.
-      ...(form.categoria.trim() || produto?.categoria ? { categoria: form.categoria.trim() || null } : {}),
-      ...(form.tipo || produto?.tipo_cobranca ? { tipo_cobranca: form.tipo || null } : {}),
-      ...(form.rotulo_clientes.trim() || produto?.rotulo_clientes
-        ? { rotulo_clientes: form.rotulo_clientes.trim() || null } : {}),
+      nome: nome.trim(),
+      descricao: descricao.trim() || null,
+      foto_url: foto || null,
+      // Em branco é zero: produto com preço sob consulta.
+      preco: preco ?? 0,
+      moeda,
+      unidade: unidade.trim() || "un",
+      // Vazio vira null, e não "": o índice único é parcial, e com texto vazio o segundo
+      // produto sem código seria recusado.
+      sku: sku.trim() || null,
+      ativo,
+      // Só vão quando há o que gravar: num banco sem as colunas (migração 20261021140000
+      // pendente), mandá-las vazias faria todo salvamento falhar.
+      ...(categoria.trim() || produto?.categoria ? { categoria: categoria.trim() || null } : {}),
+      ...(tipo || produto?.tipo_cobranca ? { tipo_cobranca: tipo || null } : {}),
+      ...(rotuloClientes.trim() || produto?.rotulo_clientes ? { rotulo_clientes: rotuloClientes.trim() || null } : {}),
     };
-
-    try {
-      if (produto) await atualizar.mutateAsync({ id: produto.id, patch });
-      else await criar.mutateAsync(patch);
-      toast({ title: produto ? "Produto atualizado" : "Produto cadastrado" });
-      aoFechar();
-    } catch (e: unknown) {
-      toast({ title: "Não foi possível salvar", description: mensagemErro(e), variant: "destructive" });
-    }
+    setSalvando(true);
+    const ok = await agir(
+      () => (produto ? atualizar({ id: produto.id, patch }) : criar(patch)),
+      { ok: produto ? "Produto atualizado" : "Produto cadastrado", erro: "Não foi possível salvar o produto" },
+    );
+    setSalvando(false);
+    if (ok) aoFechar();
   };
-
-  /**
-   * Conta os vínculos ANTES de apagar, e nomeia o que acontece.
-   *
-   * Mesmo padrão da exclusão de contato e de negócio. Aqui o orçamento não vai
-   * embora -- o item guarda nome e preço próprios, e `produto_id` é
-   * `ON DELETE SET NULL` -- mas o vínculo com o catálogo some, e quem apaga
-   * merece saber quantos orçamentos param de apontar para cá.
-   */
-  const pedirConfirmacao = async () => {
-    if (!produto) return;
-    try {
-      setVinculos(await produtosApi.contarVinculos(produto.id));
-      setConfirmando(true);
-    } catch (e: unknown) {
-      toast({ title: "Não foi possível conferir os vínculos", description: mensagemErro(e), variant: "destructive" });
-    }
-  };
-
-  const apagar = async () => {
-    if (!produto) return;
-    try {
-      await excluir.mutateAsync(produto.id);
-      toast({ title: "Produto excluído" });
-      aoFechar();
-    } catch (e: unknown) {
-      toast({ title: "Não foi possível excluir", description: mensagemErro(e), variant: "destructive" });
-    }
-  };
-
-  const salvando = criar.isPending || atualizar.isPending;
 
   return (
-    <Dialog open={aberto} onOpenChange={(o) => !o && aoFechar()}>
-      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle className="text-sm">
-            {editando ? "Editar produto" : "Novo produto"}
-          </DialogTitle>
-          <DialogDescription className="text-xs">
-            O preço aqui é o de hoje. Orçamento já criado guarda o preço que foi ofertado.
-          </DialogDescription>
-        </DialogHeader>
+    <form onSubmit={salvar} className="flex min-h-full flex-1 flex-col gap-4">
+      <SheetHeader>
+        <SheetTitle>{produto ? "Editar produto" : "Novo produto"}</SheetTitle>
+        <SheetDescription>{produto ? "Orçamentos já criados mantêm o preço que foi ofertado." : "Ele entra no catálogo dos orçamentos."}</SheetDescription>
+      </SheetHeader>
 
-        <div className="space-y-3">
-          <div className="space-y-1.5">
-            <Label className="text-xs">Foto</Label>
-            <LogoUploadField
-              value={form.foto_url}
-              onChange={(url) => setForm((f) => ({ ...f, foto_url: url }))}
-              bucket="produtos"
-              rotulo="foto"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <Label className="text-xs">Nome</Label>
-            <Input
-              value={form.nome}
-              onChange={(e) => setForm((f) => ({ ...f, nome: e.target.value }))}
-              placeholder="Implante unitário"
-              className="h-8 text-xs"
-            />
-          </div>
-
-          <div className="space-y-1.5">
-            <Label className="text-xs">Descrição</Label>
-            <Textarea
-              value={form.descricao}
-              onChange={(e) => setForm((f) => ({ ...f, descricao: e.target.value }))}
-              placeholder="O que está incluído"
-              className="min-h-[64px] text-xs"
-            />
-          </div>
-
-          <div className="grid grid-cols-3 gap-2">
-            <div className="space-y-1.5">
-              <Label className="text-xs">Preço</Label>
-              <Input
-                value={form.preco}
-                onChange={(e) => setForm((f) => ({ ...f, preco: e.target.value }))}
-                placeholder="1200,00"
-                inputMode="decimal"
-                className="h-8 text-xs tabular-nums"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs">Unidade</Label>
-              <Input
-                value={form.unidade}
-                onChange={(e) => setForm((f) => ({ ...f, unidade: e.target.value }))}
-                placeholder="un"
-                className="h-8 text-xs"
-              />
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs">Código</Label>
-              <Input
-                value={form.sku}
-                onChange={(e) => setForm((f) => ({ ...f, sku: e.target.value }))}
-                placeholder="opcional"
-                className="h-8 text-xs"
-              />
-            </div>
-          </div>
-
-          <div className="grid grid-cols-2 gap-2">
-            <div className="space-y-1.5">
-              <Label className="text-xs">Categoria</Label>
-              <Input
-                value={form.categoria}
-                onChange={(e) => setForm((f) => ({ ...f, categoria: e.target.value }))}
-                placeholder="Planos, Serviços…"
-                list="categorias-de-produto"
-                className="h-8 text-xs"
-              />
-              <datalist id="categorias-de-produto">
-                {categorias.map((c) => <option key={c} value={c} />)}
-              </datalist>
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs">Tipo de cobrança</Label>
-              <select
-                value={form.tipo}
-                onChange={(e) => setForm((f) => ({ ...f, tipo: e.target.value }))}
-                aria-label="Tipo de cobrança"
-                className="h-8 w-full rounded-md border border-input bg-background px-2 text-xs"
-              >
-                {TIPOS.map((t) => <option key={t.valor} value={t.valor}>{t.rotulo}</option>)}
-              </select>
-            </div>
-          </div>
-          <div className="space-y-1.5">
-            <Label className="text-xs">Como chamar quem compra</Label>
-            <Input
-              value={form.rotulo_clientes}
-              onChange={(e) => setForm((f) => ({ ...f, rotulo_clientes: e.target.value }))}
-              placeholder="clientes (ou redes, unidades…)"
-              className="h-8 text-xs"
-            />
-          </div>
-
-          <div className="flex items-center justify-between rounded-lg border border-border p-3">
-            <div className="min-w-0">
-              <p className="text-xs font-medium">Disponível para orçamento</p>
-              <p className="text-label text-muted-foreground">
-                Desativado, ele sai do construtor mas continua no catálogo e no histórico.
-              </p>
-            </div>
-            <Switch
-              checked={form.ativo}
-              onCheckedChange={(v) => setForm((f) => ({ ...f, ativo: v }))}
-              aria-label="Disponível para orçamento"
-            />
-          </div>
-
-          {confirmando && (
-            <div className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-xs leading-relaxed">
-              <p className="font-semibold text-destructive">Excluir “{produto?.nome}”?</p>
-              <p className="mt-1 text-muted-foreground">
-                {vinculos === 0
-                  ? "Nenhum orçamento cita este produto."
-                  : `${vinculos} ${pluralizar(vinculos ?? 0, "item")} de orçamento ${
-                      (vinculos ?? 0) === 1 ? "aponta" : "apontam"
-                    } para ele. ${
-                      (vinculos ?? 0) === 1 ? "Esse item continua" : "Esses itens continuam"
-                    } no orçamento com o nome e o preço que foram ofertados — só o vínculo com o catálogo se perde.`}
-              </p>
-              <div className="mt-2 flex justify-end gap-2">
-                <Button variant="ghost" size="sm" className="h-8 text-label" onClick={() => setConfirmando(false)}>
-                  Cancelar
-                </Button>
-                <Button variant="destructive" size="sm" className="h-8 text-label"
-                  disabled={excluir.isPending} onClick={apagar}>
-                  {excluir.isPending && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}
-                  Excluir mesmo assim
-                </Button>
-              </div>
-            </div>
-          )}
+      <div className="space-y-4">
+        <LogoUploadField value={foto} onChange={setFoto} bucket="produtos" rotulo="foto" />
+        <Campo rotulo="Nome"><Input autoFocus={!produto} value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Ex.: Aparelho de ondas de choque" /></Campo>
+        <Campo rotulo="Descrição"><Textarea rows={3} value={descricao} onChange={(e) => setDescricao(e.target.value)} placeholder="O que está incluído" /></Campo>
+        <div className="grid grid-cols-2 gap-4">
+          <Campo rotulo="Preço"><CampoDeValor moeda={moeda} valor={preco} onChange={setPreco} /></Campo>
+          <Campo rotulo="Moeda">
+            {(p) => (
+              <Select value={moeda} onValueChange={setMoeda}>
+                <SelectTrigger {...p}><SelectValue /></SelectTrigger>
+                <SelectContent>{MOEDAS.map(([v, r]) => <SelectItem key={v} value={v}>{r}</SelectItem>)}</SelectContent>
+              </Select>
+            )}
+          </Campo>
+          <Campo rotulo="Unidade"><Input value={unidade} onChange={(e) => setUnidade(e.target.value)} placeholder="un, mês, hora" /></Campo>
+          <Campo rotulo="Código"><Input value={sku} onChange={(e) => setSku(e.target.value)} /></Campo>
+          <Campo rotulo="Categoria"><Input value={categoria} onChange={(e) => setCategoria(e.target.value)} placeholder="Ex.: Equipamentos" list={sugestoes} /></Campo>
+          <Campo rotulo="Cobrança">
+            {(p) => (
+              <Select value={tipo || "auto"} onValueChange={(v) => setTipo(v === "auto" ? "" : v)}>
+                <SelectTrigger {...p}><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="auto">Pela unidade</SelectItem>
+                  {Object.entries(ROTULO_DO_TIPO).map(([v, r]) => <SelectItem key={v} value={v}>{r}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            )}
+          </Campo>
         </div>
+        <datalist id={sugestoes}>{categorias.map((c) => <option key={c} value={c} />)}</datalist>
+        {/* Raro: só aparece para quem já o usa. */}
+        {produto?.rotulo_clientes && (
+          <Campo rotulo="Como chamar quem compra"><Input value={rotuloClientes} onChange={(e) => setRotuloClientes(e.target.value)} placeholder="clientes" /></Campo>
+        )}
+        <label className="flex cursor-pointer items-center justify-between gap-4 text-sm">
+          Disponível para orçamentos
+          <Switch checked={ativo} onCheckedChange={setAtivo} />
+        </label>
+      </div>
 
-        <DialogFooter className="gap-2 sm:justify-between">
-          {editando && !confirmando ? (
-            <Button variant="ghost" size="sm" className="h-8 text-label text-destructive hover:text-destructive"
-              onClick={pedirConfirmacao}>
-              <Trash2 className="mr-1 h-3.5 w-3.5" />Excluir
-            </Button>
-          ) : <span />}
-
-          <div className="flex gap-2">
-            <Button variant="outline" size="sm" className="h-8 text-label" onClick={aoFechar} disabled={salvando}>
-              Cancelar
-            </Button>
-            <Button size="sm" className="h-8 text-label" onClick={salvar} disabled={salvando}>
-              {salvando && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}
-              {editando ? "Salvar" : "Cadastrar"}
-            </Button>
-          </div>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      <SheetFooter className="mt-auto">
+        {produto && (
+          <Button type="button" variant="ghost" className="text-destructive hover:text-destructive sm:mr-auto" disabled={salvando} onClick={() => aoExcluir(produto)}>
+            <Trash2 aria-hidden="true" />Excluir
+          </Button>
+        )}
+        <Button type="button" variant="outline" onClick={aoFechar} disabled={salvando}>Cancelar</Button>
+        <Button type="submit" disabled={!nome.trim() || salvando}>
+          {salvando && <Loader2 aria-hidden="true" className="animate-spin" />}{produto ? "Salvar" : "Cadastrar"}
+        </Button>
+      </SheetFooter>
+    </form>
   );
 }

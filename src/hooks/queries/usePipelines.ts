@@ -1,7 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { pipelinesApi } from "@/lib/api/pipelines";
 import { useOrg } from "@/hooks/useOrg";
-import type { EditingStage } from "@/lib/api/pipelines";
 
 export const pipelinesKeys = {
   pipelines: (orgId: string) => ["pipelines", orgId] as const,
@@ -23,23 +22,6 @@ export function usePipelineStages() {
     queryKey: pipelinesKeys.stages(orgId ?? ""),
     queryFn: () => pipelinesApi.stages(orgId!),
     enabled: !!orgId,
-  });
-}
-
-export function useSavePipelineStages() {
-  const qc = useQueryClient();
-  const { orgId } = useOrg();
-  return useMutation({
-    mutationFn: ({
-      pipelineId,
-      currentStageIds,
-      editingStages,
-    }: {
-      pipelineId: string;
-      currentStageIds: string[];
-      editingStages: EditingStage[];
-    }) => pipelinesApi.saveStages(orgId!, pipelineId, currentStageIds, editingStages),
-    onSuccess: () => qc.invalidateQueries({ queryKey: pipelinesKeys.stages(orgId ?? "") }),
   });
 }
 

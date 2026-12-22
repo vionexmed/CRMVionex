@@ -26,11 +26,11 @@ describe("o arquivo pode ser planilha", () => {
   const src = semComentarios(ler(MODAL));
 
   it("aceita xlsx e csv no seletor", () => {
-    expect(src).toMatch(/accept="\.xlsx,\.xls,\.csv"/);
+    expect(src).toContain('<EscolherArquivo aceita=".xlsx,.csv"');
   });
 
   it("decide pela extensão", () => {
-    expect(src).toMatch(/\/\\\.xlsx\?\$\/i\.test\(file\.name\)/);
+    expect(src).toMatch(/\/\\\.xlsx\$\/i\.test\(file\.name\)/);
   });
 
   /**
@@ -55,7 +55,7 @@ describe("o arquivo pode ser planilha", () => {
   it("permite escolher o mesmo arquivo de novo", () => {
     // Sem limpar o value, o input não dispara change na segunda vez e a tela
     // parece travada depois de um erro.
-    expect(src).toMatch(/e\.target\.value = ""/);
+    expect(ler("src/components/padrao/EscolherArquivo.tsx")).toMatch(/e\.target\.value = ""/);
   });
 });
 
@@ -108,8 +108,8 @@ describe("a origem é o nome do documento", () => {
     // No passo de envio, porque quem sabe de onde a lista veio sabe disso ANTES
     // de escolher o arquivo -- pedir só depois obriga a lembrar no meio de
     // outra tarefa. E no mapeamento, para conferir.
-    expect(src).toMatch(/id="origem-antes"/);
-    expect(src).toMatch(/id="origem-import"/);
+    expect(src).toMatch(/origem-antes/);
+    expect(src).toMatch(/origem-import/);
   });
 
   /**

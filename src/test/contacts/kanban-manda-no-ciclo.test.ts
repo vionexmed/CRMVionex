@@ -19,7 +19,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync, existsSync } from "node:fs";
 import { join } from "node:path";
-import { NAV_GRUPOS, MENU_DA_CONTA, grupoDaRota } from "@/components/layout/navegacao";
+import { MENU_DA_CONTA, NAV_SECTIONS, getActiveNavItem } from "@/components/layout/navegacao";
 
 const ler = (f: string) => readFileSync(f, "utf8");
 const semComentarios = (s: string) =>
@@ -131,7 +131,7 @@ describe("a tela de Leads saiu inteira", () => {
   });
 
   it("nenhum destino aponta para /leads", () => {
-    const urls = [...NAV_GRUPOS.flatMap((g) => g.items), ...MENU_DA_CONTA].map((i) => i.url);
+    const urls = [...NAV_SECTIONS.flatMap((s) => s.items.map((i) => i.path)), ...MENU_DA_CONTA.map((i) => i.url)];
     expect(urls).not.toContain("/leads");
   });
 
@@ -176,9 +176,8 @@ describe("a tela de Leads saiu inteira", () => {
 
   /** Leads continua sendo filtro de Clientes; o destino primário fica coerente. */
   it("a lateral segue coerente", () => {
-    expect(grupoDaRota("/dashboard")).toBe("Painel");
-    expect(grupoDaRota("/activities")).toBe("Atividades");
-    expect(grupoDaRota("/contacts")).toBe("Clientes");
+    expect(getActiveNavItem("/leads")?.label).toBe("Contatos");
+    expect(getActiveNavItem("/contacts")?.label).toBe("Contatos");
   });
 });
 

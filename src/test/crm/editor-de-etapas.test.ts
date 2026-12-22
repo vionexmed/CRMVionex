@@ -39,7 +39,7 @@ describe("um editor só, completo", () => {
     expect(CONFIG).toContain('from "@/components/crm/LinhaDeEtapa"');
   });
 
-  it("pode reordenar, renomear e recolorir", () => {
+  it("pode reordenar e renomear", () => {
     // A ordem importa de verdade: a etapa de ENTRADA do funil é identificada
     // pelo MENOR `order`, nunca pelo nome.
     expect(CONFIG).toContain("onMover=");
@@ -54,9 +54,8 @@ describe("um editor só, completo", () => {
   });
 });
 
-describe("a linha faz as quatro coisas", () => {
-  it("cor, nome, probabilidade e remover", () => {
-    expect(LINHA).toContain('type="color"');
+describe("a linha faz o que promete", () => {
+  it("nome, probabilidade e remover", () => {
     expect(LINHA).toContain("onChange({ name:");
     expect(LINHA).toContain("win_probability:");
     expect(LINHA).toContain("onRemover");
@@ -86,6 +85,16 @@ describe("a linha faz as quatro coisas", () => {
     // e um número solto, sem nome nenhum para leitor de tela.
     const rotulos = LINHA_BRUTA.match(/aria-label=/g) ?? [];
     expect(rotulos.length).toBeGreaterThanOrEqual(5);
+  });
+
+  /**
+   * A cor vem da POSIÇÃO, a mesma do quadro. Havia um seletor de cor aqui que o
+   * quadro ignorava: a pessoa escolhia, gravava e nada mudava.
+   */
+  it("a cor é a da posição, sem seletor", () => {
+    expect(LINHA).not.toContain('type="color"');
+    expect(CONFIG).not.toContain('type="color"');
+    expect(LINHA).toContain("corDaEtapa(indice, total)");
   });
 });
 

@@ -73,7 +73,8 @@ describe("todo link interno aponta para rota existente", () => {
     // pior modo de um teste falhar.
     expect(rotas.length).toBeGreaterThanOrEqual(25);
     expect(casa("/settings/integrations")).toBe(true);
-    expect(casa("/marketing/visao-geral"), "rota filha não foi resolvida").toBe(true);
+    expect(casa("/contacts/abc"), "rota inventada").toBe(false);
+    expect(casa("/deals/123"), "rota com parâmetro").toBe(true);
     // E o caminho que causou o 404 continua NÃO existindo.
     expect(casa("/integrations")).toBe(false);
   });

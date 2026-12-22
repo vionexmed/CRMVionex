@@ -28,26 +28,28 @@ export interface TabelaDeCartoesProps {
    * topo. Exige que o pai seja um flex-col de altura definida (`Pagina preencher`).
    */
   preencher?: boolean;
+  /** Há linha marcada: as caixas de todas as linhas ficam à vista. */
+  selecionando?: boolean;
   rotulo?: string;
   children: React.ReactNode;
   className?: string;
 }
 
 /**
- * Tabela em cartões: o cabeçalho é um cartão e cada registro é outro, separados
- * por espaço vertical.
+ * O DataGrid do Fluent: UMA superfície, com o cabeçalho e as linhas separados por
+ * divisória. (O nome vem de quando cada registro era um cartão solto; 44px por
+ * linha em vez de 60 mostram um terço a mais de registros sem rolar.)
  *
- * A rolagem horizontal fica NESTE contêiner (`overflow-x-auto`) para que numa
- * tela estreita a página não ganhe barra de rolagem própria. O espaço de 4px
- * em volta (`p-1`) existe para a sombra dos cartões não ser cortada pelo overflow.
+ * A rolagem horizontal fica NESTE contêiner para que numa tela estreita a página
+ * não ganhe barra de rolagem própria.
  */
-function Raiz({ colunas, comCheckbox = false, larguraMinima = 880, preencher = false, rotulo, children, className }: TabelaDeCartoesProps) {
+function Raiz({ colunas, comCheckbox = false, larguraMinima = 880, preencher = false, selecionando = false, rotulo, children, className }: TabelaDeCartoesProps) {
   const grade = comCheckbox ? `${COLUNA_DO_CHECKBOX} ${colunas}` : colunas;
   const valor = React.useMemo(() => ({ grade, larguraMinima, comCheckbox, preencher }), [grade, larguraMinima, comCheckbox, preencher]);
   return (
     <TabelaContext.Provider value={valor}>
-      <div className={cn("w-full p-1", preencher ? "min-h-0 flex-1 overflow-auto" : "overflow-x-auto", className)} data-tabela-de-cartoes>
-        <div role="table" aria-label={rotulo} className="flex flex-col gap-2" style={{ minWidth: larguraMinima }}>
+      <div className={cn("w-full rounded-lg bg-card shadow-card", preencher ? "min-h-0 shrink overflow-auto" : "overflow-x-auto", className)} data-tabela-de-cartoes data-selecionando={selecionando || undefined}>
+        <div role="table" aria-label={rotulo} className="flex flex-col" style={{ minWidth: larguraMinima }}>
           {children}
         </div>
       </div>
@@ -67,14 +69,12 @@ function Cabecalho({ rotulos, className }: CabecalhoProps) {
     <div
       role="row"
       className={cn(
-        "grid items-center gap-3 rounded-lg bg-card px-4 py-3 text-sm text-muted-foreground shadow-card [&>*]:min-w-0",
-        // Preso no topo enquanto as linhas rolam. A sombra dura na cor do fundo
-        // tapa o vão de 8px entre o cabeçalho e a primeira linha, senão os
-        // cartões passam visíveis por ali.
+        "grid min-h-9 items-center gap-3 border-b border-border bg-card px-4 text-xs text-muted-foreground [&>*]:min-w-0",
+        // Preso no topo enquanto as linhas rolam.
         preencher && "sticky top-0 z-10",
         className,
       )}
-      style={{ gridTemplateColumns: grade, ...(preencher ? { boxShadow: "var(--shadow-card), 0 8px 0 0 hsl(var(--background))" } : {}) }}
+      style={{ gridTemplateColumns: grade }}
     >
       {comCheckbox && <div role="columnheader" aria-label="Seleção" />}
       {rotulos.map((r, i) => (
@@ -117,9 +117,9 @@ function Linha({ children, selecionada = false, onClick, onSelecionadaChange, ro
       className={cn(
         // `[&>*]:min-w-0`: célula nenhuma pode ser mais larga que a própria
         // coluna e invadir a vizinha (conteúdo longo trunca dentro dela).
-        "grid items-center gap-3 rounded-lg border border-transparent bg-card px-4 py-3 shadow-card transition-shadow hover:shadow-card-hover [&>*]:min-w-0",
-        clicavel && "cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-ring",
-        selecionada && "border-primary",
+        "grid min-h-[var(--row-h)] items-center gap-3 border-b border-border px-4 py-1.5 transition-colors last:border-b-0 hover:bg-surface-2 [&>*]:min-w-0",
+        clicavel && "cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
+        selecionada && "bg-accent hover:bg-accent",
         className,
       )}
       style={{ gridTemplateColumns: grade }}

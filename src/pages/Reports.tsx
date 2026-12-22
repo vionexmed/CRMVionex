@@ -1,230 +1,228 @@
 /**
- * Relatórios: vendas, atividades, previsão, contatos e o montador próprio.
+ * Relatórios: vendas, atividades, contatos, marketing e o montador próprio.
  *
- * VISUAL 01: os filtros saíram da faixa abaixo do título e foram para a
- * direita dele, como o seletor de período do painel -- são poucos e valem para
- * todas as abas. Cada aba abre com a faixa de números e segue em cartões. Aba e
- * período moram na URL: o link mandado a um colega abre o mesmo relatório.
+ * Um período só para todas as abas, no cabeçalho, com responsável e funil ao lado. Aba e
+ * período moram na URL: o link mandado a um colega abre o mesmo relatório. A previsão vive no
+ * Pipeline, onde estão os negócios que ela soma.
  */
-import { useEffect, useState, useMemo, useCallback } from "react";
+import { useMemo, useState } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { Navigate, useSearchParams } from "react-router-dom";
+import { ErrorState, LoadingState } from "@/components/layout/EstadoDaLista";
 import { PageShell } from "@/components/layout/PageShell";
-import { useAbaNaUrl } from "@/hooks/useAbaNaUrl";
-
-import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { PageTabs } from "@/components/layout/PageTabs";
-import {
-  Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
-} from "@/components/ui/select";
-import { Button } from "@/components/ui/button";
-import { supabase } from "@/integrations/supabase/client";
-import { useOrg } from "@/hooks/useOrg";
-import {
-  TrendingUp, Activity, Download, FileText, BarChart3, Users, CalendarDays,
-} from "lucide-react";
-import {
-  Deal, Stage, Pipeline, Profile, ActivityRow, Contact, Company,
-  PeriodFilter, getPeriodRange, inPeriod,
-} from "@/components/reports/types";
-import { SalesReport } from "@/components/reports/SalesReport";
+import { SemOrganizacao } from "@/components/layout/SemOrganizacao";
+import { Activity, BarChart3, FileText, Megaphone, Printer, Users } from "@/components/icones";
+import { SeletorDePeriodo } from "@/components/padrao";
 import { ActivitiesReport } from "@/components/reports/ActivitiesReport";
-import { ForecastReport } from "@/components/reports/ForecastReport";
 import { ContactsReport } from "@/components/reports/ContactsReport";
 import { CustomReportBuilder } from "@/components/reports/CustomReportBuilder";
-import { LoadingState, ErrorState } from "@/components/layout/EstadoDaLista";
-import { SemOrganizacao } from "@/components/layout/SemOrganizacao";
+import { MarketingReport } from "@/components/reports/MarketingReport";
+import { SalesReport } from "@/components/reports/SalesReport";
+import {
+  PERIODOS, dataDoNegocio, getPeriodRange, inPeriod, rotuloDoIntervalo,
+  type ActivityRow, type Company, type Contact, type Deal, type PeriodFilter, type Pipeline, type Profile, type Stage,
+} from "@/components/reports/types";
+import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Tabs, TabsContent } from "@/components/ui/tabs";
+import { useAuth } from "@/contexts/AuthContext";
+import { resolverAba, useAbaNaUrl } from "@/hooks/useAbaNaUrl";
+import { useOrg } from "@/hooks/useOrg";
+import { supabase } from "@/integrations/supabase/client";
+import { chaveDoDia, lerData } from "@/lib/formato";
+import { buscarEmBlocos } from "@/lib/paginar";
 
-const ABAS = ["sales", "activities", "forecast", "contacts", "custom"] as const;
-const PERIODOS: PeriodFilter[] = ["all", "this_month", "last_month", "this_quarter", "this_year"];
+const ABAS = [
+  { valor: "sales", rotulo: "Vendas", icone: BarChart3 },
+  { valor: "activities", rotulo: "Atividades", icone: Activity },
+  { valor: "contacts", rotulo: "Contatos", icone: Users },
+  { valor: "marketing", rotulo: "Marketing", icone: Megaphone },
+  { valor: "custom", rotulo: "Personalizado", icone: FileText },
+] as const;
+
+/**
+ * As sete consultas dos relatórios de venda, atividade e contato. Qualquer falha derruba o
+ * conjunto: zero é uma AFIRMAÇÃO, e alguém decide com base em "nenhuma venda no período".
+ *
+ * As quatro listas que crescem vêm em blocos: o PostgREST corta em 1000 linhas sem avisar, e o
+ * relatório somaria só uma parte.
+ */
+async function buscarBase(orgId: string) {
+  const [deals, etapas, funis, equipe, activities, contacts, companies] = await Promise.all([
+    buscarEmBlocos<Deal>((de, ate) => supabase.from("deals").select("*").eq("org_id", orgId)
+      .order("created_at", { ascending: false }).order("id").range(de, ate)),
+    supabase.from("pipeline_stages").select("*").eq("org_id", orgId).order("order").throwOnError(),
+    supabase.from("pipelines").select("id,name,is_default").eq("org_id", orgId).order("created_at").throwOnError(),
+    supabase.from("profiles").select("id,name,email").eq("org_id", orgId).order("name").throwOnError(),
+    buscarEmBlocos<ActivityRow>((de, ate) => supabase.from("activities")
+      .select("id,type,title,due_date,completed_at,created_at,user_id").eq("org_id", orgId)
+      .order("created_at", { ascending: false }).order("id").range(de, ate)),
+    buscarEmBlocos<Contact>((de, ate) => supabase.from("contacts")
+      .select("id,first_name,last_name,lifecycle_stage,lead_score,created_at,owner_id").eq("org_id", orgId)
+      .order("created_at", { ascending: false }).order("id").range(de, ate)),
+    buscarEmBlocos<Company>((de, ate) => supabase.from("companies").select("id,name").eq("org_id", orgId)
+      .order("id").range(de, ate)),
+  ]);
+  return {
+    deals, activities, contacts, companies,
+    stages: (etapas.data ?? []) as Stage[], pipelines: (funis.data ?? []) as Pipeline[], members: (equipe.data ?? []) as Profile[],
+  };
+}
+
+type Base = Awaited<ReturnType<typeof buscarBase>>;
+const VAZIA: Base = { deals: [], activities: [], contacts: [], companies: [], stages: [], pipelines: [], members: [] };
+
+/** O período na URL: `?periodo=30d` ou `?periodo=custom&de=2026-11-03&ate=2026-11-20`. */
+function usePeriodoDoRelatorio() {
+  const [params, setParams] = useSearchParams();
+  const [de, ate] = [params.get("de") ?? "", params.get("ate") ?? ""];
+  const datasValidas = [de, ate].every((d) => /^\d{4}-\d{2}-\d{2}$/.test(d)) && de <= ate;
+  const pedido = resolverAba<PeriodFilter>(params.get("periodo"), [...PERIODOS.map((p) => p.valor), "custom"], "this_month");
+  const periodo = pedido === "custom" && !datasValidas ? "this_month" : pedido;
+  // O dia entra na conta: aba aberta de um dia para o outro recalcula no próximo desenho.
+  const hoje = chaveDoDia(new Date());
+  const intervalo = useMemo(() => getPeriodRange(periodo, lerData(hoje), { de, ate }), [periodo, de, ate, hoje]);
+
+  const trocar = (novo: PeriodFilter, datas?: { de: string; ate: string }) => setParams((atual) => {
+    const p = new URLSearchParams(atual);
+    p.delete("de"); p.delete("ate");
+    if (novo === "this_month") p.delete("periodo"); else p.set("periodo", novo);
+    if (novo === "custom" && datas) { p.set("de", datas.de); p.set("ate", datas.ate); }
+    return p;
+  }, { replace: true });
+
+  return { periodo, intervalo, trocar };
+}
 
 export default function Reports() {
   const { orgId } = useOrg();
+  const { isAdmin } = useAuth();
+  const [params] = useSearchParams();
 
-  const [deals, setDeals] = useState<Deal[]>([]);
-  const [stages, setStages] = useState<Stage[]>([]);
-  const [pipelines, setPipelines] = useState<Pipeline[]>([]);
-  const [members, setMembers] = useState<Profile[]>([]);
-  const [activities, setActivities] = useState<ActivityRow[]>([]);
-  const [contacts, setContacts] = useState<Contact[]>([]);
-  const [companies, setCompanies] = useState<Company[]>([]);
-  // `const [, setLoading]` -- o estado era escrito e DESCARTADO. A página
-  // mostrava tabelas e gráficos vazios enquanto buscava, indistinguível de "não
-  // há dados", e continuava vazia para sempre se alguma consulta falhasse.
-  const [carregando, setCarregando] = useState(true);
-  const [falhou, setFalhou] = useState(false);
-
-  // Filtros globais. O período vai na URL; responsável e funil não, porque a
-  // lista válida só existe depois da consulta.
-  const [aba, setAba] = useAbaNaUrl("aba", "sales", ABAS);
-  const [period, setPeriod] = useAbaNaUrl<PeriodFilter>("periodo", "this_month", PERIODOS);
+  const abas = useMemo(() => ABAS.filter((a) => a.valor !== "marketing" || isAdmin), [isAdmin]);
+  const [aba, setAba] = useAbaNaUrl("aba", "sales", abas.map((a) => a.valor));
+  const { periodo, intervalo, trocar } = usePeriodoDoRelatorio();
+  // Fora da URL: a lista válida só existe depois da consulta.
   const [ownerFilter, setOwnerFilter] = useState("all");
   const [pipelineFilter, setPipelineFilter] = useState("all");
 
-  const fetchAll = useCallback(async () => {
-    if (!orgId) return;
-    setCarregando(true);
-    setFalhou(false);
-    const [dRes, sRes, pRes, mRes, aRes, cRes, coRes] = await Promise.all([
-      // Ordenado pelo mais recente antes de cortar: um relatório truncado
-      // arbitrariamente mente sobre o período; truncado pelos mais antigos
-      // mente menos.
-      supabase.from("deals").select("*").eq("org_id", orgId)
-        .order("created_at", { ascending: false }).limit(5000),
-      supabase.from("pipeline_stages").select("*").eq("org_id", orgId).order("order"),
-      supabase.from("pipelines").select("id,name,is_default").eq("org_id", orgId),
-      supabase.from("profiles").select("id,name,email").eq("org_id", orgId),
-      supabase.from("activities").select("*").eq("org_id", orgId).order("created_at", { ascending: false }).limit(1000),
-      supabase
-        .from("contacts")
-        .select("id,first_name,last_name,lifecycle_stage,lead_score,created_at,owner_id")
-        .eq("org_id", orgId)
-        .order("created_at", { ascending: false })
-        .limit(5000),
-      supabase.from("companies").select("id,name").eq("org_id", orgId).limit(2000),
-    ]);
+  const marketing = aba === "marketing";
+  const base = useQuery({
+    queryKey: ["relatorios", orgId],
+    queryFn: () => buscarBase(orgId!),
+    enabled: !!orgId && !marketing,
+    // Negócio ganho agora há pouco tem de aparecer: o que estava em cache aparece já, e atualiza.
+    refetchOnMount: "always",
+  });
+  const { deals, activities, contacts, companies, stages, pipelines, members } = base.data ?? VAZIA;
 
-    // Sete consultas, nenhum erro conferido.
-    //
-    // Cada resultado virava `|| []` e o erro sumia. Falha de rede ou de RLS
-    // produzia um relatório com zeros, e zero é uma AFIRMAÇÃO -- alguém lê
-    // "nenhuma venda no período" e toma decisão com base nisso.
-    const erro = [dRes, sRes, pRes, mRes, aRes, cRes, coRes].find((r) => r.error);
-    if (erro) {
-      console.error("Reports:", erro.error);
-      setFalhou(true);
-      setCarregando(false);
-      return;
-    }
-
-    setDeals((dRes.data as Deal[]) || []);
-    setStages((sRes.data as Stage[]) || []);
-    setPipelines((pRes.data as Pipeline[]) || []);
-    setMembers((mRes.data as Profile[]) || []);
-    setActivities((aRes.data as ActivityRow[]) || []);
-    setContacts((cRes.data as Contact[]) || []);
-    setCompanies((coRes.data as Company[]) || []);
-    setCarregando(false);
-  }, [orgId]);
-
-  useEffect(() => { fetchAll(); }, [fetchAll]);
-
-  // ── Filtered data ──────────────────
-  const periodRange = getPeriodRange(period);
-
-  const filteredDeals = useMemo(() => {
-    let list = deals;
-    if (ownerFilter !== "all") list = list.filter((d) => d.owner_id === ownerFilter);
-    if (pipelineFilter !== "all") {
-      const pipeStages = stages.filter((s) => s.pipeline_id === pipelineFilter).map((s) => s.id);
-      list = list.filter((d) => d.stage_id && pipeStages.includes(d.stage_id));
-    }
-    return list.filter((d) => inPeriod(d.created_at, periodRange));
-  }, [deals, ownerFilter, pipelineFilter, stages, periodRange]);
-
-  const filteredActivities = useMemo(() => {
-    let list = activities;
-    if (ownerFilter !== "all") list = list.filter((a) => a.user_id === ownerFilter);
-    return list.filter((a) => inPeriod(a.created_at, periodRange));
-  }, [activities, ownerFilter, periodRange]);
-
-  const filteredContacts = useMemo(() => {
-    let list = contacts;
-    if (ownerFilter !== "all") list = list.filter((c) => c.owner_id === ownerFilter);
-    return list;
-  }, [contacts, ownerFilter]);
+  /** Responsável e funil, sem recorte de período: é a base da foto de hoje. */
+  const negociosDoFiltro = useMemo(() => {
+    const doFunil = pipelineFilter === "all" ? null : new Set(stages.filter((s) => s.pipeline_id === pipelineFilter).map((s) => s.id));
+    return deals.filter((d) =>
+      (ownerFilter === "all" || d.owner_id === ownerFilter) && (!doFunil || (!!d.stage_id && doFunil.has(d.stage_id))));
+  }, [deals, ownerFilter, pipelineFilter, stages]);
+  const negociosDoPeriodo = useMemo(() => negociosDoFiltro.filter((d) => inPeriod(dataDoNegocio(d), intervalo)), [negociosDoFiltro, intervalo]);
+  const atividadesDoFiltro = useMemo(
+    () => (ownerFilter === "all" ? activities : activities.filter((a) => a.user_id === ownerFilter)), [activities, ownerFilter]);
+  const contatosDoFiltro = useMemo(
+    () => (ownerFilter === "all" ? contacts : contacts.filter((c) => c.owner_id === ownerFilter)), [contacts, ownerFilter]);
+  const etapasDoFiltro = useMemo(
+    () => (pipelineFilter === "all" ? stages : stages.filter((s) => s.pipeline_id === pipelineFilter)), [stages, pipelineFilter]);
 
   if (!orgId) return <SemOrganizacao />;
+  // O endereço antigo da previsão, que era uma aba daqui.
+  if (params.get("aba") === "forecast") return <Navigate to="/deals?visao=forecast" replace />;
+
+  const pessoa = members.find((m) => m.id === ownerFilter);
+  const funil = pipelines.find((p) => p.id === pipelineFilter);
+  const rotuloDoPeriodo = periodo === "custom" ? null : PERIODOS.find((p) => p.valor === periodo)?.rotulo;
 
   return (
     <PageShell
       title="Relatórios"
       actions={
-        <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filtros dos relatórios">
-          <Select value={period} onValueChange={(v) => setPeriod(v as PeriodFilter)}>
-            <SelectTrigger aria-label="Período" className="w-auto gap-2 font-semibold">
-              <CalendarDays aria-hidden className="h-4 w-4 shrink-0 text-primary" />
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">Todo período</SelectItem>
-              <SelectItem value="this_month">Este mês</SelectItem>
-              <SelectItem value="last_month">Mês anterior</SelectItem>
-              <SelectItem value="this_quarter">Trimestre</SelectItem>
-              <SelectItem value="this_year">Este ano</SelectItem>
-            </SelectContent>
-          </Select>
-          <Button type="button" variant="outline" onClick={() => window.print()} className="gap-2 font-semibold">
-            <Download aria-hidden className="h-4 w-4" />
-            Exportar PDF
+        <div className="vx-nao-imprime flex flex-wrap items-center gap-2" role="group" aria-label="Filtros dos relatórios">
+          {!marketing && (
+            <>
+              <Select value={ownerFilter} onValueChange={setOwnerFilter}>
+                <SelectTrigger aria-label="Responsável" className="w-auto min-w-32 max-w-56 gap-2 sm:min-w-40"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="all">Toda a equipe</SelectItem>
+                  {members.map((m) => <SelectItem key={m.id} value={m.id}>{m.name || m.email}</SelectItem>)}
+                </SelectContent>
+              </Select>
+              {pipelines.length > 1 && (
+                <Select value={pipelineFilter} onValueChange={setPipelineFilter}>
+                  <SelectTrigger aria-label="Funil" className="w-auto min-w-32 max-w-56 gap-2 sm:min-w-40"><SelectValue /></SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="all">Todos os funis</SelectItem>
+                    {pipelines.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              )}
+            </>
+          )}
+          <SeletorDePeriodo
+            compactoNoCelular
+            rotulo="Período"
+            valor={periodo} opcoes={PERIODOS} onChange={(p) => trocar(p)}
+            intervalo={rotuloDoIntervalo(intervalo)}
+            datas={{
+              ativas: periodo === "custom",
+              de: intervalo.start ? chaveDoDia(intervalo.start) : "",
+              ate: intervalo.end ? chaveDoDia(new Date(Math.min(Date.now(), intervalo.end.getTime() - 1))) : "",
+              onAplicar: (de, ate) => trocar("custom", { de, ate }),
+            }}
+          />
+          <Button variant="outline" className="max-sm:w-11 max-sm:px-0" onClick={() => window.print()}>
+            <Printer aria-hidden="true" /><span className="max-sm:sr-only">Exportar PDF</span>
           </Button>
         </div>
       }
     >
+      {/* Só no papel: sem os filtros à vista, a folha precisa dizer o que ela mostra. */}
+      <p className="hidden text-sm print:block">
+        {[abas.find((a) => a.valor === aba)?.rotulo, rotuloDoPeriodo, rotuloDoIntervalo(intervalo),
+          !marketing && (pessoa ? pessoa.name || pessoa.email : "Toda a equipe"), !marketing && funil?.name].filter(Boolean).join(" · ")}
+      </p>
+      <Tabs value={aba} onValueChange={setAba} className="w-full min-w-0">
+        <PageTabs className="vx-nao-imprime" abas={abas} />
 
-      {/* Carregando e falhou passam a ter tela própria.
-          Zero num relatório é uma AFIRMAÇÃO, e quem lê "nenhuma venda no
-          período" toma decisão com base nisso. */}
-      {carregando ? (
-        <LoadingState linhas={6} />
-      ) : falhou ? (
-        <ErrorState
-          titulo="Não foi possível carregar os relatórios"
-          descricao="Uma das consultas falhou. Os números abaixo estariam incompletos, então não são exibidos."
-          onTentarNovamente={() => fetchAll()}
-        />
-      ) : (
-      <Tabs value={aba} onValueChange={setAba} className="w-full">
-        <PageTabs
-          abas={[
-            { valor: "sales", rotulo: "Vendas", icone: BarChart3 },
-            { valor: "activities", rotulo: "Atividades", icone: Activity },
-            // "Forecast" e "Custom" eram as duas únicas palavras em inglês numa
-            // barra de abas em português.
-            { valor: "forecast", rotulo: "Previsão", icone: TrendingUp },
-            { valor: "contacts", rotulo: "Contatos", icone: Users },
-            { valor: "custom", rotulo: "Personalizado", icone: FileText, rotuloCurto: "Person." },
-          ]}
-        />
-
-        <div className="mt-4 flex flex-wrap items-center gap-2" role="group" aria-label="Filtros por responsável e funil">
-          <Select value={ownerFilter} onValueChange={setOwnerFilter}>
-    <SelectTrigger aria-label="Responsável" className="w-auto min-w-36 gap-2"><SelectValue /></SelectTrigger>
-    <SelectContent>
-      <SelectItem value="all">Todos os responsáveis</SelectItem>
-      {members.map((m) => <SelectItem key={m.id} value={m.id}>{m.name || m.email}</SelectItem>)}
-    </SelectContent>
-  </Select>
-  {pipelines.length > 1 && (
-    <Select value={pipelineFilter} onValueChange={setPipelineFilter}>
-      <SelectTrigger aria-label="Funil" className="w-auto min-w-36 gap-2"><SelectValue /></SelectTrigger>
-      <SelectContent>
-        <SelectItem value="all">Todos os funis</SelectItem>
-        {pipelines.map((p) => <SelectItem key={p.id} value={p.id}>{p.name}</SelectItem>)}
-      </SelectContent>
-    </Select>
-  )}
-        </div>
-
-        <TabsContent value="sales" className="mt-4">
-          <SalesReport deals={filteredDeals} stages={stages} members={members} companies={companies} />
-        </TabsContent>
-
-        <TabsContent value="activities" className="mt-4">
-          <ActivitiesReport activities={filteredActivities} members={members} />
-        </TabsContent>
-
-        <TabsContent value="forecast" className="mt-4">
-          <ForecastReport deals={deals} stages={stages} ownerFilter={ownerFilter} pipelineFilter={pipelineFilter} />
-        </TabsContent>
-
-        <TabsContent value="contacts" className="mt-4">
-          <ContactsReport contacts={filteredContacts} members={members} />
-        </TabsContent>
-
-        <TabsContent value="custom" className="mt-4">
-          <CustomReportBuilder deals={deals} contacts={contacts} activities={activities} stages={stages} members={members} orgId={orgId} />
-        </TabsContent>
+        {marketing ? (
+          <TabsContent value="marketing" className="mt-4"><MarketingReport periodo={intervalo} /></TabsContent>
+        ) : base.isPending ? (
+          <LoadingState linhas={6} className="mt-4" />
+        ) : base.isError && !base.data ? (
+          <ErrorState
+            className="mt-4"
+            titulo="Não foi possível carregar os relatórios"
+            descricao="Uma das consultas falhou. Os números estariam incompletos, então não são exibidos."
+            onTentarNovamente={() => void base.refetch()}
+          />
+        ) : (
+          <>
+            <TabsContent value="sales" className="mt-4">
+              <SalesReport deals={negociosDoPeriodo} todos={negociosDoFiltro} stages={etapasDoFiltro} members={members} companies={companies} />
+            </TabsContent>
+            <TabsContent value="activities" className="mt-4">
+              <ActivitiesReport activities={atividadesDoFiltro} periodo={intervalo} members={members} />
+            </TabsContent>
+            <TabsContent value="contacts" className="mt-4">
+              <ContactsReport contacts={contatosDoFiltro} periodo={intervalo} members={members} />
+            </TabsContent>
+            <TabsContent value="custom" className="mt-4">
+              <CustomReportBuilder
+                deals={negociosDoPeriodo}
+                contacts={contatosDoFiltro.filter((c) => inPeriod(c.created_at, intervalo))}
+                activities={atividadesDoFiltro.filter((a) => inPeriod(a.created_at, intervalo))}
+                stages={stages} members={members} companies={companies} orgId={orgId}
+              />
+            </TabsContent>
+          </>
+        )}
       </Tabs>
-      )}
     </PageShell>
   );
 }

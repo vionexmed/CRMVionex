@@ -1,69 +1,38 @@
-import { ChevronRight } from "lucide-react";
-import { formatarMoeda, formatarDataCurta } from "@/lib/formato";
-import { nomeDoContato } from "@/lib/contato-formato";
-import { totaisDoOrcamento, type OrcamentoComRelacoes } from "@/lib/api/orcamentos";
-import { codigoDoOrcamento } from "@/lib/orcamento-resumo";
 import { SeloDeOrcamento } from "@/components/orcamentos/SeloDeOrcamento";
+import type { OrcamentoComRelacoes } from "@/lib/api/orcamentos";
+import { formatarMoeda } from "@/lib/formato";
+import { clienteDoOrcamento, codigoDoOrcamento, totalDe } from "@/lib/orcamento-resumo";
 
 /**
- * Uma linha da lista de orçamentos.
+ * Um orçamento em duas linhas: a lista no celular e a seção dentro do negócio.
  *
- * O TOTAL É RECALCULADO dos itens, e não lido de uma coluna. Não existe coluna
- * de total na tabela de propósito: um número gravado e um número somado
- * divergem no dia em que alguém edita um item e a gravação do total falha --
- * e aí a lista mostra um valor e o orçamento aberto mostra outro. A soma sai de
- * `totaisDoOrcamento`, a mesma que o construtor e a página do cliente usam.
+ * O total é SOMADO dos itens, e não lido de uma coluna: um número gravado e um somado
+ * divergem no dia em que alguém edita um item e a gravação do total falha.
  */
-export function LinhaDeOrcamento({
-  orcamento,
-  aoAbrir,
-}: {
+export function LinhaDeOrcamento({ orcamento: o, aoAbrir, noNegocio = false }: {
   orcamento: OrcamentoComRelacoes;
   aoAbrir: (o: OrcamentoComRelacoes) => void;
+  /** Dentro do negócio o cliente já está na tela: o que distingue um do outro é o título. */
+  noNegocio?: boolean;
 }) {
-  const itens = (orcamento.itens ?? []).map((i) => ({
-    preco_unit: Number(i.preco_unit),
-    quantidade: Number(i.quantidade),
-    desconto: Number(i.desconto),
-  }));
-  const { total } = totaisDoOrcamento(itens, Number(orcamento.desconto) || 0);
-
-  const pessoa = orcamento.contact
-    ? nomeDoContato(orcamento.contact.first_name, orcamento.contact.last_name)
-    : "Sem contato";
-
+  const { nome, apoio } = clienteDoOrcamento(o);
+  const codigo = codigoDoOrcamento(o.numero);
   return (
     <li>
       <button
-        type="button"
-        onClick={() => aoAbrir(orcamento)}
-        className="flex w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-accent/40"
+        type="button" onClick={() => aoAbrir(o)}
+        className="flex min-h-14 w-full items-center gap-3 px-4 py-2.5 text-left hover:bg-secondary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
       >
-        <span className="w-20 shrink-0 font-mono text-xs text-muted-foreground">
-          {codigoDoOrcamento(orcamento.numero)}
-        </span>
-
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-medium">
-            {orcamento.titulo || pessoa}
-          </span>
-          <span className="block truncate text-label text-muted-foreground">
-            {orcamento.titulo ? pessoa : orcamento.company?.name || "—"}
-            {orcamento.company?.name && orcamento.titulo && ` · ${orcamento.company.name}`}
+          <span className="block truncate text-sm font-semibold">{noNegocio ? o.titulo || codigo : nome}</span>
+          <span className="block truncate text-xs text-muted-foreground">
+            {noNegocio ? (o.titulo ? codigo : nome) : [codigo, apoio].filter((x) => x && x !== "—").join(" · ")}
           </span>
         </span>
-
-        <SeloDeOrcamento orcamento={orcamento} />
-
-        <span className="w-24 shrink-0 text-right text-sm font-bold tabular-nums">
-          {formatarMoeda(total, orcamento.moeda)}
+        <span className="flex shrink-0 flex-col items-end">
+          <span className="text-sm font-semibold tabular-nums">{formatarMoeda(totalDe(o), o.moeda)}</span>
+          <SeloDeOrcamento orcamento={o} className="text-xs" />
         </span>
-
-        <span className="hidden w-20 shrink-0 text-right text-label tabular-nums text-muted-foreground sm:block">
-          {orcamento.valido_ate ? formatarDataCurta(orcamento.valido_ate) : "—"}
-        </span>
-
-        <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground/50" />
       </button>
     </li>
   );

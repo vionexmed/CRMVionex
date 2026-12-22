@@ -1,5 +1,13 @@
 import { supabase } from "@/integrations/supabase/client";
+import { filtrosPorPalavra } from "@/lib/api/busca";
 import { buscarEmBlocos } from "@/lib/paginar";
+
+/** Sem `body_html`: o corpo pesa centenas de KB por mensagem e é lido só quando se abre. */
+const COLUNAS =
+  "id, org_id, user_id, contact_id, deal_id, company_id, direction, subject, from_email, to_emails, cc_emails, status, " +
+  "open_count, click_count, thread_id, message_id, is_read, snoozed_until, is_archived, is_starred, is_spam, is_trashed, " +
+  "importance, synced_from, sent_at, created_at, attachments";
+const TETO = 3000;
 
 export type Email = {
   id: string;
@@ -10,19 +18,14 @@ export type Email = {
   company_id: string | null;
   direction: string;
   subject: string | null;
-  body_html: string | null;
   from_email: string | null;
   to_emails: string[];
   cc_emails: string[];
-  bcc_emails: string[];
   status: string;
   open_count: number;
   click_count: number;
-  last_opened_at: string | null;
-  last_clicked_at: string | null;
   thread_id: string | null;
   message_id: string | null;
-  provider: string | null;
   is_read: boolean;
   snoozed_until: string | null;
   is_archived: boolean;
@@ -34,47 +37,44 @@ export type Email = {
   synced_from?: string | null;
   sent_at: string | null;
   created_at: string | null;
-  updated_at: string | null;
   attachments?: Array<{ filename: string; mime_type: string; size: number; attachment_id: string }>;
 };
 
-export type InboxContact = {
-  id: string;
-  first_name: string;
-  last_name: string | null;
-  email: string | null;
-  avatar_url: string | null;
-  lifecycle_stage: string | null;
-  org_id: string;
-};
-
 export const emailsApi = {
+  /**
+   * A caixa inteira, da mais nova para a mais antiga. Pela data da MENSAGEM: a primeira
+   * sincronização grava tudo no mesmo minuto, e por `created_at` ela saía de trás para a frente.
+   */
   list: async (orgId: string): Promise<Email[]> => {
-    const { data, error } = await supabase
-      .from("emails")
-      .select("*")
-      .eq("org_id", orgId)
-      .order("created_at", { ascending: false })
-      .limit(200); // carga inicial menor; paginação por pasta fica para iteração futura
-    if (error) throw error;
-    // O tipo local Email é um recorte da linha gerada; não se sobrepõe o
-    // bastante para cast direto depois que a tabela ganhou colunas novas.
-    return (data as unknown as Email[]) ?? [];
+    const linhas = await buscarEmBlocos<Email>(async (de, ate) => {
+      const { data, error } = await supabase
+        .from("emails").select(COLUNAS).eq("org_id", orgId).neq("status", "draft")
+        .order("created_at", { ascending: false }).order("id").range(de, ate);
+      return { data: data as unknown as Email[] | null, error };
+    }, { teto: TETO });
+    const quando = (e: Email) => e.sent_at ?? e.created_at ?? "";
+    return linhas.sort((a, b) => quando(b).localeCompare(quando(a)));
   },
 
-  update: async (id: string, patch: Partial<Email>): Promise<void> => {
-    const { error } = await supabase.from("emails").update(patch as any).eq("id", id);
+  /** Quem tem o termo no TEXTO da mensagem, que a lista não carrega. */
+  comNoTexto: async (orgId: string, termo: string): Promise<string[]> => {
+    let consulta = supabase.from("emails").select("id").eq("org_id", orgId);
+    for (const filtro of filtrosPorPalavra(["body_html"], termo)) consulta = consulta.or(filtro);
+    const { data, error } = await consulta.order("created_at", { ascending: false }).limit(500);
+    if (error) throw error;
+    return (data ?? []).map((e) => e.id);
+  },
+
+  update: async (ids: string[], patch: Partial<Pick<Email, "is_read" | "importance" | "snoozed_until">>): Promise<void> => {
+    const { error } = await supabase.from("emails").update(patch).in("id", ids);
     if (error) throw error;
   },
 
+  /** Sem permissão, o banco apaga zero linhas e não reclama: por isso a linha apagada é pedida de volta. */
   deleteById: async (id: string): Promise<void> => {
-    const { error } = await supabase.from("emails").delete().eq("id", id);
+    const { data, error } = await supabase.from("emails").delete().eq("id", id).select("id");
     if (error) throw error;
-  },
-
-  batchUpdate: async (ids: string[], patch: Partial<Email>): Promise<void> => {
-    const { error } = await supabase.from("emails").update(patch as any).in("id", ids);
-    if (error) throw error;
+    if (!data?.length) throw new Error("Só quem recebeu o e-mail ou um administrador pode removê-lo.");
   },
 };
 
@@ -102,22 +102,5 @@ export const emailConnectionsApi = {
       .eq("is_active", true);
     if (error) throw error;
     return (data as unknown as EmailConnection[]) ?? [];
-  },
-};
-
-export const inboxContactsApi = {
-  list: async (orgId: string): Promise<InboxContact[]> => {
-    // Baixava a organização INTEIRA e sem teto, então acima de mil contatos o
-    // PostgREST cortava em silêncio e o destinatário sumia do seletor.
-    //
-    // `lifecycle_stage`, não `status`: a coluna legada tem 4 valores contra 6.
-    return buscarEmBlocos<InboxContact>((inicio, fim) =>
-      supabase
-        .from("contacts")
-        .select("id, first_name, last_name, email, avatar_url, lifecycle_stage, org_id")
-        .eq("org_id", orgId)
-        .order("first_name", { ascending: true })
-        .range(inicio, fim),
-    );
   },
 };

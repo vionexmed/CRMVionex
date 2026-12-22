@@ -11,90 +11,49 @@ export default {
       screens: { "2xl": "1400px" },
     },
     extend: {
-      /**
-       * Os três degraus ABAIXO de `text-xs`, que o Tailwind não oferece.
+      /*
+       * A escala do Fluent, e só ela: 12 / 14 / 16 / 20 / 24 / 28 / 32. O corpo é
+       * `text-sm` (14px) e a legenda `text-xs` (12px).
        *
-       * O projeto tinha 487 tamanhos arbitrários em px, e a leitura óbvia era
-       * "a escala está quebrada". Medindo, o quadro é outro: `text-xs` (546
-       * usos) e `text-sm` (379) seguem sendo os cavalos de batalha, e quase
-       * todo arbitrário está no extremo PEQUENO -- 10px (262), 9px (107),
-       * 11px (78), 8px (24). O Tailwind simplesmente não tem nome para eles,
-       * porque assume corpo de 16px, e aqui o corpo é 13px.
-       *
-       * Por isso a escala é ADITIVA, não substitutiva: trocar o valor de
-       * `text-xs` mexeria em 546 lugares de uma vez. Aqui nada muda de tamanho
-       * -- os nomes só param de ser inventados.
-       *
-       * 8px foi absorvido em `micro`: um pixel a mais é imperceptível nas
-       * iniciais de avatar, e 8px está abaixo do mínimo legível de qualquer
-       * jeito. Uma medida a menos na régua.
-       *
-       * A entrelinha vem junto de propósito. Tamanho sem entrelinha declarada
-       * herda a do contexto, e é daí que vem a sensação de texto "apertado" em
-       * umas telas e "solto" em outras usando o mesmo tamanho.
-       */
-      /**
-       * TRÊS degraus abaixo do corpo, não seis.
-       *
-       * Havia 9 / 10 / 11 / 12 / 13 / 14px em uso simultâneo -- seis tamanhos
-       * num intervalo de cinco pixels. Isso não forma hierarquia: a diferença
-       * entre 10 e 11px não é perceptível como "um é mais importante", só como
-       * "algo está desalinhado". E o piso de 9px é menor que o mínimo legível
-       * confortável.
-       *
-       *   label   11px   rótulo, meta, selo, contagem
-       *   xs      12px   corpo secundário  (510 usos, o mais praticado)
-       *   sm      14px   corpo             (260 usos)
-       *
-       * `micro`, `meta` e `corpo` continuam existindo como APELIDO dos três
-       * acima, porque são 199 chamadas espalhadas -- reescrevê-las de uma vez
-       * misturaria a mudança de escala com a de código. O teste proíbe uso
-       * NOVO deles.
+       * Os 11px (`label`) e os 18px (`lg`) saíram: não existem na escala, e um pixel
+       * de diferença não lê como hierarquia, lê como desalinho. A entrelinha vem junto
+       * de propósito: sem ela o texto herda a do contexto.
        */
       fontSize: {
-        /*
-         * DOIS degraus próprios abaixo do padrão do Tailwind, e mais nenhum.
-         *
-         * Havia CINCO nomes para TRÊS valores: `micro` e `meta` eram 11px, o
-         * mesmo que `label`, e `corpo` era 14px, o mesmo que `sm`. Deu 190 usos
-         * repartidos entre apelidos idênticos -- e quatro telas (Inbox, MyEmail,
-         * Team e marketing/Overview) usavam os três nomes de 11px no MESMO
-         * arquivo.
-         *
-         * O custo não é estético. Com um tamanho atendendo por três nomes,
-         * "mudar o rótulo pequeno" vira três buscas, e esquecer uma delas deixa
-         * a tela com dois tamanhos onde deveria haver um -- sem erro, sem aviso.
-         */
-        label: ["0.6875rem", { lineHeight: "1rem" }],     // 11px / 16
-        xs: ["0.75rem", { lineHeight: "1.125rem" }],      // 12px / 18 — era 12/16
+        xs: ["0.75rem", { lineHeight: "1rem" }],          // 12/16 · Caption 1
+        sm: ["0.875rem", { lineHeight: "1.25rem" }],      // 14/20 · Body 1
+        base: ["1rem", { lineHeight: "1.375rem" }],       // 16/22 · Subtitle 2
+        xl: ["1.25rem", { lineHeight: "1.75rem" }],       // 20/28 · Subtitle 1
+        "2xl": ["1.5rem", { lineHeight: "2rem" }],        // 24/32 · Title 3
+        "3xl": ["1.75rem", { lineHeight: "2.25rem" }],    // 28/36 · Title 2
+        "4xl": ["2rem", { lineHeight: "2.5rem" }],        // 32/40 · Title 1
       },
       fontFamily: {
         /*
-         * UMA FAMÍLIA SÓ, e é o que a referência da lateral faz.
-         *
-         * Eram duas -- Nunito no corpo, Poppins nos títulos. A referência usa a
-         * mesma em tudo, e misturar duas grotescas daria duas fontes discutindo:
-         * parecidas o bastante para não contrastar, diferentes o bastante para
-         * incomodar.
-         *
-         * A família é Roboto, a do print de referência.
-         *
-         * `heading` CONTINUA EXISTINDO como apelido. São 12 usos de
-         * `font-heading` mais `.vx-titulo-*` no CSS, e apontar o apelido para a
-         * mesma família troca tudo de uma vez sem reescrever chamada nenhuma --
-         * e deixa o caminho aberto para voltar a ter uma display própria.
+         * UMA FAMÍLIA SÓ, a de cada sistema, em dois cortes: `--font-ui` para
+         * texto e `--font-display` para título e número grande (20px ou mais).
          */
         sans: ['var(--font-ui)'],
-        heading: ['var(--font-ui)'],
-        mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
+        heading: ['var(--font-display)'],
+        mono: ['Consolas', 'ui-monospace', 'Menlo', 'monospace'],
       },
+      /*
+       * O Fluent trabalha com DOIS pesos: regular e semibold. A Segoe UI não tem
+       * o 500, então `font-medium` cairia em regular e o destaque sumiria só em
+       * parte das máquinas. Aqui os dois nomes apontam para o mesmo semibold.
+       */
+      fontWeight: { medium: "600", bold: "600" },
       colors: {
         border: "hsl(var(--border))",
         input: "hsl(var(--input))",
-        ring: "hsl(var(--ring))",
+        ring: "hsl(var(--foco))", // o traço de foco do Fluent é neutro, não a marca
+        "traco-forte": "hsl(var(--traco-forte))",
+        pressionado: "hsl(var(--pressionado))",
+        desabilitado: "hsl(var(--desabilitado))",
+        vela: "hsl(var(--vela))",
         background: "hsl(var(--background))",
         foreground: "hsl(var(--foreground))",
-        primary: { DEFAULT: "hsl(var(--primary))", foreground: "hsl(var(--primary-foreground))", hover: "var(--primary-hover)", active: "var(--primary-active)" },
+        primary: { DEFAULT: "hsl(var(--primary))", foreground: "hsl(var(--primary-foreground))", fill: "hsl(var(--primary-fill))", hover: "hsl(var(--primary-hover))", active: "hsl(var(--primary-active))", invertido: "hsl(var(--primary-invertido))" },
         secondary: { DEFAULT: "hsl(var(--secondary))", foreground: "hsl(var(--secondary-foreground))" },
         destructive: { DEFAULT: "hsl(var(--destructive))", foreground: "hsl(var(--destructive-foreground))", soft: "hsl(var(--destructive-soft))", border: "hsl(var(--destructive-border))", fill: "hsl(var(--destructive-fill))" },
         // Vermelho vivo dos avisos da casca (selo da lateral, ponto do sino). Ver index.css.
@@ -108,6 +67,7 @@ export default {
         info: { DEFAULT: "hsl(var(--info))", foreground: "hsl(var(--info-foreground))", soft: "hsl(var(--info-soft))", border: "hsl(var(--info-border))", fill: "hsl(var(--info-fill))" },
         neutral: { DEFAULT: "hsl(var(--neutral))", soft: "hsl(var(--neutral-soft))" },
         "surface-2": "hsl(var(--surface-2))",
+        coluna: "hsl(var(--coluna))",
         chart: {
           1: "hsl(var(--chart-1))", 2: "hsl(var(--chart-2))", 3: "hsl(var(--chart-3))", 4: "hsl(var(--chart-4))", 5: "hsl(var(--chart-5))",
           6: "hsl(var(--chart-6))", 7: "hsl(var(--chart-7))", 8: "hsl(var(--chart-8))",
@@ -130,7 +90,6 @@ export default {
           DEFAULT: "hsl(var(--sidebar-background))",
           foreground: "hsl(var(--sidebar-foreground))",
           primary: "hsl(var(--sidebar-primary))",
-          "primary-foreground": "hsl(var(--sidebar-primary-foreground))",
           accent: "hsl(var(--sidebar-accent))",
           "accent-foreground": "hsl(var(--sidebar-accent-foreground))",
           border: "hsl(var(--sidebar-border))",
@@ -138,13 +97,14 @@ export default {
           muted: "hsl(var(--sidebar-muted))",
         },
       },
-      // Superfícies 8 px, controles 6 px; `rounded` (4 px) fica para o selo.
+      // Superfícies 12px, menus 8px, controles 6px, itens de menu 4px (`rounded`).
       borderRadius: {
         xl: "var(--radius)",
         "2xl": "var(--radius)",
         "3xl": "var(--radius)",
-        lg: "var(--radius)",                 /* 8px — superfícies */
+        lg: "var(--radius)",                 /* 12px — superfícies */
         md: "var(--radius-control)",   /* 6px — controles */
+        menu: "var(--radius-menu)",    /* 8px — o que flutua */
         sm: "var(--radius-control)",   /* 6px — pequenos elementos */
       },
       /*
@@ -157,17 +117,22 @@ export default {
         card: "var(--shadow-card)",
         "card-hover": "var(--shadow-card-hover)",
         pop: "var(--shadow-pop)",
+        janela: "var(--shadow-janela)",
+        sm: "var(--shadow-sm)",
+        md: "var(--shadow-md)",
+        lg: "var(--shadow-lg)",
       },
       height: { control: "var(--control-h)", row: "var(--row-h)" },
-      transitionDuration: { 180: "180ms", 240: "240ms" },
-      transitionTimingFunction: { DEFAULT: "cubic-bezier(.2,.8,.2,1)" },
+      minHeight: { control: "var(--control-h)", row: "var(--row-h)" },
+      transitionDuration: { 180: "180ms", 240: "240ms", 250: "250ms" },
+      transitionTimingFunction: { DEFAULT: "cubic-bezier(0.33, 0, 0.67, 1)" },
       keyframes: {
         "accordion-down": { from: { height: "0" }, to: { height: "var(--radix-accordion-content-height)" } },
         "accordion-up": { from: { height: "var(--radix-accordion-content-height)" }, to: { height: "0" } },
       },
       animation: {
-        "accordion-down": "accordion-down 0.2s ease-out",
-        "accordion-up": "accordion-up 0.2s ease-out",
+        "accordion-down": "accordion-down 200ms cubic-bezier(0, 0, 0, 1)",
+        "accordion-up": "accordion-up 200ms cubic-bezier(0, 0, 0, 1)",
       },
     },
   },

@@ -25,19 +25,44 @@ status**.
 
 Use `contactsApi.updateLifecycleStage` ou `useUpdateContactsLifecycle`.
 
-### Quatro chaves estrangeiras sem `ON DELETE` recusam exclusão
+### Chaves estrangeiras sem `ON DELETE` recusam exclusão
 
 | Coluna | Comportamento |
 |---|---|
 | `deals.contact_id` | NO ACTION — **bloqueia** apagar o contato |
 | `activities.contact_id` | NO ACTION — **bloqueia** apagar o contato |
 | `activities.deal_id` | NO ACTION — **bloqueia** apagar o negócio |
+| `deals.company_id`, `activities.company_id` | NO ACTION — **bloqueiam** apagar a empresa |
 | `emails.*`, `whatsapp_messages.*` | SET NULL — não bloqueiam |
 
 Antes de qualquer DELETE, conte os vínculos e diga ao usuário o que vai embora
 (`contactsApi.contarVinculos`, `dealsApi.contarVinculos`). O PostgREST **não expõe
 transação**: os filhos vão primeiro, e se o pai falhar depois sobra um registro
 sem histórico — é o motivo de a tela confirmar nomeando o que será apagado.
+
+A ordem para excluir contatos é atividades (inclusive as que só citam um negócio
+dele) → negócios → contatos.
+
+### Exclusão barrada por RLS apaga ZERO linhas e não dá erro
+
+Só `owner` e `admin` excluem contato e negócio. **O que isso causou:** quem era do
+papel Comercial clicava em "Excluir negócio", as atividades sumiam, o negócio
+ficava e a tela dizia "excluído". Só ofereça a ação a `isAdmin`, e confira com
+`.delete().in(…).select("id")` que as linhas voltaram.
+
+### Consulta do supabase-js sem `await` nunca é enviada
+
+O construtor só dispara no `then`. `void supabase.from(…).update(…)` não grava
+nada. Use `gravar(…)` dentro de `useAcao()`.
+
+### `""` numa coluna `date` é recusado
+
+Campo de data vazio vira `null` antes de gravar.
+
+### `organizations.settings` é um JSON só, dividido por várias telas
+
+Grave sempre por `useSalvarOrganizacao`, que mescla. Um `update` direto apaga o
+que as outras telas guardaram ali.
 
 ### `deals.owner_id` aponta para `auth.users`, não para `profiles`
 
@@ -81,32 +106,45 @@ então o `DragOverlay` do dnd-kit passa a se posicionar em relação ao `<main>`
 **O que isso causou:** três correções erradas antes de a causa aparecer.
 
 Duas proteções, e a primeira é a que importa:
-1. renderizar o `DragOverlay` com `createPortal(…, document.body)` —
-   `ContactsKanbanByOwner.tsx` faz, `DealsKanban.tsx` **não**;
-2. `animation-fill-mode: backwards` em vez de `both` (já aplicado).
+1. renderizar o `DragOverlay` com `createPortal(…, document.body)`, como fazem
+   `ContactsKanbanByOwner.tsx` e `DealsKanban.tsx`;
+2. `animation-fill-mode: backwards` em vez de `both`.
 
 **Nunca** adicione `transform`, `scale-*`, `rotate-*`, `filter` ou `backdrop-*`
 em wrapper de kanban. `scale-105` num realce de drop zone basta para o bug voltar.
 
-### `--background` e `--muted` têm o MESMO valor (`220 14% 97%`)
+### O visual é Fluent 2, e a cor não é a da marca
 
-O truque padrão de kanban — coluna cinza, card branco — é **invisível no tema
-claro**. Para separar coluna de página use `bg-card/50`, que funciona nos dois
-temas.
+Neutros e azul padrão do Fluent (`#0F6CBD`); a cor da Vionex aparece só no logo, no
+orçamento e na assinatura de e-mail. Tudo sai de tokens em `src/index.css`:
+
+- rampa `--marca-20 … --marca-160`; `--primary` é texto, ícone e traço, `--primary-fill` é
+  fundo de botão e selo (no escuro são passos diferentes);
+- raios `rounded-lg` (cartão), `rounded-md` (controle) e `--radius-menu`; altura de
+  controle `h-control` (32px; 44px no toque) e de linha `row`;
+- títulos por classe: `.vx-titulo-tela`, `-painel`, `-secao`, `-item`;
+- ícones só por `src/components/icones.ts`, nunca `lucide-react` direto; o preenchido é a
+  prop `filled`;
+- cor de etapa vem da **posição** no funil (`--stage-1…6`), não de uma cor gravada.
+
+Peças prontas ficam em `src/components/padrao`. Antes de criar outra, procure lá.
 
 ### A cor de destaque é trocável em tempo de execução
 
-`ThemeContext` sobrescreve `--primary`, `--ring` e `--sidebar-primary` conforme a
-escolha do usuário. Nunca fixe o teal: use `hsl(var(--primary))`.
+`ThemeContext` troca a rampa `--marca-N` conforme a escolha da pessoa
+(`src/lib/cores-de-destaque.ts`). Nunca fixe um azul: use `hsl(var(--primary))`.
 
-Os hex `--vx-*` (`--vx-teal`, `--vx-navy`, …) **não têm valores para o tema
-escuro**. Usá-los quebra o dark em silêncio.
+O login é sempre claro (`.vx-claro` no `AuthShell`), seja qual for o tema salvo. A foto
+de fundo é `src/assets/acesso.webp`, sob CC BY 2.0: **o crédito no rodapé é
+obrigatório**, e trocar a foto exige trocar o crédito no mesmo arquivo.
 
-### Base tipográfica é 13px, não 16px
+### A escala de texto é a do Fluent, não a do Tailwind
 
-`body { font-size: 13px }`. A escala praticada é **9 / 10 / 11 / 12 (`text-xs`) /
-13 / 14 (`text-sm`)** — um a dois degraus abaixo do default do Tailwind.
-`text-xs` é o corpo, não a legenda.
+Corpo 14/20 (`text-sm`), legenda 12/16 (`text-xs`), e `text-base` é 16/**22**. Os pesos são
+dois: 400 e 600 (`medium` e `bold` também valem 600).
+
+`cn()` usa um tailwind-merge estendido em `src/lib/utils.ts`. Classe nova no
+`tailwind.config.ts` (como `h-control`) precisa entrar lá, ou `h-10` não a substitui.
 
 ### Espalhamento não dispara a checagem de propriedade excedente
 
@@ -118,7 +156,22 @@ escuro**. Usá-los quebra o dark em silêncio.
 
 O PostgREST corta e não sinaliza. `useContacts({ pageSize: 1000 })` faz o
 contato simplesmente não aparecer no select. Use `listAll`/`useAllContacts` ou
-`listForPicker`, que paginam em blocos.
+`listForPicker`, que paginam em blocos. Para consulta nova, `buscarEmBlocos`
+(`src/lib/paginar.ts`).
+
+### Funções de formato não vão direto no `.map`
+
+`valores.map(formatarMoeda)` passa o índice como moeda. Escreva `(v) => formatarMoeda(v)`.
+
+### Número digitado e data sem hora têm leitor próprio
+
+"1.500,00" lido com `Number` ou `parseFloat` vira `NaN` ou 1,5: use `CampoDeValor` ou
+`lerNumero`. `new Date("2026-12-22")` é meia-noite em UTC e volta um dia no Brasil: use
+`lerData`, e `paraCampoDeDataHora` para preencher `datetime-local`.
+
+### Uma chamada de `setSearchParams` por ação
+
+A segunda parte do endereço antigo e desfaz a primeira.
 
 ### `e instanceof Error ? e.message : String(e)` produz `[object Object]`
 
@@ -128,6 +181,31 @@ e traduz os códigos que merecem frase própria.
 
 **O que isso causou:** uma violação de chave estrangeira perfeitamente
 diagnosticável apareceu como `[object Object]`, em 12 lugares de 6 telas.
+
+---
+
+## Onde cada coisa mora
+
+Páginas que se repetiam foram juntadas; os endereços antigos redirecionam em `App.tsx`.
+
+| Assunto | Onde |
+|---|---|
+| Menu, abas do celular e trilha | `src/components/layout/navegacao.ts`, fonte única |
+| Configurações, Equipe, Conexões | uma tela só, listada em `src/components/settings/secoes.ts` |
+| Leads | Contatos com o filtro `?estagio=lead` |
+| Previsão | uma visão do Pipeline |
+| Marketing | aba de Relatórios, só para `owner` e `admin` |
+| E-mail, WhatsApp e Instagram | Atendimento; a caixa do Gmail é a segunda aba (`/inbox`) |
+
+`/settings/email` e `/settings/integrations` são os retornos do OAuth: não renomeie.
+
+- **Orçamentos:** a escrita da resposta é condicionada a `decidido_em is null`, para a equipe
+  e o cliente não se atropelarem. Abrir o link público conta como visto pelo cliente; pelo
+  CRM use "Ver documento".
+- **Caixa de e-mail:** a ação vai ao Gmail antes do banco. A lista não traz o corpo.
+- **Conexões:** o segredo nunca vai para a configuração que o navegador lê; tela chama função
+  por `chamarFuncao`, que devolve o erro real.
+- **Rascunho do Atendimento** é por conversa, e a leitura fica em `lida_em`.
 
 ---
 
@@ -150,25 +228,27 @@ hoje.
 A etapa de entrada é identificada pelo **menor `order`**, nunca pelo nome — o
 rótulo é editável numa tela de configuração.
 
-Card, gráfico e lista contam a mesma coisa em **funções SQL separadas**
-(`sdr_metrics`, `sdr_series`, `sdr_metric_leads`). Mudar uma exige mudar as três,
-ou o painel se contradiz. Há testes travando isso.
+Card, gráfico, lista e tabela por responsável contam a mesma coisa em **quatro funções
+SQL** (`sdr_metrics`, `sdr_series`, `sdr_metric_leads`, `sdr_by_owner`). Mudar uma exige
+mudar as quatro, ou o painel se contradiz. Há testes travando isso.
+
+`deals.oportunidade_em` é gravado pelo trigger `deals_marca_conclusao`: a tela não escreve.
+`close_date` é a previsão enquanto o negócio está aberto e o dia do fechamento depois, que o
+mesmo trigger preenche. Dia e mês são contados no fuso do Brasil, não em UTC.
+
+O painel só mostra métrica que tem de onde medir, e cada número aparece uma vez.
 
 ---
 
 ## Fluxo de trabalho
 
-### O lint tem 219 erros pré-existentes
+### O lint tem 33 avisos e nenhum erro
 
-Todos `no-explicit-any` e afins. **Nunca** diga "lint limpo" sem comparar:
+Os avisos são quase todos `react-refresh/only-export-components`. O número não pode subir:
 
 ```bash
-npx eslint src > depois.txt 2>&1
-git stash -q && npx eslint src > antes.txt 2>&1 && git stash pop -q
-diff antes.txt depois.txt
+npx eslint src | tail -3
 ```
-
-O que importa é o número **não subir**.
 
 ### `zsh` não faz word-splitting de variável não citada
 
@@ -211,6 +291,8 @@ Muita coisa deste projeto quebra **em silêncio** e não aparece em captura de
 tela. Os testes que pegam isso leem arquivo e conferem invariantes:
 
 - embeds contra os tipos gerados (`src/test/api/embed-com-fk.test.ts`)
+- o que cada gravação manda ao banco, e em que ordem (`src/test/api/gravacoes.test.ts`,
+  com o supabase falso de `banco-de-mentira.ts`)
 - critérios de métrica idênticos entre as funções SQL
 - o que o dnd-kit precisa: spread de `attributes`/`listeners`, ordem do
   `onPointerDown`, ids `"won-drop"`/`"lost-drop"` (comparados por **string**,

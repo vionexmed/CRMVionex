@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
+import { ArrowDown, ArrowUp, ArrowUpDown } from "@/components/icones";
 import { useCallback, useState } from "react";
 import { cn } from "@/lib/utils";
 
@@ -34,6 +34,8 @@ export function SortHeader<K extends string>({
   className?: string;
 }) {
   const ativo = sortKey === campo;
+  // Seta cheia só na coluna que ordena, como no DataGrid. Nas outras ela aparece sob o
+  // cursor: uma fileira de setas iguais não dizia qual coluna estava valendo.
   const Icone = ativo ? (sortDir === "asc" ? ArrowUp : ArrowDown) : ArrowUpDown;
 
   return (
@@ -49,14 +51,14 @@ export function SortHeader<K extends string>({
           : `${rotulo}. Ordenar por esta coluna.`
       }
       className={cn(
-        "flex items-center gap-1 transition-colors hover:text-foreground",
+        "group/ordem inline-flex items-center gap-1 whitespace-nowrap transition-colors hover:text-foreground",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded",
         ativo && "text-foreground",
         className,
       )}
     >
       {rotulo}
-      <Icone className={cn("h-3 w-3", ativo ? "text-primary" : "opacity-60")} />
+      <Icone aria-hidden="true" className={cn("h-3 w-3 shrink-0", !ativo && "opacity-0 group-hover/ordem:opacity-100 group-focus-visible/ordem:opacity-100")} />
     </button>
   );
 }

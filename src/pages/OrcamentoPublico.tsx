@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
-import { CheckCircle2, XCircle, Clock, Loader2, FileText } from "lucide-react";
+import { CheckCircle2, XCircle, Clock, Loader2, FileText } from "@/components/icones";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -200,28 +200,28 @@ export default function OrcamentoPublico() {
             ) : (
               <div className="space-y-3">
                 <div className="space-y-1.5">
-                  <Label className="text-xs">Seu nome *</Label>
+                  <Label>Seu nome *</Label>
                   <Input
                     value={nome}
                     onChange={(e) => setNome(e.target.value)}
                     placeholder="Como você assina"
-                    className="text-sm"
+                   
                   />
                   {/* Dizer POR QUE o nome é pedido: sem isso, um campo obrigatório
                       numa página pública lê como coleta de dado. */}
-                  <p className="text-label text-muted-foreground">
+                  <p className="text-xs text-muted-foreground">
                     Fica registrado junto da sua resposta, para quem enviou saber quem respondeu.
                   </p>
                 </div>
 
                 {recusando && (
                   <div className="space-y-1.5">
-                    <Label className="text-xs">O que não ficou bom?</Label>
+                    <Label>O que não ficou bom?</Label>
                     <Textarea
                       value={motivo}
                       onChange={(e) => setMotivo(e.target.value)}
                       placeholder="Preço, prazo, escopo… (opcional)"
-                      className="min-h-[70px] text-sm"
+                      className="min-h-[70px]"
                     />
                   </div>
                 )}
@@ -233,7 +233,7 @@ export default function OrcamentoPublico() {
                   disabled={!nome.trim() || enviando || !podeDecidir}
                   onClick={() => decidir("aprovado")}
                 >
-                  {enviando && <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />}
+                  {enviando && <Loader2 className="animate-spin" />}
                   Aceitar proposta
                 </Button>
                 <Button
@@ -249,7 +249,7 @@ export default function OrcamentoPublico() {
         </DocumentoDeOrcamento>
       </article>
 
-      <p className="vx-nao-imprime mx-auto max-w-md py-4 text-center text-label text-muted-foreground">
+      <p className="vx-nao-imprime mx-auto max-w-md py-4 text-center text-xs text-muted-foreground">
         Este orçamento foi enviado por {dados.empresa ?? "seu contato"} · Nº {dados.numero}.
       </p>
     </div>

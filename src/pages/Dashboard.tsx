@@ -7,15 +7,12 @@
  * e Atividades. As métricas medem o funil INDEPENDENTE de quem executa (hoje uma
  * pessoa do comercial, adiante o SDR de IA).
  *
- * Cinco métricas não têm fonte de dado no banco hoje e aparecem marcadas como
- * "sem fonte", nunca com número aproximado (ver SEM_FONTE em useSdrMetrics.ts).
- *
  * Período, comparação, visão e métrica do gráfico moram na URL: o link mandado
  * a um colega abre o mesmo recorte, e F5 não devolve o painel ao padrão.
  */
 import { useState } from "react";
-import { TriangleAlert, FileDown } from "lucide-react";
-import { Pagina, AbasSegmentadas } from "@/components/padrao";
+import { FileDown } from "@/components/icones";
+import { AbasSegmentadas, BarraDeMensagem, Pagina } from "@/components/padrao";
 import { Button } from "@/components/ui/button";
 import { useAbaNaUrl } from "@/hooks/useAbaNaUrl";
 import { useSdrMetrics, SDR_PERIOD_LABELS, type SdrPeriod, type SdrComparacao, type MetricKey } from "@/hooks/useSdrMetrics";
@@ -66,8 +63,8 @@ export default function Dashboard() {
   /** Métrica com o painel lateral aberto. Um painel serve todas as listas. */
   const [painelDe, setPainelDe] = useState<MetricDrilldownKey | null>(null);
 
-  const { data, isLoading, error } = useSdrMetrics(period, comparacao);
-  const { data: charts, isLoading: loadingCharts } = useSdrCharts(period);
+  const { data, isLoading, error, refetch } = useSdrMetrics(period, comparacao);
+  const { data: charts, isLoading: loadingCharts, error: erroDosGraficos, refetch: recarregarGraficos } = useSdrCharts(period);
   const { data: serieAnterior } = useSerieAnterior(period, comparacao);
   // O valor das oportunidades sai da MESMA lista que o drill-down mostra --
   // a função sdr_metric_leads usa o critério do card (saiu da etapa de entrada).
@@ -80,10 +77,10 @@ export default function Dashboard() {
   const valorOportunidades = listaOportunidades
     ? listaOportunidades.reduce((s, l) => s + (Number(l.valor) || 0), 0)
     : null;
-  // Lista no teto = soma parcial; dizer "R$ X" seria afirmar um total que a
+  // Lista menor que o card = soma parcial; dizer "R$ X" seria afirmar um total que a
   // tela não tem.
   const textoOportunidades = valorOportunidades && valorOportunidades > 0
-    ? `${formatarMoedaCurta(valorOportunidades)}${listaOportunidades!.length >= TETO_OPORTUNIDADES ? "+" : ""}`
+    ? `${formatarMoedaCurta(valorOportunidades)}${listaOportunidades!.length < (metrics?.oportunidades?.value ?? 0) ? "+" : ""}`
     : null;
 
   /** O CSV é o que a tela mostra: todas as métricas do período, com a comparação. */
@@ -92,14 +89,14 @@ export default function Dashboard() {
     exportarCSV(
       GROUPS.flatMap((g) => g.tiles.map((t) => {
         const m = metrics?.[t.key];
-        const v = t.noSource ? null : variation(m?.value ?? null, m?.previous, t.format ?? "number");
+        const v = variation(m?.value ?? null, m?.previous, t.format ?? "number");
         return {
           Grupo: g.title,
           "Métrica": t.label,
           "Período": intervalo,
-          Valor: t.noSource ? "sem fonte de dado" : m?.value == null ? "" : formatValue(m.value, t.format ?? "number"),
+          Valor: m?.value == null ? "" : formatValue(m.value, t.format ?? "number"),
           "Comparação": rotulos.comparacao && !t.noComparison ? rotulos.comparacao : "",
-          "Valor na comparação": t.noSource || t.noComparison || m?.previous == null ? "" : formatValue(m.previous, t.format ?? "number"),
+          "Valor na comparação": t.noComparison || m?.previous == null ? "" : formatValue(m.previous, t.format ?? "number"),
           "Variação": v ? `${v.valor > 0 ? "+" : ""}${v.valor}${v.unidade === "%" ? "%" : " p.p."}` : "",
         };
       })),
@@ -115,7 +112,6 @@ export default function Dashboard() {
   return (
     <Pagina
       titulo="Painel"
-      subtitulo="Visão geral do seu desempenho e atividades"
       acao={<>
         <SeletorDoPeriodoDoPainel
           periodo={period}
@@ -129,21 +125,19 @@ export default function Dashboard() {
         />
         <Button
           variant="outline"
-          className="h-9 border-primary text-primary hover:bg-primary/10 hover:text-primary"
           onClick={exportar}
           disabled={isLoading || !metrics}
           title="Baixar as métricas do período (CSV)"
         >
-          <FileDown aria-hidden />Exportar painel
+          <FileDown aria-hidden />Exportar
         </Button>
-        <AbasSegmentadas abas={ABAS} valor={visao} onChange={(v) => setVisao(v as Visao)} rotulo="Visão do painel" />
       </>}
     >
-      {error && (
-        <div role="alert" className="flex items-start gap-2 rounded-lg border border-destructive/30 bg-destructive-soft p-3 text-xs text-destructive">
-          <TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />
-          <span>Não foi possível carregar as métricas: {mensagemErro(error)}</span>
-        </div>
+      <AbasSegmentadas abas={ABAS} valor={visao} onChange={(v) => setVisao(v as Visao)} rotulo="Visão do painel" />
+      {(error || erroDosGraficos) && (
+        <BarraDeMensagem tom="perigo" acao={<Button variant="outline" size="sm" onClick={() => { void refetch(); void recarregarGraficos(); }}>Tentar de novo</Button>}>
+          Não foi possível carregar {error ? "as métricas" : "os gráficos"}: {mensagemErro(error ?? erroDosGraficos)}
+        </BarraDeMensagem>
       )}
 
       {visao === "comercial" && (

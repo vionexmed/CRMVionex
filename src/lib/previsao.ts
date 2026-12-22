@@ -1,11 +1,10 @@
-import { formatarMesAno } from "@/lib/formato";
+import { formatarMesAno, lerData } from "@/lib/formato";
 
 /**
- * A previsão de fechamento, calculada em um lugar só.
+ * A previsão de fechamento, calculada em um lugar só. A tela é uma: a visão Previsão do
+ * Pipeline (`crm/DealsForecast`).
  *
- * Existiam DUAS implementações — `crm/DealsForecast` (aba Previsão em Negócios)
- * e `reports/ForecastReport` (aba Previsão em Relatórios). Usavam os MESMOS
- * limiares e nomes DIFERENTES para a mesma coisa:
+ * Existiam DUAS, com os MESMOS limiares e nomes DIFERENTES para a mesma coisa:
  *
  *     prob ≥ 80    "Comprometido"   ·   "Pessimista"
  *     prob ≥ 50    "Melhor caso"    ·   "Realista"
@@ -26,11 +25,8 @@ export type FaixaPrevisao = {
   rotulo: string;
   /** Probabilidade mínima do negócio para entrar nesta faixa. */
   minimo: number;
-  /** Classe Tailwind, para texto. */
-  cor: string;
-  /** A mesma cor em CSS, para preencher barra e fatia de gráfico. */
+  /** Para barra e ponto de legenda: confiança é uma ordem, então é uma cor só que escurece. */
   corCss: string;
-  descricao: string;
 };
 
 export const FAIXAS_PREVISAO: FaixaPrevisao[] = [
@@ -38,25 +34,19 @@ export const FAIXAS_PREVISAO: FaixaPrevisao[] = [
     chave: "comprometido",
     rotulo: "Comprometido",
     minimo: 80,
-    cor: "text-success",
-    corCss: "hsl(var(--success))",
-    descricao: "Negócios com 80% ou mais de probabilidade",
+    corCss: "var(--stage-6)",
   },
   {
     chave: "provavel",
     rotulo: "Provável",
     minimo: 50,
-    cor: "text-primary",
-    corCss: "hsl(var(--primary))",
-    descricao: "Negócios com 50% ou mais",
+    corCss: "var(--stage-4)",
   },
   {
     chave: "possivel",
     rotulo: "Possível",
     minimo: 30,
-    cor: "text-warning",
-    corCss: "hsl(var(--warning))",
-    descricao: "Negócios com 30% ou mais",
+    corCss: "var(--stage-2)",
   },
 ];
 
@@ -65,6 +55,18 @@ export type NegocioParaPrevisao = {
   probability?: number | string | null;
   close_date?: string | null;
 };
+
+/**
+ * A chance do negócio: a dele, quando alguém a definiu; senão a da etapa -- a
+ * mesma regra da ficha do negócio. Todo negócio nasce com 0, e lendo só o campo
+ * dele a previsão ficava zerada com o funil cheio.
+ */
+export function chanceDoNegocio(
+  negocio: { probability?: number | string | null; stage_id?: string | null },
+  etapas: ReadonlyMap<string, { win_probability?: number | string | null }>,
+): number {
+  return Number(negocio.probability) || Number(etapas.get(negocio.stage_id ?? "")?.win_probability) || 0;
+}
 
 export type MesDePrevisao<T> = {
   /** "2026-09" — serve de chave e de critério de ordenação. */
@@ -85,41 +87,18 @@ function chaveDoMes(d: Date): string {
 }
 
 /**
- * Lê `close_date` sem deslocar o mês.
- *
- * `close_date` é uma coluna DATE: o PostgREST devolve "2026-09-01", sem hora.
- * `new Date("2026-09-01")` interpreta isso como meia-noite **UTC** — e no
- * Brasil, UTC−3, isso vira 31 de agosto às 21h. `getMonth()` então devolve
- * agosto.
- *
- * O efeito: TODO negócio que fecha no primeiro dia do mês era contado no mês
- * anterior. As duas implementações originais tinham o defeito, então as duas
- * erravam igual e ninguém comparou.
- *
- * String com hora ("2026-09-01T10:00:00Z") é um instante de verdade e passa
- * direto — nesse caso a conversão para o fuso local é o que se quer.
- */
-function lerData(valor: string): Date {
-  const soData = /^(\d{4})-(\d{2})-(\d{2})$/.exec(valor);
-  if (soData) {
-    return new Date(Number(soData[1]), Number(soData[2]) - 1, Number(soData[3]));
-  }
-  return new Date(valor);
-}
-
-/**
  * Agrupa os negócios por mês de fechamento e soma cada faixa.
  *
  * `meses` limita a janela a partir do mês corrente. Sem ele, devolve todos os
- * meses em que há negócio — que é o que a aba de Negócios mostra. O relatório
- * pede 3.
+ * meses em que há negócio — que é o que a tela mostra.
  *
- * Negócio sem `close_date` cai no mês corrente: é o que as duas implementações
- * já faziam, e descartá-lo esconderia valor da soma.
+ * Negócio sem `close_date`, ou com a data já vencida e ainda aberto, conta no mês
+ * corrente: descartá-lo esconderia valor da soma, e no passado ele não fecha mais. A
+ * tela marca a linha para a pessoa escolher outra data (`previsaoVencida`).
  */
 export function calcularPrevisao<T extends NegocioParaPrevisao>(
   negocios: T[],
-  opcoes: { meses?: number; hoje?: Date } = {},
+  opcoes: { meses?: number; hoje?: Date; chance?: (n: T) => number } = {},
 ): MesDePrevisao<T>[] {
   const hoje = opcoes.hoje ?? new Date();
   const porMes = new Map<string, MesDePrevisao<T>>();
@@ -139,15 +118,15 @@ export function calcularPrevisao<T extends NegocioParaPrevisao>(
   }
 
   for (const n of negocios) {
-    const data = n.close_date ? lerData(n.close_date) : hoje;
+    let data = n.close_date ? lerData(n.close_date) : hoje;
     if (isNaN(data.getTime())) continue;
+    if (data < hoje) data = hoje;
     const chave = chaveDoMes(data);
 
     let mes = porMes.get(chave);
     if (!mes) {
-      // Fora da janela pedida, o negócio é descartado — e é intencional: o
-      // relatório de 3 meses não deve somar um fechamento previsto para o ano
-      // que vem.
+      // Fora da janela pedida, o negócio é descartado — e é intencional: três
+      // meses não somam um fechamento previsto para o ano que vem.
       if (opcoes.meses) continue;
       mes = {
         chave, rotulo: formatarMesAno(data),
@@ -157,7 +136,7 @@ export function calcularPrevisao<T extends NegocioParaPrevisao>(
     }
 
     const valor = Number(n.value) || 0;
-    const prob = Number(n.probability) || 0;
+    const prob = opcoes.chance ? opcoes.chance(n) : Number(n.probability) || 0;
     mes.pipeline += valor;
     if (prob >= 80) mes.comprometido += valor;
     if (prob >= 50) mes.provavel += valor;
@@ -166,6 +145,13 @@ export function calcularPrevisao<T extends NegocioParaPrevisao>(
   }
 
   return [...porMes.values()].sort((a, b) => a.chave.localeCompare(b.chave));
+}
+
+/** A data prevista já passou e o negócio continua aberto. O dia de hoje ainda vale. */
+export function previsaoVencida(closeDate: string | null | undefined, hoje: Date = new Date()): boolean {
+  if (!closeDate) return false;
+  const inicioDeHoje = new Date(hoje.getFullYear(), hoje.getMonth(), hoje.getDate());
+  return lerData(closeDate) < inicioDeHoje;
 }
 
 /** Soma de todos os meses, para os cartões do topo. */

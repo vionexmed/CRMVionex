@@ -1,5 +1,4 @@
 // @vitest-environment jsdom
-import { readFileSync } from "node:fs";
 import { describe, expect, it, vi } from "vitest";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { useState } from "react";
@@ -7,14 +6,11 @@ import { useState } from "react";
 import {
   AbasSegmentadas,
   BarraDeFerramentas,
-  CartaoDeGrafico,
   CelulaDeNome,
   SeletorDePeriodo,
   SeletorTracejado,
   TabelaDeCartoes,
-  corPastel,
   textoDeNegocios,
-  type Periodo,
 } from "@/components/padrao";
 
 function Caso() {
@@ -126,84 +122,34 @@ describe("TabelaDeCartoes", () => {
 });
 
 describe("SeletorDePeriodo", () => {
-  const valor: Periodo = { de: new Date(2026, 9, 15), ate: new Date(2026, 9, 22) };
+  const opcoes = [{ valor: "mes", rotulo: "Este mês" }, { valor: "ano", rotulo: "Este ano" }] as const;
 
-  it("mostra o intervalo em pt-BR", () => {
-    render(<SeletorDePeriodo valor={valor} onChange={() => {}} />);
-    expect(screen.getByRole("button", { name: "Período" })).toHaveTextContent("out 15, 2026 - out 22, 2026");
-  });
-
-  it("atalhos calculam o intervalo a partir de hoje", () => {
+  it("o botão diz o período e os dias, e escolher fecha a lista", () => {
     const onChange = vi.fn();
-    render(<SeletorDePeriodo valor={valor} onChange={onChange} hoje={new Date(2026, 9, 22)} />);
-    fireEvent.click(screen.getByRole("button", { name: "Período" }));
-    fireEvent.click(screen.getByRole("button", { name: "Mês anterior" }));
-    const p = onChange.mock.calls[0][0] as Periodo;
-    expect(p.de).toEqual(new Date(2026, 8, 1));
-    expect(p.ate).toEqual(new Date(2026, 8, 30));
-
-    fireEvent.click(screen.getByRole("button", { name: "Período" }));
-    fireEvent.click(screen.getByRole("button", { name: "7 dias" }));
-    expect((onChange.mock.calls[1][0] as Periodo).de).toEqual(new Date(2026, 9, 15));
-  });
-});
-
-describe("CartaoDeGrafico", () => {
-  it("vazio mostra 'Não há dados' e esconde o corpo", () => {
-    render(
-      <CartaoDeGrafico titulo="Dados diários" vazio>
-        <div>grafico</div>
-      </CartaoDeGrafico>,
-    );
-    expect(screen.getByText("Não há dados")).toBeInTheDocument();
-    expect(screen.queryByText("grafico")).toBeNull();
+    render(<SeletorDePeriodo rotulo="Período" valor="mes" opcoes={opcoes} intervalo="1–22 dez" onChange={onChange} />);
+    const botao = screen.getByRole("button", { name: "Período: Este mês, 1–22 dez" });
+    fireEvent.click(botao);
+    expect(screen.getByRole("button", { name: "Este mês" })).toHaveAttribute("aria-pressed", "true");
+    fireEvent.click(screen.getByRole("button", { name: "Este ano" }));
+    expect(onChange).toHaveBeenCalledWith("ano");
+    expect(screen.queryByRole("button", { name: "Este ano" })).toBeNull();
   });
 
-  it("com dados mostra o corpo", () => {
-    render(
-      <CartaoDeGrafico titulo="T">
-        <div>grafico</div>
-      </CartaoDeGrafico>,
-    );
-    expect(screen.getByText("grafico")).toBeInTheDocument();
-    expect(screen.queryByText("Não há dados")).toBeNull();
+  it("datas livres só valem no Aplicar, e invertidas não passam", () => {
+    const onAplicar = vi.fn();
+    render(<SeletorDePeriodo rotulo="Período" valor="mes" opcoes={opcoes} onChange={() => {}} datas={{ ativas: false, de: "2026-12-01", ate: "2026-12-22", onAplicar }} />);
+    fireEvent.click(screen.getByRole("button", { name: /^Período/ }));
+    fireEvent.change(screen.getByLabelText("De"), { target: { value: "2026-12-30" } });
+    expect(screen.getByRole("alert")).toHaveTextContent("A data final vem antes da inicial.");
+    expect(screen.getByRole("button", { name: "Aplicar datas" })).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("De"), { target: { value: "2026-12-10" } });
+    expect(onAplicar).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Aplicar datas" }));
+    expect(onAplicar).toHaveBeenCalledWith("2026-12-10", "2026-12-22");
   });
 });
 
 describe("CelulaDeNome", () => {
-  it("cor é estável por nome (e ignora caixa/espaços)", () => {
-    expect(corPastel("Ana Prado")).toEqual(corPastel("  ana prado "));
-    const cores = new Set(["Ana", "Bruno", "Carla", "Diego", "Elisa", "Fábio", "Gil"].map((n) => corPastel(n).fundo));
-    expect(cores.size).toBeGreaterThan(2);
-  });
-
-  it("corPastel só usa tokens --pastel-N que o index.css define, nos dois temas", () => {
-    const css = readFileSync("src/index.css", "utf8");
-    const claro = css.split(":root {")[1].split("\n  }")[0];
-    const escuro = css.split("\n  .dark {")[1].split("\n  }")[0];
-    const nomes = ["Ana", "Bruno", "Carla", "Diego", "Elisa", "Fábio", "Gil", "Helena", "Igor", "Júlia", "Kléber", "Lia"];
-    const usados = new Set<number>();
-    for (const nome of nomes) {
-      const { fundo, texto } = corPastel(nome);
-      const n = Number(fundo.match(/--pastel-(\d+)\)/)![1]);
-      expect(texto).toBe(`hsl(var(--pastel-${n}-fg))`);
-      expect(n).toBeGreaterThanOrEqual(1);
-      expect(n).toBeLessThanOrEqual(8);
-      usados.add(n);
-    }
-    expect(usados.size).toBeGreaterThan(3);
-    for (let n = 1; n <= 8; n++) {
-      for (const bloco of [claro, escuro]) {
-        expect(bloco).toMatch(new RegExp(`--pastel-${n}:\\s*[\\d.]+ [\\d.]+% [\\d.]+%`));
-        expect(bloco).toMatch(new RegExp(`--pastel-${n}-fg:\\s*[\\d.]+ [\\d.]+% [\\d.]+%`));
-      }
-    }
-    // Estabilidade: os nomes de referência continuam caindo nos mesmos pastéis.
-    expect(corPastel("Ana Prado")).toEqual(corPastel("ANA PRADO"));
-    const dourado: Record<string, number> = {"Ana Prado": 7, "Bruno": 7, "Carla": 2, "Lucas Sapuppo": 1};
-    for (const [nome, n] of Object.entries(dourado)) expect(corPastel(nome).fundo).toBe(`hsl(var(--pastel-${n}))`);
-  });
-
   it("renderiza inicial e o mesmo estilo em duas montagens", () => {
     const a = render(<CelulaDeNome nome="Referência" apoio="Ticket médio" />);
     const el1 = a.container.querySelector("[data-avatar]") as HTMLElement;

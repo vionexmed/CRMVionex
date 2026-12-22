@@ -1,7 +1,9 @@
+import { atrasadoOuAtrasada } from "@/components/atividades/prazo";
 import type { ReactNode } from "react";
-import { ArrowDown, Check, Minus, Plus } from "lucide-react";
+import { Plus } from "@/components/icones";
 import { cn } from "@/lib/utils";
-import { iniciais } from "@/components/layout/ListaV1";
+import { AvatarDaPessoa } from "@/components/negocios/AvatarDaPessoa";
+import { tonsDaEquipe } from "@/components/negocios/sinais";
 import { getContactOrigin, nomeDaCampanha, LIFECYCLE_LABELS, type LifecycleStage } from "@/lib/contact-options";
 import { diasDeAtraso, diaEHoraCurtos, diasSemContato, ultimoContatoTexto } from "@/components/clientes/tempoDeLista";
 import type { ProximaDoContato } from "@/components/clientes/useProximasAtividades";
@@ -14,54 +16,38 @@ import {
  *
  * Uma só tradução de estágio para tom: antes cada tela pintava o mesmo estágio
  * com a sua cor, e a mesma pessoa mudava de cor conforme a tela em que se
- * olhava. Tom é token (muda com o tema escuro e com a cor de destaque); o hex de
- * `LIFECYCLE_COLORS` não muda, e por isso saiu das telas.
+ * olhava. Tom é token: muda com o tema escuro e com a cor de destaque.
  */
-/**
- * Nomes dos estágios NA LISTA. `LIFECYCLE_LABELS` ("Novo lead", "Em negociação")
- * é o vocabulário do funil e dos menus de ação; a lista do Visual 01 usa o
- * curto -- "Lead", "Oportunidade" -- e é o que cabe na coluna.
- */
-const ROTULO_NA_LISTA: Record<LifecycleStage, string> = {
-  ...LIFECYCLE_LABELS,
-  lead: "Lead",
-  opportunity: "Oportunidade",
-};
-export const rotuloDoEstagio = (e: LifecycleStage | string): string =>
-  ROTULO_NA_LISTA[e as LifecycleStage] ?? e;
+export const rotuloDoEstagio = (e: LifecycleStage | string): string => LIFECYCLE_LABELS[e as LifecycleStage] ?? e;
 
 /**
- * Cor do estágio: um tom por ETAPA da jornada, em vez de tudo azul. As cores
- * são as do Visual 01 no tema claro; no escuro cada uma ganha o par claro, já
- * que o azul-marinho do claro sumiria no fundo escuro.
+ * A jornada é uma ORDEM, então é uma cor só que escurece a cada passo; cliente é o
+ * verde de ganho e desqualificado, o cinza. A cor fica no ponto: o nome do estágio é
+ * texto, e cinco cores de letra na mesma coluna competiam com o nome da pessoa.
  */
-const COR_DO_ESTAGIO: Record<LifecycleStage, { ponto: string; texto: string }> = {
-  lead: { ponto: "bg-[#2041AE] dark:bg-[#84B0F8]", texto: "text-[#2041AE] dark:text-[#84B0F8]" },
-  contacted: { ponto: "bg-[#0E5089] dark:bg-[#7CC0F5]", texto: "text-[#0E5089] dark:text-[#7CC0F5]" },
-  qualified: { ponto: "bg-[#0E5089] dark:bg-[#7CC0F5]", texto: "text-[#0E5089] dark:text-[#7CC0F5]" },
-  opportunity: { ponto: "bg-[#015962] dark:bg-[#5FD3D3]", texto: "text-[#015962] dark:text-[#5FD3D3]" },
-  customer: { ponto: "bg-[#065D38] dark:bg-[#4FD99A]", texto: "text-[#065D38] dark:text-[#4FD99A]" },
-  disqualified: { ponto: "bg-muted-foreground", texto: "text-muted-foreground" },
+const COR_DO_ESTAGIO: Record<LifecycleStage, string> = {
+  lead: "bg-stage-1",
+  contacted: "bg-stage-2",
+  qualified: "bg-stage-4",
+  opportunity: "bg-stage-6",
+  customer: "bg-success-fill",
+  disqualified: "bg-muted-foreground",
 };
 
-export function EstagioSelo({ stage, variante = "texto" }: { stage: LifecycleStage | null; variante?: "texto" | "suave" }) {
+export function EstagioSelo({ stage, compacto = false }: { stage: LifecycleStage | null; compacto?: boolean }) {
   const e = stage ?? "lead";
-  const c = COR_DO_ESTAGIO[e];
   return (
-    <span className={cn(
-      "inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-semibold",
-      c.texto,
-      variante === "suave" && "h-6 rounded bg-accent px-2",
-    )}>
-      <span aria-hidden="true" className={cn("h-1.5 w-1.5 shrink-0 rounded-full", c.ponto)} />
+    <span className={cn("inline-flex items-center whitespace-nowrap", compacto ? "gap-1.5 text-xs" : "gap-2 text-sm")}>
+      <span aria-hidden="true" className={cn("shrink-0 rounded-full", compacto ? "h-1.5 w-1.5" : "h-2 w-2", COR_DO_ESTAGIO[e])} />
       {rotuloDoEstagio(e)}
     </span>
   );
 }
 
-/** Bolinhas das origens que a referência mostra; as demais usam a cor de `getContactOrigin`. */
+/** Origens que a pessoa digita com nome conhecido; as demais usam a cor de `getContactOrigin`. */
 const COR_DA_ORIGEM: Record<string, string> = {
-  whatsapp: "#13A89E", indicação: "#F2A93B", site: "#2F5BEA", evento: "#8A93A3",
+  whatsapp: "hsl(var(--chart-7))", instagram: "hsl(var(--chart-6))", "e-mail": "hsl(var(--chart-1))",
+  indicação: "hsl(var(--chart-2))", site: "hsl(var(--chart-1))", evento: "hsl(var(--chart-8))",
 };
 
 /**
@@ -78,7 +64,7 @@ export function OrigemSelo({ metadata }: { metadata: unknown }) {
      * limite; sem `max-w-full` + `truncate` a pílula passava por cima da coluna
      * ao lado e escondia a pontuação. O nome inteiro continua no `title`.
      */
-    <span title={campanha} className="inline-flex h-6 min-w-0 max-w-full items-center gap-1.5 rounded-full border border-border bg-card px-2.5 text-xs text-foreground">
+    <span title={campanha} className="inline-flex h-6 min-w-0 max-w-full items-center gap-1.5 rounded border border-border bg-card px-2 text-xs text-foreground">
       <span aria-hidden="true" className="h-1.5 w-1.5 shrink-0 rounded-full" style={{ background: COR_DA_ORIGEM[o.label.toLowerCase()] ?? o.color }} />
       <span className="truncate">{campanha}</span>
     </span>
@@ -116,95 +102,12 @@ export function ProximaAtividade({ info }: { info: ProximaDoContato | undefined 
   if (!a) return <span className="whitespace-nowrap text-muted-foreground">Sem atividade</span>;
   if (!a.vence) return <span className="whitespace-nowrap text-foreground">{a.titulo}</span>;
   if (a.vence.getTime() < Date.now()) {
-    return <span className="whitespace-nowrap font-semibold text-destructive">{a.titulo} atrasada {diasDeAtraso(a.vence)} d</span>;
+    return <span className="whitespace-nowrap font-semibold text-destructive">{a.titulo} {atrasadoOuAtrasada(a.titulo)} {diasDeAtraso(a.vence)} d</span>;
   }
   return <span className="whitespace-nowrap text-foreground">{a.titulo} · {diaEHoraCurtos(a.vence)}</span>;
 }
 
-/** Pontuação: o número em seminegrito e uma barra fina proporcional (0 a 100). */
-export function Pontuacao({ valor }: { valor: number | null | undefined }) {
-  if (valor == null) return <span className="text-muted-foreground">—</span>;
-  const pct = Math.max(0, Math.min(100, valor));
-  return (
-    <span className="inline-flex items-center gap-2.5">
-      <span className="w-5 font-bold tabular-nums">{valor}</span>
-      <span aria-hidden="true" className="h-1.5 w-10 overflow-hidden rounded-full bg-secondary">
-        <span
-          className={cn("block h-full rounded-full", pct >= 80 ? "bg-primary" : pct >= 50 ? "bg-primary/55" : "bg-muted-foreground/60")}
-          style={{ width: `${pct}%` }}
-        />
-      </span>
-    </span>
-  );
-}
-
-/**
- * Caixa de seleção de três estados (marcado / desmarcado / parcial). O
- * `Checkbox` compartilhado só tem dois e mostra sempre um "check": no cabeçalho
- * da tabela "algumas linhas" precisa ser um traço.
- */
-export function CaixaDeSelecao({ estado, onChange, rotulo }: {
-  estado: boolean | "parcial";
-  onChange: () => void;
-  rotulo: string;
-}) {
-  const ligado = estado !== false;
-  return (
-    <button
-      type="button"
-      role="checkbox"
-      aria-checked={estado === "parcial" ? "mixed" : estado}
-      aria-label={rotulo}
-      onClick={(e) => { e.stopPropagation(); onChange(); }}
-      className="vx-control inline-flex h-8 w-8 items-center justify-center rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-    >
-      <span className={cn(
-        "flex h-[18px] w-[18px] items-center justify-center rounded-[5px] border text-primary-foreground transition-colors",
-        ligado ? "border-primary bg-primary" : "border-input bg-card",
-      )}>
-        {estado === "parcial" ? <Minus aria-hidden="true" className="h-3 w-3" strokeWidth={3} />
-          : estado ? <Check aria-hidden="true" className="h-3 w-3" strokeWidth={3} /> : null}
-      </span>
-    </button>
-  );
-}
-
-/** Cabeçalho de coluna: seta só na coluna ordenada, como na referência. */
-export function CabecalhoOrdenavel({ rotulo, ativo, direcao, onClick }: {
-  rotulo: string;
-  ativo: boolean;
-  direcao: "asc" | "desc";
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={ativo ? `${rotulo}, ordenado ${direcao === "asc" ? "crescente" : "decrescente"}. Inverter.` : `${rotulo}. Ordenar por esta coluna.`}
-      className={cn(
-        "inline-flex items-center gap-1 whitespace-nowrap rounded transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
-      )}
-    >
-      {rotulo}
-      {ativo && <ArrowDown aria-hidden="true" className={cn("h-3 w-3", direcao === "asc" && "rotate-180")} />}
-    </button>
-  );
-}
-
 type Membro = { id: string; name: string | null; email: string | null };
-
-/**
- * Cada responsável tem a sua cor, pela posição na equipe: a mesma pessoa mantém
- * a cor em todas as linhas, e as quatro tonalidades se alternam para vizinhos
- * não se confundirem. (Por hash do id duas pessoas da mesma equipe caíam na
- * mesma cor com frequência.)
- */
-const TOM_DA_PESSOA = [
-  "bg-primary/10 text-primary",
-  "bg-success-soft text-success",
-  "bg-warning-soft text-warning",
-  "bg-secondary text-neutral",
-];
 
 function primeiroNome(nome: string | null | undefined): string {
   return (nome ?? "").trim().split(/\s+/)[0] || "";
@@ -226,18 +129,11 @@ export function ResponsavelCelula({ ownerId, membros, onChange, rotuloDe }: {
   const nome = dono?.name || dono?.email || "";
   const gatilho: ReactNode = dono ? (
     <span className="inline-flex items-center gap-2">
-      <span
-        aria-hidden="true"
-        // Sem `cn`: o tailwind-merge trata `text-label` (tamanho) e `text-primary`
-        // (cor) como o mesmo grupo e descartaria um dos dois.
-        className={`inline-flex h-6 w-6 shrink-0 select-none items-center justify-center rounded-full text-label font-bold ${TOM_DA_PESSOA[Math.max(0, membros.indexOf(dono)) % TOM_DA_PESSOA.length]}`}
-      >
-        {iniciais(nome)}
-      </span>
+      <AvatarDaPessoa nome={nome} tom={tonsDaEquipe(membros).get(dono.id)} />
       <span className="truncate">{primeiroNome(nome) || nome}</span>
     </span>
   ) : (
-    <span className="inline-flex h-7 items-center gap-1 rounded-full border border-dashed border-input px-3 text-muted-foreground">
+    <span className="inline-flex h-7 items-center gap-1 rounded border border-dashed border-input px-2 text-muted-foreground">
       <Plus aria-hidden="true" className="h-3 w-3" />Atribuir
     </span>
   );

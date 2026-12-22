@@ -1,7 +1,8 @@
 import { createContext, useContext, useEffect, useState, ReactNode } from "react";
+import { COR_PADRAO, corDeDestaque, tokensDaCor } from "@/lib/cores-de-destaque";
 
 type Theme = "light" | "dark" | "system";
-type Fonte = "system" | "inter";
+type Fonte = "fluent" | "system" | "inter";
 type Density = "compact" | "normal" | "comfortable";
 
 interface ThemeContextType {
@@ -20,38 +21,23 @@ const ThemeContext = createContext<ThemeContextType>({
   setTheme: () => {},
   density: "normal",
   setDensity: () => {},
-  accentColor: "blue",
+  accentColor: COR_PADRAO,
   setAccentColor: () => {},
-  font: "inter",
+  font: "fluent",
   setFont: () => {},
 });
 
 export const useTheme = () => useContext(ThemeContext);
 
-/** Texto sobre o preenchimento de marca: branco no claro, o azul-noite do tema escuro no escuro. */
-export const FOREGROUND_DA_MARCA = { light: "0 0% 100%", dark: "215 79% 7%" } as const;
-
-/**
- * As seis cores de destaque, harmonizadas em OKLCH: no claro todas na mesma
- * luminosidade (L 0,51-0,55, a que dá 4,5:1 com texto branco e como texto sobre
- * fundo, cartão e coluna) e no escuro todas em L 0,70 (4,5:1 com o foreground
- * escuro). O croma é o mesmo (0,12-0,21) até onde o gamut sRGB deixa: verde,
- * teal e laranja saturam menos nessa luminosidade, e forçar o croma estouraria
- * a cor.
- */
-export const ACCENT_COLORS: Record<string, { light: string; dark: string }> = {
-  blue: { light: "220 80% 50%", dark: "219 99% 70%" },
-  violet: { light: "257 53% 55%", dark: "254 99% 76%" },
-  emerald: { light: "158 97% 23%", dark: "156 68% 43%" },
-  teal: { light: "185 97% 25%", dark: "185 95% 39%" },
-  orange: { light: "29 98% 32%", dark: "25 77% 56%" },
-  rose: { light: "342 66% 46%", dark: "347 96% 68%" },
-};
-
-/** Pilhas de fonte. A de Inter é a mesma do index.css (o padrão); a do sistema é a reserva dela. */
-export const FONTES: Record<Fonte, { nome: string; pilha: string }> = {
+/** Pilhas de fonte. A do Fluent é a mesma do index.css (o padrão). */
+export const FONTES: Record<Fonte, { nome: string; pilha: string; titulo?: string }> = {
+  fluent: {
+    nome: "Vionex",
+    pilha: "-apple-system, BlinkMacSystemFont, 'Segoe UI Variable Text', 'Segoe UI Variable', 'Segoe UI', Selawik, Roboto, 'Helvetica Neue', sans-serif",
+    titulo: "-apple-system, BlinkMacSystemFont, 'Segoe UI Variable Display', 'Segoe UI Variable', 'Segoe UI', Selawik, Roboto, 'Helvetica Neue', sans-serif",
+  },
   system: {
-    nome: "SF Pro Text",
+    nome: "Fonte do sistema",
     pilha: "-apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Segoe UI', Inter, system-ui, sans-serif",
   },
   inter: {
@@ -60,44 +46,61 @@ export const FONTES: Record<Fonte, { nome: string; pilha: string }> = {
   },
 };
 
-/**
- * Inter já vem pelo <link id="fc-font-inter"> do index.html. Isto só cobre o
- * documento que não tem o <link> (testes, telas montadas fora do index).
- */
+/** A Inter só é baixada para quem a escolhe em Aparência; a fonte padrão é servida pelo próprio app. */
 function carregarInter() {
-  if (document.getElementById("fc-font-inter")) return;
+  if (document.getElementById("vionex-font-inter")) return;
   const link = document.createElement("link");
-  link.id = "fc-font-inter";
+  link.id = "vionex-font-inter";
   link.rel = "stylesheet";
   link.href = "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap";
   document.head.appendChild(link);
 }
 
+/**
+ * As preferências mudaram de prefixo. Quem já escolheu tema, densidade, cor ou
+ * fonte continua com a escolha: o valor antigo é levado para a chave nova uma vez
+ * e a antiga é apagada. O `index.html` faz o mesmo com o tema, antes do React.
+ */
+function migrarPreferencias() {
+  try {
+    for (const nome of ["theme", "density", "accent", "font", "visual"]) {
+      const antiga = `fc-${nome}`;
+      const valor = localStorage.getItem(antiga);
+      if (valor === null) continue;
+      if (localStorage.getItem(`vionex-${nome}`) === null) localStorage.setItem(`vionex-${nome}`, valor);
+      localStorage.removeItem(antiga);
+    }
+  } catch { /* sem armazenamento */ }
+}
+migrarPreferencias();
+
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>(() => (localStorage.getItem("fc-theme") as Theme) || "light");
-  const [density, setDensityState] = useState<Density>(() => (localStorage.getItem("fc-density") as Density) || "normal");
+  const [theme, setThemeState] = useState<Theme>(() => (localStorage.getItem("vionex-theme") as Theme) || "light");
+  const [density, setDensityState] = useState<Density>(() => (localStorage.getItem("vionex-density") as Density) || "normal");
   /*
-   * O Visual 01 tem o Azul Vionex como marca. Quem tinha o teal antigo salvo
-   * (era o padrão, então quase todo mundo) é levado UMA vez para o azul; depois
-   * disso a escolha volta a ser respeitada. A marca `fc-visual` registra que a
-   * migração já aconteceu.
+   * Antes, o valor gravado era o padrão da época, não uma escolha.
+   * Quem vem de lá (sem `vionex-visual`) começa na cor de sistema; daí em diante o
+   * que estiver salvo é escolha e vale.
    */
   const [accentColor, setAccentState] = useState(() => {
     try {
-      if (localStorage.getItem("fc-visual") !== "v1") {
-        localStorage.setItem("fc-visual", "v1");
-        localStorage.setItem("fc-accent", "blue");
-        return "blue";
+      if (!localStorage.getItem("vionex-visual")) {
+        localStorage.setItem("vionex-visual", "fluent2");
+        localStorage.setItem("vionex-accent", COR_PADRAO);
+        return COR_PADRAO;
       }
-      return localStorage.getItem("fc-accent") || "blue";
+      return corDeDestaque(localStorage.getItem("vionex-accent")).value;
     } catch {
-      return "blue";
+      return COR_PADRAO;
     }
   });
 
   const [font, setFontState] = useState<Fonte>(() => {
-    // Inter é o padrão; "Sistema" continua valendo para quem o escolheu.
-    try { return localStorage.getItem("fc-font") === "system" ? "system" : "inter"; } catch { return "inter"; }
+    // `vionex-font` só é gravado quando alguém escolhe, então o que está lá é escolha.
+    try {
+      const salva = localStorage.getItem("vionex-font");
+      return salva === "system" || salva === "inter" ? salva : "fluent";
+    } catch { return "fluent"; }
   });
 
   const applyTheme = (t: Theme) => {
@@ -127,24 +130,21 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     document.documentElement.dataset.density = d;
   };
 
+  /**
+   * Só os degraus da rampa. Quem decide qual degrau vira botão, link ou seleção em
+   * cada tema é o `index.css`, então trocar de claro para escuro não passa por aqui.
+   * A cor padrão já é a do CSS: nela, o estilo em linha sai.
+   */
   const applyAccent = (color: string) => {
-    const root = document.documentElement;
-    const isDark = root.classList.contains("dark");
-    const palette = ACCENT_COLORS[color] || ACCENT_COLORS.blue;
-    const val = isDark ? palette.dark : palette.light;
-    root.style.setProperty("--primary", val);
-    const fg = isDark ? FOREGROUND_DA_MARCA.dark : FOREGROUND_DA_MARCA.light;
-    root.style.setProperty("--primary-foreground", fg);
-    root.style.setProperty("--ring", val);
-    root.style.setProperty("--sidebar-primary", val);
-    root.style.setProperty("--sidebar-primary-foreground", fg);
-    root.style.setProperty("--sidebar-ring", val);
+    const raiz = document.documentElement.style;
+    for (const [token, valor] of Object.entries(tokensDaCor(color))) {
+      if (color === COR_PADRAO) raiz.removeProperty(token);
+      else raiz.setProperty(token, valor);
+    }
   };
 
-  useEffect(() => {
-    applyTheme(theme);
-    applyAccent(accentColor);
-  }, [theme, accentColor]);
+  useEffect(() => { applyTheme(theme); }, [theme]);
+  useEffect(() => { applyAccent(accentColor); }, [accentColor]);
 
   useEffect(() => { applyDensity(density); }, [density]);
 
@@ -154,20 +154,32 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     root.dataset.font = font;
     root.classList.toggle("font-inter", font === "inter");
     root.style.setProperty("--font-ui", FONTES[font].pilha);
+    root.style.setProperty("--font-display", FONTES[font].titulo ?? FONTES[font].pilha);
   }, [font]);
 
   useEffect(() => {
     const mq = window.matchMedia("(prefers-color-scheme: dark)");
-    const handler = () => { if (theme === "system") { applyTheme("system"); applyAccent(accentColor); } };
+    const handler = () => { if (theme === "system") applyTheme("system"); };
     mq.addEventListener("change", handler);
     return () => mq.removeEventListener("change", handler);
-  }, [theme, accentColor]);
+  }, [theme]);
 
-  const setTheme = (t: Theme) => { setThemeState(t); localStorage.setItem("fc-theme", t); };
-  const setDensity = (d: Density) => { setDensityState(d); localStorage.setItem("fc-density", d); };
-  const setAccentColor = (c: string) => { setAccentState(c); localStorage.setItem("fc-accent", c); };
+  // No papel o tema é sempre o claro: no escuro o PDF sairia com o fundo do sistema.
+  useEffect(() => {
+    const root = document.documentElement;
+    let escuro = false;
+    const antes = () => { escuro = root.classList.contains("dark"); if (escuro) root.classList.replace("dark", "light"); };
+    const depois = () => { if (escuro) root.classList.replace("light", "dark"); escuro = false; };
+    window.addEventListener("beforeprint", antes);
+    window.addEventListener("afterprint", depois);
+    return () => { window.removeEventListener("beforeprint", antes); window.removeEventListener("afterprint", depois); };
+  }, []);
 
-  const setFont = (f: Fonte) => { setFontState(f); try { localStorage.setItem("fc-font", f); } catch { /* sem armazenamento */ } };
+  const setTheme = (t: Theme) => { setThemeState(t); localStorage.setItem("vionex-theme", t); };
+  const setDensity = (d: Density) => { setDensityState(d); localStorage.setItem("vionex-density", d); };
+  const setAccentColor = (c: string) => { setAccentState(c); localStorage.setItem("vionex-accent", c); };
+
+  const setFont = (f: Fonte) => { setFontState(f); try { localStorage.setItem("vionex-font", f); } catch { /* sem armazenamento */ } };
 
   return (
     <ThemeContext.Provider value={{ theme, setTheme, density, setDensity, accentColor, setAccentColor, font, setFont }}>

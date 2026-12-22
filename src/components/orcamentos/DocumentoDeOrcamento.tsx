@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Download } from "lucide-react";
+import { Download } from "@/components/icones";
 import vionexLogo from "@/assets/vionex-logo-sidebar.png";
 import { Button } from "@/components/ui/button";
 import { formatarData, formatarDataHora, formatarMoeda } from "@/lib/formato";
@@ -37,7 +37,7 @@ export type DadosDoDocumento = {
 };
 
 const ROTULO_DA_SITUACAO: Record<SituacaoDoDocumento, string> = {
-  rascunho: "RASCUNHO", enviado: "ENVIADO", aprovado: "APROVADO", recusado: "RECUSADO", expirado: "EXPIRADO",
+  rascunho: "RASCUNHO", enviado: "ENVIADO", aprovado: "APROVADO", recusado: "RECUSADO", expirado: "VENCIDO",
 };
 const COR_DA_SITUACAO: Record<SituacaoDoDocumento, string> = {
   rascunho: "text-[hsl(var(--doc-suave))]",
@@ -86,14 +86,14 @@ function useAjusteDeLargura() {
 function Campo({ rotulo, children, className = "" }: { rotulo: string; children: ReactNode; className?: string }) {
   return (
     <div className={`vx-doc-caixa min-w-0 px-2 py-1 ${className}`}>
-      <span className="vx-doc-rotulo text-label">{rotulo}</span>
+      <span className="vx-doc-rotulo text-xs">{rotulo}</span>
       <div className="min-h-[1.25rem] break-words text-xs font-medium">{children}</div>
     </div>
   );
 }
 
 function Secao({ titulo }: { titulo: string }) {
-  return <p className="vx-doc-rotulo mt-3 px-0.5 pb-1 text-label">{titulo}</p>;
+  return <p className="vx-doc-rotulo mt-3 px-0.5 pb-1 text-xs">{titulo}</p>;
 }
 
 /**
@@ -103,15 +103,13 @@ function Secao({ titulo }: { titulo: string }) {
  * a página do cliente; se cada lado desenhasse o seu, quem vende e quem lê
  * veriam documentos diferentes.
  *
- * `children` vai dentro do quadro de aceite (o formulário da página pública);
- * `acoes` fica FORA da folha e não é impresso (botões da prévia do CRM).
+ * `children` vai dentro do quadro de aceite (o formulário da página pública).
  */
 export function DocumentoDeOrcamento({
-  dados, children, acoes, geradoEm = new Date(),
+  dados, children, geradoEm = new Date(),
 }: {
   dados: DadosDoDocumento;
   children?: ReactNode;
-  acoes?: ReactNode;
   geradoEm?: Date;
 }) {
   const dinheiro = (v: number) => formatarMoeda(v, dados.moeda);
@@ -125,8 +123,8 @@ export function DocumentoDeOrcamento({
   return (
     <div className="rounded-lg bg-muted p-2 md:p-6">
       <div className="vx-nao-imprime mb-2 flex justify-end md:mx-auto md:max-w-[794px]">
-        <Button variant="outline" size="sm" className="h-8 bg-card" onClick={() => window.print()}>
-          <Download className="mr-1.5 h-3.5 w-3.5" />Baixar PDF
+        <Button variant="outline" onClick={() => window.print()}>
+          <Download aria-hidden="true" />Baixar PDF
         </Button>
       </div>
 
@@ -156,8 +154,8 @@ export function DocumentoDeOrcamento({
                 </span>
               </div>
               <div className="mt-2 grid grid-cols-2 gap-x-3 text-xs">
-                <div><span className="vx-doc-rotulo text-label">Emissão</span><span className="tabular-nums">{emitidoEm ?? "—"}</span></div>
-                <div><span className="vx-doc-rotulo text-label">Validade</span><span className="tabular-nums">{validade ?? "—"}</span></div>
+                <div><span className="vx-doc-rotulo text-xs">Emissão</span><span className="tabular-nums">{emitidoEm ?? "—"}</span></div>
+                <div><span className="vx-doc-rotulo text-xs">Validade</span><span className="tabular-nums">{validade ?? "—"}</span></div>
               </div>
             </div>
           </header>
@@ -203,7 +201,7 @@ export function DocumentoDeOrcamento({
               <tr className="vx-doc-fundo">
                 {[["Item", "text-left w-10"], ["Descrição", "text-left"], ["Qtd", "text-right w-12"], ["Un.", "text-left w-12"],
                   ["Valor unit.", "text-right w-24"], ["Desc.", "text-right w-20"], ["Total", "text-right w-28"]].map(([t, c]) => (
-                  <th key={t} className={`vx-doc-caixa px-2 py-1 ${c}`}><span className="vx-doc-rotulo text-label">{t}</span></th>
+                  <th key={t} className={`vx-doc-caixa px-2 py-1 ${c}`}><span className="vx-doc-rotulo text-xs">{t}</span></th>
                 ))}
               </tr>
             </thead>
@@ -233,15 +231,15 @@ export function DocumentoDeOrcamento({
             <Campo rotulo="Valor por extenso" className="flex-1">{numeroPorExtenso(dados.total, dados.moeda)}</Campo>
             <div className="w-[300px] shrink-0">
               <div className="vx-doc-caixa flex items-baseline justify-between px-2 py-1 text-xs">
-                <span className="vx-doc-rotulo text-label">Subtotal</span><span className="tabular-nums">{dinheiro(dados.subtotal)}</span>
+                <span className="vx-doc-rotulo text-xs">Subtotal</span><span className="tabular-nums">{dinheiro(dados.subtotal)}</span>
               </div>
               <div className="vx-doc-caixa flex items-baseline justify-between px-2 py-1 text-xs" style={{ borderTop: 0 }}>
-                <span className="vx-doc-rotulo text-label">Desconto</span>
+                <span className="vx-doc-rotulo text-xs">Desconto</span>
                 <span className="tabular-nums">{dados.desconto > 0 ? `– ${dinheiro(dados.desconto)}` : dinheiro(0)}</span>
               </div>
               <div className="vx-doc-caixa vx-doc-fundo flex items-baseline justify-between border-t-2 px-2 py-2" style={{ borderTopColor: "var(--doc-destaque)" }}>
-                <span className="vx-doc-rotulo text-label">Valor total</span>
-                <span className="text-lg font-bold tabular-nums">{dinheiro(dados.total)}</span>
+                <span className="vx-doc-rotulo text-xs">Valor total</span>
+                <span className="text-xl font-bold tabular-nums">{dinheiro(dados.total)}</span>
               </div>
             </div>
           </section>
@@ -259,25 +257,23 @@ export function DocumentoDeOrcamento({
           {/* 8. Aceite */}
           <Secao titulo="Aceite do cliente" />
           <section className="vx-doc-bloco vx-doc-caixa p-3">
-            {children && <div className="vx-nao-imprime [&_button]:h-9">{children}</div>}
+            {children && <div className="vx-nao-imprime [&_button]:h-control">{children}</div>}
             {/* Linhas para assinar: sempre na impressão; na tela só quando não há formulário. */}
             <div className={`${children ? "hidden print:grid" : "grid"} grid-cols-6 gap-x-4 gap-y-6 pt-4`}>
-              <div className="col-span-3 border-b border-[hsl(var(--doc-tinta))] pb-1"><span className="vx-doc-rotulo text-label">Nome</span></div>
-              <div className="col-span-3 border-b border-[hsl(var(--doc-tinta))] pb-1"><span className="vx-doc-rotulo text-label">Data</span></div>
-              <div className="col-span-6 mt-4 border-b border-[hsl(var(--doc-tinta))] pb-1"><span className="vx-doc-rotulo text-label">Assinatura</span></div>
+              <div className="col-span-3 border-b border-[hsl(var(--doc-tinta))] pb-1"><span className="vx-doc-rotulo text-xs">Nome</span></div>
+              <div className="col-span-3 border-b border-[hsl(var(--doc-tinta))] pb-1"><span className="vx-doc-rotulo text-xs">Data</span></div>
+              <div className="col-span-6 mt-4 border-b border-[hsl(var(--doc-tinta))] pb-1"><span className="vx-doc-rotulo text-xs">Assinatura</span></div>
             </div>
           </section>
 
           {/* 9. Rodapé */}
-          <footer className="vx-doc-bloco mt-4 border-t border-[hsl(var(--doc-linha))] pt-2 text-label vx-doc-suave">
+          <footer className="vx-doc-bloco mt-4 border-t border-[hsl(var(--doc-linha))] pt-2 text-xs vx-doc-suave">
             <p className="font-semibold">Orçamento comercial · sem valor fiscal</p>
             <p>Documento gerado pelo Vionex CRM em {formatarDataHora(geradoEm)}</p>
             <p>Código de verificação: <span className="font-mono">{dados.token.slice(0, 8)}</span></p>
           </footer>
         </article>
       </div>
-
-      {acoes && <div className="vx-nao-imprime mt-3 md:mx-auto md:max-w-[794px]">{acoes}</div>}
     </div>
   );
 }

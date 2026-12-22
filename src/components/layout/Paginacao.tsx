@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "@/components/icones";
 import { Button } from "@/components/ui/button";
 import { formatarNumero, pluralizar } from "@/lib/formato";
 
@@ -7,15 +7,9 @@ import { formatarNumero, pluralizar } from "@/lib/formato";
  *
  * AS SETAS FICAM AO LADO DOS NÚMEROS, e não no canto.
  *
- * Antes era `justify-between`: o texto à esquerda, as setas colodas na borda
- * direita. E o canto inferior direito NÃO É LIVRE -- o botão flutuante do
- * copiloto de IA mora lá (`fixed bottom-5 right-5 z-50`, 48px). Ele cobria a
- * seta de avançar, e a página simplesmente não passava: o clique ia para o
- * copiloto.
- *
- * Levar as setas para junto do rótulo resolve a colisão pela raiz, em vez de
- * disputar espaço com um elemento fixo por margem ou z-index -- disputa que
- * volta a cada tela nova que ponha algo naquele canto.
+ * Com `justify-between` o texto ficava à esquerda e as setas no canto inferior
+ * direito, longe do número que elas mudam e embaixo dos avisos do sistema, que
+ * aparecem exatamente ali.
  *
  * Estava duplicado em Contatos e Empresas, com o mesmo defeito nos dois.
  */
@@ -41,15 +35,15 @@ export function Paginacao({
   if (totalPaginas <= 1) return null;
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex items-center gap-1">
       <Button
-        variant="outline"
-        size="sm"
+        variant="ghost"
+        size="icon"
         disabled={pagina === 0}
         onClick={() => onMudar(pagina - 1)}
         aria-label="Página anterior"
       >
-        <ChevronLeft className="h-4 w-4" />
+        <ChevronLeft />
       </Button>
 
       {/* `tabular-nums` porque o número muda sob os olhos: sem largura fixa de
@@ -63,13 +57,13 @@ export function Paginacao({
       </span>
 
       <Button
-        variant="outline"
-        size="sm"
+        variant="ghost"
+        size="icon"
         disabled={pagina >= totalPaginas - 1}
         onClick={() => onMudar(pagina + 1)}
         aria-label="Próxima página"
       >
-        <ChevronRight className="h-4 w-4" />
+        <ChevronRight />
       </Button>
     </div>
   );

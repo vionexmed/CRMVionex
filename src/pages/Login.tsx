@@ -1,13 +1,23 @@
-import { useState, useEffect } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowLeft, Loader2, MailCheck } from "lucide-react";
+import { ArrowLeft, Loader2 } from "@/components/icones";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/contexts/AuthContext";
 import { AuthErro, AuthShell, AuthTitulo, CampoSenha } from "@/components/auth/AuthShell";
-import { mensagemErroAuth } from "@/lib/erro-auth";
+import { erroDoLink, mensagemErroAuth } from "@/lib/erro-auth";
+
+/** Troca o formulário na mesma tela: parece link, mas não muda de endereço. */
+function LinkDeAcao({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" onClick={onClick}
+      className="rounded text-sm text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      {children}
+    </button>
+  );
+}
 
 /**
  * Os quatro caminhos de acesso, um de cada vez.
@@ -26,7 +36,7 @@ export default function Login() {
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
   const [loading, setLoading] = useState(false);
-  const [erro, setErro] = useState<string | null>(null);
+  const [erro, setErro] = useState<string | null>(() => erroDoLink());
   /** E-mail enviado (link de acesso, recuperação ou confirmação de cadastro). */
   const [enviado, setEnviado] = useState<null | "link" | "recuperar" | "cadastro">(null);
   const navigate = useNavigate();
@@ -35,6 +45,11 @@ export default function Login() {
   useEffect(() => {
     if (user) navigate("/dashboard");
   }, [user, navigate]);
+
+  // Lido uma vez: com o motivo no endereço, recarregar mostraria o erro de novo.
+  useEffect(() => {
+    if (erroDoLink()) window.history.replaceState(null, "", window.location.pathname);
+  }, []);
 
   // Trocar de caminho limpa o erro do anterior; o e-mail digitado fica.
   const irPara = (m: Modo) => { setModo(m); setErro(null); setEnviado(null); };
@@ -125,7 +140,7 @@ export default function Login() {
 
   const voltar = (
     <button type="button" onClick={() => irPara("entrar")}
-      className="mb-6 inline-flex items-center gap-1.5 rounded text-sm font-medium text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      className="mb-4 inline-flex items-center gap-1.5 rounded text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
       <ArrowLeft aria-hidden="true" className="h-4 w-4" />Voltar para entrar
     </button>
   );
@@ -139,11 +154,8 @@ export default function Login() {
     return (
       <AuthShell>
         {voltar}
-        <span className="mb-5 flex h-11 w-11 items-center justify-center rounded-lg bg-accent text-accent-foreground">
-          <MailCheck aria-hidden="true" className="h-5 w-5" />
-        </span>
         <AuthTitulo titulo={textos.titulo} apoio={<>{textos.apoio} <strong className="font-semibold text-foreground">{email.trim()}</strong>.</>} />
-        <p className="text-sm leading-relaxed text-muted-foreground">{textos.depois}</p>
+        <p className="text-sm text-muted-foreground">{textos.depois}</p>
         {enviado !== "cadastro" && (
           <Button variant="outline" className="mt-6 h-10 w-full" disabled={loading}
             onClick={() => void executar(async () => {
@@ -164,35 +176,23 @@ export default function Login() {
     <AuthShell>
       {modo === "entrar" && (
         <>
-          <AuthTitulo titulo="Entrar no Vionex" apoio="Use o e-mail e a senha da sua conta." />
+          <AuthTitulo titulo="Entrar" />
           <form onSubmit={handleLogin} className="space-y-4">
             {campoEmail("login-email")}
             <div className="space-y-1.5">
-              <div className="flex items-baseline justify-between gap-3">
-                <Label htmlFor="login-password">Senha</Label>
-                <button type="button" onClick={() => irPara("recuperar")}
-                  className="rounded text-xs font-medium text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                  Esqueceu a senha?
-                </button>
-              </div>
+              <Label htmlFor="login-password">Senha</Label>
               <CampoSenha id="login-password" autoComplete="current-password" value={password} onChange={setPassword} invalido={!!erro} />
+              <LinkDeAcao onClick={() => irPara("recuperar")}>Esqueceu a senha?</LinkDeAcao>
             </div>
             <AuthErro mensagem={erro} />
             {botao("Entrar", "Entrando…")}
           </form>
 
-          <div className="my-6 flex items-center gap-3 text-xs text-muted-foreground" aria-hidden="true">
-            <span className="h-px flex-1 bg-border" />ou<span className="h-px flex-1 bg-border" />
-          </div>
-          <Button type="button" variant="outline" className="h-10 w-full" onClick={() => irPara("link")}>
-            Receber link de acesso por e-mail
+          <Button type="button" variant="outline" className="mt-3 h-10 w-full" onClick={() => irPara("link")}>
+            Entrar com link por e-mail
           </Button>
-          <p className="mt-8 text-center text-sm text-muted-foreground">
-            Ainda não tem conta?{" "}
-            <button type="button" onClick={() => irPara("cadastrar")}
-              className="rounded font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-              Criar conta
-            </button>
+          <p className="mt-7 text-sm text-muted-foreground">
+            Não tem uma conta? <LinkDeAcao onClick={() => irPara("cadastrar")}>Criar conta</LinkDeAcao>
           </p>
         </>
       )}

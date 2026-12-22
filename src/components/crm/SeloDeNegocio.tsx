@@ -15,7 +15,7 @@ import { cn } from "@/lib/utils";
  */
 
 /**
- * As variantes de estado do Badge (fundo suave do V1), em vez de classes de
+ * As variantes de estado do Badge (fundo suave), em vez de classes de
  * cor por cima do `secondary`: o tema escuro e a cor de destaque vêm junto.
  */
 const SITUACAO = {
@@ -35,7 +35,7 @@ export function SeloDeNegocio({
   // rótulo para um valor que o banco não deveria ter seria pior que assumi-lo.
   const s = SITUACAO[(status ?? "open") as keyof typeof SITUACAO] ?? SITUACAO.open;
   return (
-    <Badge variant={s.variante} className={cn("text-label", className)}>
+    <Badge variant={s.variante} className={cn("text-xs", className)}>
       {s.rotulo}
     </Badge>
   );

@@ -195,10 +195,8 @@ describe("abordagens são rastreáveis", () => {
   });
 
   it("a interface desenha o canal e o autor", () => {
-    const row = readFileSync("src/components/dashboard/LeadRow.tsx", "utf8");
-    expect(row).toContain("linha.canal");
-    expect(row).toContain("linha.autor");
-    expect(row).toContain("linha.conteudo");
+    const lista = readFileSync("src/components/dashboard/ListaDaMetrica.tsx", "utf8");
+    for (const campo of ["l.canal", "l.autor", "l.conteudo"]) expect(lista).toContain(campo);
   });
 });
 
@@ -287,7 +285,7 @@ describe("selo de canal", () => {
   });
 
   it("nenhum rótulo é abreviação obscura", () => {
-    for (const { rotulo } of Object.values(CANAL)) {
+    for (const rotulo of Object.values(CANAL)) {
       expect(rotulo.length).toBeGreaterThan(4);
       expect(rotulo).not.toMatch(/^(ativ|whats|em)$/);
     }

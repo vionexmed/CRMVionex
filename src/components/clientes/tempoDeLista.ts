@@ -1,5 +1,5 @@
 /**
- * Texto de tempo da lista de Contatos, no formato curto do Visual 01.
+ * Texto de tempo da lista de Contatos.
  *
  * Não reaproveita `formatarTempoRelativo`: aquele devolve "há 2 horas" e usa o
  * `numeric: "auto"` do Intl ("anteontem"), e a referência pede "há 2 h",

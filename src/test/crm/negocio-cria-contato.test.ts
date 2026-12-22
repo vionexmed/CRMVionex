@@ -16,7 +16,7 @@ import { join } from "node:path";
 const semComentarios = (s: string) =>
   s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
 
-const DEALS = semComentarios(readFileSync("src/pages/Deals.tsx", "utf8"));
+const DEALS = semComentarios(readFileSync("src/components/negocios/FormularioDeNegocio.tsx", "utf8"));
 
 describe("o gatilho do funil continua existindo", () => {
   /**
@@ -76,14 +76,13 @@ describe("criar contato pelo formulário de negócio", () => {
    * negócio que já tem pessoa, criaria duplicada.
    */
   it("a caixinha só aparece quando faz sentido", () => {
-    expect(DEALS).toMatch(/!editing && !form\.contact_id && !!form\.title\?\.trim\(\)/);
+    expect(DEALS).toMatch(/!editando && !form\.contact_id && !!form\.title\.trim\(\)/);
   });
 
   it("desmarca ao abrir o formulário, para não vazar entre um negócio e outro", () => {
     // Sem isto, marcar num negócio e abrir o próximo já vem marcado -- e cria
     // uma pessoa que ninguém pediu.
-    const aberturas = DEALS.split("setCriarContato(false)").length - 1;
-    expect(aberturas, "esperado desmarcar em openNew, abrirEdicao e ao salvar")
-      .toBeGreaterThanOrEqual(3);
+    const abrir = DEALS.slice(DEALS.indexOf("if (!aberto) return;"), DEALS.indexOf("}, [aberto]);"));
+    expect(abrir).toContain("setCriarContato(false)");
   });
 });

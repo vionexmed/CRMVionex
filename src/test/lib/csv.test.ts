@@ -93,6 +93,25 @@ describe("escape", () => {
   });
 });
 
+describe("o que o Excel entende", () => {
+  const linha = (v: unknown) => capturar(() => exportarCSV([{ a: v }], "x")).conteudo.split("\r\n")[1];
+
+  it("texto que viraria fórmula sai como texto", () => {
+    expect(linha('=HYPERLINK("http://x","Clique")')).toBe('"\'=HYPERLINK(""http://x"",""Clique"")"');
+    expect(linha("@SUM(A1)")).toBe('"\'@SUM(A1)"');
+    expect(linha("+cmd|' /C calc'!A0")).toMatch(/^"'\+cmd/);
+  });
+
+  it("telefone e número negativo passam como estão", () => {
+    expect(linha("+55 11 98888-7777")).toBe('"+55 11 98888-7777"');
+    expect(linha("-30")).toBe('"-30"');
+  });
+
+  it("decimal sai com vírgula", () => {
+    expect(linha(1500.5)).toBe('"1500,5"');
+  });
+});
+
 describe("estrutura", () => {
   it("CRLF entre linhas", () => {
     // É o que a especificação do CSV pede e o que o Excel no Windows espera.

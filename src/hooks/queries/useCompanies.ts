@@ -38,11 +38,16 @@ export function useUpdateCompany() {
   });
 }
 
-export function useDeleteCompany() {
+export function useDeleteCompanies() {
   const qc = useQueryClient();
   const { orgId } = useOrg();
   return useMutation({
-    mutationFn: (id: string) => companiesApi.delete(id),
-    onSuccess: () => qc.invalidateQueries({ queryKey: companiesKeys.all(orgId ?? "") }),
+    mutationFn: (ids: string[]) => companiesApi.deleteMany(ids),
+    // Negócios e contatos mostram o nome da empresa: as listas deles também mudam.
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: companiesKeys.all(orgId ?? "") });
+      qc.invalidateQueries({ queryKey: ["deals"] });
+      qc.invalidateQueries({ queryKey: ["contacts"] });
+    },
   });
 }

@@ -44,15 +44,13 @@ describe("todas as abas usam a mesma barra", () => {
   // Dashboard saiu: o Visual 01 (p06) não tem abas no Painel.
   const COM_ABAS = [
     "src/pages/Reports.tsx",
-    "src/pages/Settings.tsx",
-    "src/pages/Integrations.tsx",
     "src/pages/Team.tsx",
-    "src/pages/SecuritySettings.tsx",
     "src/components/crm/ContactDrawer.tsx",
     "src/components/crm/CompanyDrawer.tsx",
     "src/components/crm/AtRiskPanel.tsx",
   ];
 
+  // Configurações não tem abas: o menu ao lado lê `secoes.ts`, e cada seção tem endereço próprio.
   it.each(COM_ABAS)("%s monta PageTabs", (arquivo) => {
     const src = semComentarios(readFileSync(arquivo, "utf8"));
     expect(src).toContain('from "@/components/layout/PageTabs"');
@@ -81,7 +79,6 @@ describe("as abas estão em português", () => {
    */
   it.each([
     ["src/pages/Reports.tsx", ["Forecast", "Custom"]],
-    ["src/pages/SecuritySettings.tsx", ["Audit Log"]],
   ])("%s", (arquivo, termos) => {
     const src = semComentarios(readFileSync(arquivo, "utf8"));
     const i = src.indexOf("<PageTabs");

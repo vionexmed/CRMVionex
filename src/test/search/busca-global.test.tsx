@@ -66,7 +66,7 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); vi.unstubAllGlobals(); });
 describe("busca global com componentes reais e transporte controlado", () => {
   it("usa catálogo sem duplicação e oculta destinos administrativos de membros", async () => {
     mount(); await openSearch();
-    expect(screen.queryByRole("option", { name: /Marketing/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: /Conexões/ })).not.toBeInTheDocument();
     expect(screen.getAllByRole("option", { name: "Atividades" })).toHaveLength(1);
     fireEvent.click(screen.getByRole("option", { name: /Painel|Visão geral/ }));
     expect(screen.getByLabelText("Destino")).toHaveTextContent("/dashboard");
@@ -74,7 +74,7 @@ describe("busca global com componentes reais e transporte controlado", () => {
 
   it("admin encontra os destinos autorizados e o teclado restaura foco ao fechar", async () => {
     state.isAdmin = true; mount(); const input = await openSearch();
-    expect(screen.getByRole("option", { name: /Marketing/ })).toBeInTheDocument();
+    expect(screen.getByRole("option", { name: /Conexões/ })).toBeInTheDocument();
     expect(input).toHaveFocus();
     fireEvent.keyDown(input, { key: "Escape" });
     await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument());
@@ -157,7 +157,7 @@ function mountPage(route: string, page: ReactNode) {
 }
 
 const contact: Database["public"]["Tables"]["contacts"]["Row"] = { disqualified_at: null, instagram_igsid: null, instagram_username: null, lead_score: null, lifecycle_changed_at: "2026-01-01T00:00:00Z", qualified_at: null, qualified_by: null, id: "c-outside", org_id: "org-a", first_name: "Registro", last_name: "Distante", email: "distante@example.test", phone: null, title: null, company_id: null, owner_id: null, avatar_url: null, linkedin_url: null, lifecycle_stage: "lead", status: "lead", created_at: "2026-01-01T00:00:00Z", updated_at: null, metadata: {}, descadastrado_em: null, descadastrado_motivo: null, equipamento_atual: null, interesse_educacao: null, pacientes_mes_max: null, pacientes_mes_min: null, potencial_aluguel: null, potencial_compra: null, usa_ondas_choque: null };
-const company: Database["public"]["Tables"]["companies"]["Row"] = { id: "co-outside", org_id: "org-a", name: "Empresa Distante", domain: null, industry: null, size: null, revenue: null, website: null, linkedin_url: null, owner_id: null, created_at: "2026-01-01T00:00:00Z", updated_at: null };
+const company: Database["public"]["Tables"]["companies"]["Row"] = { id: "co-outside", org_id: "org-a", name: "Empresa Distante", domain: null, industry: null, size: null, revenue: null, website: null, linkedin_url: null, owner_id: null, created_at: "2026-01-01T00:00:00Z", updated_at: null, campos_extras: {} };
 
 describe("contrato de transporte e abertura direta", () => {
   it("pontuação vira texto literal dentro de filtros PostgREST delimitados", async () => {
@@ -165,16 +165,18 @@ describe("contrato de transporte e abertura direta", () => {
     const requests: URL[] = [];
     state.fetch.mockImplementation(async (input) => {
       const url = new URL(String(input)); requests.push(url);
-      const filter = url.searchParams.get("or")!;
-      // Decodifica as strings delimitadas para exercer o padrão emitido, sem copiar o escape da produção.
-      const literals = [...filter.matchAll(/(?:first_name|last_name|email|name|domain|title)\.imatch\.("(?:\\.|[^"\\])*")/g)];
-      expect(literals.length).toBeGreaterThan(0);
-      for (const match of literals) {
-        const pattern = new RegExp(JSON.parse(match[1]), "i");
-        expect(pattern.test(term)).toBe(true);
-        expect(pattern.test('Acme, (100ZZZ) "A" X B')).toBe(false);
-        expect(pattern.test('Acme OR qualquer registro')).toBe(false);
-      }
+      // Um `or` por palavra: todos precisam casar.
+      const filtros = url.searchParams.getAll("or");
+      expect(filtros).toHaveLength(term.split(" ").length);
+      const casa = (texto: string) => filtros.every((filtro) => {
+        // Decodifica as strings delimitadas para exercer o padrão emitido, sem copiar o escape da produção.
+        const literais = [...filtro.matchAll(/(?:first_name|last_name|email|name|domain|title)\.imatch\.("(?:\\.|[^"\\])*")/g)];
+        expect(literais.length).toBeGreaterThan(0);
+        return literais.some((m) => new RegExp(JSON.parse(m[1]), "i").test(texto));
+      });
+      expect(casa(term)).toBe(true);
+      expect(casa('Acme, (100ZZZ) "A" X B')).toBe(false);
+      expect(casa("Acme OR qualquer registro")).toBe(false);
       return response([]);
     });
     const result = await searchEntities("org-a", term);

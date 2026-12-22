@@ -1,42 +1,27 @@
-/**
- * Barra horizontal em div — mesmo padrão que o funil já usava.
- * Substitui o BarChart do recharts sem trazer a biblioteca.
- */
-export function BarRow({
-  rotulo,
-  valores,
-  max,
-  formatar = (v: number) => String(v),
-}: {
+/** Uma linha de barra: nome e número em cima, a barra embaixo. Com várias séries, empilhada. */
+export function BarRow({ rotulo, valores, max, formatar = (v: number) => String(v), apoio }: {
   rotulo: string;
   valores: { nome: string; valor: number; cor: string }[];
+  /** O maior TOTAL de linha: é contra ele que toda barra é lida. */
   max: number;
   formatar?: (v: number) => string;
+  /** Depois do número, em cinza: "leads", "34%". */
+  apoio?: string;
 }) {
+  const total = valores.reduce((s, v) => s + v.valor, 0);
   return (
     <div>
-      <div className="mb-1 flex items-baseline justify-between gap-2">
-        <span className="truncate text-label font-medium">{rotulo}</span>
-        <span className="flex shrink-0 items-baseline gap-2.5 text-label tabular-nums text-muted-foreground">
-          {valores.map((v) => (
-            <span key={v.nome} className="flex items-center gap-1" title={v.nome}>
-              <span className="h-1.5 w-1.5 rounded-full" style={{ background: v.cor }} />
-              {formatar(v.valor)}
-            </span>
-          ))}
+      <div className="mb-1 flex items-baseline justify-between gap-3 text-sm">
+        <span className="truncate" title={rotulo}>{rotulo}</span>
+        <span className="shrink-0 font-semibold tabular-nums">
+          {formatar(total)}
+          {apoio && <span className="font-normal text-muted-foreground"> {apoio}</span>}
         </span>
       </div>
-      <div className="flex h-2 w-full gap-px overflow-hidden rounded-sm bg-muted">
-        {valores.map((v) => (
-          <div
-            key={v.nome}
-            className="h-full transition-all"
-            style={{
-              width: `${max > 0 ? (v.valor / max) * 100 : 0}%`,
-              backgroundColor: v.cor,
-            }}
-            title={`${v.nome}: ${formatar(v.valor)}`}
-          />
+      <div className="flex h-2 w-full gap-px overflow-hidden rounded-full bg-muted">
+        {valores.filter((v) => v.valor > 0).map((v) => (
+          <div key={v.nome} className="h-full" title={`${v.nome}: ${formatar(v.valor)}`}
+            style={{ width: `${max > 0 ? (v.valor / max) * 100 : 0}%`, background: v.cor }} />
         ))}
       </div>
     </div>

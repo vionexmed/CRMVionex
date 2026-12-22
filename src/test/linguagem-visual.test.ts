@@ -13,6 +13,7 @@ import { fontesDoPainel } from "./dashboard/fontes-do-painel";
 import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
+import { CORES_DE_DESTAQUE } from "@/lib/cores-de-destaque";
 
 const semComentarios = (s: string) =>
   s
@@ -77,12 +78,6 @@ describe("a densidade deixou de ser controle morto", () => {
    * densidade no meio de uma grade de cartões que a respeitam é exatamente o
    * desalinhamento que o token existe para evitar.
    */
-  it("o tile de métrica segue o mesmo respiro", () => {
-    const TILE = semComentarios(
-      readFileSync("src/components/dashboard/StatCard.tsx", "utf8"),
-    );
-    expect(TILE).toContain("vx-respiro");
-  });
 });
 
 // A antiga escala proporcional foi substituída por tokens explícitos de 6/4 px.
@@ -116,8 +111,8 @@ describe("a cor de destaque continua trocável", () => {
     expect(infratores, infratores.join("\n")).toEqual([]);
   });
 
-  it("violet segue disponível como escolha", () => {
-    expect(TEMA).toMatch(/violet: \{ light: "257 53% 55%"/);
+  it("roxo segue disponível como escolha", () => {
+    expect(CORES_DE_DESTAQUE.map((c) => c.value)).toContain("violet");
   });
 });
 
@@ -138,12 +133,11 @@ describe("o painel mantém as métricas que tem", () => {
    * ficam de propósito: o tooltip de cada uma registra o que falta gravar no
    * banco, e apagar o cartão apagaria o registro junto.
    */
-  it("as dezesseis chaves seguem na grade", () => {
+  it("toda métrica que o banco mede tem lugar no painel", () => {
     const chaves = [
       "leadsRecebidos", "abordagens", "taxaEntrega", "taxaResposta",
-      "conversasIniciadas", "qualificadosIA", "transferidosHumano", "reunioes",
-      "oportunidades", "vendasSdr", "tempoRespostaMin", "aguardandoHumano",
-      "leadsInstagram", "leadsWhatsapp", "leadsGoogle", "leadsLinkedin",
+      "conversasIniciadas", "reunioes", "oportunidades", "vendasSdr",
+      "tempoRespostaMin", "aguardandoHumano", "leadsWhatsapp",
     ];
     for (const k of chaves) {
       expect(PAINEL, `${k} sumiu do painel`).toContain(`key: "${k}"`);
@@ -154,9 +148,9 @@ describe("o painel mantém as métricas que tem", () => {
    * O ASSISTENTE VIROU UM AVISO DE "EM BREVE".
    *
    * Ele era o `DashboardAIChat`, que recebia as métricas da tela -- e dependia
-   * de uma chave da Lovable que este projeto não usa. A interface inteira
+   * de uma chave que este projeto não tem. A interface inteira
    * aparecia, aceitava a pergunta, e só no envio respondia
-   * "LOVABLE_API_KEY is not configured".
+   * "API_KEY is not configured".
    *
    * Interface que promete e não entrega é pior que interface ausente: é o mesmo
    * critério que tirou o olho do card do kanban e que mantém o interruptor fora

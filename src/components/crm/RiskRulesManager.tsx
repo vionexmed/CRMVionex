@@ -17,8 +17,10 @@ import {
 import {
   Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter,
 } from "@/components/ui/dialog";
-import { Plus, Pencil, Trash2, Settings2, Clock, CalendarClock, AlertTriangle, Activity } from "lucide-react";
-import { useToast } from "@/hooks/use-toast";
+import { Plus, Pencil, Trash2, Settings2, Clock, CalendarClock, AlertTriangle, Activity } from "@/components/icones";
+import { ConfirmarExclusao } from "@/components/padrao/ConfirmarExclusao";
+import { useAcao } from "@/hooks/useAcao";
+import { gravar } from "@/lib/erro-supabase";
 
 export interface RiskRule {
   id: string;
@@ -57,7 +59,8 @@ interface RiskRulesManagerProps {
 
 export function RiskRulesManager({ open, onOpenChange }: RiskRulesManagerProps) {
   const { orgId } = useOrg();
-  const { toast } = useToast();
+  const agir = useAcao();
+  const [excluindo, setExcluindo] = useState<RiskRule | null>(null);
   const [rules, setRules] = useState<RiskRule[]>([]);
   const [loading, setLoading] = useState(false);
   const [formOpen, setFormOpen] = useState(false);
@@ -121,26 +124,29 @@ export function RiskRulesManager({ open, onOpenChange }: RiskRulesManagerProps) 
       applies_to: appliesTo,
     };
 
-    if (editing) {
-      await supabase.from("risk_rules").update(payload).eq("id", editing.id);
-      toast({ title: "Regra atualizada" });
-    } else {
-      await supabase.from("risk_rules").insert(payload);
-      toast({ title: "Regra criada" });
-    }
+    const ok = await agir(
+      () => editing
+        ? gravar(supabase.from("risk_rules").update(payload).eq("id", editing.id))
+        : gravar(supabase.from("risk_rules").insert(payload)),
+      { ok: editing ? "Regra atualizada" : "Regra criada", erro: "Não foi possível salvar a regra" },
+    );
+    if (!ok) return;
     setFormOpen(false);
     resetForm();
     fetchRules();
   };
 
   const toggleActive = async (rule: RiskRule) => {
-    await supabase.from("risk_rules").update({ is_active: !rule.is_active }).eq("id", rule.id);
+    await agir(() => gravar(supabase.from("risk_rules").update({ is_active: !rule.is_active }).eq("id", rule.id)),
+      { erro: "Não foi possível mudar a regra" });
     fetchRules();
   };
 
-  const deleteRule = async (id: string) => {
-    await supabase.from("risk_rules").delete().eq("id", id);
-    toast({ title: "Regra excluída" });
+  const deleteRule = async () => {
+    if (!excluindo) return;
+    await agir(() => gravar(supabase.from("risk_rules").delete().eq("id", excluindo.id)),
+      { ok: "Regra excluída", erro: "Não foi possível excluir a regra" });
+    setExcluindo(null);
     fetchRules();
   };
 
@@ -150,7 +156,7 @@ export function RiskRulesManager({ open, onOpenChange }: RiskRulesManagerProps) 
   return (
     <>
       <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent className="w-[460px] sm:max-w-[460px] p-0 flex flex-col">
+        <SheetContent className="sm:max-w-[460px] p-0 sm:p-0 flex flex-col">
           <SheetHeader className="p-4 border-b border-border">
             <SheetTitle className="flex items-center gap-2">
               <Settings2 className="h-5 w-5 text-primary" />
@@ -163,7 +169,7 @@ export function RiskRulesManager({ open, onOpenChange }: RiskRulesManagerProps) 
 
           <div className="p-3 border-b border-border">
             <Button onClick={openCreate} size="sm" className="w-full">
-              <Plus className="mr-2 h-4 w-4" />Nova Regra
+              <Plus />Nova Regra
             </Button>
           </div>
 
@@ -185,7 +191,7 @@ export function RiskRulesManager({ open, onOpenChange }: RiskRulesManagerProps) 
                           <p className="text-sm font-medium truncate">{rule.name}</p>
                           <div className="flex items-center gap-1 mt-0.5">
                             <Icon className="h-3 w-3 text-muted-foreground" />
-                            <span className="text-label text-muted-foreground">{metricLabel(rule.metric)}</span>
+                            <span className="text-xs text-muted-foreground">{metricLabel(rule.metric)}</span>
                           </div>
                         </div>
                         <div className="flex items-center gap-1.5 ml-2">
@@ -197,25 +203,25 @@ export function RiskRulesManager({ open, onOpenChange }: RiskRulesManagerProps) 
                         </div>
                       </div>
                       <div className="flex items-center gap-1.5 flex-wrap">
-                        <Badge variant="secondary" className="text-label">
+                        <Badge variant="secondary" className="text-xs">
                           {rule.threshold_days} dias
                         </Badge>
                         <Badge
                           variant="secondary"
-                          className={`text-label ${rule.risk_level === "high" ? "bg-destructive/10 text-destructive" : "bg-warning/10 text-warning"}`}
+                          className={`text-xs ${rule.risk_level === "high" ? "bg-destructive/10 text-destructive" : "bg-warning/10 text-warning"}`}
                         >
-                          {rule.risk_level === "high" ? "Alto risco" : "Médio risco"}
+                          {rule.risk_level === "high" ? "Risco alto" : "Risco médio"}
                         </Badge>
-                        <Badge variant="outline" className="text-label">
+                        <Badge variant="outline" className="text-xs">
                           {APPLIES_TO.find((x) => x.value === rule.applies_to)?.label}
                         </Badge>
                       </div>
                       <div className="flex gap-1 mt-2">
-                        <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={() => openEdit(rule)}>
-                          <Pencil className="mr-1 h-3 w-3" />Editar
+                        <Button variant="ghost" size="sm" onClick={() => openEdit(rule)}>
+                          <Pencil />Editar
                         </Button>
-                        <Button variant="ghost" size="sm" className="h-8 text-xs text-destructive hover:text-destructive" onClick={() => deleteRule(rule.id)}>
-                          <Trash2 className="mr-1 h-3 w-3" />Excluir
+                        <Button variant="ghost" size="sm" onClick={() => setExcluindo(rule)}>
+                          <Trash2 />Excluir
                         </Button>
                       </div>
                     </CardContent>
@@ -231,22 +237,22 @@ export function RiskRulesManager({ open, onOpenChange }: RiskRulesManagerProps) 
       <Dialog open={formOpen} onOpenChange={setFormOpen}>
         <DialogContent className="sm:max-w-[420px]">
           <DialogHeader>
-            <DialogTitle>{editing ? "Editar Regra" : "Nova Regra de Risco"}</DialogTitle>
+            <DialogTitle>{editing ? "Editar regra" : "Nova regra de risco"}</DialogTitle>
             <DialogDescription>
               Defina quando um negócio ou contato deve ser considerado em risco
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-2">
             <div className="space-y-1.5">
-              <Label className="text-xs">Nome da regra</Label>
+              <Label>Nome da regra</Label>
               <Input
-                placeholder="Ex: Inatividade crítica"
+                placeholder="Ex.: sem contato há muito tempo"
                 value={name}
                 onChange={(e) => setName(e.target.value)}
               />
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs">Métrica</Label>
+              <Label>Métrica</Label>
               <Select value={metric} onValueChange={setMetric}>
                 <SelectTrigger><SelectValue /></SelectTrigger>
                 <SelectContent>
@@ -257,7 +263,7 @@ export function RiskRulesManager({ open, onOpenChange }: RiskRulesManagerProps) 
               </Select>
             </div>
             <div className="space-y-1.5">
-              <Label className="text-xs">Threshold (dias)</Label>
+              <Label>Limite (dias)</Label>
               <Input
                 type="number"
                 min={1}
@@ -267,7 +273,7 @@ export function RiskRulesManager({ open, onOpenChange }: RiskRulesManagerProps) 
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="space-y-1.5">
-                <Label className="text-xs">Nível de risco</Label>
+                <Label>Nível de risco</Label>
                 <Select value={riskLevel} onValueChange={setRiskLevel}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -278,7 +284,7 @@ export function RiskRulesManager({ open, onOpenChange }: RiskRulesManagerProps) 
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <Label className="text-xs">Aplica-se a</Label>
+                <Label>Aplica-se a</Label>
                 <Select value={appliesTo} onValueChange={setAppliesTo}>
                   <SelectTrigger><SelectValue /></SelectTrigger>
                   <SelectContent>
@@ -293,11 +299,16 @@ export function RiskRulesManager({ open, onOpenChange }: RiskRulesManagerProps) 
           <DialogFooter>
             <Button variant="outline" onClick={() => setFormOpen(false)}>Cancelar</Button>
             <Button onClick={handleSave} disabled={!name.trim()}>
-              {editing ? "Salvar" : "Criar Regra"}
+              {editing ? "Salvar" : "Criar regra"}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
+
+      <ConfirmarExclusao aberto={!!excluindo} titulo={`Excluir a regra “${excluindo?.name ?? ""}”?`}
+        onConfirmar={deleteRule} onFechar={() => setExcluindo(null)}>
+        Negócios e contatos deixam de ser avaliados por ela.
+      </ConfirmarExclusao>
     </>
   );
 }

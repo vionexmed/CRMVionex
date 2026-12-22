@@ -1,82 +1,56 @@
 import { useState, type ReactNode } from "react";
-import { AlertCircle, Eye, EyeOff, Handshake, Inbox, Receipt } from "lucide-react";
+import { AlertCircle, Eye, EyeOff } from "@/components/icones";
 import vionexLogo from "@/assets/vionex-logo-sidebar.png";
+import fundo from "@/assets/acesso.webp";
 import { Input } from "@/components/ui/input";
-import { cn } from "@/lib/utils";
+
+/** Autoria da foto do fundo: a licença (CC BY 2.0) pede o crédito à vista. */
+const FOTO = {
+  autor: "daveynin",
+  origem: "https://www.flickr.com/photos/daveynin/7417096292",
+  licenca: "https://creativecommons.org/licenses/by/2.0/deed.pt-br",
+};
 
 /**
- * A casca das telas de ACESSO: entrar, nova senha e aceite de convite.
+ * A casca das telas de ACESSO: entrar, criar conta, nova senha e aceite de convite.
  *
- * Eram três layouts diferentes -- a entrada com painel de marca em verde
- * petróleo cravado em hex, e as outras duas com um ícone de aperto de mão num
- * quadrado e um cartão solto no meio da página. Quem clicava em "esqueci a
- * senha" saía do produto visualmente.
- *
- * O painel da marca usa os tokens da LATERAL (`--sidebar-*`): é o mesmo navy
- * que a pessoa vai ver ao entrar, então a transição da tela de acesso para o
- * CRM não troca de identidade. No celular o painel some e fica só o logo.
+ * Um cartão branco no centro, sobre a foto de uma sala de exame. A foto é só
+ * cenário (`alt` vazio): se não carregar, fica o fundo neutro e nada se perde.
+ * Sempre no tema claro (`vx-claro`): o cartão é branco também para quem usa o
+ * CRM no escuro.
  */
 export function AuthShell({ children }: { children: ReactNode }) {
   return (
-    <div className="grid min-h-dvh bg-card lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)]">
-      <aside
-        aria-label="Vionex CRM"
-        className="relative hidden flex-col justify-between gap-12 overflow-hidden bg-sidebar p-12 text-sidebar-foreground lg:flex xl:p-16"
-      >
-        <img src={vionexLogo} alt="VIONEX" className="h-10 w-auto self-start" />
+    <div className="vx-claro relative isolate flex min-h-dvh flex-col bg-secondary text-foreground">
+      <div aria-hidden="true" className="fixed inset-0 -z-10 overflow-hidden">
+        <img src={fundo} alt="" className="h-full w-full object-cover object-[30%_50%]" />
+        <div className="absolute inset-0 bg-foreground/10" />
+      </div>
 
-        <div className="max-w-[460px]">
-          <p className="text-label font-semibold uppercase tracking-[0.12em] text-sidebar-muted">CRM para o comercial da saúde</p>
-          {/* Parágrafo, não título: o título da página é o do formulário. */}
-          <p className="mt-4 text-3xl font-bold leading-[1.12] tracking-[-0.025em] text-white xl:text-4xl">
-            Do primeiro contato ao contrato assinado.
-          </p>
-          <ul className="mt-10 space-y-5">
-            <Destaque icone={Inbox} titulo="Uma fila de leads só">
-              Evento, formulário, importação e WhatsApp chegam no mesmo lugar, com origem e responsável.
-            </Destaque>
-            <Destaque icone={Handshake} titulo="Funil com próximo passo">
-              Cada negócio mostra valor, etapa e o que falta fazer, sem planilha paralela.
-            </Destaque>
-            <Destaque icone={Receipt} titulo="Orçamento por link">
-              O cliente abre, revisa e aprova pelo navegador, e o negócio anda sozinho.
-            </Destaque>
-          </ul>
-        </div>
-
-        <p className="text-xs text-sidebar-muted">Vionex · Gestão de relacionamento comercial</p>
-      </aside>
-
-      <main className="flex min-h-dvh items-start justify-center px-5 py-10 sm:items-center sm:px-8">
-        <div className="w-full max-w-[400px]">
-          <img src={vionexLogo} alt="VIONEX" className="mb-10 h-9 w-auto lg:hidden" />
+      <main className="flex flex-1 items-center justify-center px-4 py-10">
+        <div className="w-full max-w-[440px] rounded-lg bg-card p-7 shadow-janela sm:p-11">
+          <img src={vionexLogo} alt="Vionex" width={100} height={36} className="mb-7 h-9 w-auto" />
           {children}
         </div>
       </main>
-    </div>
-  );
-}
 
-function Destaque({ icone: Icone, titulo, children }: { icone: typeof Inbox; titulo: string; children: ReactNode }) {
-  return (
-    <li className="flex gap-3.5">
-      <span className="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sidebar-accent text-sidebar-foreground">
-        <Icone aria-hidden="true" className="h-4 w-4" />
-      </span>
-      <span className="min-w-0">
-        <span className="block text-sm font-semibold text-white">{titulo}</span>
-        <span className="mt-0.5 block text-sm leading-relaxed text-sidebar-foreground/85">{children}</span>
-      </span>
-    </li>
+      <footer className="flex flex-wrap items-center justify-center gap-x-1 px-4 pb-4 text-xs text-white sm:justify-end sm:px-6">
+        <span className="rounded bg-black/55 px-2 py-0.5">
+          Foto: <a href={FOTO.origem} target="_blank" rel="noopener noreferrer" className="hover:underline">{FOTO.autor}</a>
+          {" · "}
+          <a href={FOTO.licenca} target="_blank" rel="noopener noreferrer license" className="hover:underline">CC BY 2.0</a>
+        </span>
+      </footer>
+    </div>
   );
 }
 
 /** Título e linha de apoio do formulário: os mesmos nas três telas. */
 export function AuthTitulo({ titulo, apoio }: { titulo: string; apoio?: ReactNode }) {
   return (
-    <div className="mb-7">
-      <h1 className="vx-titulo-tela">{titulo}</h1>
-      {apoio && <p className="mt-2 text-sm leading-relaxed text-muted-foreground">{apoio}</p>}
+    <div className="mb-6">
+      <h1 className="vx-titulo-tela md:!text-2xl">{titulo}</h1>
+      {apoio && <p className="mt-1.5 text-sm text-muted-foreground">{apoio}</p>}
     </div>
   );
 }
@@ -146,7 +120,7 @@ export function CampoSenha({
           {visivel ? <EyeOff aria-hidden="true" className="h-4 w-4" /> : <Eye aria-hidden="true" className="h-4 w-4" />}
         </button>
       </div>
-      {capsLock && <p id={`${id}-caps`} className={cn("mt-1.5 text-xs font-medium text-warning")}>Caps Lock está ativado.</p>}
+      {capsLock && <p id={`${id}-caps`} className="mt-1.5 text-xs text-warning">Caps Lock está ativado.</p>}
     </div>
   );
 }

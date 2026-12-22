@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
-import { mensagemErroAuth } from "@/lib/erro-auth";
+import { erroDoLink, mensagemErroAuth } from "@/lib/erro-auth";
 
 const semComentarios = (s: string) =>
   s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/\/\/.*$/gm, "");
@@ -42,9 +42,25 @@ describe("as telas de acesso não mostram o erro cru", () => {
     },
   );
 
-  it("o painel da marca lê os tokens da lateral, sem hex", () => {
+  it("a casca é sempre clara, sem cor cravada, e a foto tem crédito", () => {
     const src = semComentarios(readFileSync("src/components/auth/AuthShell.tsx", "utf8"));
-    expect(src).toContain("bg-sidebar");
+    expect(src).toContain("vx-claro");
+    // Decorativa: não vira ruído no leitor de tela. E a licença CC BY exige o crédito.
+    expect(src).toMatch(/<img[^>]*alt=""/);
+    expect(src).toContain("CC BY 2.0");
     expect(src).not.toMatch(/#[0-9a-fA-F]{6}/);
+  });
+});
+
+describe("link de acesso vencido", () => {
+  const VENCIDO = "error=access_denied&error_code=otp_expired&error_description=Email+link+is+invalid+or+has+expired";
+  it("explica em português, venha o motivo no hash ou na busca", () => {
+    for (const endereco of [{ hash: `#${VENCIDO}`, search: "" }, { hash: "", search: `?${VENCIDO}` }]) {
+      expect(erroDoLink(endereco)).toBe("O link expirou ou já foi usado. Peça um novo.");
+    }
+  });
+  it("endereço sem erro não acusa nada", () => {
+    expect(erroDoLink({ hash: "#access_token=x&type=recovery", search: "" })).toBeNull();
+    expect(erroDoLink({ hash: "", search: "?code=abc" })).toBeNull();
   });
 });

@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Plus } from "lucide-react";
+import { Plus } from "@/components/icones";
 
 import { cn } from "@/lib/utils";
 
@@ -21,7 +21,8 @@ export function textoDeNegocios(n: number): string {
 }
 
 export interface ColunaKanbanProps {
-  cor: CorDaEtapa;
+  /** Um dos nomes acima, ou uma classe de fundo pronta (`bg-stage-3`, de `corDaEtapa`). */
+  cor: CorDaEtapa | `bg-${string}`;
   titulo: string;
   /** Valor somado da coluna, à esquerda da linha de resumo (já formatado). */
   valor?: React.ReactNode;
@@ -38,7 +39,8 @@ export interface ColunaKanbanProps {
 }
 
 /**
- * Coluna do kanban: cartão branco com faixa colorida de 4px no topo.
+ * Coluna do kanban: um leito cinza com os cartões brancos por cima. A cor da
+ * etapa fica só no ponto do cabeçalho.
  *
  * ATENÇÃO (CLAUDE.md): nenhum wrapper aqui pode ter transform, scale, rotate,
  * filter ou backdrop. Um ancestral assim vira bloco de contenção do
@@ -57,17 +59,16 @@ export function ColunaKanban({
   children,
   className,
 }: ColunaKanbanProps) {
-  const c = COR_DA_ETAPA[cor];
+  const c = cor in COR_DA_ETAPA ? COR_DA_ETAPA[cor as CorDaEtapa] : { classe: cor };
   return (
     <section
       aria-label={titulo}
-      className={cn("flex min-h-0 flex-col overflow-hidden rounded-lg bg-card shadow-card", className)}
+      className={cn("flex min-h-0 flex-col overflow-hidden rounded-lg bg-coluna", className)}
     >
-      <div className={cn("h-1 shrink-0", c.classe)} aria-hidden="true" />
       <header className="shrink-0 px-4 pt-3">
         <div className="flex items-center gap-2">
-          <span className={cn("h-3 w-3 shrink-0 rounded-full", c.classe)} aria-hidden="true" />
-          <span className="min-w-0 flex-1 truncate text-sm font-bold text-foreground">{titulo}</span>
+          <span className={cn("h-2 w-2 shrink-0 rounded-full", c.classe)} aria-hidden="true" />
+          <span className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{titulo}</span>
           {menu}
         </div>
         <div className="mt-1 flex items-center justify-between pb-2 text-xs text-muted-foreground">
@@ -78,7 +79,7 @@ export function ColunaKanban({
       <div ref={corpoRef} className={cn("min-h-0 flex-1 overflow-y-auto px-3 pb-3", corpoClassName)}>
         {children}
       </div>
-      {rodape && <footer className="shrink-0 border-t border-border">{rodape}</footer>}
+      {rodape && <footer className="shrink-0">{rodape}</footer>}
     </section>
   );
 }
@@ -93,8 +94,8 @@ export function NovaColuna({ rotulo = "Nova coluna", className, type = "button",
     <button
       type={type}
       className={cn(
-        "flex h-12 w-full items-center justify-center gap-2 rounded-lg bg-muted text-sm font-medium text-muted-foreground outline-none",
-        "hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring",
+        "flex h-12 w-full items-center justify-center gap-2 rounded-lg border border-dashed border-input bg-transparent text-sm font-medium text-muted-foreground outline-none",
+        "hover:bg-secondary hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring",
         className,
       )}
       {...props}

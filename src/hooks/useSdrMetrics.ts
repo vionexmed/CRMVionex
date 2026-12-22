@@ -9,8 +9,7 @@
  *
  * Contrato de valor:
  *  - number → valor real.
- *  - null   → não calculável: a métrica não tem fonte no banco (ver SEM_FONTE),
- *             ou o período não tem dado para uma razão/média. Nunca devolvemos
+ *  - null   → não calculável: o período não tem dado para uma razão/média. Nunca devolvemos
  *             0 para "não sei" — 0 é um zero de verdade.
  */
 import { useQuery } from "@tanstack/react-query";
@@ -38,26 +37,26 @@ export const SDR_PERIOD_LABELS: Record<SdrPeriod, string> = {
 /** Intervalo semiaberto [start, end) — evita perder o último dia do período. */
 export type Range = { start: Date | null; end: Date | null };
 
-const DAY = 86_400_000;
+/** Soma dias pelo CALENDÁRIO: por milissegundos, o dia da virada do horário de verão tem 23 ou 25 horas. */
+const somarDias = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate());
 
-export function getSdrRanges(period: SdrPeriod): { current: Range; previous: Range | null } {
-  const now = new Date();
+export function getSdrRanges(period: SdrPeriod, now: Date = new Date()): { current: Range; previous: Range | null } {
   const y = now.getFullYear();
   const m = now.getMonth();
 
   switch (period) {
     case "today": {
       const start = startOfDay(now);
-      const end = new Date(start.getTime() + DAY);
-      return { current: { start, end }, previous: { start: new Date(start.getTime() - DAY), end: start } };
+      const end = somarDias(start, 1);
+      return { current: { start, end }, previous: { start: somarDias(start, -1), end: start } };
     }
     case "this_week": {
       // Semana comercial começa na segunda-feira.
       const offsetToMonday = (now.getDay() + 6) % 7;
       const start = startOfDay(new Date(y, m, now.getDate() - offsetToMonday));
-      const end = new Date(start.getTime() + 7 * DAY);
-      return { current: { start, end }, previous: { start: new Date(start.getTime() - 7 * DAY), end: start } };
+      const end = somarDias(start, 7);
+      return { current: { start, end }, previous: { start: somarDias(start, -7), end: start } };
     }
     case "this_month": {
       const start = new Date(y, m, 1);
@@ -90,12 +89,33 @@ export function getSdrRanges(period: SdrPeriod): { current: Range; previous: Ran
 export type SdrComparacao = "anterior" | "ano_anterior" | "nenhuma";
 
 /** Mesmo calendário um ano antes; null quando não há o que comparar. */
-export function rangeDeComparacao(period: SdrPeriod, comparacao: SdrComparacao): Range | null {
-  const { current, previous } = getSdrRanges(period);
+export function rangeDeComparacao(period: SdrPeriod, comparacao: SdrComparacao, now: Date = new Date()): Range | null {
+  const { current, previous } = getSdrRanges(period, now);
   if (comparacao === "nenhuma") return null;
   if (comparacao === "anterior" || !current.start || !current.end) return previous;
   const umAnoAntes = (d: Date) => new Date(d.getFullYear() - 1, d.getMonth(), d.getDate());
-  return { start: umAnoAntes(current.start), end: umAnoAntes(current.end) };
+  const start = umAnoAntes(current.start);
+  const end = umAnoAntes(current.end);
+  // 29 de fevereiro cai em 1º de março, e o dia seguinte também: sem isto o
+  // intervalo sairia vazio.
+  return { start, end: end > start ? end : somarDias(start, 1) };
+}
+
+/**
+ * O trecho da comparação que já passou no período atual: em 22 de dezembro, às
+ * 15h, dezembro se compara com 1 a 22 de novembro, até as 15h.
+ *
+ * Contra o mês anterior INTEIRO, todo começo de mês parecia um desastre (três
+ * dias contra trinta) e a variação só ficava certa no último dia.
+ */
+export function rangeAteAgora(period: SdrPeriod, comparacao: SdrComparacao, now: Date = new Date()): Range | null {
+  const base = rangeDeComparacao(period, comparacao, now);
+  const { current } = getSdrRanges(period, now);
+  if (!base?.start || !base.end || !current.start || !current.end || now >= current.end) return base;
+  const dias = Math.round((startOfDay(now).getTime() - current.start.getTime()) / 86_400_000);
+  const ate = somarDias(base.start, dias);
+  ate.setHours(now.getHours(), now.getMinutes(), now.getSeconds());
+  return { start: base.start, end: ate < base.end ? ate : base.end };
 }
 
 // ── Métricas ──────────────────────────────────────────────────────────────────
@@ -105,17 +125,12 @@ export type MetricKey =
   | "taxaEntrega"
   | "taxaResposta"
   | "conversasIniciadas"
-  | "qualificadosIA"
-  | "transferidosHumano"
   | "reunioes"
   | "oportunidades"
   | "vendasSdr"
   | "tempoRespostaMin"
   | "aguardandoHumano"
-  | "leadsInstagram"
-  | "leadsWhatsapp"
-  | "leadsGoogle"
-  | "leadsLinkedin";
+  | "leadsWhatsapp";
 
 export type MetricValue = { value: number | null; previous: number | null };
 
@@ -131,15 +146,6 @@ export type SdrMetrics = {
    */
   pessoasAbordadas: number | null;
 };
-
-/** Métricas sem nenhuma fonte de dado no banco hoje. Sempre null. */
-const SEM_FONTE: MetricKey[] = [
-  "qualificadosIA",
-  "transferidosHumano",
-  "leadsInstagram",
-  "leadsGoogle",
-  "leadsLinkedin",
-];
 
 /** Fila do momento — o valor é "agora", então não há período anterior. */
 const SEM_COMPARACAO: MetricKey[] = ["aguardandoHumano"];
@@ -214,7 +220,7 @@ export function useSdrMetrics(period: SdrPeriod, comparacao: SdrComparacao = "an
     refetchOnMount: "always",
     queryFn: async () => {
       const { current } = getSdrRanges(period);
-      const previous = rangeDeComparacao(period, comparacao);
+      const previous = rangeAteAgora(period, comparacao);
 
       const [atual, anterior] = await Promise.all([
         fetchRange(orgId!, current),
@@ -231,8 +237,6 @@ export function useSdrMetrics(period: SdrPeriod, comparacao: SdrComparacao = "an
             anterior && !SEM_COMPARACAO.includes(key) ? (anterior[coluna] ?? null) : null,
         };
       }
-
-      for (const key of SEM_FONTE) metrics[key] = { value: null, previous: null };
 
       return { metrics, pessoasAbordadas: atual?.pessoas_abordadas ?? null };
     },

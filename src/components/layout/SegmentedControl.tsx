@@ -1,8 +1,8 @@
-import { LucideIcon } from "lucide-react";
+import { TipoIcone } from "@/components/icones";
 import { cn } from "@/lib/utils";
 
 /**
- * Grupo de opções com divisórias para alternar visão.
+ * Controle segmentado: trilho cinza, opção escolhida em pastilha branca.
  *
  * Existiam quatro cópias deste bloco — Contatos, Empresas, Negócios e Atividades
  * — e elas já haviam divergido: `rounded-lg`/`rounded-md` contra
@@ -16,18 +16,7 @@ import { cn } from "@/lib/utils";
 export type OpcaoSegmento<T extends string> = {
   valor: T;
   rotulo: string;
-  icone?: LucideIcon;
-  /**
-   * Cor do texto quando esta opção está ativa.
-   *
-   * Existe para a barra do Marketing, onde cada aba tem a cor da plataforma --
-   * azul do Meta, vermelho do Google. Sem isso ela manteria a sétima cópia
-   * própria deste controle, que é como as seis anteriores apareceram.
-   *
-   * Só cor de TEXTO, e só quando ativa: o fundo continua sendo o do tema, então
-   * a pílula não vira um bloco colorido.
-   */
-  corAtiva?: string;
+  icone?: TipoIcone;
 };
 
 export function SegmentedControl<T extends string>({
@@ -36,14 +25,8 @@ export function SegmentedControl<T extends string>({
   onChange,
   /** Nome do grupo, para leitor de tela. Ex.: "Visualização". */
   rotuloGrupo,
-  /** Esconde o texto no celular, mantendo só o ícone. */
+  /** No celular só a opção escolhida mostra o nome; as outras ficam no ícone. */
   compactoNoCelular = true,
-  /**
-   * "cartao": cartão com respiro interno e a opção ativa como pílula na cor de
-   * destaque (Negócios, Visual 01). O padrão, "linha", segue igual nas outras
-   * telas -- a variante é aditiva para não mexer em quem já está certo.
-   */
-  variante = "linha",
   className,
 }: {
   opcoes: OpcaoSegmento<T>[];
@@ -51,7 +34,6 @@ export function SegmentedControl<T extends string>({
   onChange: (v: T) => void;
   rotuloGrupo: string;
   compactoNoCelular?: boolean;
-  variante?: "linha" | "cartao";
   className?: string;
 }) {
   return (
@@ -59,12 +41,11 @@ export function SegmentedControl<T extends string>({
       role="group"
       aria-label={rotuloGrupo}
       className={cn(
-        "flex max-w-full shrink-0 overflow-x-auto border border-border",
-        variante === "cartao" ? "gap-1 rounded-lg bg-card p-1 shadow-sm" : "rounded-md bg-background",
+        "vx-segmento flex min-h-control max-w-full shrink-0 gap-0.5 overflow-x-auto rounded-lg p-0.5",
         className,
       )}
     >
-      {opcoes.map(({ valor: v, rotulo, icone: Icone, corAtiva }) => {
+      {opcoes.map(({ valor: v, rotulo, icone: Icone }) => {
         const ativo = v === valor;
         return (
           <button
@@ -76,17 +57,14 @@ export function SegmentedControl<T extends string>({
             aria-pressed={ativo}
             aria-label={`${rotuloGrupo} ${rotulo}`}
             className={cn(
-              "vx-control flex min-h-9 min-w-9 shrink-0 items-center justify-center gap-2 px-3 py-2 font-medium transition-colors duration-150",
+              "vx-control flex min-w-8 shrink-0 items-center justify-center gap-2 px-3 text-sm transition-colors duration-100",
               "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
-              variante === "cartao"
-                ? cn("rounded-md text-sm", ativo ? "bg-accent font-semibold" : "text-muted-foreground hover:bg-surface-2 hover:text-foreground")
-                : cn("border-r border-border text-xs last:border-r-0", ativo ? "bg-muted" : "text-muted-foreground hover:text-foreground"),
-              ativo && !corAtiva && (variante === "cartao" ? "text-primary" : "text-foreground"),
+              "rounded-[10px]",
+              ativo ? "vx-segmento-ativo font-semibold text-foreground" : "text-muted-foreground hover:text-foreground",
             )}
-            style={ativo && corAtiva ? { color: corAtiva } : undefined}
           >
             {Icone && <Icone className="h-4 w-4 shrink-0" />}
-            <span className={compactoNoCelular && Icone ? "hidden sm:inline" : undefined}>
+            <span className={compactoNoCelular && Icone && !ativo ? "hidden sm:inline" : undefined}>
               {rotulo}
             </span>
           </button>

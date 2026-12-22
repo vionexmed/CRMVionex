@@ -79,7 +79,7 @@ describe("o envio da foto de produto fica na pasta de quem enviou", () => {
   it("a política casa com o caminho que o componente grava", () => {
     expect(BUCKET).toMatch(/\(storage\.foldername\(name\)\)\[1\] = auth\.uid\(\)::text/);
     const campo = semComentarios(readFileSync("src/components/crm/LogoUploadField.tsx", "utf8"));
-    expect(campo).toContain("const path = `${uid}/${crypto.randomUUID()}.${ext}`");
+    expect(campo).toMatch(/`\$\{user\.id\}\/\$\{crypto\.randomUUID\(\)\}\./);
   });
 
   /**

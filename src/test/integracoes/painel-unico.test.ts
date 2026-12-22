@@ -31,36 +31,20 @@ const ler = (p: string) => semComentarios(readFileSync(p, "utf8"));
 
 const WHATSAPP = ler("src/components/crm/WhatsAppCard.tsx");
 const INSTAGRAM = ler("src/components/crm/InstagramCard.tsx");
+const GOOGLE = ler("src/components/integrations/CartaoDoGoogle.tsx");
+const META = ler("src/components/integrations/CartaoDoMeta.tsx");
+const SLACK = ler("src/components/integrations/CartaoDoSlack.tsx");
 const ABA = ler("src/components/integrations/IntegrationsTab.tsx");
 const PAINEL = ler("src/components/integrations/PainelDeIntegracao.tsx");
 const CONTEXTO = ler("src/components/integrations/contexto-do-painel.ts");
 
-describe("as seis abrem pelo contexto", () => {
-  const CHAMADAS: [string, string, string][] = [
-    ["WhatsApp", WHATSAPP, 'abrir("whatsapp")'],
-    ["Instagram", INSTAGRAM, 'abrir("instagram")'],
-    ["Google OAuth", ABA, 'abrir("google-oauth")'],
-    // Os genéricos (Meta Ads, Slack, Zapier) abrem pelo provider, num laço só.
-    ["genéricos", ABA, "abrir(intg.provider)"],
-  ];
-
-  it.each(CHAMADAS)("%s chama abrir()", (_nome, src, chamada) => {
-    expect(src).toContain(chamada);
-  });
-
-  /** A chave do botão tem de bater com a chave do painel, senão nada abre. */
-  const CHAVES: [string, string, string][] = [
-    ["WhatsApp", WHATSAPP, 'chave="whatsapp"'],
-    ["Instagram", INSTAGRAM, 'chave="instagram"'],
-    ["Google OAuth", ABA, 'chave="google-oauth"'],
-  ];
-
-  it.each(CHAVES)("%s desenha o painel com a mesma chave", (_nome, src, chave) => {
-    expect(src).toContain(chave);
-  });
-
-  it("o genérico usa o provider dos dois lados", () => {
-    expect(ABA).toContain("chave={intgEmEdicao.provider}");
+describe("os cinco abrem pelo contexto", () => {
+  /** A chave do botão tem de bater com a do painel, senão nada abre e nenhum erro aparece. */
+  it.each([
+    ["whatsapp", WHATSAPP], ["instagram", INSTAGRAM], ["google-oauth", GOOGLE], ["meta", META], ["slack", SLACK],
+  ])("%s: o botão e o painel usam a mesma chave", (chave, src) => {
+    expect(src).toContain(`abrir("${chave}")`);
+    expect(src).toContain(`chave="${chave}"`);
   });
 });
 
@@ -73,6 +57,9 @@ describe("nenhum cartão volta a abrir diálogo próprio", () => {
   it.each([
     ["WhatsAppCard", WHATSAPP],
     ["InstagramCard", INSTAGRAM],
+    ["CartaoDoGoogle", GOOGLE],
+    ["CartaoDoMeta", META],
+    ["CartaoDoSlack", SLACK],
   ])("%s não monta <Dialog>", (_nome, src) => {
     expect(src).not.toMatch(/<Dialog[\s>]/);
     expect(src).not.toContain("<DialogContent");
@@ -90,7 +77,7 @@ describe("nenhum cartão volta a abrir diálogo próprio", () => {
   });
 
   it("o guia do Slack vive dentro do painel do Slack", () => {
-    expect(ABA).toContain('intgEmEdicao.provider === "slack" && slackSetupGuide');
+    expect(SLACK.slice(SLACK.indexOf("<PainelDeIntegracao"))).toContain("<Passos");
   });
 });
 
@@ -167,8 +154,8 @@ describe("só um painel por vez", () => {
    */
   it("a casca fornece e o conteúdo consome", () => {
     expect(ABA).toContain("<ProvedorDoPainel>");
-    expect(ABA).toContain("function ConteudoDeIntegracoes(");
-    expect(ABA).toMatch(/const \{ abrir, aberto, fechar \} = useContextoDoPainel\(\)/);
+    expect(ABA).not.toContain("useContextoDoPainel(");
+    for (const src of [WHATSAPP, INSTAGRAM, GOOGLE, META, SLACK]) expect(src).toContain("useContextoDoPainel(");
   });
 
   it("o painel só abre quando a chave é a dele", () => {

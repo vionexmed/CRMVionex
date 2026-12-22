@@ -1,3 +1,4 @@
+import { lerNumero } from "@/lib/formato";
 import { chaveDeCabecalho } from "@/lib/csv";
 import type { TipoCobranca } from "@/lib/produtos-catalogo";
 
@@ -31,28 +32,8 @@ export function mapearColunasDeProduto(cabecalho: string[]): (CampoDeProduto | n
   });
 }
 
-/**
- * "R$ 1.200,50" → 1200.5; "1200.50" → 1200.5; "1.200" → 1200; "490" → 490.
- * Vazio ou ilegível → `null` (a linha vira inválida, em vez de gravar preço zero).
- *
- * Ponto sozinho é MILHAR quando seguido de exatamente três dígitos ("1.200");
- * senão é decimal ("12.5"). Com os dois, o último símbolo é o decimal.
- */
-export function lerPreco(bruto: string | null | undefined): number | null {
-  let t = String(bruto ?? "").replace(/R\$|\s/gi, "");
-  if (!t || !/^-?[\d.,]+$/.test(t)) return null;
-  const virgula = t.lastIndexOf(",");
-  const ponto = t.lastIndexOf(".");
-  if (virgula >= 0 && ponto >= 0) {
-    t = virgula > ponto ? t.replace(/\./g, "").replace(",", ".") : t.replace(/,/g, "");
-  } else if (virgula >= 0) {
-    t = t.replace(/\./g, "").replace(",", ".");
-  } else if (ponto >= 0 && /^\d{1,3}(\.\d{3})+$/.test(t)) {
-    t = t.replace(/\./g, "");
-  }
-  const n = Number(t);
-  return Number.isFinite(n) && n >= 0 ? n : null;
-}
+/** Preço da planilha: a mesma leitura dos formulários (ver `lerNumero`). */
+export const lerPreco = lerNumero;
 
 /** O que a planilha pode dizer no tipo: os três valores e os rótulos da tela. */
 export function lerTipo(bruto: string | null | undefined): TipoCobranca | null {

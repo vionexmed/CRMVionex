@@ -1,560 +1,263 @@
-import { useEffect, useMemo, useState } from "react";
-import { Loader2, Plus, Trash2, Search, BookmarkPlus } from "lucide-react";
+import { useMemo, useState, type FormEvent } from "react";
+import { Loader2 } from "@/components/icones";
+import { Campo, CampoDeValor, SeletorComBusca } from "@/components/padrao";
+import { SeletorDeContato } from "@/components/crm/SeletorDeContato";
+import { EditorDeItens, paraCalculo, paraEdicao, paraGravar, problemaNosItens, type ItemEmEdicao } from "@/components/orcamentos/EditorDeItens";
+import { Button } from "@/components/ui/button";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
 } from "@/components/ui/dialog";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import {
-  Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList,
-} from "@/components/ui/command";
-import { SeletorDeContato } from "@/components/crm/SeletorDeContato";
-import { useToast } from "@/hooks/use-toast";
-import { mensagemErro } from "@/lib/erro-supabase";
-import { formatarMoeda } from "@/lib/formato";
+import { Textarea } from "@/components/ui/textarea";
 import { useAllContacts } from "@/hooks/queries/useContacts";
-import { useProdutos } from "@/hooks/queries/useProdutos";
+import { useDealsPicker } from "@/hooks/queries/useDeals";
 import { useOrcamentoModelos } from "@/hooks/queries/useOrcamentoModelos";
-import { FormularioDeModelo, type ModeloInicial } from "@/components/orcamentos/ModelosDeOrcamento";
-import type { OrcamentoModelo } from "@/lib/api/orcamento-modelos";
-import { diasDeValidade, validadeEmDias } from "@/lib/orcamento-modelos";
-import { useCriarOrcamento, useAtualizarOrcamento, useTrocarItens } from "@/hooks/queries/useOrcamentos";
-import {
-  itemDeProduto, totalDoItem, totaisDoOrcamento,
-  type ItemNovo, type OrcamentoComRelacoes,
-} from "@/lib/api/orcamentos";
+import { useCriarOrcamento, useEditarOrcamento } from "@/hooks/queries/useOrcamentos";
+import { useOrganizacao } from "@/hooks/queries/useOrganizacao";
+import { useToast } from "@/hooks/use-toast";
+import { useEnquantoAberto } from "@/hooks/useEnquantoAberto";
+import type { ItemNovo, OrcamentoComRelacoes } from "@/lib/api/orcamentos";
+import { mensagemErro } from "@/lib/erro-supabase";
+import { formatarMoeda, MOEDAS } from "@/lib/formato";
+import { totaisDoOrcamento } from "@/lib/orcamento-calculo";
+import { validadeEmDias } from "@/lib/orcamento-modelos";
+import { codigoDoOrcamento } from "@/lib/orcamento-resumo";
 
-/**
- * O item ENQUANTO SE DIGITA — com os números como texto.
- *
- * Guardar `number` e converter a cada tecla quebra a digitação de decimal: com
- * `Number(v.replace(",", ".")) || 0`, escrever "1,5" mostra "1" no momento em
- * que a vírgula é digitada, e apagar o campo trava em "0" (não dá para limpar
- * para começar de novo).
- *
- * É o mesmo cuidado que o formulário de produto já documenta. A conversão
- * acontece UMA vez, ao calcular e ao salvar.
- */
-type ItemEmEdicao = {
-  produto_id: string | null;
-  nome: string;
-  descricao: string | null;
-  unidade: string;
-  preco_unit: string;
-  quantidade: string;
-  desconto: string;
+/** De onde um orçamento NOVO copia o conteúdo: um modelo ou outro orçamento. */
+export type BaseDeOrcamento = {
+  titulo: string | null;
+  itens: (Omit<ItemNovo, "descricao"> & { descricao?: string | null })[];
+  validade_dias: number | null;
+  desconto: number;
+  condicoes: string | null;
+  observacoes: string | null;
+  moeda?: string;
+  contact_id?: string | null;
+  deal_id?: string | null;
 };
 
-/** Aceita vírgula ou ponto; campo vazio vale zero, sem forçar "0" na tela. */
-const num = (v: string) => Number(String(v).replace(",", ".")) || 0;
-
-const paraCalculo = (i: ItemEmEdicao) => ({
-  preco_unit: num(i.preco_unit),
-  quantidade: num(i.quantidade),
-  desconto: num(i.desconto),
-});
-
-const paraGravar = (i: ItemEmEdicao): ItemNovo => ({
-  produto_id: i.produto_id,
-  nome: i.nome.trim(),
-  descricao: i.descricao,
-  unidade: i.unidade.trim() || "un",
-  ...paraCalculo(i),
-});
-
-/** O item vazio, para quem quer cobrar algo que não está no catálogo. */
-const ITEM_LIVRE: ItemEmEdicao = {
-  produto_id: null, nome: "", descricao: null, unidade: "un",
-  preco_unit: "", quantidade: "1", desconto: "",
-};
-
-/**
- * Monta e edita um orçamento.
- *
- * O CATÁLOGO É ATALHO, NÃO AMARRA. Escolher um produto COPIA nome, unidade e
- * preço para o item -- e a partir dali o item é dele. Dar desconto numa linha
- * não mexe no catálogo, e corrigir o catálogo depois não mexe neste orçamento.
- * É a regra que faz um orçamento aprovado continuar valendo o que o cliente
- * aprovou.
- *
- * Por isso também existe o item livre: nem tudo que se cobra está cadastrado, e
- * obrigar a cadastrar para orçar transformaria o catálogo num pedágio.
- */
-export function ConstrutorDeOrcamento({
-  aberto,
-  orcamento,
-  dealId,
-  contactIdInicial,
-  modelo,
-  aoFechar,
-}: {
-  aberto: boolean;
-  /** `null` cria; um orçamento edita. */
-  orcamento: OrcamentoComRelacoes | null;
-  /** Preenchido quando o construtor abre a partir de um negócio. */
+type Alvo = {
+  /** Com orçamento, edita; sem, cria. */
+  orcamento?: OrcamentoComRelacoes | null;
+  base?: BaseDeOrcamento | null;
+  /** O negócio de onde o construtor foi aberto: já vem escolhido e não se troca. */
   dealId?: string | null;
   contactIdInicial?: string | null;
-  /** Modelo com que um orçamento NOVO nasce preenchido (ignorado ao editar). */
-  modelo?: OrcamentoModelo | null;
-  aoFechar: () => void;
-}) {
-  const { toast } = useToast();
-  const { data: contatos = [] } = useAllContacts();
-  const { data: produtos = [] } = useProdutos(true);
-  const criar = useCriarOrcamento();
-  const atualizar = useAtualizarOrcamento();
-  const trocarItens = useTrocarItens();
+  /** O orçamento recém-criado, para a tela abri-lo e oferecer o envio. */
+  aoCriar?: (id: string) => void;
+};
 
-  const [titulo, setTitulo] = useState("");
-  const [contactId, setContactId] = useState("");
-  const [validoAte, setValidoAte] = useState("");
-  const [desconto, setDesconto] = useState("0");
-  const [observacoes, setObservacoes] = useState("");
-  const [itens, setItens] = useState<ItemEmEdicao[]>([]);
-  const [catalogoAberto, setCatalogoAberto] = useState(false);
-  const [condicoes, setCondicoes] = useState("");
-  const [salvandoModelo, setSalvandoModelo] = useState<ModeloInicial | null>(null);
-  const { data: modelos = [] } = useOrcamentoModelos();
-
-  /** Preenche o formulário com um modelo: itens copiados, validade a partir de hoje. */
-  const aplicarModelo = (m: OrcamentoModelo) => {
-    setTitulo(m.titulo ?? "");
-    setValidoAte(validadeEmDias(m.validade_dias));
-    setDesconto(String(m.desconto ?? 0));
-    setObservacoes(m.observacoes ?? "");
-    setCondicoes(m.condicoes ?? "");
-    setItens(m.itens.map((i) => ({
-      produto_id: i.produto_id, nome: i.nome, descricao: i.descricao, unidade: i.unidade,
-      preco_unit: String(i.preco_unit), quantidade: String(i.quantidade),
-      desconto: i.desconto ? String(i.desconto) : "",
-    })));
-  };
-
-  const editando = !!orcamento;
-
-  useEffect(() => {
-    if (!aberto) return;
-    if (orcamento) {
-      setTitulo(orcamento.titulo ?? "");
-      setContactId(orcamento.contact_id);
-      setValidoAte(orcamento.valido_ate ?? "");
-      setDesconto(String(orcamento.desconto ?? 0));
-      setObservacoes(orcamento.observacoes ?? "");
-      setCondicoes(orcamento.condicoes ?? "");
-      setItens(
-        (orcamento.itens ?? []).map((i) => ({
-          produto_id: i.produto_id,
-          nome: i.nome,
-          descricao: i.descricao,
-          unidade: i.unidade,
-          preco_unit: String(i.preco_unit),
-          quantidade: String(i.quantidade),
-          // Zero vira campo VAZIO: "0" no campo de desconto sugere que há um,
-          // e obriga a apagar antes de escrever.
-          desconto: Number(i.desconto) ? String(i.desconto) : "",
-        })),
-      );
-    } else {
-      setTitulo("");
-      setContactId(contactIdInicial ?? "");
-      setValidoAte("");
-      setDesconto("0");
-      setObservacoes("");
-      setCondicoes("");
-      setItens([]);
-      if (modelo) aplicarModelo(modelo);
-    }
-    // aplicarModelo só usa setters e o modelo recebido: não precisa ser dependência.
-  }, [aberto, orcamento, contactIdInicial, modelo]);
-
-  const totais = useMemo(
-    () => totaisDoOrcamento(itens.map(paraCalculo), num(desconto)),
-    [itens, desconto],
-  );
-
-  const contatoEscolhido = contatos.find((c) => c.id === contactId);
-
-  const mudarItem = (i: number, patch: Partial<ItemEmEdicao>) =>
-    setItens((lista) => lista.map((item, j) => (j === i ? { ...item, ...patch } : item)));
-
-  const salvar = async () => {
-    if (itens.length === 0) {
-      toast({ title: "Acrescente ao menos um item", variant: "destructive" });
-      return;
-    }
-    const semNome = itens.findIndex((i) => !i.nome.trim());
-    if (semNome >= 0) {
-      toast({ title: `O item ${semNome + 1} está sem nome`, variant: "destructive" });
-      return;
-    }
-
-    const dados = {
-      titulo: titulo.trim() || null,
-      // O seletor devolve "none" para a opção vazia.
-      contact_id: contactId && contactId !== "none" ? contactId : null,
-      company_id: contatoEscolhido?.company_id ?? null,
-      deal_id: dealId ?? orcamento?.deal_id ?? null,
-      valido_ate: validoAte || null,
-      desconto: totais.desconto,
-      observacoes: observacoes.trim() || null,
-      // Só entra quando preenchida: antes da migração a coluna não existe, e
-      // mandar `condicoes: null` faria TODO salvamento falhar com 42703.
-      ...(condicoes.trim() ? { condicoes: condicoes.trim() } : orcamento?.condicoes ? { condicoes: null } : {}),
-    };
-
-    try {
-      if (orcamento) {
-        await atualizar.mutateAsync({ id: orcamento.id, patch: dados });
-        await trocarItens.mutateAsync({ id: orcamento.id, itens: itens.map(paraGravar) });
-        toast({ title: `Orçamento #${orcamento.numero} atualizado` });
-      } else {
-        const novo = await criar.mutateAsync({ dados, itens: itens.map(paraGravar) });
-        toast({ title: `Orçamento #${novo.numero} criado`, description: "Envie o link para o cliente aprovar." });
-      }
-      aoFechar();
-    } catch (e: unknown) {
-      toast({ title: "Não foi possível salvar", description: mensagemErro(e), variant: "destructive" });
-    }
-  };
-
-  const comoModelo = () => {
-    if (itens.length === 0) {
-      toast({ title: "Acrescente ao menos um item para salvar como modelo", variant: "destructive" });
-      return;
-    }
-    setSalvandoModelo({
-      nome: "",
-      titulo: titulo.trim() || null,
-      itens: itens.map((i) => ({ ...paraGravar(i), descricao: i.descricao })),
-      validade_dias: diasDeValidade(validoAte),
-      desconto: totais.desconto,
-      condicoes: condicoes.trim() || null,
-      observacoes: observacoes.trim() || null,
-    });
-  };
-
-  const salvando = criar.isPending || atualizar.isPending || trocarItens.isPending;
-
+/** Criar e editar orçamento. */
+export function ConstrutorDeOrcamento({ aberto, aoFechar, ...props }: Alvo & { aberto: boolean; aoFechar: () => void }) {
+  const alvo = useEnquantoAberto(aberto, props);
   return (
     <Dialog open={aberto} onOpenChange={(o) => !o && aoFechar()}>
-      <DialogContent className="max-h-[90vh] max-w-3xl overflow-y-auto">
-        <DialogHeader>
-          <DialogTitle className="text-sm">
-            {editando ? `Orçamento #${orcamento.numero}` : "Novo orçamento"}
-          </DialogTitle>
-          <DialogDescription className="text-xs">
-            O preço de cada item é copiado do catálogo no momento em que ele entra. Mudar o
-            catálogo depois não altera este orçamento.
-          </DialogDescription>
-        </DialogHeader>
-
-        <div className="space-y-4">
-          {!editando && modelos.length > 0 && (
-            <div className="flex flex-wrap items-center gap-2 rounded-lg border border-border bg-surface-2 p-2">
-              <Label className="text-xs">Começar de um modelo</Label>
-              <Select onValueChange={(id) => { const m = modelos.find((x) => x.id === id); if (m) aplicarModelo(m); }}>
-                <SelectTrigger className="h-8 w-56 text-xs" aria-label="Modelo de orçamento">
-                  <SelectValue placeholder="Escolher modelo" />
-                </SelectTrigger>
-                <SelectContent>
-                  {modelos.map((m) => <SelectItem key={m.id} value={m.id} className="text-xs">{m.nome}</SelectItem>)}
-                </SelectContent>
-              </Select>
-            </div>
-          )}
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-1.5">
-              <Label className="text-xs">Contato</Label>
-              <SeletorDeContato
-                contatos={contatos}
-                valor={contactId}
-                aoMudar={setContactId}
-                permitirNenhum
-                rotuloNenhum="Sem contato"
-                placeholder="Para quem é este orçamento"
-                className="h-8 text-xs"
-              />
-              {/* DIZ O QUE MUDA, em vez de só permitir.
-                  Sem contato o orçamento funciona igual -- gera link, é
-                  aprovado, guarda quem respondeu. O que não acontece é o eco na
-                  ficha da pessoa, e quem escolhe merece saber disso antes. */}
-              <p className="text-label leading-relaxed text-muted-foreground">
-                {contactId && contactId !== "none"
-                  ? "A resposta do cliente vai aparecer no histórico dele."
-                  : "Sem contato o orçamento funciona igual — só não entra no histórico de ninguém."}
-              </p>
-            </div>
-            <div className="space-y-1.5">
-              <Label className="text-xs">Título</Label>
-              <Input
-                value={titulo}
-                onChange={(e) => setTitulo(e.target.value)}
-                placeholder="Tratamento completo"
-                className="h-8 text-xs"
-              />
-            </div>
-          </div>
-
-          {/* ── Itens ── */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between gap-2">
-              <Label className="text-xs">Itens</Label>
-              <div className="flex gap-2">
-                <Popover open={catalogoAberto} onOpenChange={setCatalogoAberto}>
-                  <PopoverTrigger asChild>
-                    <Button variant="outline" size="sm" className="h-8 text-label">
-                      <Search className="mr-1 h-3.5 w-3.5" />Do catálogo
-                    </Button>
-                  </PopoverTrigger>
-                  <PopoverContent className="w-[320px] p-0" align="end">
-                    <Command>
-                      <CommandInput placeholder="Buscar produto…" className="h-9 text-xs" />
-                      <CommandList>
-                        <CommandEmpty className="py-6 text-center text-xs text-muted-foreground">
-                          {produtos.length === 0
-                            ? "Nenhum produto ativo no catálogo."
-                            : "Nada encontrado."}
-                        </CommandEmpty>
-                        <CommandGroup>
-                          {produtos.map((p) => (
-                            <CommandItem
-                              key={p.id}
-                              value={`${p.nome} ${p.sku ?? ""} ${p.id}`}
-                              onSelect={() => {
-                                const novo = itemDeProduto(p);
-                                setItens((l) => [
-                                  ...l,
-                                  {
-                                    ...novo,
-                                    // `ItemNovo.descricao` e opcional; aqui ela
-                                    // e obrigatoria. Espalhar sem isto deixa a
-                                    // chave ausente em vez de nula.
-                                    descricao: novo.descricao ?? null,
-                                    preco_unit: String(novo.preco_unit),
-                                    quantidade: String(novo.quantidade),
-                                    desconto: "",
-                                  },
-                                ]);
-                                /* NAO fecha. Montar orcamento e escolher varios
-                                   produtos seguidos, e fechar a cada um obrigava
-                                   a reabrir e rebuscar -- quatro cliques por
-                                   item em vez de um. */
-                              }}
-                              className="gap-2 text-xs"
-                            >
-                              {/* A FOTO, que o catalogo ja tem. Sem ela a busca
-                                  vira uma lista de nomes, e produto se
-                                  reconhece pela imagem antes do nome. */}
-                              {p.foto_url ? (
-                                <img
-                                  src={p.foto_url}
-                                  alt=""
-                                  loading="lazy"
-                                  className="h-7 w-7 shrink-0 rounded-md object-cover"
-                                />
-                              ) : (
-                                <span className="h-7 w-7 shrink-0 rounded-md bg-muted" />
-                              )}
-                              <span className="min-w-0 flex-1 truncate">{p.nome}</span>
-                              <span className="ml-2 shrink-0 tabular-nums text-muted-foreground">
-                                {formatarMoeda(Number(p.preco), p.moeda)}
-                              </span>
-                            </CommandItem>
-                          ))}
-                        </CommandGroup>
-                      </CommandList>
-                    </Command>
-                  </PopoverContent>
-                </Popover>
-
-                <Button variant="outline" size="sm" className="h-8 text-label"
-                  onClick={() => setItens((l) => [...l, { ...ITEM_LIVRE }])}>
-                  <Plus className="mr-1 h-3.5 w-3.5" />Item livre
-                </Button>
-              </div>
-            </div>
-
-            {itens.length === 0 ? (
-              <p className="rounded-lg border border-dashed border-border py-8 text-center text-xs text-muted-foreground">
-                Nenhum item ainda. Escolha do catálogo ou acrescente um item livre.
-              </p>
-            ) : (
-              <div className="space-y-2">
-                {itens.map((item, i) => (
-                  /*
-                    UMA LINHA NO DESKTOP, EMPILHADO NO CELULAR.
-
-                    Era uma grade fixa de cinco colunas, e a de nome ficava com
-                    ~90px num telefone -- espremida demais para ler o que se
-                    está cobrando. Agora os campos numericos quebram para baixo
-                    e o nome fica com a largura inteira.
-
-                    Os rotulos aparecem uma vez, no cabecalho, e nao em cada
-                    linha: repetir "Qtd / Unitario / Total" em dez itens e dez
-                    vezes o mesmo texto competindo com o que muda.
-                  */
-                  <div key={i} className="rounded-lg border border-border p-2">
-                    <div className="flex items-start gap-2">
-                      <div className="min-w-0 flex-1 space-y-1">
-                        <Input
-                          value={item.nome}
-                          onChange={(e) => mudarItem(i, { nome: e.target.value })}
-                          placeholder="Nome do item"
-                          className="h-8 text-xs"
-                        />
-                        {item.descricao && (
-                          <p className="truncate text-label text-muted-foreground">{item.descricao}</p>
-                        )}
-                      </div>
-                      <Button
-                        variant="ghost" size="icon"
-                        className="h-8 w-8 shrink-0 text-muted-foreground hover:text-destructive"
-                        aria-label={`Remover ${item.nome || `item ${i + 1}`}`}
-                        onClick={() => setItens((l) => l.filter((_, j) => j !== i))}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </Button>
-                    </div>
-
-                    <div className="mt-2 grid grid-cols-2 gap-2 sm:grid-cols-4">
-                      <Input
-                        value={item.quantidade}
-                        onChange={(e) => mudarItem(i, { quantidade: e.target.value })}
-                        inputMode="decimal"
-                        aria-label={`Quantidade do item ${i + 1}`}
-                        placeholder="Qtd"
-                        className="h-8 text-xs tabular-nums"
-                      />
-                      <Input
-                        value={item.unidade}
-                        onChange={(e) => mudarItem(i, { unidade: e.target.value })}
-                        aria-label={`Unidade do item ${i + 1}`}
-                        placeholder="un"
-                        className="h-8 text-xs"
-                      />
-                      <Input
-                        value={item.preco_unit}
-                        onChange={(e) => mudarItem(i, { preco_unit: e.target.value })}
-                        inputMode="decimal"
-                        aria-label={`Preco unitario do item ${i + 1}`}
-                        placeholder="Unitario"
-                        className="h-8 text-xs tabular-nums"
-                      />
-                      {/* DESCONTO POR LINHA. O campo existia no banco e em
-                          `totalDoItem` desde o inicio, e nao tinha entrada
-                          nenhuma na tela -- entao dar desconto num item so era
-                          impossivel, e a unica saida era baixar o preco
-                          unitario, que apaga qual era o preco cheio. */}
-                      <Input
-                        value={item.desconto}
-                        onChange={(e) => mudarItem(i, { desconto: e.target.value })}
-                        inputMode="decimal"
-                        aria-label={`Desconto do item ${i + 1}`}
-                        placeholder="Desconto"
-                        className="h-8 text-xs tabular-nums"
-                      />
-                    </div>
-
-                    <div className="mt-2 flex items-baseline justify-end gap-2 border-t border-border pt-2">
-                      {num(item.desconto) > 0 && (
-                        <span className="text-label tabular-nums text-muted-foreground line-through">
-                          {formatarMoeda(num(item.preco_unit) * num(item.quantidade))}
-                        </span>
-                      )}
-                      <span className="text-xs font-semibold tabular-nums">
-                        {formatarMoeda(totalDoItem(paraCalculo(item)))}
-                      </span>
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* ── Fecho ── */}
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-3">
-              <div className="space-y-1.5">
-                <Label className="text-xs">Válido até</Label>
-                <Input
-                  type="date"
-                  value={validoAte}
-                  onChange={(e) => setValidoAte(e.target.value)}
-                  className="h-8 text-xs"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-xs">Condições (o cliente lê)</Label>
-                <Textarea
-                  value={condicoes}
-                  onChange={(e) => setCondicoes(e.target.value)}
-                  placeholder="Implantação em 2 parcelas · plano cobrado mensalmente"
-                  className="min-h-[56px] text-xs"
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label className="text-xs">Observações internas</Label>
-                <Textarea
-                  value={observacoes}
-                  onChange={(e) => setObservacoes(e.target.value)}
-                  placeholder="Só o time vê — não aparece para o cliente"
-                  className="min-h-[60px] text-xs"
-                />
-              </div>
-            </div>
-
-            <div className="space-y-2 rounded-lg border border-border p-3">
-              <div className="flex items-center justify-between text-xs">
-                <span className="text-muted-foreground">Subtotal</span>
-                <span className="tabular-nums">{formatarMoeda(totais.subtotal)}</span>
-              </div>
-              <div className="flex items-center justify-between gap-2 text-xs">
-                <span className="text-muted-foreground">Desconto</span>
-                <Input
-                  value={desconto}
-                  onChange={(e) => setDesconto(e.target.value)}
-                  inputMode="decimal"
-                  /* `h-8` e não `h-7`: 32px e o piso de alvo de toque do
-                     projeto, e um campo de 28px e dificil de acertar no celular. */
-                  className="h-8 w-28 text-right text-xs tabular-nums"
-                />
-              </div>
-              {/* O desconto é limitado ao subtotal na função de cálculo: "tiro
-                  500" num orçamento de 300 é erro de digitação, e o total
-                  negativo iria para a página do cliente. */}
-              {Number(String(desconto).replace(",", ".")) > totais.subtotal && (
-                <p className="text-label text-warning">
-                  Desconto maior que o subtotal — aplicando {formatarMoeda(totais.desconto)}.
-                </p>
-              )}
-              <div className="flex items-center justify-between border-t border-border pt-2">
-                <span className="text-xs font-semibold">Total</span>
-                <span className="font-heading text-lg font-bold tabular-nums">
-                  {formatarMoeda(totais.total)}
-                </span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <DialogFooter>
-          <Button variant="ghost" size="sm" className="h-8 text-label sm:mr-auto" onClick={comoModelo} disabled={salvando}>
-            <BookmarkPlus className="mr-1 h-3.5 w-3.5" />Salvar como modelo
-          </Button>
-          <Button variant="outline" size="sm" className="h-8 text-label" onClick={aoFechar} disabled={salvando}>
-            Cancelar
-          </Button>
-          <Button size="sm" className="h-8 text-label" onClick={salvar} disabled={salvando}>
-            {salvando && <Loader2 className="mr-1 h-3 w-3 animate-spin" />}
-            {editando ? "Salvar" : "Criar orçamento"}
-          </Button>
-        </DialogFooter>
+      {/* Clicar fora não fecha: um toque no fundo jogaria fora um orçamento inteiro. */}
+      <DialogContent className="sm:max-w-4xl" onInteractOutside={(e) => e.preventDefault()}>
+        <Formulario {...alvo} aoFechar={aoFechar} />
       </DialogContent>
-      <FormularioDeModelo inicial={salvandoModelo} aoFechar={() => setSalvandoModelo(null)} />
     </Dialog>
+  );
+}
+
+const NENHUM = "none";
+const idOuNulo = (v: string) => (v && v !== NENHUM ? v : null);
+
+/** Só existe com o diálogo aberto: abrir de novo é sempre um formulário novo. */
+function Formulario({ orcamento, base, dealId, contactIdInicial, aoCriar, aoFechar }: Alvo & { aoFechar: () => void }) {
+  const { toast } = useToast();
+  const { data: contatos = [] } = useAllContacts();
+  const { data: negocios = [] } = useDealsPicker();
+  const { data: modelos = [] } = useOrcamentoModelos();
+  const { data: organizacao } = useOrganizacao();
+  const { mutateAsync: criar } = useCriarOrcamento();
+  const { mutateAsync: editar } = useEditarOrcamento();
+
+  const origem = orcamento ?? base ?? null;
+  const [titulo, setTitulo] = useState(origem?.titulo ?? "");
+  const [contactId, setContactId] = useState(origem?.contact_id ?? contactIdInicial ?? NENHUM);
+  const [negocioId, setNegocioId] = useState(origem?.deal_id ?? dealId ?? NENHUM);
+  const [validoAte, setValidoAte] = useState(orcamento ? orcamento.valido_ate ?? "" : validadeEmDias(base?.validade_dias));
+  /** `null` até alguém escolher: assim vale a moeda da empresa, que chega depois do primeiro desenho. */
+  const [moedaEscolhida, setMoeda] = useState<string | null>(origem?.moeda ?? (base ? "BRL" : null));
+  const [desconto, setDesconto] = useState<number | null>(Number(origem?.desconto) || null);
+  const [condicoes, setCondicoes] = useState(origem?.condicoes ?? "");
+  const [observacoes, setObservacoes] = useState(origem?.observacoes ?? "");
+  const [itens, setItens] = useState<ItemEmEdicao[]>(() => (origem?.itens ?? []).map(paraEdicao));
+  const [modelo, setModelo] = useState("");
+  const [tentou, setTentou] = useState(false);
+  const [salvando, setSalvando] = useState(false);
+
+  const moedaDaEmpresa = organizacao?.settings.currency;
+  const moeda = moedaEscolhida ?? (typeof moedaDaEmpresa === "string" ? moedaDaEmpresa : "BRL");
+  const totais = useMemo(() => totaisDoOrcamento(itens.map(paraCalculo), desconto ?? 0), [itens, desconto]);
+  const problema = problemaNosItens(itens);
+
+  // Com o contato escolhido, só os negócios dele: ligar a proposta ao negócio de outra pessoa é engano.
+  const opcoesDeNegocio = useMemo(() => {
+    const contato = idOuNulo(contactId);
+    return negocios
+      .filter((d) => !contato || d.contact_id === contato || d.id === negocioId)
+      .map((d) => ({ valor: d.id, rotulo: d.title }));
+  }, [negocios, contactId, negocioId]);
+
+  const trocarContato = (id: string) => {
+    setContactId(id);
+    const negocio = negocios.find((d) => d.id === negocioId);
+    if (!dealId && negocio?.contact_id && idOuNulo(id) && negocio.contact_id !== id) setNegocioId(NENHUM);
+  };
+  const trocarNegocio = (id: string) => {
+    setNegocioId(id);
+    const doNegocio = negocios.find((d) => d.id === id)?.contact_id;
+    if (doNegocio && !idOuNulo(contactId)) setContactId(doNegocio);
+  };
+
+  const usarModelo = (id: string) => {
+    const m = modelos.find((x) => x.id === id);
+    if (!m) return;
+    setModelo(id);
+    setTitulo(m.titulo ?? titulo);
+    setValidoAte(validadeEmDias(m.validade_dias));
+    setMoeda("BRL");
+    setDesconto(Number(m.desconto) || null);
+    setCondicoes(m.condicoes ?? "");
+    setObservacoes(m.observacoes ?? "");
+    setItens(m.itens.map(paraEdicao));
+  };
+
+  const salvar = async (e: FormEvent) => {
+    e.preventDefault();
+    if (salvando) return;
+    if (problema) { setTentou(true); return; }
+    const contact_id = idOuNulo(contactId);
+    const dados = {
+      titulo: titulo.trim() || null,
+      contact_id,
+      company_id: contatos.find((c) => c.id === contact_id)?.company_id ?? null,
+      deal_id: idOuNulo(negocioId),
+      valido_ate: validoAte || null,
+      moeda,
+      desconto: totais.desconto,
+      observacoes: observacoes.trim() || null,
+      // Só vai quando há o que gravar: num banco sem a coluna (migração 20261021150000
+      // pendente), mandar `condicoes: null` faria todo salvamento falhar.
+      ...(condicoes.trim() || orcamento?.condicoes ? { condicoes: condicoes.trim() || null } : {}),
+    };
+    setSalvando(true);
+    try {
+      if (orcamento) {
+        await editar({ id: orcamento.id, patch: dados, itens: itens.map(paraGravar) });
+        toast({ title: `${codigoDoOrcamento(orcamento.numero)} atualizado` });
+      } else {
+        const novo = await criar({ dados, itens: itens.map(paraGravar) });
+        toast({ title: `${codigoDoOrcamento(novo.numero)} criado` });
+        aoCriar?.(novo.id);
+      }
+      aoFechar();
+    } catch (erro) {
+      setSalvando(false);
+      toast({ title: "Não foi possível salvar o orçamento", description: mensagemErro(erro), variant: "destructive" });
+    }
+  };
+
+  return (
+    <form onSubmit={salvar} noValidate className="flex min-w-0 flex-col gap-6">
+      <DialogHeader>
+        <DialogTitle>{orcamento ? `Editar ${codigoDoOrcamento(orcamento.numero)}` : "Novo orçamento"}</DialogTitle>
+        <DialogDescription className="sr-only">Cliente, itens, condições e total do orçamento.</DialogDescription>
+      </DialogHeader>
+
+      <div className="grid gap-4 sm:grid-cols-2">
+        {!orcamento && modelos.length > 0 && (itens.length === 0 || modelo) && (
+          <Campo rotulo="Começar de um modelo" className="sm:col-span-2">
+            {(p) => (
+              <Select value={modelo} onValueChange={usarModelo}>
+                <SelectTrigger {...p}><SelectValue placeholder="Escolher modelo" /></SelectTrigger>
+                <SelectContent>{modelos.map((m) => <SelectItem key={m.id} value={m.id}>{m.nome}</SelectItem>)}</SelectContent>
+              </Select>
+            )}
+          </Campo>
+        )}
+        {/* Sem contato o orçamento funciona igual, só não entra no histórico de ninguém. */}
+        <Campo rotulo="Cliente" ajuda={idOuNulo(contactId) ? undefined : "Sem contato, a resposta não aparece no histórico do cliente."}>
+          {(p) => <SeletorDeContato id={p.id} contatos={contatos} valor={contactId} aoMudar={trocarContato} permitirNenhum rotuloNenhum="Sem contato" />}
+        </Campo>
+        <Campo rotulo="Título">
+          <Input value={titulo} onChange={(e) => setTitulo(e.target.value)} placeholder="Ex.: Ultrassom com instalação" />
+        </Campo>
+        {!dealId && (
+          <Campo rotulo="Negócio">
+            {(p) => (
+              <SeletorComBusca
+                id={p.id} opcoes={opcoesDeNegocio} valor={negocioId} aoMudar={trocarNegocio}
+                permitirNenhum textoDaBusca="Buscar negócio" textoVazio="Nenhum negócio encontrado."
+              />
+            )}
+          </Campo>
+        )}
+        <div className="grid grid-cols-2 gap-4">
+          <Campo rotulo="Válido até"><Input type="date" value={validoAte} onChange={(e) => setValidoAte(e.target.value)} /></Campo>
+          <Campo rotulo="Moeda">
+            {(p) => (
+              <Select value={moeda} onValueChange={setMoeda}>
+                <SelectTrigger {...p}><SelectValue /></SelectTrigger>
+                <SelectContent>{MOEDAS.map(([v, r]) => <SelectItem key={v} value={v}>{r}</SelectItem>)}</SelectContent>
+              </Select>
+            )}
+          </Campo>
+        </div>
+      </div>
+
+      <div className="space-y-2">
+        <EditorDeItens itens={itens} onChange={setItens} moeda={moeda} aoMudarMoeda={setMoeda} />
+        {tentou && problema && <p role="alert" className="text-sm text-destructive">{problema}</p>}
+      </div>
+
+      <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_18rem]">
+        <div className="space-y-4 max-md:order-last">
+          <Campo rotulo="Condições" ajuda="O cliente lê no orçamento.">
+            <Textarea value={condicoes} onChange={(e) => setCondicoes(e.target.value)} rows={3} placeholder="Ex.: Pagamento em 2 parcelas, entrega em 30 dias" />
+          </Campo>
+          <Campo rotulo="Observação interna" ajuda="Só a equipe vê.">
+            <Textarea value={observacoes} onChange={(e) => setObservacoes(e.target.value)} rows={2} />
+          </Campo>
+        </div>
+        <Totais subtotal={totais.subtotal} descontoAplicado={totais.desconto} total={totais.total} moeda={moeda} desconto={desconto} aoMudar={setDesconto} />
+      </div>
+
+      <DialogFooter>
+        <Button type="button" variant="outline" onClick={aoFechar} disabled={salvando}>Cancelar</Button>
+        <Button type="submit" disabled={salvando}>
+          {salvando && <Loader2 aria-hidden="true" className="animate-spin" />}{orcamento ? "Salvar" : "Criar orçamento"}
+        </Button>
+      </DialogFooter>
+    </form>
+  );
+}
+
+/** Subtotal, desconto geral e total, no orçamento e no modelo. */
+export function Totais({ subtotal, descontoAplicado, total, moeda, desconto, aoMudar }: {
+  subtotal: number;
+  descontoAplicado: number;
+  total: number;
+  moeda: string;
+  /** O que foi digitado; o aplicado para no subtotal, para o total nunca ficar negativo. */
+  desconto: number | null;
+  aoMudar: (v: number | null) => void;
+}) {
+  const passou = (desconto ?? 0) > subtotal;
+  return (
+    <div className="h-fit space-y-3 rounded-lg bg-surface-2 p-4 text-sm">
+      <p className="flex justify-between gap-3"><span className="text-muted-foreground">Subtotal</span><span className="tabular-nums">{formatarMoeda(subtotal, moeda)}</span></p>
+      <div className="flex items-center justify-between gap-3">
+        <span className="text-muted-foreground">Desconto</span>
+        <div className="w-32"><CampoDeValor aria-label="Desconto geral" moeda={moeda} valor={desconto} onChange={aoMudar} aria-invalid={passou || undefined} /></div>
+      </div>
+      {passou && <p className="text-xs text-warning">Maior que o subtotal: vale {formatarMoeda(descontoAplicado, moeda)}.</p>}
+      <p className="flex items-baseline justify-between gap-3 border-t border-border pt-3">
+        <span className="font-semibold">Total</span><span className="text-xl font-semibold tabular-nums">{formatarMoeda(total, moeda)}</span>
+      </p>
+    </div>
   );
 }

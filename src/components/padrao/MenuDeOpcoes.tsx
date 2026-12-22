@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Check } from "lucide-react";
+import { Check } from "@/components/icones";
 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { cn } from "@/lib/utils";
@@ -8,6 +8,10 @@ export interface Opcao {
   valor: string;
   rotulo: string;
   icone?: React.ReactNode;
+  /** À direita, em cinza: a contagem da visão. */
+  detalhe?: React.ReactNode;
+  /** Fio acima: separa uma ação ("Nova visão") das escolhas. */
+  separada?: boolean;
 }
 
 interface MenuDeOpcoesProps {
@@ -44,8 +48,9 @@ export function MenuDeOpcoes({
           {opcoes.map((o) => {
             const ativa = o.valor === valor;
             return (
+              <React.Fragment key={o.valor}>
+              {o.separada && <div role="presentation" className="-mx-1 my-1 h-px bg-border" />}
               <button
-                key={o.valor}
                 type="button"
                 role="option"
                 aria-selected={ativa}
@@ -54,14 +59,16 @@ export function MenuDeOpcoes({
                   setAberto(false);
                 }}
                 className={cn(
-                  "flex h-8 items-center gap-2 rounded-md px-2 text-left text-sm text-foreground outline-none hover:bg-accent focus-visible:bg-accent",
-                  ativa && "font-medium text-primary",
+                  "vx-item-de-menu flex min-h-8 items-center gap-2 rounded px-2 text-left text-sm text-foreground outline-none hover:bg-secondary focus-visible:bg-secondary max-md:min-h-11",
+                  ativa && "font-semibold",
                 )}
               >
                 {o.icone}
                 <span className="flex-1">{o.rotulo}</span>
-                {ativa && <Check className="h-4 w-4" aria-hidden="true" />}
+                {o.detalhe !== undefined && <span className="pl-4 text-xs font-normal tabular-nums text-muted-foreground">{o.detalhe}</span>}
+                {ativa && <span className="flex text-primary"><Check className="h-4 w-4" aria-hidden="true" /></span>}
               </button>
+              </React.Fragment>
             );
           })}
         </div>

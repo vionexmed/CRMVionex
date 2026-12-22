@@ -20,7 +20,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
 import { join } from "node:path";
-import { grupoDaRota, NAV_GRUPOS, MENU_DA_CONTA } from "@/components/layout/navegacao";
+import { MENU_DA_CONTA, NAV_SECTIONS, getActiveNavItem, getActiveSection } from "@/components/layout/navegacao";
 import { pluralizar } from "@/lib/formato";
 
 const semComentarios = (s: string) =>
@@ -31,46 +31,42 @@ const PAGINAS = readdirSync("src/pages")
   .map((f) => join("src/pages", f))
   .filter((f) => /<PageShell|<PageHeader/.test(readFileSync(f, "utf8")));
 
-describe("o rótulo do cabeçalho sai da mesma lista que desenha a lateral", () => {
-  /**
-   * A prova de que o achado 1 está fechado POR CONSTRUÇÃO: cada destino
-   * resolve exatamente para o grupo que o declara. Se alguém acrescentar
-   * `/settings/faturamento` num grupo diferente de "Conta", o casamento por
-   * prefixo mais longo tem de continuar entregando o grupo certo.
-   */
-  const destinos = [
-    ...NAV_GRUPOS.flatMap((g) => g.items.map((i) => [i.url, g.label] as const)),
-    ...MENU_DA_CONTA.map((i) => [i.url, "Conta"] as const),
-  ];
+describe("cada endereço resolve para o destino que o declara", () => {
+  const destinos = NAV_SECTIONS.flatMap((s) => s.items.map((i) => [i.path, s.id, i.label] as const));
 
-  it.each(destinos)("%s pertence a %s", (url, grupo) => {
-    expect(grupoDaRota(url)).toBe(grupo);
+  it.each(destinos)("%s pertence a %s", (url, area, rotulo) => {
+    expect(getActiveSection(url)).toBe(area);
+    expect(getActiveNavItem(url)?.label).toBe(rotulo);
   });
 
-  /**
-   * `/settings` viria antes de `/settings/security` numa varredura ingênua, e a
-   * tela de Segurança herdaria o grupo de Configurações. O prefixo mais longo
-   * vence, e aqui isso é verificado com uma rota FILHA, que é o caso real:
-   * `/deals/:id` não está na lista e precisa herdar de `/deals`.
-   */
-  it("rota filha herda o grupo do pai", () => {
-    expect(grupoDaRota("/deals/9f3a-1b2c")).toBe("Negócios");
-    expect(grupoDaRota("/marketing/visao-geral")).toBe("Análise");
+  /** `/deals/:id` não está na lista e herda de `/deals`: é daí que sai o "voltar" do negócio. */
+  it("rota filha herda o destino do pai", () => {
+    expect(getActiveNavItem("/deals/9f3a-1b2c")?.label).toBe("Pipeline");
+    expect(getActiveSection("/marketing/visao-geral")).toBe("analise");
   });
 
-  it("prefixo mais longo vence o mais curto", () => {
-    // As duas existem na lista; a específica não pode ser capturada pela genérica.
-    expect(grupoDaRota("/settings/security")).toBe("Conta");
-    expect(grupoDaRota("/settings")).toBe("Conta");
+  it("as configurações têm um destino só, e nenhuma área do menu acende nelas", () => {
+    expect(MENU_DA_CONTA.map((i) => i.url)).toEqual(["/settings"]);
+    for (const rota of ["/settings", "/settings/security", "/team"]) {
+      expect(getActiveNavItem(rota)?.label).toBe("Configurações");
+      expect(getActiveSection(rota)).toBeNull();
+    }
   });
 
-  it("barra final não muda o resultado", () => {
-    expect(grupoDaRota("/contacts/")).toBe(grupoDaRota("/contacts"));
+  it("barra final e filtros não mudam o resultado", () => {
+    expect(getActiveNavItem("/contacts/?estagio=lead")?.label).toBe("Contatos");
   });
 
-  it("rota desconhecida devolve undefined, não um rótulo errado", () => {
-    // Undefined faz o rótulo sumir. Um palpite faria a tela AFIRMAR um lugar falso.
-    expect(grupoDaRota("/nao-existe")).toBeUndefined();
+  it("rota desconhecida devolve null, não um rótulo errado", () => {
+    expect(getActiveNavItem("/nao-existe")).toBeNull();
+  });
+});
+
+describe("o voltar do negócio diz de onde a pessoa veio", () => {
+  const src = semComentarios(readFileSync("src/pages/DealDetail.tsx", "utf8"));
+  it("o rótulo sai do endereço de volta, não é fixo", () => {
+    expect(src).toContain('getActiveNavItem(voltarPara)?.label ?? "Pipeline"');
+    expect(src).not.toContain('rotulo="Pipeline"');
   });
 });
 
@@ -96,25 +92,6 @@ describe("contagem e texto fixo não dividem o mesmo campo", () => {
     expect(interpolada, `${arquivo} monta contagem por template string`).toBe(false);
   });
 
-  /** As nove que contavam precisam ter migrado, não simplesmente perdido o número. */
-  // Negócios saiu: no Visual 01 a contagem mora nas pílulas de funil
-  // ("Vendas Clínicas 31") e no cartão "Em aberto", não ao lado do título.
-  const QUE_CONTAM = [
-    "Activities",
-  ];
-  // Contacts e Companies saíram: no padrão da plataforma a contagem vive na barra
-  // de ferramentas ("N resultados"), não ao lado do título.
-  it.each(QUE_CONTAM)("%s passa contagem", (nome) => {
-    expect(readFileSync(`src/pages/${nome}.tsx`, "utf8")).toMatch(/contagem=\{\{/);
-  });
-
-  /** E as seis que explicam continuam explicando. */
-  // Reports e Dashboard saíram da lista: o Visual 01 (p18, p06) mostra só o
-  // título, sem subtítulo.
-  const QUE_EXPLICAM = ["MyEmail", "Integrations", "SecuritySettings"];
-  it.each(QUE_EXPLICAM)("%s mantém description em texto fixo", (nome) => {
-    expect(readFileSync(`src/pages/${nome}.tsx`, "utf8")).toMatch(/description="/);
-  });
 });
 
 describe("o cabeçalho não desenha mais ícone", () => {

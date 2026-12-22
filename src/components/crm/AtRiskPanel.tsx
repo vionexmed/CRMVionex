@@ -9,11 +9,11 @@ import { Tabs, TabsContent } from "@/components/ui/tabs";
 import {
   Sheet, SheetContent, SheetHeader, SheetTitle, SheetDescription,
 } from "@/components/ui/sheet";
-import { AlertTriangle, Clock, TrendingDown, Settings2, User, Briefcase, Activity } from "lucide-react";
+import { AlertTriangle, Clock, TrendingDown, Settings2, User, Briefcase, Activity } from "@/components/icones";
 import { RiskRulesManager, type RiskRule } from "./RiskRulesManager";
 import type { Database } from "@/integrations/supabase/types";
 import { PageTabs } from "@/components/layout/PageTabs";
-import { formatarMoeda } from "@/lib/formato";
+import { formatarMoeda, lerData } from "@/lib/formato";
 
 type Stage = Database["public"]["Tables"]["pipeline_stages"]["Row"];
 
@@ -84,14 +84,14 @@ function RiskCard({ item }: { item: AtRiskItem }) {
           )}
         </div>
         {item.subtitle && (
-          <p className="text-label text-muted-foreground mb-1">{item.subtitle}</p>
+          <p className="text-xs text-muted-foreground mb-1">{item.subtitle}</p>
         )}
         {item.stage && (
-          <Badge variant="secondary" className="text-label mb-1.5">{item.stage.name}</Badge>
+          <Badge variant="secondary" className="text-xs mb-1.5">{item.stage.name}</Badge>
         )}
         <div className="space-y-0.5">
           {item.violations.map((v, i) => (
-            <div key={i} className={`text-label flex items-center gap-1 ${item.riskLevel === "high" ? "text-destructive" : "text-warning"}`}>
+            <div key={i} className={`text-xs flex items-center gap-1 ${item.riskLevel === "high" ? "text-destructive" : "text-warning"}`}>
               {metricIcon(v.metric)}
               <span className="font-medium">{v.ruleName}:</span>
               <span>{v.days}d</span>
@@ -231,7 +231,7 @@ export function AtRiskPanel({ open, onOpenChange }: AtRiskPanelProps) {
             }
             case "close_date_approaching": {
               if (deal.close_date) {
-                const daysToClose = daysBetween(now, new Date(deal.close_date));
+                const daysToClose = daysBetween(now, lerData(deal.close_date));
                 if (rule.threshold_days === 0) {
                   triggered = daysToClose < 0;
                   days = Math.abs(daysToClose);
@@ -349,15 +349,15 @@ export function AtRiskPanel({ open, onOpenChange }: AtRiskPanelProps) {
   return (
     <>
       <Sheet open={open} onOpenChange={onOpenChange}>
-        <SheetContent className="w-[420px] sm:max-w-[420px] p-0 flex flex-col">
+        <SheetContent className="sm:max-w-[420px] p-0 sm:p-0 flex flex-col">
           <SheetHeader className="p-4 border-b border-border">
             <div className="flex items-center justify-between">
               <SheetTitle className="flex items-center gap-2">
                 <AlertTriangle className="h-5 w-5 text-warning" />
                 Em Risco
               </SheetTitle>
-              <Button variant="ghost" size="sm" className="h-8 text-xs" onClick={() => setRulesOpen(true)}>
-                <Settings2 className="mr-1 h-3.5 w-3.5" />Regras
+              <Button variant="ghost" size="sm" onClick={() => setRulesOpen(true)}>
+                <Settings2 />Regras
               </Button>
             </div>
             <SheetDescription>
@@ -365,16 +365,16 @@ export function AtRiskPanel({ open, onOpenChange }: AtRiskPanelProps) {
             </SheetDescription>
             <div className="grid grid-cols-3 gap-2 mt-2">
               <div className="rounded-md border border-border p-2 text-center">
-                <p className="text-lg font-bold text-destructive">{highRisk.length}</p>
-                <p className="text-label text-muted-foreground uppercase">Alto risco</p>
+                <p className="text-xl font-bold text-destructive">{highRisk.length}</p>
+                <p className="text-xs text-muted-foreground">Alto risco</p>
               </div>
               <div className="rounded-md border border-border p-2 text-center">
-                <p className="text-lg font-bold text-warning">{items.length - highRisk.length}</p>
-                <p className="text-label text-muted-foreground uppercase">Médio risco</p>
+                <p className="text-xl font-bold text-warning">{items.length - highRisk.length}</p>
+                <p className="text-xs text-muted-foreground">Médio risco</p>
               </div>
               <div className="rounded-md border border-border p-2 text-center">
                 <p className="text-sm font-bold text-primary">{formatarMoeda(totalDealValue)}</p>
-                <p className="text-label text-muted-foreground uppercase">Valor em risco</p>
+                <p className="text-xs text-muted-foreground">Valor em risco</p>
               </div>
             </div>
           </SheetHeader>
@@ -394,7 +394,7 @@ export function AtRiskPanel({ open, onOpenChange }: AtRiskPanelProps) {
                   {loading && <div className="py-8 text-center text-sm text-muted-foreground">Carregando...</div>}
                   {!loading && dealItems.length === 0 && (
                     <div className="py-12 text-center text-sm text-muted-foreground">
-                      Nenhum negócio em risco 🎉
+                      Nenhum negócio em risco
                     </div>
                   )}
                   {dealItems.map((item) => <RiskCard key={item.id} item={item} />)}
@@ -408,7 +408,7 @@ export function AtRiskPanel({ open, onOpenChange }: AtRiskPanelProps) {
                   {loading && <div className="py-8 text-center text-sm text-muted-foreground">Carregando...</div>}
                   {!loading && contactItems.length === 0 && (
                     <div className="py-12 text-center text-sm text-muted-foreground">
-                      Nenhum contato em risco 🎉
+                      Nenhum contato em risco
                     </div>
                   )}
                   {contactItems.map((item) => <RiskCard key={item.id} item={item} />)}

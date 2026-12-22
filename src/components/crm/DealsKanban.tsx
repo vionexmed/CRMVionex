@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
 import {
   Plus, Trophy, XCircle, MoreHorizontal, Pencil, Eye, Mail, Calendar, Flame, Sun, Snowflake, Settings2, Check, X,
-} from "lucide-react";
+} from "@/components/icones";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -17,9 +17,9 @@ import type { DealWithRelations } from "@/lib/api/deals";
 import type { Database } from "@/integrations/supabase/types";
 import { formatarMoeda, formatarMoedaInteira, pluralizar } from "@/lib/formato";
 import { cn } from "@/lib/utils";
-import { ColunaKanban, NovaColuna, type CorDaEtapa } from "@/components/padrao";
+import { ColunaKanban, NovaColuna } from "@/components/padrao";
 import {
-  diasSemAvancar, etapasEmOrdem, proximaAtividade, rotuloDaProxima,
+  corDaEtapa, diasSemAvancar, etapasEmOrdem, proximaAtividade, rotuloDaProxima,
   ROTULO_DA_TEMPERATURA, temperaturaDe, type Temperatura,
 } from "@/components/negocios/sinais";
 import { AvatarDaPessoa } from "@/components/negocios/AvatarDaPessoa";
@@ -33,22 +33,9 @@ const DIAS_PARADO_ALERTA = 7;
 /** A partir daqui, sem nada agendado, o card diz "Parado" -- o mesmo 14 da faixa. */
 const DIAS_PARADO_CRITICO = 14;
 
-/**
- * Cor da faixa da coluna pela POSIÇÃO no funil, como no padrão da plataforma:
- * a entrada é cinza (ainda não andou), as do meio são a cor de destaque (em
- * andamento) e a última é verde (perto de fechar). Por token, nunca pelo hex de
- * `pipeline_stages.color` -- a cor de destaque é trocável em tempo de execução
- * e o hex gravado não tem versão para o tema escuro.
- */
-function corDaColuna(indice: number, total: number): CorDaEtapa {
-  if (indice === 0) return "cinza";
-  if (indice === total - 1) return "verde";
-  return "azul";
-}
-
 /* ── Deal Card ───────────────────────────────────────────── */
 
-/** Ícone e cor de cada temperatura. Ícone lucide, nunca emoji: emoji muda de desenho por sistema. */
+/** Ícone e cor de cada temperatura. Ícone, nunca emoji: emoji muda de desenho por sistema. */
 const VISUAL_DA_TEMPERATURA: Record<Temperatura, { Icone: typeof Flame; cor: string }> = {
   quente: { Icone: Flame, cor: "text-warning" },
   morno: { Icone: Sun, cor: "text-foreground" },
@@ -198,12 +185,12 @@ const DealCard = memo(function DealCard({
       )}
 
       {/*
-        CAIXA DE SELEÇÃO e MENU no canto, por cima do card, à vista no hover e
-        no foco. `opacity` e não `hidden`: escondido por display, o Tab não
-        chegaria neles.
+        CAIXA DE SELEÇÃO e MENU no canto, por cima do card, à vista sob o cursor,
+        no foco e sempre no toque (onde não há cursor). `opacity` e não `hidden`:
+        escondido por display, o Tab não chegaria neles.
       */}
       <div className={cn(
-        "absolute right-1.5 top-1.5 flex items-center rounded-md bg-card opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100",
+        "absolute right-1.5 top-1.5 flex items-center rounded-md bg-card opacity-0 transition-opacity group-hover:opacity-100 focus-within:opacity-100 [@media(hover:none)]:opacity-100",
         selecionado && "opacity-100",
       )}>
         {onAlternarSelecao && (
@@ -218,7 +205,7 @@ const DealCard = memo(function DealCard({
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button type="button" {...isolar} aria-label={`Ações de ${deal.title}`}
-              className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
               <MoreHorizontal className="h-4 w-4" />
             </button>
           </DropdownMenuTrigger>
@@ -227,28 +214,28 @@ const DealCard = memo(function DealCard({
               "clicaria" o card e abriria o negócio. */}
           <DropdownMenuContent align="end" {...isolar}>
             <DropdownMenuItem onSelect={() => (onAbrirPagina ?? onDealClick)(deal)}>
-              <Eye className="mr-2 h-3.5 w-3.5" />Abrir negócio
+              <Eye />Abrir negócio
             </DropdownMenuItem>
             {onEditDeal && (
               <DropdownMenuItem onSelect={() => onEditDeal(deal)}>
-                <Pencil className="mr-2 h-3.5 w-3.5" />Editar
+                <Pencil />Editar
               </DropdownMenuItem>
             )}
             {/* Abre o compositor do CRM, e não o envio pelo cliente de e-mail:
                 o envio passa pela conta conectada e vira histórico do negócio. */}
             <DropdownMenuItem disabled={!email || !onComposeEmail} onSelect={() => onComposeEmail?.(deal)}>
-              <Mail className="mr-2 h-3.5 w-3.5" />
+              <Mail />
               {!email ? "Sem e-mail no contato" : "Escrever e-mail"}
             </DropdownMenuItem>
             <DropdownMenuItem onSelect={() => (onAbrirPagina ?? onDealClick)(deal)}>
-              <Calendar className="mr-2 h-3.5 w-3.5" />Agendar atividade
+              <Calendar />Agendar atividade
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
 
       <div className="mt-2 flex min-w-0 items-center justify-between gap-2">
-        <span className="truncate text-sm font-bold tabular-nums text-foreground">
+        <span className="truncate text-sm font-semibold tabular-nums text-foreground">
           {formatarMoedaInteira(Number(deal.value) || 0, deal.currency || "BRL")}
         </span>
         {visualTemp && temperatura && (
@@ -332,7 +319,9 @@ function StageColumn({
 
   return (
     <ColunaKanban
-      cor={corDaColuna(indice, totalEtapas)}
+      // A mesma escala da barra "Em aberto" do resumo: a cor da faixa acha a
+      // fatia dela lá em cima. Antes todas as do meio saíam iguais.
+      cor={corDaEtapa(indice, totalEtapas)}
       titulo={stage.name}
       valor={<span title={prob > 0 ? `Chance de ganho da etapa: ${prob}%` : undefined}>{formatarMoeda(total)}</span>}
       quantidade={deals.length}
@@ -345,20 +334,20 @@ function StageColumn({
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <button type="button" aria-label={`Opções da etapa ${stage.name}`}
-              className="-mr-1.5 flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+              className="-mr-1.5 flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
               <MoreHorizontal className="h-4 w-4" />
             </button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             {prob > 0 && <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">Chance de ganho: {prob}%</DropdownMenuLabel>}
             <DropdownMenuItem onSelect={() => onAddDeal(stage.id)}>
-              <Plus className="mr-2 h-3.5 w-3.5" />Novo negócio nesta etapa
+              <Plus />Novo negócio nesta etapa
             </DropdownMenuItem>
             {linkConfigurarEtapas && (
               <>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem asChild>
-                  <Link to={linkConfigurarEtapas}><Settings2 className="mr-2 h-3.5 w-3.5" />Configurar etapas</Link>
+                  <Link to={linkConfigurarEtapas}><Settings2 />Configurar etapas</Link>
                 </DropdownMenuItem>
               </>
             )}
@@ -369,7 +358,7 @@ function StageColumn({
         <button
           type="button"
           onClick={() => onAddDeal(stage.id)}
-          className="flex h-9 w-full items-center justify-center gap-1.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          className="flex h-control w-full items-center justify-center gap-1.5 text-sm text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
         >
           <Plus className="h-4 w-4" aria-hidden="true" />Novo negócio
         </button>
@@ -403,7 +392,7 @@ function CriarEtapa({ onCriar }: { onCriar: (nome: string) => Promise<void> }) {
   const [nome, setNome] = useState("");
   const [salvando, setSalvando] = useState(false);
 
-  if (!editando) return <NovaColuna className="h-9" onClick={() => setEditando(true)} />;
+  if (!editando) return <NovaColuna className="h-control" onClick={() => setEditando(true)} />;
 
   const confirmar = async () => {
     const limpo = nome.trim();
@@ -432,14 +421,14 @@ function CriarEtapa({ onCriar }: { onCriar: (nome: string) => Promise<void> }) {
         onKeyDown={(e) => { if (e.key === "Escape") setEditando(false); }}
         placeholder="Nome da etapa"
         aria-label="Nome da nova etapa"
-        className="h-8 min-w-0 flex-1 rounded-md border border-input bg-card px-2 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="vx-campo h-8 min-w-0 flex-1 rounded-md bg-card px-2 text-sm"
       />
       <button type="submit" disabled={!nome.trim() || salvando} aria-label="Criar etapa"
-        className="flex h-8 w-8 items-center justify-center rounded-md text-primary hover:bg-accent disabled:opacity-40">
+        className="flex h-8 w-8 items-center justify-center rounded-md text-primary hover:bg-secondary disabled:opacity-40">
         <Check className="h-4 w-4" />
       </button>
       <button type="button" onClick={() => setEditando(false)} aria-label="Cancelar"
-        className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-accent">
+        className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-secondary">
         <X className="h-4 w-4" />
       </button>
     </form>
@@ -603,7 +592,7 @@ export function DealsKanban({
         onDragEnd={handleDragEnd}
         onDragCancel={() => setActiveDeal(null)}
       >
-        <div className="flex min-h-0 flex-1 gap-3 overflow-x-auto pb-2">
+        <div className="flex min-h-0 flex-1 gap-3 vx-quadro overflow-x-auto pb-2">
           {ordenadas.map((stage, i) => (
             <StageColumn
               key={stage.id}
@@ -649,9 +638,9 @@ export function DealsKanban({
               // A largura da coluna com o mesmo respiro lateral do corpo
               // (`px-3`): o clone sai do tamanho exato do card.
               <div className="w-[312px] px-3">
-                <div className="rounded-lg bg-card p-3 shadow-pop ring-1 ring-primary">
+                <div className="rounded-lg bg-card p-3 shadow-janela">
                   <p className="truncate text-sm font-semibold">{activeDeal.title}</p>
-                  <p className="mt-2 text-sm font-bold tabular-nums text-foreground">
+                  <p className="mt-2 text-sm font-semibold tabular-nums text-foreground">
                     {formatarMoedaInteira(Number(activeDeal.value) || 0, activeDeal.currency || "BRL")}
                   </p>
                 </div>

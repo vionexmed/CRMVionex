@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { WifiOff } from "lucide-react";
+import { WifiOff } from "@/components/icones";
 
 export function OfflineDetector() {
   const [isOffline, setIsOffline] = useState(!navigator.onLine);

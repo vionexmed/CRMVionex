@@ -1,13 +1,18 @@
 import { formatarMoedaInteira } from "@/lib/formato";
 import { exportarCSV } from "@/lib/csv";
+
+export {
+  PERIODOS, eixoDosDados, getPeriodRange, inPeriod, rotuloDoIntervalo, type PeriodFilter, type PeriodRange,
+} from "@/lib/periodo-do-relatorio";
+
 // ── Types ─────────────────────────────────────
 export type Stage = { id: string; name: string; order: number; color: string | null; win_probability: number | null; pipeline_id: string };
 export type Deal = {
   id: string; title: string; value: number | null; stage_id: string | null;
-  status: string | null; loss_reason: string | null; owner_id: string | null;
+  status: string | null; loss_reason: string | null; loss_reason_id?: string | null; owner_id: string | null;
   created_at: string | null; updated_at: string | null; close_date: string | null;
   probability: number | null; company_id: string | null; contact_id: string | null;
-  currency: string | null;
+  currency: string | null; etapa_desde?: string | null;
 };
 export type Profile = { id: string; name: string | null; email: string | null };
 export type Pipeline = { id: string; name: string; is_default: boolean | null };
@@ -28,68 +33,41 @@ export type ActivityRow = {
 export type Contact = { id: string; first_name: string; last_name: string | null; lifecycle_stage: string | null; lead_score: number | null; created_at: string | null; owner_id: string | null; };
 export type Company = { id: string; name: string };
 
-export type PeriodFilter = "all" | "this_month" | "last_month" | "this_quarter" | "this_year";
-
-// ── Helpers ───────────────────────────────────
 /**
- * Mantido como `fmt` porque nove componentes de relatório importam este nome.
- * O que muda é a implementação: era o décimo `Intl.NumberFormat` construído a
- * cada chamada, agora usa o formatador em cache do módulo compartilhado.
+ * A data que põe o negócio num período: fechado conta no dia em que FECHOU;
+ * aberto, no dia em que entrou. É o critério do painel -- por criação, um mês já
+ * fechado mudaria de resultado quando um negócio antigo fosse ganho.
  */
+export function dataDoNegocio(d: Pick<Deal, "status" | "close_date" | "updated_at" | "created_at">): string | null {
+  return d.status === "won" || d.status === "lost" ? d.close_date ?? d.updated_at : d.created_at;
+}
+
+// ── Contas e números ──────────────────────────
+
+/** Mantido como `fmt` porque os relatórios importam este nome. */
 export const fmt = (v: number) => formatarMoedaInteira(v);
 
 export const pct = (n: number, d: number) => (d > 0 ? Math.round((n / d) * 100) : 0);
 
+/** "44%", ou "—" quando não há sobre o que calcular: 0% afirmaria que nada deu certo. */
+export const taxa = (n: number, d: number) => (d > 0 ? `${pct(n, d)}%` : "—");
+
 /**
- * A paleta de série, SÓ em token.
+ * A paleta de série, SÓ em token e sempre nesta ordem.
  *
- * Eram oito HSL cravados: ignoravam a cor de destaque escolhida em
- * Configurações (a primeira série ficava azul com o tema roxo), não tinham
- * variante escura, e a quarta era o vermelho de erro -- "Nota" e "Tarefa"
- * apareciam como se fossem falha. Agora as quatro primeiras são as séries do
- * sistema (`--chart-1` é a própria `--primary`) e as seguintes vêm dos tons de
- * estado que não significam erro. Vermelho não entra.
+ * A ordem é o que separa as vizinhas, inclusive para daltônicos (conferida nos dois
+ * temas). Cores de ESTADO não entram: verde, laranja de aviso e vermelho dizem "deu
+ * certo", "atenção" e "falhou", e "Nota" ou "Tarefa" não são nada disso.
  */
 export const CHART_COLORS = [
   "hsl(var(--chart-1))", "hsl(var(--chart-2))", "hsl(var(--chart-3))",
-  "hsl(var(--chart-4))", "hsl(var(--success))", "hsl(var(--info))",
-  "hsl(var(--warning))", "hsl(var(--neutral))",
+  "hsl(var(--chart-4))", "hsl(var(--chart-5))", "hsl(var(--chart-6))",
+  "hsl(var(--chart-7))", "hsl(var(--chart-8))",
 ];
-
-export const tooltipStyle = {
-  backgroundColor: "hsl(var(--popover))",
-  border: "1px solid hsl(var(--border))",
-  borderRadius: "var(--radius)",
-  color: "hsl(var(--popover-foreground))",
-  fontSize: 11,
-};
 
 export const MONTHS_PT = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
 
-export function getPeriodRange(period: PeriodFilter): { start: Date | null; end: Date | null } {
-  const now = new Date();
-  switch (period) {
-    case "this_month": return { start: new Date(now.getFullYear(), now.getMonth(), 1), end: null };
-    case "last_month": return { start: new Date(now.getFullYear(), now.getMonth() - 1, 1), end: new Date(now.getFullYear(), now.getMonth(), 0) };
-    case "this_quarter": return { start: new Date(now.getFullYear(), Math.floor(now.getMonth() / 3) * 3, 1), end: null };
-    case "this_year": return { start: new Date(now.getFullYear(), 0, 1), end: null };
-    default: return { start: null, end: null };
-  }
-}
-
-export function inPeriod(dateStr: string | null, range: { start: Date | null; end: Date | null }): boolean {
-  if (!dateStr) return !range.start;
-  const d = new Date(dateStr);
-  if (range.start && d < range.start) return false;
-  if (range.end && d > range.end) return false;
-  return true;
-}
-
-/**
- * Mantido como `downloadCSV` porque cinco componentes de relatório importam
- * este nome. A implementação virou `lib/csv`, que é a mesma que Contatos,
- * Empresas e Lead Scoring usam agora.
- */
+/** Mantido como `downloadCSV` porque os relatórios importam este nome. */
 export function downloadCSV(rows: Record<string, unknown>[], filename: string) {
   exportarCSV(rows, filename);
 }

@@ -33,6 +33,11 @@ describe("erroDaFuncao", () => {
     expect(msg).not.toContain("non-2xx");
   });
 
+  it("com código e frase, mostra a frase", async () => {
+    const context = { json: async () => ({ error: "unauthorized", message: "Entre de novo para continuar." }) };
+    expect(await erroDaFuncao({ data: null, error: { message: "Edge Function returned a non-2xx status code", context } })).toBe("Entre de novo para continuar.");
+  });
+
   it("200 com erro no corpo também é erro", async () => {
     // Várias funções do projeto sinalizam falha de negócio assim.
     expect(await erroDaFuncao({ data: { error: "Contato não encontrado" }, error: null }))

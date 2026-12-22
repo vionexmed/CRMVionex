@@ -59,14 +59,15 @@ describe("os níveis existem em um lugar só", () => {
    * de cartão. Seção e painel iguais (16px) faziam o nome de um bloco competir
    * com o nome do registro aberto na gaveta.
    */
-  it("a tela tem destaque, painel usa 16 px e seção usa 14 px", () => {
+  it("quatro níveis em ordem: tela 24 px, painel 20, seção 16 e item 14", () => {
     const tamanho = (classe: string) => {
       const i = CSS.indexOf(`.${classe} {`);
       return CSS.slice(i, CSS.indexOf("}", i)).match(/text-(xl|base|sm|meta|corpo|2xl)/)?.[1];
     };
     expect(tamanho("vx-titulo-tela")).toBe("2xl");
-    expect(tamanho("vx-titulo-painel")).toBe("base");
-    expect(tamanho("vx-titulo-secao")).toBe("sm");
+    expect(tamanho("vx-titulo-painel")).toBe("xl");
+    expect(tamanho("vx-titulo-secao")).toBe("base");
+    expect(tamanho("vx-titulo-item")).toBe("sm");
   });
 });
 
@@ -83,7 +84,7 @@ describe("nenhum título é montado à mão", () => {
       src.split("\n").forEach((l, i) => {
         const m = l.match(/<h[123]\s+className="([^"]*)"/);
         if (!m) return;
-        if (/vx-titulo-(tela|painel|secao)/.test(m[1])) return;
+        if (/vx-titulo-(tela|painel|secao|item)/.test(m[1])) return;
         infratores.push(`${arquivo}:${i + 1}  ${m[1]}`);
       });
     }
@@ -96,12 +97,12 @@ describe("o primitivo de cartão tem o default certo", () => {
 
   it("CardTitle nasce no tamanho de seção", () => {
     // Era `text-2xl`, e 81 dos 86 usos sobrescreviam.
-    expect(CARD).toMatch(/CardTitle[\s\S]*?text-sm font-semibold/);
+    expect(CARD).toMatch(/CardTitle[\s\S]*?text-base font-semibold/);
     expect(CARD).not.toMatch(/CardTitle[\s\S]*?cn\("text-2xl/);
   });
 
   it("CardDescription nasce no tamanho de subtítulo", () => {
-    expect(CARD).toMatch(/CardDescription[\s\S]*?text-xs text-muted-foreground/);
+    expect(CARD).toMatch(/CardDescription[\s\S]*?text-sm text-muted-foreground/);
   });
 
   /**

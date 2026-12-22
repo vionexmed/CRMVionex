@@ -386,9 +386,8 @@ serve(async (req) => {
     /*
       O MODO "connector" SAIU, e com ele a leitura de `cfg.mode`.
 
-      Era o caminho legado: uma caixa de e-mail única do projeto, servida pelo
-      gateway da Lovable com `LOVABLE_API_KEY`. Este CRM não usa a Lovable, e
-      sem a chave o ramo já respondia `gmail_not_linked` -- ou seja, quem
+      Era o caminho legado: uma caixa de e-mail única do projeto, servida por um
+      gateway de terceiros. Sem a chave dele o ramo já respondia `gmail_not_linked` -- ou seja, quem
       tivesse `mode: "connector"` gravado não sincronizava de jeito nenhum.
 
       Removê-lo troca um erro pelo caminho que funciona: o OAuth por conta, que

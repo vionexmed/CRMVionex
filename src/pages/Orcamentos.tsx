@@ -1,267 +1,170 @@
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
-import { Plus, Receipt, FileText } from "lucide-react";
-import { PageShell } from "@/components/layout/PageShell";
-import { FaixaDeIndicadores, Indicador, VisoesDaLista } from "@/components/layout/ListaV1";
-import { LoadingState, ErrorState, EmptyState } from "@/components/layout/EstadoDaLista";
+import { FileText, Plus, Receipt, Search } from "@/components/icones";
+import { BarraDeFerramentas, BarraDeMensagem, CartaoDeIndicador, GradeDeIndicadores, Pagina } from "@/components/padrao";
+import { EmptyState, ErrorState, LoadingState } from "@/components/layout/EstadoDaLista";
+import { VisoesDaLista } from "@/components/layout/ListaV1";
+import { Paginacao } from "@/components/layout/Paginacao";
 import { SemOrganizacao } from "@/components/layout/SemOrganizacao";
-import { Button } from "@/components/ui/button";
-import { useOrg } from "@/hooks/useOrg";
-import { useOrcamentos } from "@/hooks/queries/useOrcamentos";
-import { ConstrutorDeOrcamento } from "@/components/orcamentos/ConstrutorDeOrcamento";
+import { useOrdenacao } from "@/components/layout/SortHeader";
 import { LinhaDeOrcamento } from "@/components/orcamentos/LinhaDeOrcamento";
-import { TabelaDeOrcamentos } from "@/components/orcamentos/TabelaDeOrcamentos";
-import { useTelaLarga } from "@/components/orcamentos/useTelaLarga";
-import { useMembers } from "@/hooks/queries/useMembers";
-import { PainelDeOrcamento, PreviaDeOrcamento } from "@/components/orcamentos/PainelDeOrcamento";
-import type { OrcamentoComRelacoes } from "@/lib/api/orcamentos";
-import { Card } from "@/components/ui/card";
-import { formatarMesAno, formatarMoedaInteira, pluralizar } from "@/lib/formato";
-import { estadoDoOrcamento } from "@/lib/orcamento-calculo";
 import { ModelosDeOrcamento } from "@/components/orcamentos/ModelosDeOrcamento";
-import type { OrcamentoModelo } from "@/lib/api/orcamento-modelos";
+import { PainelDeOrcamento } from "@/components/orcamentos/PainelDeOrcamento";
+import { TabelaDeOrcamentos } from "@/components/orcamentos/TabelaDeOrcamentos";
+import { useAcoesDeOrcamento } from "@/components/orcamentos/useAcoesDeOrcamento";
+import { Button } from "@/components/ui/button";
+import { useMembers } from "@/hooks/queries/useMembers";
+import { useOrcamentos } from "@/hooks/queries/useOrcamentos";
+import { useOrg } from "@/hooks/useOrg";
+import { formatarMesAno, formatarMoedaInteira } from "@/lib/formato";
 import {
-  ordenarOrcamentos, resumirOrcamentos, LIMITE_DA_LISTA,
-  type ValorPorMoeda,
+  casaComBusca, contarPorSituacao, ordenarOrcamentos, passaNoFiltro, resumirOrcamentos, FILTROS_DE_ORCAMENTO,
+  type FiltroDeOrcamento, type OrdemDeOrcamento, type ValorPorMoeda,
 } from "@/lib/orcamento-resumo";
 
-/**
- * As cinco abas. "Enviados" é o estado DERIVADO (enviado e ainda válido): o
- * vencido sai dela e fica só em "Todos", senão a aba e "Aguardando resposta"
- * contariam coisas diferentes.
- */
-type Filtro = "todos" | "rascunho" | "enviado" | "aprovado" | "recusado";
-
-const FILTROS: readonly Filtro[] = ["todos", "rascunho", "enviado", "aprovado", "recusado"];
+const POR_PAGINA = 50;
 
 /** Uma moeda por parcela: somar moedas diferentes daria um número sem unidade. */
 function textoDoValor(v: ValorPorMoeda): string {
   const moedas = Object.keys(v);
-  if (moedas.length === 0) return formatarMoedaInteira(0);
-  return moedas.map((m) => formatarMoedaInteira(v[m], m)).join(" + ");
+  return moedas.length === 0 ? formatarMoedaInteira(0) : moedas.map((m) => formatarMoedaInteira(v[m], m)).join(" + ");
 }
 
 export default function Orcamentos() {
   const { orgId } = useOrg();
-  const { data: orcamentos = [], isLoading, isError, refetch } = useOrcamentos();
-
-  /*
-   * A situação mora na URL (replace: a aba não é navegação, e o Voltar não
-   * deve desfazer cada clique). Assim F5 e link mantêm a visão. Valor
-   * desconhecido cai no padrão -- `?situacao=xyz` não pode deixar a lista vazia
-   * sem aba ativa. O padrão não vai para a URL.
-   */
-  const [params, setParams] = useSearchParams();
-  const situacaoUrl = params.get("situacao");
-  const filtro: Filtro = FILTROS.includes(situacaoUrl as Filtro) ? (situacaoUrl as Filtro) : "todos";
-  const setFiltro = (v: Filtro) => {
-    setParams((atual) => {
-      const proximo = new URLSearchParams(atual);
-      if (v === "todos") proximo.delete("situacao");
-      else proximo.set("situacao", v);
-      return proximo;
-    }, { replace: true });
-  };
-  const limparFiltros = () => setFiltro("todos");
-  const [construindo, setConstruindo] = useState<OrcamentoComRelacoes | "novo" | null>(null);
-  const [modelosAberto, setModelosAberto] = useState(false);
-  /** Modelo escolhido em "Modelos" para o orçamento novo nascer preenchido. */
-  const [modeloEscolhido, setModeloEscolhido] = useState<OrcamentoModelo | null>(null);
-  const [noPainel, setNoPainel] = useState<OrcamentoComRelacoes | null>(null);
-  /** Linha mostrada na prévia ao lado (xl). Guarda só o id: o dado vem da lista viva. */
-  const [selecionadoId, setSelecionadoId] = useState<string | null>(null);
-  const telaLarga = useTelaLarga();
+  const { data: orcamentos = [], isLoading, isError, isFetching, refetch } = useOrcamentos();
   const { data: membros = [] } = useMembers();
-  const nomeDoResponsavel = (id: string | null) =>
-    (id ? membros.find((m) => m.id === id)?.name : null) ?? null;
+  const { sortKey: ordem, sortDir: sentido, toggleSort } = useOrdenacao<OrdemDeOrcamento>("numero");
 
-  // O resumo é da lista INTEIRA, não da filtrada: ele descreve o negócio, e
-  // trocar de aba de situação não deve mudar "aprovado no mês".
+  /* Situação, busca e orçamento aberto moram na URL: F5, Voltar e link mantêm a visão. */
+  const [params, setParams] = useSearchParams();
+  const pedida = params.get("situacao") as FiltroDeOrcamento | null;
+  const filtro = pedida && FILTROS_DE_ORCAMENTO.includes(pedida) ? pedida : "todos";
+  const busca = params.get("q") ?? "";
+  const abertoId = params.get("id");
+  const mudar = (parte: Record<string, string | null>, replace = true) => setParams((atual) => {
+    const proximo = new URLSearchParams(atual);
+    for (const [k, v] of Object.entries(parte)) { if (v) proximo.set(k, v); else proximo.delete(k); }
+    return proximo;
+  }, { replace });
+  const abrir = (id: string) => mudar({ id }, false);
+  const fechar = () => mudar({ id: null });
+
+  const [modelosAberto, setModelosAberto] = useState(false);
+  const acoes = useAcoesDeOrcamento({ aoCriar: abrir, aoExcluir: fechar });
+
   const resumo = useMemo(() => resumirOrcamentos(orcamentos), [orcamentos]);
-
+  const contagens = useMemo(() => contarPorSituacao(orcamentos), [orcamentos]);
   const visiveis = useMemo(
-    () =>
-      ordenarOrcamentos(orcamentos, "data").filter((o) =>
-        filtro === "todos" ? true
-          : filtro === "enviado" ? estadoDoOrcamento(o) === "enviado"
-            : o.status === filtro,
-      ),
-    [orcamentos, filtro],
+    () => ordenarOrcamentos(orcamentos.filter((o) => passaNoFiltro(o, filtro) && casaComBusca(o, busca)), ordem, sentido),
+    [orcamentos, filtro, busca, ordem, sentido],
   );
 
-  // As contagens das abas descrevem a lista inteira, como o resumo.
-  const contagens = useMemo(() => {
-    const c: Record<Filtro, number> = { todos: orcamentos.length, rascunho: 0, enviado: 0, aprovado: 0, recusado: 0 };
-    for (const o of orcamentos) {
-      if (o.status === "rascunho" || o.status === "aprovado" || o.status === "recusado") c[o.status]++;
-      else if (estadoDoOrcamento(o) === "enviado") c.enviado++;
-    }
-    return c;
-  }, [orcamentos]);
+  // A página vale para uma combinação de filtro e ordem: mudar qualquer um volta à primeira.
+  const recorte = [filtro, busca, ordem, sentido].join("|");
+  const [paginacao, setPaginacao] = useState({ recorte, pagina: 0 });
+  const totalPaginas = Math.ceil(visiveis.length / POR_PAGINA);
+  const pagina = paginacao.recorte === recorte ? Math.min(paginacao.pagina, Math.max(0, totalPaginas - 1)) : 0;
+  const naPagina = visiveis.slice(pagina * POR_PAGINA, (pagina + 1) * POR_PAGINA);
 
-  const selecionado = visiveis.find((o) => o.id === selecionadoId) ?? visiveis[0] ?? null;
-  const abrir = (o: OrcamentoComRelacoes) => {
-    if (telaLarga) setSelecionadoId(o.id);
-    else setNoPainel(o);
-  };
+  const aberto = orcamentos.find((o) => o.id === abertoId) ?? null;
 
   if (!orgId) return <SemOrganizacao />;
 
   const mes = formatarMesAno(new Date()).split(" ")[0];
+  const vazia = !isLoading && !isError && orcamentos.length === 0;
 
   return (
-    <PageShell
-      preencherAltura
-      title="Orçamentos"
-      actions={
+    // No celular a página rola inteira: com os indicadores parados sobravam duas linhas de lista.
+    <Pagina
+      preencher
+      className="max-md:h-auto max-md:flex-none"
+      titulo="Orçamentos"
+      acao={
         <>
-          <Button size="sm" variant="outline" className="[font-size:inherit]" onClick={() => setModelosAberto(true)}>
-            <FileText aria-hidden="true" className="mr-1.5 h-3.5 w-3.5" />Modelos
-          </Button>
-          <Button size="sm" className="[font-size:inherit]" onClick={() => { setModeloEscolhido(null); setConstruindo("novo"); }}>
-            <Plus className="mr-1.5 h-3.5 w-3.5" />Novo orçamento
-          </Button>
+          <Button variant="outline" onClick={() => setModelosAberto(true)}><FileText aria-hidden="true" />Modelos</Button>
+          <Button onClick={() => acoes.novo()}><Plus aria-hidden="true" />Novo orçamento</Button>
         </>
       }
     >
-      <div className="flex min-h-0 flex-1 flex-col">
-      {!isLoading && !isError && orcamentos.length > 0 && (
-        <div role="group" aria-label="Resumo dos orçamentos" className="!mt-5 [&_.mt-1\.5]:!mt-0">
-          <FaixaDeIndicadores>
-            <Indicador
-              rotulo={`Enviados em ${mes}`}
-              valor={resumo.enviadosNoMes.quantidade}
-              apoio={textoDoValor(resumo.enviadosNoMes.valor)}
+      {abertoId && !aberto && !isFetching && !isError && (
+        <BarraDeMensagem tom="atencao" acao={<Button variant="ghost" size="sm" onClick={fechar}>Fechar</Button>}>
+          Este orçamento foi excluído ou é de outra organização.
+        </BarraDeMensagem>
+      )}
+
+      {!vazia && !isError && (
+        <div role="group" aria-label="Resumo dos orçamentos" className="shrink-0">
+          <GradeDeIndicadores>
+            <CartaoDeIndicador rotulo={`Enviados em ${mes}`} valor={resumo.enviadosNoMes.quantidade} subtexto={textoDoValor(resumo.enviadosNoMes.valor)} />
+            <CartaoDeIndicador
+              rotulo={`Aprovados em ${mes}`} valor={resumo.aprovadoNoMes.quantidade}
+              subtexto={`${textoDoValor(resumo.aprovadoNoMes.valor)}${resumo.aceitosSobreEnviados === null ? "" : `, ${Math.round(resumo.aceitosSobreEnviados * 100)}% dos enviados`}`}
             />
-            <Indicador
-              rotulo="Aceitos"
-              tom="sucesso"
-              valor={resumo.aprovadoNoMes.quantidade}
-              apoio={
-                resumo.aceitosSobreEnviados === null
-                  ? textoDoValor(resumo.aprovadoNoMes.valor)
-                  : `${textoDoValor(resumo.aprovadoNoMes.valor)} · ${Math.round(resumo.aceitosSobreEnviados * 100)}% dos enviados`
-              }
-            />
-            <Indicador
-              rotulo="Aguardando resposta"
-              valor={resumo.emAberto.quantidade}
-              apoio={textoDoValor(resumo.emAberto.valor)}
-            />
-            <Indicador
-              rotulo="Expiram amanhã"
+            <CartaoDeIndicador rotulo="Aguardando resposta" valor={resumo.emAberto.quantidade} subtexto={textoDoValor(resumo.emAberto.valor)} />
+            <CartaoDeIndicador
+              rotulo="Vencem até amanhã" valor={resumo.expiramEmBreve.quantidade} subtexto={textoDoValor(resumo.expiramEmBreve.valor)}
               tom={resumo.expiramEmBreve.quantidade > 0 ? "atencao" : undefined}
-              valor={resumo.expiramEmBreve.quantidade}
-              apoio={
-                resumo.expiramEmBreve.quantidade > 0
-                  ? textoDoValor(resumo.expiramEmBreve.valor)
-                  : "Nada vence amanhã"
-              }
             />
-          </FaixaDeIndicadores>
-          {resumo.possivelmenteCortado && (
-            <p className="mt-1.5 text-label text-warning">
-              A lista traz no máximo {LIMITE_DA_LISTA} orçamentos; os mais antigos podem
-              estar fora, e os totais acima podem estar incompletos.
-            </p>
-          )}
+          </GradeDeIndicadores>
         </div>
       )}
 
-      <div className="!mt-[22px] grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] gap-5 xl:grid-cols-[minmax(0,1fr)_440px]">
-        <Card className="flex min-h-0 min-w-0 flex-col overflow-hidden">
-          <VisoesDaLista<Filtro>
-            rotulo="Situação do orçamento"
-            valor={filtro}
-            onChange={setFiltro}
-            className="px-2 pt-0.5 [&_[role=tab]]:!min-h-11"
-            contagemEmChip
+      {!vazia && (
+        <>
+          <VisoesDaLista<FiltroDeOrcamento>
+            rotulo="Situação do orçamento" valor={filtro} onChange={(v) => mudar({ situacao: v === "todos" ? null : v })}
             visoes={[
               { valor: "todos", rotulo: "Todos", contagem: contagens.todos },
               { valor: "rascunho", rotulo: "Rascunhos", contagem: contagens.rascunho },
-              { valor: "enviado", rotulo: "Enviados", contagem: contagens.enviado },
-              { valor: "aprovado", rotulo: "Aceitos", contagem: contagens.aprovado, tom: "sucesso" },
-              { valor: "recusado", rotulo: "Recusados", contagem: contagens.recusado, tom: "perigo" },
+              { valor: "enviado", rotulo: "Aguardando resposta", contagem: contagens.enviado },
+              { valor: "aprovado", rotulo: "Aprovados", contagem: contagens.aprovado },
+              { valor: "recusado", rotulo: "Recusados", contagem: contagens.recusado },
+              { valor: "expirado", rotulo: "Vencidos", contagem: contagens.expirado },
             ]}
           />
-          {isLoading ? (
-            <LoadingState />
-          ) : isError ? (
-            <ErrorState descricao="" onTentarNovamente={() => refetch()} />
-          ) : visiveis.length === 0 ? (
-            <EmptyState
-              icone={Receipt}
-              titulo={
-                orcamentos.length === 0
-                  ? "Nenhum orçamento ainda"
-                  : "Nenhum orçamento neste estado"
-              }
-              descricao={
-                orcamentos.length === 0
-                  ? "Monte um a partir do catálogo e envie o link para o cliente aprovar."
-                  : `Há ${orcamentos.length} ${pluralizar(orcamentos.length, "orçamento")} no total.`
-              }
-              acao={
-                orcamentos.length === 0 ? (
-                  <Button variant="outline" size="sm" onClick={() => setConstruindo("novo")}>
-                    <Plus className="mr-1.5 h-3.5 w-3.5" />Criar orçamento
-                  </Button>
-                ) : (
-                  <Button variant="outline" size="sm" onClick={limparFiltros}>
-                    Ver todos ({orcamentos.length})
-                  </Button>
-                )
-              }
-            />
-          ) : (
-            <>
-              <div className="hidden min-h-0 flex-1 flex-col md:flex">
-                <TabelaDeOrcamentos
-                  orcamentos={visiveis}
-                  selecionadoId={telaLarga ? selecionado?.id : null}
-                  aoAbrir={abrir}
-                  nomeDoResponsavel={nomeDoResponsavel}
-                />
-              </div>
-              <ul className="min-h-0 flex-1 divide-y divide-border overflow-y-auto md:hidden">
-                {visiveis.map((o) => (
-                  <LinhaDeOrcamento key={o.id} orcamento={o} aoAbrir={abrir} />
-                ))}
-              </ul>
-            </>
-          )}
-        </Card>
+          <BarraDeFerramentas
+            busca={{ valor: busca, onChange: (q) => mudar({ q: q || null }), placeholder: "Número, cliente ou item", rotulo: "Buscar orçamentos" }}
+            contador={isLoading ? undefined : visiveis.length}
+          />
+        </>
+      )}
 
-        {telaLarga && selecionado && !isLoading && !isError && (
-          <div className="min-h-0 overflow-y-auto">
-            <PreviaDeOrcamento
-              key={selecionado.id}
-              orcamento={selecionado}
-              aoEditar={(o) => setConstruindo(o)}
-            />
-          </div>
-        )}
-      </div>
+      <div className="flex min-h-0 flex-1 flex-col max-md:flex-none">
+        {isLoading ? <LoadingState linhas={8} />
+          : isError ? <ErrorState descricao="A lista de orçamentos não pôde ser carregada." onTentarNovamente={() => void refetch()} />
+            : vazia ? (
+              <EmptyState
+                icone={Receipt} titulo="Nenhum orçamento ainda" descricao="Monte um com os produtos do catálogo e envie o link para o cliente aprovar."
+                acao={<Button onClick={() => acoes.novo()}><Plus aria-hidden="true" />Novo orçamento</Button>}
+              />
+            ) : visiveis.length === 0 ? (
+              <EmptyState
+                icone={busca ? Search : Receipt} titulo={busca ? "Nenhum orçamento encontrado" : "Nenhum orçamento nesta situação"}
+                acao={<Button variant="outline" onClick={() => mudar({ q: null, situacao: null })}>Ver todos</Button>}
+              />
+            ) : (
+              <>
+                <div className="hidden min-h-0 flex-col md:flex">
+                  <TabelaDeOrcamentos
+                    orcamentos={naPagina} abertoId={abertoId} membros={membros} ordem={ordem} sentido={sentido}
+                    onOrdenar={toggleSort} aoAbrir={(o) => abrir(o.id)} acoesDe={acoes.menuDe}
+                  />
+                </div>
+                <ul className="-mx-4 divide-y divide-border border-y border-border md:hidden">
+                  {naPagina.map((o) => <LinhaDeOrcamento key={o.id} orcamento={o} aoAbrir={(x) => abrir(x.id)} />)}
+                </ul>
+              </>
+            )}
       </div>
 
-      <ConstrutorDeOrcamento
-        aberto={construindo !== null}
-        orcamento={construindo === "novo" ? null : construindo}
-        modelo={construindo === "novo" ? modeloEscolhido : null}
-        aoFechar={() => { setConstruindo(null); setModeloEscolhido(null); }}
-      />
+      <div className="shrink-0">
+        <Paginacao pagina={pagina} totalPaginas={totalPaginas} total={visiveis.length} unidade="orçamento" onMudar={(p) => setPaginacao({ recorte, pagina: p })} />
+      </div>
 
-      <ModelosDeOrcamento
-        aberto={modelosAberto}
-        aoFechar={() => setModelosAberto(false)}
-        aoUsar={(m) => { setModeloEscolhido(m); setConstruindo("novo"); }}
-      />
-
-      <PainelDeOrcamento
-        orcamento={telaLarga ? null : noPainel}
-        aoFechar={() => setNoPainel(null)}
-        aoEditar={(o) => { setNoPainel(null); setConstruindo(o); }}
-      />
-    </PageShell>
+      <ModelosDeOrcamento aberto={modelosAberto} aoFechar={() => setModelosAberto(false)} aoUsar={(m) => acoes.novo(m)} />
+      <PainelDeOrcamento orcamento={aberto} acoes={acoes} aoFechar={fechar} />
+      {acoes.dialogos}
+    </Pagina>
   );
 }

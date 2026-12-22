@@ -92,13 +92,13 @@ describe("a lista paginada recebe ordenação, intervalo e busca", () => {
   it("o quadro aplica intervalo e busca no mesmo filtro dos outros", () => {
     expect(deals).toContain("if (!dentroDoIntervalo(d, inicio)) return false;");
     expect(deals).toContain("return casaComBusca(d, termo);");
-    expect(deals).toContain("ordenarNegocios(filtrarPorSinal(openDeals, sinais, agora), ordem)");
+    expect(deals).toContain("ordenarNegocios(filtrarPorSinal(openDeals, sinais, agora), ordem, sentido)");
   });
 
   it("a API filtra e ordena no servidor, com desempate estável", () => {
-    expect(api).toContain('query.gte("created_at", criadoDesde)');
-    expect(api).toContain('query.ilike("title"');
-    expect(api).toContain('query.order("id", { ascending: true })');
+    expect(api).toContain('query.gte("created_at", lerData(criadoDesde).toISOString())');
+    expect(api).toContain("filtrosPorPalavra(");
+    expect(api).toMatch(/\.order\(COLUNA_DA_ORDEM\[ordem\][^\n]*\n\s*(?:\/\/[^\n]*\n\s*)?\.order\("id", \{ ascending: true \}\)/);
   });
 });
 

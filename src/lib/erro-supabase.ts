@@ -71,11 +71,6 @@ export function mensagemErro(e: unknown): string {
   return "Erro desconhecido";
 }
 
-/** O erro é "existem registros vinculados"? */
-export function ehViolacaoDeVinculo(e: unknown): boolean {
-  return ehObjeto(e) && e.code === "23503";
-}
-
 /**
  * A mensagem REAL de uma edge function que falhou.
  *
@@ -111,7 +106,9 @@ export async function erroDaFuncao(
   const ctx = (res.error as { context?: { json?: () => Promise<unknown> } }).context;
   try {
     const corpo = await ctx?.json?.();
-    const msg = (corpo as { error?: unknown } | null)?.error;
+    // `{ error: "codigo", message: "Frase" }` vem do próprio Supabase: a frase explica, o código não.
+    const { error: msg, message: frase } = (corpo ?? {}) as { error?: unknown; message?: unknown };
+    if (typeof frase === "string" && frase.trim()) return frase;
     if (typeof msg === "string" && msg.trim()) return msg;
     if (msg) return mensagemErro(msg);
   } catch {
@@ -119,4 +116,17 @@ export async function erroDaFuncao(
   }
 
   return mensagemErro(res.error);
+}
+
+/**
+ * Espera uma gravação e LANÇA quando o banco recusa.
+ *
+ * O supabase-js não lança: devolve `{ error }`. Um `await supabase.from(…).delete()`
+ * sem ler o retorno segue em frente e a tela diz "Excluído" sobre algo que continua lá.
+ * Eram mais de trinta gravações assim, quase todas em Configurações.
+ */
+export async function gravar<T>(operacao: PromiseLike<{ data: T; error: unknown }>): Promise<T> {
+  const { data, error } = await operacao;
+  if (error) throw error;
+  return data;
 }

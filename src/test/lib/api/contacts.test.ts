@@ -74,7 +74,7 @@ describe("contactsApi.deleteMany()", () => {
   });
 
   it("resolves without error on success", async () => {
-    mockFrom.mockReturnValue(makeChain({ data: null, error: null }));
+    mockFrom.mockReturnValue(makeChain({ data: [{ id: "id-1" }, { id: "id-2" }], error: null }));
     await expect(contactsApi.deleteMany(["id-1", "id-2"])).resolves.toBeUndefined();
   });
 });

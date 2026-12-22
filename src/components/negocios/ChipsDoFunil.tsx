@@ -5,13 +5,12 @@ import { formatarData, formatarMoedaInteira } from "@/lib/formato";
 import { contarFiltrosAtivos } from "@/components/negocios/ordem-e-intervalo";
 
 /**
- * Os filtros LIGADOS, como chips removíveis ao lado de "Ordenação" e
- * "Intervalo". O painel completo abre pelo botão "Filtros" da barra; com ele
+ * Os filtros LIGADOS, como chips removíveis embaixo da barra. O painel completo
+ * abre pelo botão "Filtros"; com ele
  * fechado, são estes chips que dizem que o quadro está filtrado -- um funil
  * "vazio" pode ser só um valor mínimo esquecido.
  *
- * Nada ligado, nada aparece: a linha fica só com os chips de estado, como no
- * padrão da plataforma.
+ * Nada ligado, nada aparece.
  *
  * Campo a campo, sem espalhar `filters` em chips genéricos: renomear uma chave
  * de DealFilters precisa dar erro de tipo aqui (CLAUDE.md).
@@ -85,7 +84,7 @@ export function ChipsDoFunil({
 
       {total > 1 && (
         <button type="button" onClick={onLimparTudo}
-          className="inline-flex h-8 items-center rounded-full px-2 text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+          className="inline-flex h-8 items-center rounded-md px-2 text-sm text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           Limpar filtros
         </button>
       )}

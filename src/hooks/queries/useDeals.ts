@@ -58,7 +58,10 @@ export function useCreateDeal() {
   const { orgId } = useOrg();
   return useMutation({
     mutationFn: (deal: DealInsert) => dealsApi.create(deal),
-    onSuccess: () => qc.invalidateQueries({ queryKey: dealsKeys.all(orgId ?? "") }),
+    onSuccess: () => {
+      qc.invalidateQueries({ queryKey: dealsKeys.all(orgId ?? "") });
+      invalidarPainel(qc, orgId);
+    },
   });
 }
 
@@ -70,6 +73,7 @@ export function useUpdateDeal() {
     onSuccess: (_data, { id }) => {
       qc.invalidateQueries({ queryKey: dealsKeys.all(orgId ?? "") });
       qc.invalidateQueries({ queryKey: dealsKeys.detail(id) });
+      invalidarPainel(qc, orgId);
     },
   });
 }
@@ -81,12 +85,20 @@ export function useUpdateDealStage() {
     mutationFn: ({ id, stageId }: { id: string; stageId: string }) =>
       dealsApi.updateStage(id, stageId),
     onMutate: async ({ id, stageId }) => {
-      await qc.cancelQueries({ queryKey: dealsKeys.all(orgId ?? "") });
+      await Promise.all([
+        qc.cancelQueries({ queryKey: dealsKeys.all(orgId ?? "") }),
+        qc.cancelQueries({ queryKey: dealsKeys.detail(id) }),
+      ]);
       const keys = qc
         .getQueryCache()
         .findAll({ queryKey: dealsKeys.all(orgId ?? "") });
       const snapshots: Array<{ key: readonly unknown[]; data: unknown }> = [];
       keys.forEach((q) => {
+        // Só as listas `{ data, count }`. O seletor de negócios mora sob a mesma chave e é
+        // um array: tratá-lo como lista lançava aqui, e mover um negócio falhava sempre que
+        // a pessoa tinha passado antes por Atividades.
+        const atual = q.state.data as { data?: unknown } | undefined;
+        if (!Array.isArray(atual?.data)) return;
         snapshots.push({ key: q.queryKey, data: q.state.data });
         qc.setQueryData<{ data: DealWithRelations[]; count: number }>(q.queryKey, (old) =>
           old
@@ -94,6 +106,12 @@ export function useUpdateDealStage() {
             : old
         );
       });
+      // A página do negócio também: a trilha responde no clique, sem esperar a consulta.
+      const ficha = qc.getQueryData<DealWithRelations | null>(dealsKeys.detail(id));
+      if (ficha) {
+        snapshots.push({ key: dealsKeys.detail(id), data: ficha });
+        qc.setQueryData(dealsKeys.detail(id), { ...ficha, stage_id: stageId });
+      }
       return { snapshots };
     },
     onError: (error, _vars, ctx) => {
@@ -104,7 +122,12 @@ export function useUpdateDealStage() {
         variant: "destructive",
       });
     },
-    onSettled: () => qc.invalidateQueries({ queryKey: dealsKeys.all(orgId ?? "") }),
+    // Mudar de etapa cria oportunidade e fechar cria venda: o painel conta as duas.
+    onSettled: (_data, _erro, { id }) => {
+      qc.invalidateQueries({ queryKey: dealsKeys.all(orgId ?? "") });
+      qc.invalidateQueries({ queryKey: dealsKeys.detail(id) });
+      invalidarPainel(qc, orgId);
+    },
   });
 }
 
@@ -125,7 +148,11 @@ export function useUpdateDealStatus() {
       /** Texto livre opcional -- NÃO concatenado com a categoria (ver dealsApi.updateStatus). */
       lossReasonNote?: string | null;
     }) => dealsApi.updateStatus(id, status, lossReasonId, lossReasonNote),
-    onSuccess: () => qc.invalidateQueries({ queryKey: dealsKeys.all(orgId ?? "") }),
+    onSuccess: (_data, { id }) => {
+      qc.invalidateQueries({ queryKey: dealsKeys.all(orgId ?? "") });
+      qc.invalidateQueries({ queryKey: dealsKeys.detail(id) });
+      invalidarPainel(qc, orgId);
+    },
   });
 }
 
@@ -133,11 +160,22 @@ export function useBatchUpdateDeals() {
   const qc = useQueryClient();
   const { orgId } = useOrg();
   return useMutation({
-    mutationFn: ({ ids, action }: { ids: string[]; action: "won" | "lost" | "delete" }) => {
+    mutationFn: ({ ids, action, lossReasonId, lossReasonNote }: {
+      ids: string[]; action: "won" | "lost" | "delete"; lossReasonId?: string | null; lossReasonNote?: string | null;
+    }) => {
       if (action === "delete") return dealsApi.deleteMany(ids);
-      return dealsApi.batchUpdateStatus(ids, action);
+      return dealsApi.batchUpdateStatus(ids, action, lossReasonId, lossReasonNote);
     },
-    onSuccess: () => qc.invalidateQueries({ queryKey: dealsKeys.all(orgId ?? "") }),
+    onSuccess: (_data, { ids, action }) => {
+      qc.invalidateQueries({ queryKey: dealsKeys.all(orgId ?? "") });
+      if (action === "delete") {
+        ids.forEach((id) => qc.removeQueries({ queryKey: dealsKeys.detail(id) }));
+        qc.invalidateQueries({ queryKey: ["activities"] });
+      } else {
+        ids.forEach((id) => qc.invalidateQueries({ queryKey: dealsKeys.detail(id) }));
+      }
+      invalidarPainel(qc, orgId);
+    },
   });
 }
 
