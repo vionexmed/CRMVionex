@@ -118,12 +118,12 @@
     --pastel-7-fg: 247 41% 36%;  /* #3F3682 */
     --pastel-8: 308 57% 89%;  /* #F3D3EF · Berry */
     --pastel-8-fg: 307 55% 28%;  /* #6D2064 */
-    /* CASCA (barra superior e lateral) — a superfície do Nav do Fluent. O item clareia
+    /* CASCA (a lateral e o que aparece em volta da folha). O item escurece
        sob o cursor e o aberto é branco, da mesma matéria da folha de conteúdo. */
-    --sidebar-background: 0 0% 94%;  /* #F0F0F0 · colorNeutralBackground4 */
+    --sidebar-background: 0 0% 96%;  /* #F5F5F5 · colorNeutralBackground3 */
     --sidebar-foreground: 0 0% 26%;  /* #424242 · colorNeutralForeground2 */
     --sidebar-muted: 0 0% 38%;  /* #616161 · colorNeutralForeground3 */
-    --sidebar-accent: 0 0% 98%;  /* #FAFAFA · colorNeutralBackground4Hover */
+    --sidebar-accent: 0 0% 92%;  /* #EBEBEB · colorNeutralBackground3Pressed */
     --sidebar-accent-foreground: 0 0% 14%;  /* #242424 · colorNeutralForeground1 */
     --sidebar-border: 0 0% 88%;  /* #E0E0E0 · colorNeutralStroke2 */
     --sidebar-ativo: 0 0% 100%;  /* #FFFFFF · colorNeutralBackground4Selected */
@@ -483,26 +483,21 @@
   }
 
   /* ── Casca ────────────────────────────────────────────── */
-  /* A folha de conteúdo: apoiada sobre a casca, com um fio na borda e o canto superior
-     arredondado. No celular ela ocupa a tela toda e não tem canto nem fio. */
+  /* A folha de conteúdo: solta sobre a casca, com os quatro cantos arredondados e um fio em
+     volta. No celular ela ocupa a tela toda e não tem canto nem fio. */
   @media (min-width: 768px) {
     .vx-folha {
-      border-top: 1px solid hsl(var(--sidebar-border)); border-left: 1px solid hsl(var(--sidebar-border));
-      border-top-left-radius: var(--radius);
+      margin: 0.5rem 0.5rem 0.5rem 0; border-radius: 12px;
+      box-shadow: 0 0 0 1px hsl(var(--sidebar-border)), var(--shadow-xs);
     }
   }
-  /* Item aberto: superfície clara, texto cheio e a barrinha à esquerda. A cor fica no
-     ícone e na barra; texto colorido sobre fundo cinza tinha cara de modelo pronto. */
+  /* Item aberto: superfície clara, texto cheio e a cor de destaque só no ícone. */
   .vx-nav-item { transition: background 100ms var(--motion-estado); }
   .vx-nav-item:hover { background: hsl(var(--sidebar-accent)); color: hsl(var(--sidebar-accent-foreground)); }
   .vx-nav-item svg { color: hsl(var(--sidebar-muted)); }
   .vx-nav-active, .vx-nav-active:hover {
     background: hsl(var(--sidebar-ativo)); color: hsl(var(--sidebar-accent-foreground));
     font-weight: 600; box-shadow: var(--shadow-xs);
-  }
-  .vx-nav-active::before {
-    content: ""; position: absolute; left: 0; top: 50%; width: 3px; height: 16px; margin-top: -8px;
-    border-radius: 999px; background: hsl(var(--sidebar-primary));
   }
   .vx-nav-active svg { color: hsl(var(--sidebar-primary)); }
   /* Uma tecla, na lista de atalhos. */
@@ -519,8 +514,8 @@
   .vx-lateral[data-state="collapsed"] .vx-lateral-aberta { opacity: 0; transition: opacity 90ms var(--motion-estado); }
   .vx-lateral-recolhida { opacity: 0; transition: opacity 90ms var(--motion-estado); }
   .vx-lateral[data-state="collapsed"] .vx-lateral-recolhida { opacity: 1; transition: opacity 180ms var(--motion-estado) 120ms; }
-  .vx-lateral-seta { transition: transform 300ms var(--motion-lateral); }
-  .vx-lateral[data-state="collapsed"] .vx-lateral-seta { transform: rotate(-180deg); }
+  .vx-botao-novo { border: 1px solid hsl(var(--sidebar-border)); background: hsl(var(--sidebar-ativo)); color: hsl(var(--sidebar-accent-foreground)); box-shadow: var(--shadow-xs); transition: border-color 100ms var(--motion-estado); }
+  .vx-botao-novo:hover { border-color: hsl(var(--input)); }
   /* O número de não lidos sobre o sino: o Caption 2 do Fluent (10px), o único texto
      do sistema abaixo de 12px. */
   .vx-contador {
@@ -620,10 +615,6 @@
 
   /* A caixa de resposta do Atendimento e a busca da barra superior: o contorno é do
      conjunto, e o halo de foco também, embora quem receba o foco seja o campo lá dentro. */
-  .vx-busca { border: 1px solid hsl(var(--sidebar-border)); background: hsl(var(--card)); transition: border-color 100ms var(--motion-estado), box-shadow 100ms var(--motion-estado); }
-  .vx-busca:hover { border-color: hsl(var(--input)); }
-  .vx-busca:focus-within { border-color: hsl(var(--primary)); box-shadow: 0 0 0 3px hsl(var(--primary) / 0.16); }
-  .vx-busca input:focus-visible { outline: none; }
   .vx-caixa-de-resposta {
     border: 1px solid hsl(var(--input));
     border-bottom-color: hsl(var(--traco-campo));

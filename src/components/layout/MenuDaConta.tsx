@@ -1,14 +1,14 @@
 import { useNavigate } from "react-router-dom";
-import { LogOut } from "@/components/icones";
+import { ChevronsUpDown, Keyboard, LogOut, Mail } from "@/components/icones";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
-  DropdownMenuSeparator, DropdownMenuTrigger,
+  DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/contexts/AuthContext";
 import { cn } from "@/lib/utils";
 import { iniciais } from "./ListaV1";
-import { ACCOUNT_ITEMS } from "./navegacao";
+import { ACCOUNT_ITEMS, LINK_DE_AJUDA } from "./navegacao";
 import { useOrganizacao } from "@/hooks/queries/useOrganizacao";
 
 /** A foto de quem está logado ou, sem foto, as iniciais. */
@@ -22,12 +22,8 @@ export function FotoDaConta({ className }: { className?: string }) {
   );
 }
 
-/**
- * O menu da conta, no canto direito da barra superior: quem está logado, em qual
- * empresa, as telas da conta e "Sair". No celular ele mora no rodapé da gaveta, com o
- * nome por extenso (`comNome`).
- */
-export function MenuDaConta({ comNome = false, aoNavegar }: { comNome?: boolean; aoNavegar?: () => void }) {
+/** Quem está logado, no rodapé da lateral: a conta, a ajuda e "Sair". */
+export function MenuDaConta({ aoNavegar, onAtalhos }: { aoNavegar?: () => void; onAtalhos?: () => void }) {
   const navigate = useNavigate();
   const { profile, signOut, isAdmin } = useAuth();
   const { data: organizacao } = useOrganizacao();
@@ -37,16 +33,13 @@ export function MenuDaConta({ comNome = false, aoNavegar }: { comNome?: boolean;
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button type="button" aria-label={`Conta de ${nome}`}
-          className={cn("flex items-center rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-sidebar",
-            comNome && "min-h-12 w-full gap-3 rounded-md px-2.5 text-left transition-colors hover:bg-sidebar-accent")}>
-          <FotoDaConta />
-          {comNome && <span className="min-w-0 flex-1">
-            <span className="block truncate text-sm font-semibold text-sidebar-accent-foreground">{nome}</span>
-            {empresa && <span className="block truncate text-xs text-sidebar-muted">{empresa}</span>}
-          </span>}
+          className="vx-nav-item mt-1 flex h-10 w-full items-center gap-2.5 overflow-hidden rounded-md px-1.5 text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring max-md:h-12">
+          <FotoDaConta className="h-7 w-7 shrink-0" />
+          <span className="vx-lateral-aberta min-w-0 flex-1 truncate text-sm text-sidebar-accent-foreground">{nome}</span>
+          <ChevronsUpDown aria-hidden="true" className="vx-lateral-aberta h-4 w-4 shrink-0" />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align={comNome ? "start" : "end"} side={comNome ? "top" : "bottom"} sideOffset={8} className="w-72">
+      <DropdownMenuContent align="start" side="top" sideOffset={8} className="w-72">
         <DropdownMenuLabel className="flex items-center gap-3 px-2 py-2.5 font-normal">
           <FotoDaConta className="h-10 w-10" />
           <span className="min-w-0">
@@ -61,6 +54,8 @@ export function MenuDaConta({ comNome = false, aoNavegar }: { comNome?: boolean;
             <item.icon aria-hidden="true" />{item.label}
           </DropdownMenuItem>
         ))}
+        {onAtalhos && <DropdownMenuItem onSelect={onAtalhos}><Keyboard aria-hidden="true" />Atalhos de teclado<DropdownMenuShortcut>?</DropdownMenuShortcut></DropdownMenuItem>}
+        <DropdownMenuItem asChild><a href={LINK_DE_AJUDA}><Mail aria-hidden="true" />Falar com o suporte</a></DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem onSelect={() => void signOut()}><LogOut aria-hidden="true" />Sair</DropdownMenuItem>
       </DropdownMenuContent>

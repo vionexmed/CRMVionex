@@ -20,7 +20,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
   const inputRef = useRef<HTMLInputElement>(null);
   const opener = useRef(document.activeElement instanceof HTMLElement ? document.activeElement : null);
   // Consultas, páginas e histórico vêm do hook que a lateral também usa.
-  const { term, query, paginasEncontradas: matchingPages, recentes: recent, lembrar, limparHistorico: clearHistory } = useBuscaGlobal(search, { aberta: open });
+  const { term, query, paginasEncontradas: matchingPages, recentes: recent, registrosRecentes, lembrar, limparHistorico: clearHistory } = useBuscaGlobal(search, { aberta: open });
 
   const select = (href: string, registro?: Parameters<typeof lembrar>[0]) => {
     lembrar(registro);
@@ -65,6 +65,11 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
               <Icone aria-hidden="true" className="h-4 w-4" /><span className="truncate">{rotulo} “{term}”</span>
             </CommandItem>
           ))}
+        </CommandGroup>}
+        {!term && registrosRecentes.length > 0 && <CommandGroup heading="Abertos há pouco" className={GRUPO}>
+          {registrosRecentes.map((r) => <CommandItem key={r.href} value={`registro:${r.href}`} onSelect={() => select(r.href, r)} className="gap-3">
+            <Iniciais nome={r.title} forma={r.kind === "contact" ? "pessoa" : "empresa"} tamanho="sm" /><span className="truncate">{r.title}</span>
+          </CommandItem>)}
         </CommandGroup>}
         {!term && recent.length > 0 && <CommandGroup heading="Buscas recentes" className={GRUPO}>
           {recent.map((item) => <CommandItem key={item} value={`recent:${item}`} onSelect={() => setSearch(item)} className="gap-3"><Search aria-hidden="true" className="h-4 w-4" /><span className="truncate">{item}</span></CommandItem>)}

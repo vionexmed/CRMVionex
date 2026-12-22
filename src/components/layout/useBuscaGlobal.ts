@@ -7,11 +7,7 @@ import type { SearchCategory, SearchResult } from "@/lib/api/global-search";
 import { enderecoDaSecao, gruposVisiveis } from "@/components/settings/secoes";
 import { getVisibleNavigation } from "./navegacao";
 
-/**
- * A busca global, num lugar só: a lateral e o diálogo do ⌘K leem DAQUI
- * (consultas escopadas por organização, páginas, histórico). Duplicar isso era
- * convidar as duas a divergirem em escopo ou em erro de categoria.
- */
+/** O que a busca (⌘K, / e o item da lateral) lê: consultas escopadas por organização, páginas e histórico. */
 export const CATEGORIAS_DA_BUSCA: { key: SearchCategory; label: string; singular: string; icon: TipoIcone; todos: string }[] = [
   { key: "contacts", label: "Contatos", singular: "Contato", icon: Users, todos: "/contacts" },
   { key: "companies", label: "Empresas", singular: "Empresa", icon: Building2, todos: "/companies" },
@@ -45,8 +41,7 @@ const gravar = (key: string | null, valor: unknown) => {
 /** Páginas que a busca alcança: o menu, a caixa de e-mail e cada seção das Configurações. */
 export function paginasDaBusca(isAdmin: boolean): PaginaDaBusca[] {
   const items = getVisibleNavigation(isAdmin).flatMap((section) => section.items.map((item) => ({
-    ...item, label: item.path === "/dashboard" ? section.label : item.label,
-    keywords: `${section.label} ${item.label} ${(item.aliases ?? []).join(" ")}`,
+    ...item, keywords: `${section.label} ${item.label} ${(item.aliases ?? []).join(" ")}`,
   })));
   const configuracoes = gruposVisiveis(isAdmin).flatMap((g) => g.secoes.map((s) => ({
     label: s.rotulo, path: enderecoDaSecao(s), icon: s.icone, keywords: `Configurações ${g.rotulo} ${s.descricao}`,

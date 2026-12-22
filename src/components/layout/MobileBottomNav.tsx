@@ -1,8 +1,7 @@
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { MoreHorizontal } from "@/components/icones";
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel,
-  DropdownMenuSeparator, DropdownMenuTrigger,
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/contexts/AuthContext";
 import { ABAS_CELULAR, getActiveNavItem, getActiveSection, gruposDoMenuMais } from "./navegacao";
@@ -40,9 +39,8 @@ export function MobileBottomNav() {
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" side="top" className="mb-2 max-h-[70dvh] w-64 max-w-[calc(100vw-2rem)] overflow-y-auto">
           {gruposDoMenuMais(isAdmin).map((grupo, i) => (
-            <div key={grupo.label}>
+            <div key={grupo.id}>
               {i > 0 && <DropdownMenuSeparator />}
-              {grupo.label && <DropdownMenuLabel className="text-xs text-muted-foreground">{grupo.label}</DropdownMenuLabel>}
               {grupo.items.map((item) => (
                 <DropdownMenuItem key={item.url} onSelect={() => navigate(item.url)} className={cn("min-h-11 gap-2", aberta === item.url && "bg-accent")}>
                   <item.icon aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />{item.title}

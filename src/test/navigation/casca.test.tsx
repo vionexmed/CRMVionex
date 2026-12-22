@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 /**
- * A casca: selos da lateral, barra superior e barra do celular. O que se protege aqui quebra em SILÊNCIO -- um selo que mostra "0"
+ * A casca: a lateral e a barra do celular. O que se protege aqui quebra em SILÊNCIO -- um selo que mostra "0"
  * para sempre porque a coluna não existe, ou um ícone de ajuda que não abre
  * nada -- e não aparece em captura de tela.
  */
@@ -20,7 +20,8 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
   from: (tabela: string) => {
     const q: Record<string, unknown> = {};
     for (const m of ["select", "eq", "is", "lt", "in", "order"]) q[m] = () => q;
-    q.maybeSingle = () => Promise.resolve(banco.respostas[tabela] ?? { data: null, error: null });
+    q.maybeSingle = () => { const r = Promise.resolve(banco.respostas[tabela] ?? { data: null, error: null }); return Object.assign(r, { throwOnError: () => r }); };
+    q.throwOnError = () => q;
     q.then = (ok: (r: Resposta) => unknown) => Promise.resolve(banco.respostas[tabela] ?? { data: [], count: 0, error: null }).then(ok);
     return q;
   },
@@ -31,7 +32,6 @@ vi.mock("@/components/crm/NotificationBell", () => ({ NotificationBell: (): null
 
 import { AppSidebar } from "@/components/layout/AppSidebar";
 import { AppHeader } from "@/components/layout/AppHeader";
-import { BarraSuperior } from "@/components/layout/BarraSuperior";
 
 afterEach(() => { cleanup(); banco.respostas = {}; });
 
@@ -82,27 +82,29 @@ describe("selos da lateral", () => {
   });
 });
 
-/** Como no Microsoft 365: menu e logo à esquerda, busca no centro, o que é da pessoa à direita. */
-describe("barra superior", () => {
-  it("logo leva ao Painel, ajuda e configurações levam a lugares de verdade", async () => {
-    const onAtalhos = vi.fn();
-    montar(<BarraSuperior onAtalhos={onAtalhos} />);
-    expect(screen.getByRole("img", { name: "Vionex" }).closest("a")).toHaveAttribute("href", "/dashboard");
+describe("o que é da pessoa e da empresa", () => {
+  it("a empresa no topo leva ao Início, e Buscar e Novo estão à mão", async () => {
+    banco.respostas = { organizations: { data: { name: "Padaria Central" }, error: null } };
+    const onBuscar = vi.fn();
+    montar(<AppSidebar onBuscar={onBuscar} />);
+    expect(await screen.findByText("Padaria Central")).toBeVisible();
+    expect(screen.getByRole("link", { name: "Ir para o Início" })).toHaveAttribute("href", "/dashboard");
+    expect(screen.getByRole("button", { name: "Novo" })).toBeVisible();
     expect(screen.getByRole("link", { name: "Configurações" })).toHaveAttribute("href", "/settings");
-    expect(screen.getByRole("combobox", { name: "Buscar no CRM" })).toBeVisible();
-    fireEvent.keyDown(screen.getByRole("button", { name: "Ajuda" }), { key: "Enter" });
-    const menu = await screen.findByRole("menu");
-    expect(within(menu).getByRole("menuitem", { name: /suporte/i })).toHaveAttribute("href", expect.stringMatching(/^mailto:suporte@/));
-    fireEvent.click(within(menu).getByRole("menuitem", { name: /Atalhos de teclado/ }));
-    expect(onAtalhos).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole("button", { name: "Buscar no CRM" }));
+    expect(onBuscar).toHaveBeenCalled();
   });
 
-  it("o menu da conta traz a pessoa, Configurações e Sair", async () => {
-    montar(<BarraSuperior onAtalhos={vi.fn()} />);
+  it("o menu da conta traz a pessoa, a ajuda e Sair", async () => {
+    const onAtalhos = vi.fn();
+    montar(<AppSidebar onAtalhos={onAtalhos} />);
     fireEvent.keyDown(screen.getByRole("button", { name: /^Conta de / }), { key: "Enter" });
     const menu = await screen.findByRole("menu");
     expect(within(menu).getByText("lucas@example.test")).toBeVisible();
-    expect(within(menu).getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Configurações", "Sair"]);
+    expect(within(menu).getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Configurações", "Atalhos de teclado?", "Falar com o suporte", "Sair"]);
+    expect(within(menu).getByRole("menuitem", { name: /suporte/i })).toHaveAttribute("href", expect.stringMatching(/^mailto:suporte@/));
+    fireEvent.click(within(menu).getByRole("menuitem", { name: /Atalhos de teclado/ }));
+    expect(onAtalhos).toHaveBeenCalled();
   });
 
   it("o selo de notificações carrega o total no nome acessível", () => {
@@ -111,9 +113,9 @@ describe("barra superior", () => {
     expect(sino).toContain("aria-label={rotuloAcessivel}");
   });
 
-  it("uma barra por vez: a superior no computador, a compacta no celular", () => {
+  it("só o celular tem barra em cima", () => {
     const casca = readFileSync("src/components/layout/AppLayout.tsx", "utf8");
-    expect(casca).toMatch(/\{isMobile \?[^\n]*<AppHeader[^\n]*: <BarraSuperior onAtalhos=\{\w+\} \/>\}/);
+    expect(casca).toMatch(/\{isMobile && [^\n]*<AppHeader/);
   });
 
   it("a barra do celular tem menu, logo e busca, com alvo de toque de 44px", () => {

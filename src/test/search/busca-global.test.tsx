@@ -68,7 +68,7 @@ describe("busca global com componentes reais e transporte controlado", () => {
     mount(); await openSearch();
     expect(screen.queryByRole("option", { name: /Conexões/ })).not.toBeInTheDocument();
     expect(screen.getAllByRole("option", { name: "Atividades" })).toHaveLength(1);
-    fireEvent.click(screen.getByRole("option", { name: /Painel|Visão geral/ }));
+    fireEvent.click(screen.getByRole("option", { name: "Início" }));
     expect(screen.getByLabelText("Destino")).toHaveTextContent("/dashboard");
   });
 
@@ -243,11 +243,11 @@ function HookProvider({ children }: { children: ReactNode }) {
 describe("identidade, cancelamento e teclado", () => {
   it("setas alteram seleção e Enter abre a página selecionada", async () => {
     mount(); const input = await openSearch();
-    await waitFor(() => expect(screen.getByRole("option", { name: "Painel" })).toHaveAttribute("aria-selected", "true"));
+    await waitFor(() => expect(screen.getByRole("option", { name: "Início" })).toHaveAttribute("aria-selected", "true"));
     fireEvent.keyDown(input, { key: "ArrowDown" });
-    await waitFor(() => expect(screen.getByRole("option", { name: "Atividades" })).toHaveAttribute("aria-selected", "true"));
+    await waitFor(() => expect(screen.getByRole("option", { name: "Atendimento" })).toHaveAttribute("aria-selected", "true"));
     fireEvent.keyDown(input, { key: "Enter" });
-    expect(screen.getByLabelText("Destino")).toHaveTextContent("/activities");
+    expect(screen.getByLabelText("Destino")).toHaveTextContent("/atendimento");
   });
 
   it("histórico malformado é ignorado e limpeza remove apenas a chave atual", async () => {

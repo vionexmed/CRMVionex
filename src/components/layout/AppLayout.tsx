@@ -1,4 +1,5 @@
 import { useState, useEffect, useRef, useCallback, lazy, Suspense } from "react";
+import { teclaSolta, temSobreposicao } from "@/components/atalhos/atalhos";
 import { useAtalhos } from "@/components/atalhos/useAtalhos";
 import { ProvedorDeCriar } from "@/components/criar/ProvedorDeCriar";
 import { useRolagemGuardada } from "@/hooks/useRolagemGuardada";
@@ -6,16 +7,14 @@ import { adiantarPaginasDoDia } from "@/paginas";
 import { Outlet, useNavigate, useLocation } from "react-router-dom";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { AppSidebar } from "./AppSidebar";
-import { EVENTO_ABRIR_BUSCA } from "./useCampoDeBusca";
 import { AppHeader } from "./AppHeader";
-import { BarraSuperior } from "./BarraSuperior";
 import { MobileBottomNav } from "./MobileBottomNav";
 import { AreaNavigation } from "./CommunicationLayout";
 import { getActiveSection } from "./navegacao";
 import { cn } from "@/lib/utils";
 /**
- * Os dois pesam no PRIMEIRO acesso e quase nunca são usados nele: a paleta de busca só
- * abre no celular, os primeiros passos só rodam uma vez na vida da conta. `lazy` adia o
+ * Os dois pesam no PRIMEIRO acesso e quase nunca são usados nele: a busca só abre quando
+ * chamada, os primeiros passos só rodam uma vez na vida da conta. `lazy` adia o
  * download até a primeira renderização de verdade.
  */
 const CommandPalette = lazy(() =>
@@ -34,10 +33,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 export function AppLayout() {
   const [searchOpen, setSearchOpen] = useState(false);
   const isMobile = useIsMobile();
-  // No desktop a busca é o campo da barra superior; no celular, um diálogo.
-  const onOpenSearch = useCallback(() => {
-    if (isMobile) setSearchOpen(true); else window.dispatchEvent(new Event(EVENTO_ABRIR_BUSCA));
-  }, [isMobile]);
+  const onOpenSearch = useCallback(() => setSearchOpen(true), []);
   const [sidebarOpen, setSidebarOpen] = useState(() => {
     try { return localStorage.getItem("vx-sidebar-open") !== "0"; }
     catch { return true; }
@@ -77,6 +73,9 @@ export function AppLayout() {
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "k" && !e.isComposing) {
+        e.preventDefault();
+        onOpenSearch();
+      } else if (e.key === "/" && teclaSolta(e) && !temSobreposicao()) {
         e.preventDefault();
         onOpenSearch();
       }
@@ -120,15 +119,14 @@ export function AppLayout() {
       {/*
         A CASCA É FIXA; quem rola é o CONTEÚDO.
 
-        `SidebarProvider` tem a altura da janela e não rola. Barra superior e lateral
-        compartilham o fundo da casca, e o conteúdo é a folha apoiada sobre os dois, com o
-        canto superior arredondado, como nos aplicativos do Windows 11 e do Microsoft 365.
+        `SidebarProvider` tem a altura da janela e não rola. A lateral é o fundo da casca, e o
+        conteúdo é uma folha solta sobre ele, com a altura toda da janela: não há barra em cima.
         `min-h-0` no meio não é decorativo: filho de flex nasce com `min-height: auto`, e
         sem isso o `<main>` cresce com o conteúdo em vez de rolar.
       */}
-      {isMobile ? !telaCheia && <AppHeader onOpenSearch={onOpenSearch} /> : <BarraSuperior onAtalhos={abrirAtalhos} />}
+      {isMobile && !telaCheia && <AppHeader onOpenSearch={onOpenSearch} />}
       <div className="flex min-h-0 flex-1">
-        <AppSidebar />
+        <AppSidebar onBuscar={onOpenSearch} onAtalhos={abrirAtalhos} />
         <div className="vx-folha flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background">
           {/* A lateral lista TODAS as páginas. A faixa de abas só serve no celular, onde
               ela vive escondida na gaveta. */}

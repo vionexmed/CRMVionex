@@ -26,7 +26,7 @@ const NotFound = () => {
           {/* `/` é o LOGIN, não o painel. O botão dizia "Dashboard" com ícone de
               casa e jogava quem já estava autenticado na tela de entrada. */}
           <Button onClick={() => navigate("/dashboard")}>
-            <Home aria-hidden="true" />Ir para o Painel
+            <Home aria-hidden="true" />Ir para o Início
           </Button>
         </div>
       </div>

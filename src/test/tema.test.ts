@@ -171,7 +171,7 @@ describe("a lateral ancora a tela", () => {
     bloco(escopo).match(new RegExp(`${token}:\\s*([^;]+);`))?.[1]?.trim();
 
   /**
-   * A moldura (barra de cima e lateral) é um tom de cinza, e a folha de conteúdo, mais clara,
+   * A moldura (a lateral e a margem da folha) é um tom de cinza, e a folha de conteúdo, mais clara,
    * se lê como o plano da frente. O teste trava a relação, não o valor.
    */
   it("no claro a moldura é mais escura que a folha, sem virar cinza pesado", () => {
@@ -205,17 +205,16 @@ describe("a lateral ancora a tela", () => {
   });
 
   /**
-   * Fundo neutro ("você está aqui" é orientação) e a cor de destaque só na marca à esquerda
-   * e no ícone. Tudo de token: valor cravado deixaria o item na cor antiga.
+   * Fundo neutro ("você está aqui" é orientação) e a cor de destaque só
+   * no ícone. Tudo de token: valor cravado deixaria o item na cor antiga.
    */
-  it("no item ativo, a cor de destaque fica na marca e no ícone", () => {
+  it("no item ativo, a cor de destaque fica só no ícone", () => {
     const regra = (seletor: string) => {
       const i = CSS_LIMPO.indexOf(seletor);
       expect(i, `regra ${seletor} não encontrada`).toBeGreaterThan(-1);
       return CSS_LIMPO.slice(i, CSS_LIMPO.indexOf("}", i));
     };
     expect(regra(".vx-nav-active, .vx-nav-active:hover {")).toContain("background: hsl(var(--sidebar-ativo))");
-    expect(regra(".vx-nav-active::before {")).toContain("background: hsl(var(--sidebar-primary))");
     expect(regra(".vx-nav-active svg {")).toContain("color: hsl(var(--sidebar-primary))");
   });
 

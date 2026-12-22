@@ -26,7 +26,7 @@ afterEach(() => { cleanup(); auth.isAdmin = false; vi.restoreAllMocks(); localSt
 describe("catálogo da navegação aprovada", () => {
   it("oferece os seis destinos na ordem de trabalho", () => {
     expect(navigation.getVisibleNavigation(false).map((section) => section.label)).toEqual([
-      "Painel", "Atividades", "Clientes", "Negócios", "Comunicação", "Análise",
+      "Início", "Comunicação", "Atividades", "Negócios", "Clientes", "Análise",
     ]);
   });
 
@@ -59,7 +59,7 @@ describe("catálogo da navegação aprovada", () => {
     for (const section of navigation.getVisibleNavigation(isAdmin)) {
       for (const item of section.items) expect(accessible.has(item.path), item.path).toBe(true);
     }
-    expect(navigation.ABAS_CELULAR.map((item) => item.title)).toEqual(["Painel", "Contatos", "Pipeline", "Atendimento"]);
+    expect(navigation.ABAS_CELULAR.map((item) => item.title)).toEqual(["Início", "Contatos", "Pipeline", "Atendimento"]);
     expect(navigation.gruposDoMenuMais(isAdmin).flatMap((group) => group.items).some((item) => item.adminOnly && !isAdmin)).toBe(false);
   });
 });
@@ -75,18 +75,18 @@ function sidebar(path: string, defaultOpen = true) {
 const linksDaLista = (nav: HTMLElement) => within(nav).getAllByRole("link");
 
 describe("sidebar primária: lista plana, sem subpáginas", () => {
-  it("cada página é um item de primeiro nível, agrupada por rótulo, sem aninhar", () => {
+  it("cada página é um item de primeiro nível, em blocos, sem aninhar", () => {
     sidebar("/produtos");
     const nav = screen.getByRole("navigation", { name: "Navegação principal" });
     expect(linksDaLista(nav).map((l) => l.getAttribute("aria-label"))).toEqual([
-      "Painel", "Atividades", "Contatos", "Empresas", "Pipeline", "Produtos", "Orçamentos", "Atendimento", "Relatórios",
+      "Início", "Atendimento", "Atividades", "Pipeline", "Orçamentos", "Produtos", "Contatos", "Empresas", "Relatórios",
     ]);
     // Nenhum item dentro de outro item, nenhuma lista de "módulos" escondida.
     expect(nav.querySelectorAll("li li")).toHaveLength(0);
     expect(screen.queryByRole("list", { name: /Módulos de/ })).toBeNull();
-    // Rótulos dos grupos: só os que a lista pede; Painel e Atividades não têm.
-    expect(within(nav).getAllByRole("list").map((l) => l.getAttribute("aria-labelledby") ? document.getElementById(l.getAttribute("aria-labelledby")!)!.textContent : null))
-      .toEqual([null, "Clientes", "Vendas", "Comunicação", "Análise"]);
+    // Três blocos separados por espaço, sem título.
+    expect(within(nav).getAllByRole("list")).toHaveLength(3);
+    expect(within(nav).queryByRole("heading")).toBeNull();
     expect(within(nav).getByRole("link", { name: "Produtos" })).toHaveAttribute("aria-current", "page");
     expect(nav.querySelectorAll('[aria-current="page"]')).toHaveLength(1);
   });
@@ -123,8 +123,8 @@ describe("sidebar primária: lista plana, sem subpáginas", () => {
     expect(screen.getByRole("link", { name: "Atendimento" })).toHaveAttribute("aria-current", "page");
     // O rótulo continua no lugar e some por opacidade: tirá-lo da árvore fazia os ícones
     // pularem enquanto a lateral fecha.
-    expect(screen.getByText("Comunicação").closest(".vx-lateral-aberta")).not.toBeNull();
-    expect(document.querySelectorAll(".vx-lateral-recolhida").length).toBeGreaterThanOrEqual(3);
+    expect(screen.getByText("Relatórios").closest(".vx-lateral-aberta")).not.toBeNull();
+    expect(screen.getByRole("button", { name: "Alternar navegação lateral" })).toHaveAttribute("aria-expanded", "false");
   });
 });
 
@@ -240,18 +240,19 @@ describe("casca, preferência e busca compartilhada", () => {
     expect(screen.getByRole("link", { name: "Empresas" })).toBeVisible();
   });
 
-  it("no desktop Ctrl+K leva ao campo da barra superior; o diálogo fica para o celular", async () => {
+  it("Ctrl+K, / e o item Buscar da lateral abrem a mesma busca", async () => {
     appShell();
-    const campo = screen.getByRole("combobox", { name: "Buscar no CRM" });
-    expect(screen.queryByRole("listbox", { name: "Resultados da busca" })).toBeNull();
-    fireEvent.keyDown(document, { key: "k", ctrlKey: true });
-    await waitFor(() => expect(campo).toHaveFocus());
-    expect(screen.getByRole("listbox", { name: "Resultados da busca" })).toBeVisible();
-    expect(screen.queryByRole("dialog", { name: "Busca compartilhada" })).toBeNull();
-    // A navegação continua no lugar enquanto se busca.
-    expect(screen.getByRole("navigation", { name: "Navegação principal" })).toBeVisible();
-    fireEvent.keyDown(campo, { key: "Escape" });
-    await waitFor(() => expect(screen.queryByRole("listbox", { name: "Resultados da busca" })).toBeNull());
+    const abrir = [
+      () => fireEvent.keyDown(document, { key: "k", ctrlKey: true }),
+      () => fireEvent.keyDown(document, { key: "/" }),
+      () => fireEvent.click(screen.getByRole("button", { name: "Buscar no CRM" })),
+    ];
+    for (const abre of abrir) {
+      abre();
+      const busca = await screen.findByRole("dialog", { name: "Busca compartilhada" });
+      fireEvent.click(within(busca).getByRole("button"));
+      await waitFor(() => expect(screen.queryByRole("dialog", { name: "Busca compartilhada" })).toBeNull());
+    }
   });
 
   it("no celular a barra abre o diálogo compartilhado", async () => {

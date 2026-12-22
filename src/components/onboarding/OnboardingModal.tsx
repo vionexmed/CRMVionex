@@ -16,7 +16,7 @@ import { cn } from "@/lib/utils";
 const TITULOS = [
   ["", "Confirme os dados da empresa para começar."],
   ["Como sua equipe vende?", "Escolha um modelo de funil. As etapas podem mudar depois, em Configurações."],
-  ["Tudo pronto", "Escolha por onde continuar, ou vá direto ao Painel."],
+  ["Tudo pronto", "Escolha por onde continuar, ou vá direto para o Início."],
 ] as const;
 
 const PROXIMOS = [
@@ -93,7 +93,7 @@ export function OnboardingModal() {
                 </li>
               ))}
             </ul>
-            <DialogFooter><Button onClick={() => void concluir("/dashboard")}>Ir para o Painel</Button></DialogFooter>
+            <DialogFooter><Button onClick={() => void concluir("/dashboard")}>Ir para o Início</Button></DialogFooter>
           </>
         )}
       </DialogContent>

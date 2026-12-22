@@ -249,13 +249,13 @@ describe("a estrutura de grupos", () => {
 
   it("os nomes dizem o que o grupo tem", () => {
     expect(NAV_GRUPOS.map((g) => g.label)).toEqual([
-      "Painel", "Atividades", "Clientes", "Negócios", "Comunicação", "Análise",
+      "Início", "Comunicação", "Atividades", "Negócios", "Clientes", "Análise",
     ]);
   });
 });
 
 describe("as barras não mantêm lista própria", () => {
-  it.each(["AppHeader", "BarraSuperior"])("%s não repete destinos nem aponta para o login", (nome) => {
+  it.each(["AppHeader", "AppSidebar"])("%s não repete destinos nem aponta para o login", (nome) => {
     const src = readFileSync(`src/components/layout/${nome}.tsx`, "utf8");
     expect(src).not.toMatch(/const routeLabels/);
     expect(src).not.toMatch(/href: "\/"|to="\/"/);

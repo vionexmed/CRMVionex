@@ -15,7 +15,7 @@ import type { Database } from "@/integrations/supabase/types";
 import { formatarDataHoraCurta, formatarTempoRelativo } from "@/lib/formato";
 import { ATIVIDADE_ICONE } from "@/lib/atividade-tipos";
 import { nomeDoContato } from "@/lib/contato-formato";
-import { CLASSE_DO_BOTAO_DA_BARRA } from "@/components/layout/navegacao";
+import { CLASSE_DO_BOTAO_DA_BARRA, classeDoItemDaLateral } from "@/components/layout/navegacao";
 
 type Activity = Database["public"]["Tables"]["activities"]["Row"];
 
@@ -48,10 +48,10 @@ function lerVistos(orgId: string): string {
 }
 
 /**
- * O sino da barra superior: leads que chegaram e atividades que vencem hoje ou já
+ * O sino, na barra do celular ou como item da lateral (`naLateral`): leads que chegaram e atividades que vencem hoje ou já
  * venceram, com o total de não lidos sobre o ícone.
  */
-export function NotificationBell() {
+export function NotificationBell({ naLateral = false, recolhida = false }: { naLateral?: boolean; recolhida?: boolean }) {
   const { orgId } = useOrg();
   const { user } = useAuth();
   const agir = useAcao();
@@ -150,15 +150,22 @@ export function NotificationBell() {
         <TooltipTrigger asChild>
           <PopoverTrigger asChild>
             {/* O total vai no NOME ACESSÍVEL; quem olha vê o número sobre o ícone. */}
-            <button type="button" aria-label={rotuloAcessivel} className={cn(CLASSE_DO_BOTAO_DA_BARRA, "max-md:h-11 max-md:w-11")}>
-              <Bell aria-hidden="true" filled={open} className="h-5 w-5" />
-              {naoLidas > 0 && <span aria-hidden="true" className="vx-contador absolute left-1/2 top-1 max-md:top-2">{naoLidas > 99 ? "99+" : naoLidas}</span>}
-            </button>
+            {naLateral
+              ? <button type="button" aria-label={rotuloAcessivel} className={classeDoItemDaLateral(open)}>
+                <Bell aria-hidden="true" filled={open} className="h-5 w-5 shrink-0" />
+                <span className="vx-lateral-aberta truncate">Notificações</span>
+                {naoLidas > 0 && <span aria-hidden="true" className="vx-lateral-aberta ml-auto text-xs font-semibold tabular-nums text-sidebar-muted">{naoLidas > 99 ? "99+" : naoLidas}</span>}
+                {naoLidas > 0 && <span aria-hidden="true" className="vx-lateral-recolhida absolute left-[1.375rem] top-1 h-2 w-2 rounded-full bg-primary ring-2 ring-sidebar" />}
+              </button>
+              : <button type="button" aria-label={rotuloAcessivel} className={cn(CLASSE_DO_BOTAO_DA_BARRA, "max-md:h-11 max-md:w-11")}>
+                <Bell aria-hidden="true" filled={open} className="h-5 w-5" />
+                {naoLidas > 0 && <span aria-hidden="true" className="vx-contador absolute left-1/2 top-1 max-md:top-2">{naoLidas > 99 ? "99+" : naoLidas}</span>}
+              </button>}
           </PopoverTrigger>
         </TooltipTrigger>
-        <TooltipContent side="bottom">Notificações</TooltipContent>
+        {(!naLateral || recolhida) && <TooltipContent side={naLateral ? "right" : "bottom"} sideOffset={8}>Notificações</TooltipContent>}
       </Tooltip>
-      <PopoverContent align="end" side="bottom" sideOffset={8} className="w-[min(24rem,calc(100vw-1.5rem))] p-0">
+      <PopoverContent align="end" side={naLateral ? "right" : "bottom"} sideOffset={8} className="w-[min(24rem,calc(100vw-1.5rem))] p-0">
         <div className="flex items-center justify-between border-b border-border px-4 py-2.5">
           <span className="text-sm font-semibold">Notificações</span>
           {!vazio && (
