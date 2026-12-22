@@ -11,6 +11,7 @@ export interface FiltrosDeContatos {
   lifecycleStages?: string[];
   /** "Sem resposta há 3+ dias". */
   semResposta?: boolean;
+  tagId?: string;
   ownerId?: string;
   companyId?: string;
   country?: string;
@@ -22,13 +23,13 @@ export interface FiltrosDeContatos {
 
 /** `?estagio=lead` é para onde `/leads` redireciona, e `?empresa=` vem da ficha da empresa. */
 const NA_URL: Record<keyof FiltrosDeContatos, string> = {
-  lifecycleStages: "estagio", semResposta: "semresposta", ownerId: "responsavel", companyId: "empresa",
+  lifecycleStages: "estagio", semResposta: "semresposta", tagId: "tag", ownerId: "responsavel", companyId: "empresa",
   country: "pais", city: "cidade", origin: "origem", createdFrom: "de", createdTo: "ate",
 };
 
 export function filtrosDaUrl(params: URLSearchParams): FiltrosDeContatos {
   const f: FiltrosDeContatos = {};
-  for (const campo of ["ownerId", "companyId", "country", "city", "origin", "createdFrom", "createdTo"] as const) {
+  for (const campo of ["tagId", "ownerId", "companyId", "country", "city", "origin", "createdFrom", "createdTo"] as const) {
     const valor = params.get(NA_URL[campo]);
     if (valor) f[campo] = valor;
   }

@@ -8,6 +8,7 @@ import { focarAJanela, type Vizinhas } from "@/components/crm/vizinhas";
 import { FormularioDoContato, type DadosNoMetadata } from "@/components/crm/FormularioDoContato";
 import { LinhaDeAtividade } from "@/components/crm/LinhaDeAtividade";
 import { EstagioSelo, OrigemSelo } from "@/components/clientes/CelulasDeCliente";
+import { TagsDoContato } from "@/components/clientes/Tags";
 import { LoadingState, ErrorState } from "@/components/layout/EstadoDaLista";
 import { Iniciais } from "@/components/layout/ListaV1";
 import { PageTabs } from "@/components/layout/PageTabs";
@@ -350,6 +351,7 @@ function FichaDoContato({ contact: recebido, fechamento, onClose, onUpdate, comp
                 <EstagioSelo stage={contact.lifecycle_stage} />
                 <OrigemSelo metadata={contact.metadata} />
               </div>
+              {!editing && <TagsDoContato contactId={contact.id} />}
             </div>
           </div>
           {!editing && (

@@ -45,6 +45,7 @@ export const COLUNAS_ESCONDIVEIS = [
   { id: "estagio", rotulo: "Estágio" },
   { id: "empresa", rotulo: "Empresa" },
   { id: "origem", rotulo: "Origem" },
+  { id: "tags", rotulo: "Tags" },
   { id: "pontuacao", rotulo: "Pontuação" },
   { id: "responsavel", rotulo: "Responsável" },
   { id: "ultimoContato", rotulo: "Último contato" },

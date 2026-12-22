@@ -383,3 +383,17 @@ errado: pegava nome de tabela em `.from()`, caminho de import e — pior —
 genéricos do TypeScript, porque `useState<Stage[]>` tem um `>` e um `<`. Sem
 parser de JSX, um scanner desses ou deixa passar o que importa ou grita sem
 motivo. Teste que grita sem motivo é teste que alguém desliga.
+
+## Automações prontas e tags
+
+- As três automações de Configurações › Automações (`automacoes_prontas`) rodam NO BANCO,
+  por gatilho e `pg_cron`, sem fila nem chave. O motor antigo (`automations`,
+  `process-automation`) é outro: ligar a mesma regra nos dois cria a tarefa em dobro.
+- Planilha (`metadata.importado_em`) não dispara nada: importar mil contatos criava mil tarefas.
+- Cada gatilho engole a própria falha e anota em `ultimo_erro`. Automação quebrada nunca
+  impede um cadastro ou um negócio ganho.
+- `activities.automacao` diz qual delas criou a tarefa; é por ela que desfazer a venda apaga
+  só o que a automação criou, e que a tarefa do lead novo não conta como contato.
+- Gatilhos rodam em ordem ALFABÉTICA: `pronta_*` vem depois dos que dão responsável ao lead.
+- Os padrões estão no SQL e em `src/lib/automacoes-prontas.ts`; um teste confere que batem.
+- `tag_ids` só existe em `contatos_com_ultimo_contato`. Quem recriar a visão leva a coluna.

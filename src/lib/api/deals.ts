@@ -26,7 +26,7 @@ export type AtividadeDoNegocio = {
 };
 
 export type DealWithRelations = Deal & {
-  contact?: Contact | null;
+  contact?: (Contact & { contact_tags?: { tag_id: string }[] }) | null;
   company?: Company | null;
   owner?: Profile | null;
   /** Só na listagem: para o card mostrar última interação e próxima ação. */
@@ -141,7 +141,7 @@ export const dealsApi = {
           // para contacts, companies e organizations além de deals, e nomear evita
           // depender da desambiguação automática do PostgREST. Há teste conferindo
           // cada nome contra os tipos gerados (src/test/api/embed-com-fk.test.ts).
-          "*, contact:contacts!deals_contact_id_fkey(*), company:companies!deals_company_id_fkey(*), atividades:activities!activities_deal_id_fkey(id,type,title,body,due_date,completed_at,created_at)",
+          "*, contact:contacts!deals_contact_id_fkey(*, contact_tags!contact_tags_contact_id_fkey(tag_id)), company:companies!deals_company_id_fkey(*), atividades:activities!activities_deal_id_fkey(id,type,title,body,due_date,completed_at,created_at)",
           { count: "exact" }
         )
         .eq("org_id", orgId);

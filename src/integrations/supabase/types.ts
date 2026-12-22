@@ -16,6 +16,7 @@ export type Database = {
     Tables: {
       activities: {
         Row: {
+          automacao: string | null
           body: string | null
           company_id: string | null
           completed_at: string | null
@@ -30,6 +31,7 @@ export type Database = {
           user_id: string | null
         }
         Insert: {
+          automacao?: string | null
           body?: string | null
           company_id?: string | null
           completed_at?: string | null
@@ -44,6 +46,7 @@ export type Database = {
           user_id?: string | null
         }
         Update: {
+          automacao?: string | null
           body?: string | null
           company_id?: string | null
           completed_at?: string | null
@@ -178,6 +181,44 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "audit_logs_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      automacoes_prontas: {
+        Row: {
+          ajustes: Json
+          chave: string
+          execucoes: number
+          ligada: boolean
+          org_id: string
+          ultima_em: string | null
+          ultimo_erro: string | null
+        }
+        Insert: {
+          ajustes?: Json
+          chave: string
+          execucoes?: number
+          ligada?: boolean
+          org_id: string
+          ultima_em?: string | null
+          ultimo_erro?: string | null
+        }
+        Update: {
+          ajustes?: Json
+          chave?: string
+          execucoes?: number
+          ligada?: boolean
+          org_id?: string
+          ultima_em?: string | null
+          ultimo_erro?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "automacoes_prontas_org_id_fkey"
             columns: ["org_id"]
             isOneToOne: false
             referencedRelation: "organizations"

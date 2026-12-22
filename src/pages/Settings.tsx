@@ -7,6 +7,7 @@
  */
 import type { ReactNode } from "react";
 import { AppearanceTab } from "@/components/settings/AppearanceTab";
+import { AutomacoesTab } from "@/components/settings/AutomacoesTab";
 import { TelaDaSecao, useSecaoAberta } from "@/components/settings/ConfiguracoesLayout";
 import { CustomFieldsTab } from "@/components/settings/CustomFieldsTab";
 import { EmailSignatureTab } from "@/components/settings/EmailSignatureTab";
@@ -26,6 +27,7 @@ export default function Settings() {
     general: <GeneralTab orgId={orgId} />,
     pipelines: <PipelinesTab orgId={orgId} />,
     "custom-fields": <CustomFieldsTab orgId={orgId} />,
+    automacoes: <AutomacoesTab />,
     "email-signature": <EmailSignatureTab orgId={orgId} />,
   };
   return <TelaDaSecao>{telas[aba]}</TelaDaSecao>;

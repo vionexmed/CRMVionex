@@ -34,7 +34,7 @@ describe("a API degrada sem a visão", () => {
     expect(api).toMatch(/PGRST205/);
   });
   it("'sem resposta' nunca devolve a base inteira quando a visão falta", () => {
-    expect(api).toMatch(/if \(params\.semResposta\) return \{ data: \[\], count: 0 \}/);
+    expect(api).toMatch(/if \(params\.semResposta \|\| params\.tagId\) return \{ data: \[\], count: 0 \}/);
     expect(api).toMatch(/if \(precisaDaVisao && visaoIndisponivel\) return \[\]/);
   });
   it("clientes e descartados não esperam retorno", () => {
@@ -59,7 +59,7 @@ describe("a tela", () => {
   });
   it("todo filtro vai para a URL e volta igual, e limpar tira só os filtros", () => {
     const todos = {
-      lifecycleStages: ["lead"], semResposta: true, ownerId: "m1", companyId: "e1", country: "BR",
+      lifecycleStages: ["lead"], semResposta: true, tagId: "t1", ownerId: "m1", companyId: "e1", country: "BR",
       city: "Recife", origin: "site", createdFrom: "2026-01-01", createdTo: "2026-02-01",
     };
     const url = new URLSearchParams(filtrosParaUrl(todos) as Record<string, string>);

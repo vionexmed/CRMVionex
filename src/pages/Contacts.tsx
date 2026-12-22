@@ -57,6 +57,9 @@ import { filtrosDaUrl, filtrosParaUrl, SEM_FILTRO, type FiltrosDeContatos } from
 import { vizinhasDe } from "@/components/crm/vizinhas";
 import { agruparPor } from "@/lib/utils";
 import { ContactDrawer } from "@/components/crm/ContactDrawer";
+import { EscolherTag, TagsEmLinha } from "@/components/clientes/Tags";
+import { useMudarTags, useTags } from "@/hooks/queries/useTags";
+import { tagsApi, type Tag } from "@/lib/api/tags";
 import { ContactCreateModal } from "@/components/crm/ContactCreateModal";
 import { CSVImportModal } from "@/components/crm/CSVImportModal";
 import { mensagemErro } from "@/lib/erro-supabase";
@@ -195,6 +198,9 @@ export default function Contacts() {
   const totalPages = Math.ceil(totalCount / PAGE_SIZE);
   /** Sem nenhuma pontuação na página a coluna seria uma fileira de traços. */
   const temPontuacao = contacts.some((c) => c.lead_score != null);
+  const temTags = contacts.some((c) => c.tag_ids?.length);
+  const { data: tags = [] } = useTags();
+  const mudarTags = useMudarTags();
   // Hook ANTES do retorno antecipado de `!orgId`: hook depois dele quebra a ordem de render.
   const { data: proximas } = useProximasAtividades(orgId, contacts.map((c) => c.id));
 
@@ -278,7 +284,7 @@ export default function Contacts() {
     else if (v.startsWith("salva:")) {
       const salva = visoesSalvas.find((x) => `salva:${x.id}` === v);
       if (salva) aplicarFiltros({
-        ...limpo, companyId: undefined, origin: undefined, country: undefined, city: undefined,
+        ...limpo, tagId: undefined, companyId: undefined, origin: undefined, country: undefined, city: undefined,
         createdFrom: undefined, createdTo: undefined, ...salva.filtros,
       });
     }
@@ -297,6 +303,17 @@ export default function Contacts() {
     if (ok && ids.length > 1) setSelectedContacts(new Set());
   };
   const handleOwnerChange = (contactId: string, novo: string | null) => mudarResponsavel([contactId], novo);
+  /** Todos já têm: escolher de novo tira. Senão, quem não tem ganha. */
+  const alternarTag = (tag: Tag) => {
+    const ids = [...selectedContacts];
+    const sem = contacts.filter((c) => selectedContacts.has(c.id) && !c.tag_ids?.includes(tag.id)).map((c) => c.id);
+    const [fazer, voltar, quem] = sem.length ? [tagsApi.por, tagsApi.tirar, sem] as const : [tagsApi.tirar, tagsApi.por, ids] as const;
+    void agir(() => mudarTags.mutateAsync(() => fazer(quem, tag.id)), {
+      ok: sem.length ? `Tag em ${quem.length} ${quem.length === 1 ? "contato" : "contatos"}` : `Tag tirada de ${quem.length} ${quem.length === 1 ? "contato" : "contatos"}`,
+      detalhe: tag.name, erro: "Não foi possível mudar as tags",
+      desfazer: () => mudarTags.mutateAsync(() => voltar(quem, tag.id)),
+    });
+  };
   const nomeDoMembro = (id?: string) => {
     const m = members.find((x) => x.id === id);
     return m?.name || m?.email || "—";
@@ -419,6 +436,7 @@ export default function Contacts() {
   ];
   const resumoDoFiltro = [
     filters.lifecycleStages?.length ? `Estágio: ${textoDosEstagios(filters.lifecycleStages)}` : null,
+    filters.tagId ? `Tag: ${tags.find((t) => t.id === filters.tagId)?.name ?? "—"}` : null,
     filters.ownerId ? `Responsável: ${nomeDoMembro(filters.ownerId)}` : null,
     filters.companyId ? `Empresa: ${empresaPorId.get(filters.companyId)?.name ?? "—"}` : null,
     filters.origin ? `Origem: ${rotuloDaOrigem(filters.origin)}` : null,
@@ -426,10 +444,10 @@ export default function Contacts() {
     filters.city ? `Cidade: ${filters.city.trim()}` : null,
     periodo ? `Período: ${periodo}` : null,
   ].filter(Boolean).join(" · ");
-  const colunasDaTabela = (["estagio", "empresa", "origem", "pontuacao", "responsavel", "ultimoContato", "proximaAtividade"] as const)
+  const colunasDaTabela = (["estagio", "empresa", "origem", "tags", "pontuacao", "responsavel", "ultimoContato", "proximaAtividade"] as const)
     // No celular a linha é nome, e-mail e estágio empilhados: nove colunas em 390px só
     // podiam ser vistas arrastando para o lado.
-    .filter((id) => !celular && visivel(id) && (id !== "pontuacao" || temPontuacao));
+    .filter((id) => !celular && visivel(id) && (id !== "pontuacao" || temPontuacao) && (id !== "tags" || temTags));
 
 
   const opcoesDeVisao = [
@@ -446,7 +464,7 @@ export default function Contacts() {
     ["created_at", "Criado em"],
   ];
   const larguraDaColuna: Record<(typeof colunasDaTabela)[number], string> = {
-    estagio: "8rem", empresa: "minmax(9rem,1.2fr)", origem: "minmax(10.5rem,12rem)", pontuacao: "6.5rem",
+    estagio: "8rem", empresa: "minmax(9rem,1.2fr)", origem: "minmax(10.5rem,12rem)", tags: "minmax(9rem,13rem)", pontuacao: "6.5rem",
     responsavel: "7rem", ultimoContato: "8rem", proximaAtividade: "minmax(13rem,1.2fr)",
   };
   const colunasDaGrade = celular ? "1rem minmax(0,1fr) 2.75rem" : [
@@ -464,6 +482,7 @@ export default function Contacts() {
       estagio: ordenavel("Estágio", "lifecycle_stage"),
       empresa: "Empresa",
       origem: "Origem",
+      tags: "Tags",
       pontuacao: ordenavel("Pontuação", "lead_score"),
       responsavel: "Responsável",
       ultimoContato: ordenavel("Último contato", "last_contact"),
@@ -576,6 +595,11 @@ export default function Contacts() {
               Sem resposta há 3+ dias
             </ChipDeFiltro>
           )}
+          {filters.tagId && (
+            <ChipDeFiltro ativo onRemover={() => aplicarFiltros({ tagId: undefined })} rotuloRemover="Remover filtro de tag">
+              Tag: {tags.find((t) => t.id === filters.tagId)?.name ?? "—"}
+            </ChipDeFiltro>
+          )}
           {filters.ownerId && <ChipDeResponsavel membros={members} valor={filters.ownerId} onChange={(id) => aplicarFiltros({ ownerId: id })} />}
           {filters.companyId && (
             <ChipDeFiltro ativo onRemover={() => aplicarFiltros({ companyId: undefined })} rotuloRemover="Remover filtro de empresa">
@@ -628,6 +652,13 @@ export default function Contacts() {
               </SelectContent>
             </Select>
           </div>
+          {tags.length > 0 && (
+            <div className="space-y-1">
+              <Label>Tag</Label>
+              <SeletorComBusca className="w-40" opcoes={tags.map((t) => ({ valor: t.id, rotulo: t.name }))} valor={filters.tagId ?? "none"} aoMudar={(v) => aplicarFiltros({ tagId: v === "none" ? undefined : v })}
+                permitirNenhum rotuloNenhum="Todas" textoDaBusca="Buscar tag" textoVazio="Nenhuma tag encontrada." />
+            </div>
+          )}
           <div className="space-y-1">
             <Label>Empresa</Label>
             <SeletorComBusca className="w-52" opcoes={opcoesDeEmpresa} valor={filters.companyId ?? "none"} aoMudar={(v) => aplicarFiltros({ companyId: v === "none" ? undefined : v })}
@@ -724,6 +755,9 @@ export default function Contacts() {
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+          <EscolherTag onEscolher={alternarTag} marcadas={tags.filter((t) => contacts.every((c) => !selectedContacts.has(c.id) || c.tag_ids?.includes(t.id))).map((t) => t.id)}>
+            <Button size="sm" variant="outline">Tags</Button>
+          </EscolherTag>
           {members.length > 0 && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild><Button size="sm" variant="outline">Mudar responsável</Button></DropdownMenuTrigger>
@@ -771,6 +805,9 @@ export default function Contacts() {
                   nomeEmpresa ? <span className="block truncate text-sm">{nomeEmpresa}</span> : <span className="text-muted-foreground">—</span>
                 )}
                 {colunasDaTabela.includes("origem") && <OriginBadge metadata={(c as Record<string, unknown>).metadata} />}
+                {colunasDaTabela.includes("tags") && (
+                  c.tag_ids?.length ? <TagsEmLinha ids={c.tag_ids} maximo={1} /> : <span className="text-muted-foreground">—</span>
+                )}
                 {colunasDaTabela.includes("pontuacao") && (
                   c.lead_score == null
                     ? <span className="text-muted-foreground">—</span>
@@ -819,6 +856,7 @@ export default function Contacts() {
               <span className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
                 <LifecycleBadge stage={c.lifecycle_stage} />
                 <OriginBadge metadata={(c as Record<string, unknown>).metadata} />
+                <TagsEmLinha ids={c.tag_ids} />
               </span>
             </CartaoDeRegistro>
           ))}

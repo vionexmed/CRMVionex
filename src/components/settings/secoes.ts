@@ -1,7 +1,7 @@
 import type { TipoIcone } from "@/components/icones";
 import {
   ArrowLeftRight, FormInput, GitBranch, KeyRound, Magnet, Mail, MonitorSmartphone, Palette, Pencil, Plug, Radar,
-  ScrollText, SlidersHorizontal, User, UsersRound,
+  ScrollText, SlidersHorizontal, User, UsersRound, Zap,
 } from "@/components/icones";
 
 export type Secao = {
@@ -28,7 +28,8 @@ export const GRUPOS_DE_SECOES: { rotulo: string; secoes: Secao[] }[] = [
     { rotulo: "Geral", descricao: "Nome, moeda, segmentos e os dados que saem nos orçamentos", rota: "/settings", aba: "general", icone: SlidersHorizontal, admin: true },
     { rotulo: "Equipe", descricao: "Convide, mude o papel e remova quem usa o CRM", rota: "/team", icone: UsersRound },
     { rotulo: "Funis e etapas", descricao: "Por onde um negócio passa até fechar", rota: "/settings", aba: "pipelines", icone: GitBranch, admin: true },
-    { rotulo: "Campos personalizados", descricao: "Informações extras nas fichas de contatos, empresas e negócios", rota: "/settings", aba: "custom-fields", icone: FormInput, admin: true },
+    { rotulo: "Automações", descricao: "O que o CRM faz sozinho quando algo acontece", rota: "/settings", aba: "automacoes", icone: Zap, admin: true },
+    { rotulo: "Campos personalizados", descricao: "Informações extras nas fichas e as tags dos contatos", rota: "/settings", aba: "custom-fields", icone: FormInput, admin: true },
     { rotulo: "Assinatura de e-mail", descricao: "A assinatura de quem ainda não montou a própria", rota: "/settings", aba: "email-signature", icone: Pencil, admin: true },
   ] },
   { rotulo: "Integrações", secoes: [

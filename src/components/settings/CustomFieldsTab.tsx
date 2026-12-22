@@ -11,6 +11,7 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { Switch } from "@/components/ui/switch";
+import { TagsDaEmpresa } from "@/components/settings/TagsDaEmpresa";
 import { useAuth } from "@/contexts/AuthContext";
 import { useAcao } from "@/hooks/useAcao";
 import { useSalvarOrganizacao } from "@/hooks/queries/useOrganizacao";
@@ -118,6 +119,8 @@ export function CustomFieldsTab({ orgId }: { orgId: string | null }) {
             onCheckedChange={(v) => void agir(() => salvar.mutateAsync({ settings: { campos_de_saude: v } }), { erro: "Não foi possível salvar" })} />
         </label>
       )}
+
+      {entidade === "contacts" && <TagsDaEmpresa />}
 
       <Dialog open={criando} onOpenChange={setCriando}>
         <DialogContent className="sm:max-w-md">

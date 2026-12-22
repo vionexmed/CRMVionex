@@ -11,11 +11,11 @@ type ContactInsert = Database["public"]["Tables"]["contacts"]["Insert"];
 export const PAGE_SIZE = DEFAULT_PAGE_SIZE;
 
 /**
- * `contacts` + `ultimo_contato` (migração 20261021130000). Não está nos tipos
- * gerados, então a linha ganha o campo opcional aqui.
+ * `contacts` + `ultimo_contato` + `tag_ids` (migração 20261222180000). Não está nos
+ * tipos gerados, então a linha ganha os campos opcionais aqui.
  */
 export const VISAO_COM_ULTIMO_CONTATO = "contatos_com_ultimo_contato";
-export type ContactRow = Contact & { ultimo_contato?: string | null };
+export type ContactRow = Contact & { ultimo_contato?: string | null; tag_ids?: string[] };
 
 /** Dias sem interação a partir dos quais o contato entra em "sem resposta". */
 export const DIAS_SEM_RESPOSTA = 3;
@@ -75,6 +75,8 @@ export interface ContactListParams {
    * `listarCidades`, então a contagem ao lado de cada um bate com o resultado.
    */
   city?: string;
+  /** Quem tem esta tag. Só existe na visão. */
+  tagId?: string;
   sortKey?: ContactSortKey;
   sortDir?: "asc" | "desc";
 }
@@ -86,7 +88,7 @@ export interface ContactListResult {
 
 const buildListQuery = (orgId: string, params: ContactListParams, fonte: string = TABLES.CONTACTS) => {
   const naVisao = fonte === VISAO_COM_ULTIMO_CONTATO;
-  const { search, lifecycleStage, lifecycleStages, semResposta, ownerId, companyId, country, city, createdFrom, createdTo, origin, sortKey = "created_at", sortDir = "desc" } = params;
+  const { search, lifecycleStage, lifecycleStages, semResposta, tagId, ownerId, companyId, country, city, createdFrom, createdTo, origin, sortKey = "created_at", sortDir = "desc" } = params;
 
   // Contatos é a lista de TODAS as pessoas da organização.
   //
@@ -116,6 +118,7 @@ const buildListQuery = (orgId: string, params: ContactListParams, fonte: string 
       .filter("ultimo_contato", "lt", limite)
       .not("lifecycle_stage", "in", "(customer,disqualified)");
   }
+  if (tagId && naVisao) query = query.filter("tag_ids", "cs", `{${tagId}}`);
   if (ownerId && ownerId !== "all") query = query.eq("owner_id", ownerId);
   if (companyId && companyId !== "all") query = query.eq("company_id", companyId);
   // A localização é salva no metadata pelo cadastro e pela importação.
@@ -297,9 +300,9 @@ export const contactsApi = {
       if (!erroDeRelacaoAusente(r.error)) throw r.error;
       visaoIndisponivel = true;
     }
-    // Sem a visão, "sem resposta" não tem como ser respondido: devolver a lista
+    // Sem a visão, "sem resposta" e tag não têm como ser respondidos: devolver a lista
     // inteira sob esse rótulo seria mentir, então a lista vem vazia.
-    if (params.semResposta) return { data: [], count: 0 };
+    if (params.semResposta || params.tagId) return { data: [], count: 0 };
     const { data, error, count } = await consultar(TABLES.CONTACTS);
     if (error) throw error;
     return { data: data ?? [], count: count ?? 0 };
@@ -311,9 +314,9 @@ export const contactsApi = {
    * na visão kanban por vendedor.
    */
   listAll: async (orgId: string, params: ContactListParams = {}): Promise<Contact[]> => {
-    // "Sem resposta" só existe na visão. Exportar com esse filtro e receber a
+    // "Sem resposta" e tag só existem na visão. Exportar com esse filtro e receber a
     // base inteira seria pior que não exportar.
-    const precisaDaVisao = !!params.semResposta;
+    const precisaDaVisao = !!params.semResposta || !!params.tagId;
     if (precisaDaVisao && visaoIndisponivel) return [];
     const fonte = precisaDaVisao ? VISAO_COM_ULTIMO_CONTATO : TABLES.CONTACTS;
     try {

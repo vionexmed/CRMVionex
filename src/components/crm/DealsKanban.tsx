@@ -1,3 +1,4 @@
+import { TagsEmLinha } from "@/components/clientes/Tags";
 import { useState, useRef, useEffect, useMemo, useCallback, memo } from "react";
 import { createPortal } from "react-dom";
 import { Link } from "react-router-dom";
@@ -245,6 +246,8 @@ const DealCard = memo(function DealCard({
           </span>
         )}
       </div>
+
+      <TagsEmLinha ids={deal.contact?.contact_tags?.map((t) => t.tag_id)} className="mt-2" />
 
       {/* PRÓXIMA ATIVIDADE, DIAS e RESPONSÁVEL. */}
       <div className="mt-2 flex items-center gap-2 text-xs">
