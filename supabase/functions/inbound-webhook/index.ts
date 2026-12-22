@@ -54,7 +54,8 @@ serve(async (req) => {
       result = await sb.from(tableName).insert(record).select().single();
     } else if (action === "update" && data.id) {
       const { id, ...rest } = data;
-      result = await sb.from(tableName).update({ ...rest }).eq("id", id).eq("org_id", orgId).select().single();
+      // `org_id` por último: no corpo, ele mandava o registro para outra empresa.
+      result = await sb.from(tableName).update({ ...rest, org_id: orgId }).eq("id", id).eq("org_id", orgId).select().single();
     } else {
       return new Response(JSON.stringify({ error: "Invalid action" }), {
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },

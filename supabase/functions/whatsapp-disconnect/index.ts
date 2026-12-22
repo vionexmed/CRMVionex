@@ -7,13 +7,10 @@
  * zeraria connection_id (ON DELETE SET NULL) e a conversa passaria a ser
  * visível só para admin, sem ninguém ter pedido isso.
  *
- * NÃO copia o gmail-disconnect: aquele exige owner/admin, então um comercial
- * nunca consegue desconectar a própria conta — e a tela dele manda `email` onde
- * a função espera `connection_id`, então falha de qualquer jeito. Aqui a regra é
- * "admin, ou dono da conexão".
+ * O número da empresa só quem administra desliga; o pessoal, de antes, também o dono.
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { carregarCredencial, resolverProvedor } from "../_shared/whatsapp/index.ts";
+import { carregarCredencial, resolverProvedor, SO_QUEM_ADMINISTRA } from "../_shared/whatsapp/index.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -59,7 +56,10 @@ Deno.serve(async (req) => {
     const ehAdmin = papel?.role === "owner" || papel?.role === "admin";
 
     if (!ehAdmin && conexao.user_id !== userId) {
-      return json({ ok: false, error: "Você só pode desconectar o seu próprio número" }, 403);
+      return json({
+        ok: false,
+        error: conexao.user_id ? "Você só pode desconectar o seu próprio número" : SO_QUEM_ADMINISTRA,
+      }, 403);
     }
 
     // Na Evolution, desativar a linha NÃO basta: a instância continua pareada

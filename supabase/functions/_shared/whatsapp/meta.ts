@@ -114,11 +114,18 @@ export const provedorMeta: ProvedorWhatsApp = {
   encerrarInstancia: () => Promise.reject(new Error(SO_QRCODE)),
 
   /**
-   * O webhook da Meta é UM só, apontado à mão no painel do Business Manager e
-   * validado pelo handshake `hub.challenge`. Não há como o CRM configurá-lo por
-   * API, então isto não é recusa: é ausência de trabalho a fazer.
+   * A URL é cadastrada à mão no app da Meta e validada pelo `hub.challenge`. O que dá
+   * para fazer por API, e costuma ser esquecido, é ligar o app à conta: sem isso a
+   * URL está certa e mesmo assim não chega mensagem nenhuma.
    */
-  apontarWebhook: () => Promise.resolve(),
+  async apontarWebhook(cred) {
+    if (!cred.wabaId) return;
+    const resp = await fetch(`${GRAPH}/${cred.wabaId}/subscribed_apps`, {
+      method: "POST",
+      headers: { Authorization: `Bearer ${cred.token}` },
+    });
+    if (!resp.ok) throw new Error(mensagemDeErro(await resp.json().catch(() => ({}))));
+  },
 
   enviarTexto(cred, rota, texto) {
     return postMensagem(cred, rota, { type: "text", text: { body: texto } });
@@ -203,6 +210,7 @@ export const provedorMeta: ProvedorWhatsApp = {
             tipo: "mensagem",
             origem,
             idMensagem: msg.id,
+            nossa: false,
             de: msg.from,
             para: value.metadata?.display_phone_number ?? "",
             texto,
@@ -216,6 +224,7 @@ export const provedorMeta: ProvedorWhatsApp = {
           if (!st.id || !st.status) continue;
           eventos.push({
             tipo: "status",
+            origem,
             idMensagem: st.id,
             status: st.status,
             erro: st.errors?.[0]?.message ?? null,

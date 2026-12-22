@@ -1,20 +1,18 @@
 /**
- * Cadastra o WABA da organização: o id da conta e o token de sistema.
+ * Cadastra o WhatsApp da organização: a conta, o token e, na Meta, a chave do app.
  *
- * Feito uma vez, pelo admin. Depois disso cada pessoa só escolhe o número dela
- * em "Meu WhatsApp" — ninguém mais precisa entrar no painel da Meta, e ninguém
- * precisa de acesso ao painel do Supabase. Era esse o gargalo do modelo antigo:
- * o WhatsAppOfficialCard mandava o dono salvar o token como secret do projeto.
+ * Feito uma vez, por quem administra. Cada empresa tem os próprios: antes o token era um
+ * só, guardado no servidor, e servia a todas.
  *
  * Segue validate-slack-webhook: testa a credencial DE VERDADE antes de gravar,
  * para o erro aparecer aqui e não no primeiro envio.
  *
- * O token vai para whatsapp_secrets — RLS habilitada e NENHUMA política, só
- * service_role alcança. E nunca volta na resposta: quem já cadastrou não
- * consegue reler o token nem por esta função.
+ * Token e chave vão para whatsapp_secrets — RLS habilitada e NENHUMA política, só
+ * service_role alcança. E nunca voltam na resposta: quem já cadastrou não
+ * consegue reler nem por esta função.
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { resolverProvedor } from "../_shared/whatsapp/index.ts";
+import { carregarCredencial, quemChama, resolverProvedor } from "../_shared/whatsapp/index.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -45,36 +43,35 @@ Deno.serve(async (req) => {
       global: { headers: { Authorization: authHeader } },
     });
 
-    const { data: userData, error: userErr } = await userClient.auth.getUser();
-    if (userErr || !userData?.user) return json({ ok: false, error: "Não autenticado" }, 401);
-
     const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
-    const { data: perfil } = await admin
-      .from("profiles").select("org_id").eq("id", userData.user.id).maybeSingle();
-    const orgId = perfil?.org_id;
-    if (!orgId) return json({ ok: false, error: "Você não pertence a nenhuma organização" }, 403);
-
-    // Consulta direta em vez da RPC is_org_admin, pelo mesmo motivo que o
-    // validate-slack-webhook registra: aquela função não tem GRANT explícito em
-    // migração nenhuma.
-    const { data: papel } = await admin
-      .from("user_roles").select("role")
-      .eq("user_id", userData.user.id).eq("org_id", orgId).maybeSingle();
-
-    if (papel?.role !== "owner" && papel?.role !== "admin") {
+    const quem = await quemChama(userClient, admin);
+    if (!quem.ok) return json({ ok: false, error: quem.erro }, quem.status);
+    if (!quem.administra) {
       return json({ ok: false, error: "Só administradores configuram o WhatsApp da empresa" }, 403);
     }
+    const { orgId } = quem;
 
     const corpo = await req.json().catch(() => ({}));
-    const { waba_id, access_token, provider, server_url, remover } = corpo as Record<string, unknown>;
+    const { waba_id, access_token, app_secret, provider, server_url, remover } = corpo as Record<string, unknown>;
 
     // ---------- Desligar ----------
-    // O token é apagado e a conta fica inativa, mas as conexões das pessoas
-    // PERMANECEM: apagá-las perderia quem reivindicou qual número, e reconectar
-    // exigiria refazer tudo. Sem token o envio falha com mensagem clara, que é
-    // recuperável; conexão perdida não é.
+    // Sai tudo de uma vez: número, conta e a configuração antiga. O histórico fica, porque
+    // as linhas são desativadas e não apagadas.
     if (remover) {
+      const credencial = await carregarCredencial(admin, orgId);
+      if (credencial.ok && credencial.provider === "evolution") {
+        const { data: pareadas } = await admin.from("whatsapp_connections")
+          .select("instance_name").eq("org_id", orgId).eq("is_active", true);
+        for (const { instance_name } of pareadas ?? []) {
+          if (!instance_name) continue;
+          // Servidor fora do ar não pode prender a empresa a ele.
+          await resolverProvedor("evolution").encerrarInstancia(credencial.cred, instance_name as string)
+            .catch((e: unknown) => console.error("whatsapp-waba-setup: instância não encerrada", e));
+        }
+      }
+      await admin.from("whatsapp_connections").update({ is_active: false }).eq("org_id", orgId).eq("is_active", true);
+      await admin.from("whatsapp_config").update({ is_active: false }).eq("org_id", orgId);
       await admin.from("whatsapp_secrets").delete().eq("org_id", orgId);
       await admin.from("whatsapp_business_accounts")
         .update({ is_active: false, updated_at: new Date().toISOString() })
@@ -100,6 +97,17 @@ Deno.serve(async (req) => {
       }, 400);
     }
 
+    // Quem já tinha a chave guardada só troca o token. Sem chave nenhuma, a Meta manda as
+    // mensagens e o CRM recusa todas, porque não tem como conferir a assinatura.
+    const { data: guardado } = await admin
+      .from("whatsapp_secrets").select("app_secret").eq("org_id", orgId).maybeSingle();
+    const chaveDoApp = typeof app_secret === "string" && app_secret.trim()
+      ? app_secret.trim()
+      : (guardado?.app_secret as string | null) ?? null;
+    if (daMeta && !chaveDoApp && !Deno.env.get("META_APP_SECRET")) {
+      return json({ ok: false, error: "Informe a chave secreta do app. Sem ela as mensagens recebidas não entram no CRM." }, 400);
+    }
+
     const cred = {
       provider: prov.nome,
       token: access_token.trim(),
@@ -117,17 +125,16 @@ Deno.serve(async (req) => {
 
     // Já traz os números, para o admin ver na hora que o cadastro pegou o WABA
     // certo — e para descobrir agora, não depois, que a conta está sem número.
-    // Na Evolution a lista nasce VAZIA e isso é o esperado: as instâncias são
-    // criadas depois, uma por pessoa, ao ler o QR. Falhar aqui por lista vazia
-    // impediria o cadastro de existir antes do primeiro pareamento.
+    // Na Evolution não se lista: a instância é criada depois, ao ler o QR, e a lista
+    // do servidor traria as de outras empresas.
     let numeros: Awaited<ReturnType<typeof prov.listarNumeros>> = [];
-    try {
-      numeros = await prov.listarNumeros(cred);
-    } catch (e) {
-      // Na Meta, listagem que falha com credencial válida é quase sempre falta
-      // da permissão whatsapp_business_management — vale recusar o cadastro e
-      // dizer isso, porque sem ela ninguém consegue reivindicar número.
-      if (daMeta) {
+    if (daMeta) {
+      try {
+        numeros = await prov.listarNumeros(cred);
+      } catch (e) {
+        // Listagem que falha com credencial válida é quase sempre falta da permissão
+        // whatsapp_business_management — vale recusar o cadastro e dizer isso, porque
+        // sem ela não há número para escolher.
         return json({
           ok: false,
           error:
@@ -136,10 +143,6 @@ Deno.serve(async (req) => {
             `Detalhe: ${e instanceof Error ? e.message : String(e)}`,
         }, 400);
       }
-      // Na Evolution não: as instâncias são criadas depois, uma por pessoa, ao
-      // ler o QR. Recusar aqui impediria o cadastro de existir antes do
-      // primeiro pareamento — que é a ordem obrigatória do fluxo.
-      console.error("whatsapp-waba-setup: listagem da Evolution falhou", e);
     }
 
     // Preserva o token de verificação já cadastrado: trocá-lo quebraria o
@@ -152,7 +155,7 @@ Deno.serve(async (req) => {
 
     const verifyToken = existente?.webhook_verify_token || tokenDeVerificacao();
 
-    const { error: erroConta } = await admin
+    const { data: conta, error: erroConta } = await admin
       .from("whatsapp_business_accounts")
       .upsert({
         org_id: orgId,
@@ -162,7 +165,9 @@ Deno.serve(async (req) => {
         webhook_verify_token: verifyToken,
         is_active: true,
         updated_at: new Date().toISOString(),
-      }, { onConflict: "org_id" });
+      }, { onConflict: "org_id" })
+      .select("id")
+      .single();
     if (erroConta) throw erroConta;
 
     const { error: erroSegredo } = await admin
@@ -170,6 +175,7 @@ Deno.serve(async (req) => {
       .upsert({
         org_id: orgId,
         access_token: cred.token,
+        app_secret: daMeta ? chaveDoApp : null,
         updated_at: new Date().toISOString(),
       }, { onConflict: "org_id" });
     if (erroSegredo) throw erroSegredo;
@@ -183,7 +189,8 @@ Deno.serve(async (req) => {
       // O admin precisa deste valor para colar no painel da Meta. Não é segredo:
       // a Meta só o ecoa de volta no handshake.
       webhook_verify_token: verifyToken,
-      webhook_url: `${url}/functions/v1/whatsapp-webhook`,
+      // `conta` diz ao webhook com a chave de QUAL empresa conferir a assinatura.
+      webhook_url: `${url}/functions/v1/whatsapp-webhook?conta=${conta.id}`,
       // Só o que a tela precisa mostrar. O token NUNCA volta daqui.
       numeros: numeros.map((n) => ({
         id: n.id,

@@ -22,31 +22,46 @@ export type ResultadoToken =
   | { ok: true; accessToken: string; email: string }
   | { ok: false; erro: string; motivo?: string };
 
+const SEM_CONTA = "Nenhuma conta de e-mail conectada. Conecte em Configurações › Meu e-mail.";
+
 /**
- * `email` opcional: sem ele, pega a conta mais recentemente atualizada da
- * organização. Com ele, a conta daquela pessoa — que é o caso da tela de
- * E-mail, onde cada um vê a própria caixa.
+ * As caixas que ESTA pessoa pode abrir no Gmail: a dela primeiro, depois as da
+ * empresa. A caixa pessoal de um colega nunca entra, nem para quem administra.
+ */
+export async function caixasDaPessoa(admin: Admin, orgId: string, userId: string): Promise<string[]> {
+  const { data } = await admin
+    .from("email_connections")
+    .select("email_address, scope_type, user_id")
+    .eq("org_id", orgId)
+    .eq("provider", "gmail")
+    .eq("is_active", true);
+  const linhas = (data ?? []) as { email_address: string; scope_type: string; user_id: string | null }[];
+  const minhas = linhas.filter((c) => c.scope_type === "user" && c.user_id === userId);
+  const daEmpresa = linhas.filter((c) => c.scope_type === "org");
+  return [...new Set([...minhas, ...daEmpresa].map((c) => c.email_address))];
+}
+
+/**
+ * O endereço é OBRIGATÓRIO. Quando faltava, a função devolvia o token mais recente
+ * da organização, que podia ser a caixa de outra pessoa: quem não tinha conta
+ * própria via as pastas do colega e mexia nas mensagens dele.
  */
 export async function obterAccessToken(
   admin: Admin,
   orgId: string,
-  email?: string | null,
+  email: string | null | undefined,
 ): Promise<ResultadoToken> {
-  let q = admin
+  if (!email) return { ok: false, erro: SEM_CONTA };
+
+  const { data: tokenRow } = await admin
     .from("gmail_oauth_tokens")
     .select("*")
     .eq("org_id", orgId)
+    .eq("email", email)
     .order("updated_at", { ascending: false })
-    .limit(1);
-  if (email) q = q.eq("email", email);
-
-  const { data: tokenRow } = await q.maybeSingle();
-  if (!tokenRow) {
-    return {
-      ok: false,
-      erro: "Nenhuma conta de e-mail conectada. Conecte em Configurações › Conectar e-mail.",
-    };
-  }
+    .limit(1)
+    .maybeSingle();
+  if (!tokenRow) return { ok: false, erro: SEM_CONTA };
 
   let accessToken = tokenRow.access_token as string;
 
@@ -69,8 +84,8 @@ export async function obterAccessToken(
         ok: false,
         motivo: renovado.motivo,
         erro: renovado.motivo === "credenciais_trocadas"
-          ? "A credencial do Google da empresa mudou. Reconecte sua conta em Configurações › Conectar e-mail."
-          : "Seu acesso ao Google expirou ou foi revogado. Reconecte em Configurações › Conectar e-mail.",
+          ? "A credencial do Google da empresa mudou. Reconecte sua conta em Configurações › Meu e-mail."
+          : "Seu acesso ao Google expirou ou foi revogado. Reconecte em Configurações › Meu e-mail.",
       };
     }
     accessToken = renovado.accessToken;

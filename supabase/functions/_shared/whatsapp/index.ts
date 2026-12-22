@@ -7,6 +7,9 @@ import { provedorEvolution } from "./evolution.ts";
 
 export * from "./types.ts";
 export * from "./credencial.ts";
+export * from "./conexao.ts";
+export * from "./gravar-conexao.ts";
+export * from "./quem-administra.ts";
 
 export function resolverProvedor(provider: string | null | undefined): ProvedorWhatsApp {
   // Default é a Meta: é o provedor implementado, e coluna nula não deve

@@ -1,13 +1,11 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { resolverCredencialGoogle, renovarAccessToken } from "../_shared/google-credentials.ts";
+import { caixasDaPessoa, obterAccessToken } from "../_shared/gmail-token.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
 };
-
-// Refresh com as MESMAS credenciais que emitiram o token (BYOK ou env)
 
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
@@ -54,78 +52,37 @@ serve(async (req) => {
       });
     }
 
-    // Credenciais BYOK da org (para refresh do token com o client correto)
-    const { data: cfgRow } = await supabaseAdmin
-      .from("integration_configs")
-      .select("config")
-      .eq("org_id", orgId)
-      .eq("provider", "gmail")
-      .maybeSingle();
-    const cfg: Record<string, unknown> = (cfgRow?.config as Record<string, unknown>) ?? {};
-
-    // O anexo pertence à conta que sincronizou a mensagem (synced_from) —
-    // usa o token DAQUELA conta, não o mais recente
-    const { data: emailRow } = await supabaseAdmin
+    // Com o cliente DA PESSOA, e não com o do servidor: é a RLS que diz se ela pode ver
+    // esta mensagem. Lido por cima dela, bastava o id para baixar o anexo de um colega.
+    const { data: mensagem } = await supabase
       .from("emails")
-      .select("synced_from")
+      .select("synced_from, user_id")
       .eq("org_id", orgId)
       .eq("message_id", message_id)
       .limit(1)
       .maybeSingle();
-
-    let tokenRow: any = null;
-    if (emailRow?.synced_from) {
-      const { data: t } = await supabaseAdmin
-        .from("gmail_oauth_tokens")
-        .select("*")
-        .eq("org_id", orgId)
-        .eq("email", emailRow.synced_from)
-        .order("updated_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      tokenRow = t;
-    }
-    if (!tokenRow) {
-      // fallback: qualquer token da org (mensagens antigas sem synced_from)
-      const { data: anyTok } = await supabaseAdmin
-        .from("gmail_oauth_tokens")
-        .select("*")
-        .eq("org_id", orgId)
-        .order("updated_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      tokenRow = anyTok;
+    if (!mensagem) {
+      return new Response(JSON.stringify({ error: "not_found", message: "Mensagem não encontrada." }), {
+        status: 404, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
     }
 
-    if (!tokenRow) {
-      return new Response(JSON.stringify({ error: "gmail_not_connected" }), {
+    // O anexo mora na caixa que sincronizou a mensagem. Mensagem antiga não diz qual é:
+    // aí vale só a caixa de quem pediu ou a da empresa, nunca a primeira que aparecer.
+    const caixa = mensagem.synced_from
+      ?? (mensagem.user_id === null || mensagem.user_id === userId
+        ? (await caixasDaPessoa(supabaseAdmin, orgId, userId))[0]
+        : null);
+    const tk = await obterAccessToken(supabaseAdmin, orgId, caixa);
+    if (!tk.ok) {
+      return new Response(JSON.stringify({ error: "gmail_not_connected", reason: tk.motivo, message: tk.erro }), {
         status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 
-    let accessToken = tokenRow.access_token as string;
-    if (new Date(tokenRow.expires_at).getTime() - Date.now() < 60_000) {
-      const cred = await resolverCredencialGoogle(supabaseAdmin, orgId);
-      const renovado = await renovarAccessToken(tokenRow.refresh_token as string, cred);
-      if (!renovado.ok) {
-        return new Response(JSON.stringify({
-          error: "gmail_conexao_invalida",
-          reason: renovado.motivo,
-          message: "A conexão do Gmail precisa ser renovada para baixar este anexo.",
-        }), { status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" } });
-      }
-      const refreshed = { access_token: renovado.accessToken, expires_in: renovado.expiraEm };
-      accessToken = refreshed.access_token;
-      await supabaseAdmin.from("gmail_oauth_tokens").update({
-        access_token: accessToken,
-        expires_at: new Date(Date.now() + refreshed.expires_in * 1000).toISOString(),
-        updated_at: new Date().toISOString(),
-      }).eq("id", tokenRow.id);
-    }
-
     const r = await fetch(
       `https://gmail.googleapis.com/gmail/v1/users/me/messages/${encodeURIComponent(message_id)}/attachments/${encodeURIComponent(attachment_id)}`,
-      { headers: { Authorization: `Bearer ${accessToken}` } },
+      { headers: { Authorization: `Bearer ${tk.accessToken}` } },
     );
     const data = await r.json();
     if (!r.ok) {

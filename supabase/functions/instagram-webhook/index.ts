@@ -144,6 +144,10 @@ Deno.serve(async (req) => {
       // Conta que o CRM não conhece. Descartar em silêncio é o certo: o app pode
       // estar assinado em conta que ninguém conectou aqui.
       if (!destino) continue;
+      // A assinatura provou UMA empresa, a da primeira conta do envelope. Com app próprio, as
+      // contas seguintes só valem se forem dela: senão bastava pôr a própria conta na frente
+      // para escrever na conversa de outra.
+      if (cred.origem === "crm" && destino.orgId !== orgDaConta) continue;
 
       if (ev.tipo === "lido") {
         // "Lido" é da PESSOA lendo o que a empresa mandou. Marca o que saiu.
@@ -168,7 +172,7 @@ Deno.serve(async (req) => {
       const para = ev.direcao === "inbound" ? destino.igUserId : ev.pessoa;
 
       /*
-       * `onConflict: ig_message_id` é o que torna a reentrega inofensiva. A Meta
+       * `onConflict` pela empresa e pelo `mid` é o que torna a reentrega inofensiva. A Meta
        * reentrega quando não recebe 200, e sem isto cada reentrega duplicaria a
        * mensagem na tela.
        *
@@ -188,7 +192,7 @@ Deno.serve(async (req) => {
         message_type: ev.tipoConteudo,
         status: ev.direcao === "inbound" ? "delivered" : "sent",
         raw: ev.bruto,
-      }, { onConflict: "ig_message_id" });
+      }, { onConflict: "org_id,ig_message_id" });
     }
 
     return new Response(JSON.stringify({ ok: true }), {

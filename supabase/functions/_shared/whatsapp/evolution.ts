@@ -393,24 +393,24 @@ export const provedorEvolution: ProvedorWhatsApp = {
     if (evento === "messages.upsert") {
       for (const item of itens) {
         const m = item as {
-          key?: { id?: string; remoteJid?: string; fromMe?: boolean };
+          key?: { id?: string; remoteJid?: string; remoteJidAlt?: string; senderPn?: string; fromMe?: boolean };
           pushName?: string;
           messageType?: string;
           message?: Record<string, unknown>;
         };
 
-        // Mensagem que NÓS mandamos volta pelo mesmo evento. Gravá-la como
-        // recebida criaria conversa consigo mesmo e contaria resposta que não
-        // houve -- e a taxa de resposta do painel viraria ficção.
-        if (m?.key?.fromMe) continue;
-
+        // `remoteJid` é sempre o OUTRO lado, tanto na recebida quanto na que nós mandamos.
         const id = m?.key?.id;
-        const de = digitos(m?.key?.remoteJid);
-        if (!id || !de) continue;
+        const jid = String(m?.key?.remoteJid ?? "");
+        // `@lid` é o apelido interno do WhatsApp, e não o telefone. Quando ele vem, o
+        // telefone vem ao lado: usar o apelido criaria um segundo contato da pessoa.
+        const outro = digitos(jid.endsWith("@lid") ? m?.key?.remoteJidAlt ?? m?.key?.senderPn ?? jid : jid);
+        const nossa = m?.key?.fromMe === true;
+        if (!id || !outro) continue;
 
-        // Grupo não é atendimento individual. `@g.us` no JID, e o CRM não tem
-        // conceito de conversa em grupo -- entraria como contato fantasma.
-        if (String(m?.key?.remoteJid ?? "").includes("@g.us")) continue;
+        // Só conversa entre duas pessoas. Grupo, lista de transmissão, canal e status
+        // não são atendimento: entrariam como contato fantasma.
+        if (/@(g\.us|broadcast|newsletter)$/.test(jid)) continue;
 
         eventos.push({
           tipo: "mensagem",
@@ -418,11 +418,16 @@ export const provedorEvolution: ProvedorWhatsApp = {
           // mesmo papel que o phone_number_id tem na Meta.
           origem: instancia,
           idMensagem: id,
-          de,
-          para: "",
+          // Volta pelo mesmo evento o que sai daqui. É marcada, e não descartada: a
+          // resposta dada no celular precisa aparecer para o resto da equipe. Quem
+          // grava decide a direção; tratá-la como recebida contaria resposta que não houve.
+          nossa,
+          de: nossa ? "" : outro,
+          para: nossa ? outro : "",
           texto: textoDaMensagem(m?.message),
           tipoConteudo: m?.messageType ?? tipoDaMensagem(m?.message),
-          nomePerfil: m?.pushName ?? null,
+          // Na nossa, o nome que vem é o NOSSO, e batizaria o cliente com ele.
+          nomePerfil: nossa ? null : m?.pushName ?? null,
           bruto: item,
         });
       }
@@ -435,7 +440,7 @@ export const provedorEvolution: ProvedorWhatsApp = {
         const id = u?.keyId ?? u?.key?.id;
         const st = STATUS[String(u?.status ?? "").toUpperCase()];
         if (!id || !st) continue;
-        eventos.push({ tipo: "status", idMensagem: id, status: st, erro: null });
+        eventos.push({ tipo: "status", origem: instancia, idMensagem: id, status: st, erro: null });
       }
       return eventos;
     }

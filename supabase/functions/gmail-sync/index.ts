@@ -206,6 +206,8 @@ async function syncOrg(
   orgId: string,
   max: number,
   purpose?: string,
+  /** Quem clicou. Sem isto (o cron), passa por todas as caixas da organização. */
+  soDe?: string,
 ): Promise<{ synced: number; accounts: Record<string, number | string> }> {
   const { data: cfgRow } = await supabaseAdmin
     .from("integration_configs")
@@ -224,6 +226,9 @@ async function syncOrg(
   if (purpose === "sales" || purpose === "marketing") {
     connQuery = connQuery.eq("purpose", purpose);
   }
+  // Um clique relê a PRÓPRIA caixa e a da empresa. Relia a de todo mundo, e a resposta
+  // ainda devolvia o endereço de cada colega. As outras são do cron.
+  if (soDe) connQuery = connQuery.or(`scope_type.eq.org,user_id.eq.${soDe}`);
   const { data: connections } = await connQuery;
 
   let totalSynced = 0;
@@ -395,8 +400,7 @@ serve(async (req) => {
       só, então não há mais o que ramificar.
     */
 
-    // ── Sincroniza todas as contas conectadas da org ──
-    const resultado = await syncOrg(supabaseAdmin, org_id, Number(max) || 25, purpose);
+    const resultado = await syncOrg(supabaseAdmin, org_id, Number(max) || 25, purpose, userData.user.id);
 
     if (Object.keys(resultado.accounts).length === 0) {
       return new Response(JSON.stringify({

@@ -8,7 +8,9 @@
  * AS DUAS AUTENTICAÇÕES SÃO DIFERENTES, E ISSO NÃO DÁ PARA ABSTRAIR
  *
  * Meta      handshake GET com `hub.challenge`, e cada POST assinado em
- *           HMAC-SHA256 no cabeçalho `x-hub-signature-256`.
+ *           HMAC-SHA256 no cabeçalho `x-hub-signature-256`. Cada empresa tem o
+ *           próprio app: `?conta=` diz com o segredo de QUAL conferir, e o que
+ *           chegar só pode entrar nela. Sem `?conta=` vale o app do ambiente.
  * Evolution não assina nada. A autenticação é o `?token=` na URL do webhook,
  *           que é o `webhook_verify_token` da organização — a mesma coluna que
  *           a Meta usa no handshake, no mesmo papel de segredo compartilhado.
@@ -69,6 +71,7 @@ Deno.serve(async (req) => {
     const token = url.searchParams.get("token");
 
     let provider = "meta";
+    /** A empresa provada pela URL. Preenchida, nada deste POST entra em outra. */
     let orgDoToken: string | null = null;
 
     if (token) {
@@ -91,7 +94,17 @@ Deno.serve(async (req) => {
       orgDoToken = conta.org_id as string;
     } else {
       // ---------- Meta: assinatura HMAC ----------
-      const segredo = Deno.env.get("META_APP_SECRET");
+      const contaNaUrl = url.searchParams.get("conta");
+      let segredo = Deno.env.get("META_APP_SECRET");
+      if (contaNaUrl) {
+        const { data: conta } = await admin
+          .from("whatsapp_business_accounts").select("org_id").eq("id", contaNaUrl).maybeSingle();
+        if (!conta) return new Response("Forbidden", { status: 403 });
+        orgDoToken = conta.org_id as string;
+        const { data: doApp } = await admin
+          .from("whatsapp_secrets").select("app_secret").eq("org_id", orgDoToken).maybeSingle();
+        segredo = (doApp?.app_secret as string | null) ?? segredo;
+      }
       if (!segredo) {
         console.error("META_APP_SECRET ausente — webhook recusado");
         return new Response(
@@ -108,35 +121,56 @@ Deno.serve(async (req) => {
     const eventos = prov.lerWebhook(JSON.parse(corpoCru));
 
     for (const ev of eventos) {
+      const destino = await resolverDestino(admin, ev.origem, provider, orgDoToken);
+      // Número que o CRM não conhece. Descartar em silêncio é o certo: o webhook da
+      // Meta é do WABA inteiro e pode trazer número que ninguém conectou.
+      if (!destino) continue;
+
       if (ev.tipo === "status") {
-        await admin.from("whatsapp_messages")
+        // Pela empresa E pelo id: quando duas empresas do CRM conversam, a mesma
+        // mensagem existe nas duas, com o mesmo id do WhatsApp.
+        let marca = admin.from("whatsapp_messages")
           .update({ status: ev.status, error_message: ev.erro })
-          .eq("wa_message_id", ev.idMensagem);
+          .eq("org_id", destino.orgId).eq("direction", "outbound").eq("wa_message_id", ev.idMensagem);
+        // Os avisos chegam fora de ordem, e "enviada" depois de "lida" voltava atrás.
+        const jaPassou = JA_PASSOU[ev.status];
+        if (jaPassou) marca = marca.not("status", "in", `(${jaPassou})`);
+        const { error } = await marca;
+        if (error) console.error("whatsapp-webhook: status não gravado", error.message);
         continue;
       }
 
-      const destino = await resolverDestino(admin, ev.origem, provider, orgDoToken);
-      // Mensagem para um número que o CRM não conhece. Descartar em silêncio é
-      // o certo: o webhook da Meta é do WABA inteiro e pode trazer número que
-      // ninguém reivindicou.
-      if (!destino) continue;
+      const outro = ev.nossa ? ev.para : ev.de;
+      const { data: contactId, error: erroDoContato } = await admin.rpc("contato_do_whatsapp", {
+        _org_id: destino.orgId,
+        _telefone: outro,
+        // Quem escreve para a empresa está se apresentando, e vira contato. Um número para
+        // o qual a equipe escreveu do celular, não: só procura.
+        _nome: ev.nossa ? null : ev.nomePerfil ?? "",
+      });
+      // Sem contato a mensagem entra do mesmo jeito: perder o cadastro é ruim, perder a
+      // mensagem do cliente é pior.
+      if (erroDoContato) console.error("whatsapp-webhook: contato não resolvido", erroDoContato.message);
 
-      const contactId = await acharOuCriarContato(admin, destino.orgId, ev.de, ev.nomePerfil);
-
-      await admin.from("whatsapp_messages").upsert({
+      const { error } = await admin.from("whatsapp_messages").upsert({
         org_id: destino.orgId,
         user_id: destino.userId,
         connection_id: destino.conexaoId,
-        contact_id: contactId,
-        direction: "inbound",
+        contact_id: contactId ?? null,
+        direction: ev.nossa ? "outbound" : "inbound",
         wa_message_id: ev.idMensagem,
-        from_number: ev.de,
-        to_number: ev.para || destino.de,
+        from_number: ev.nossa ? destino.de : ev.de,
+        to_number: ev.nossa ? ev.para : ev.para || destino.de,
         body: ev.texto,
         message_type: ev.tipoConteudo,
-        status: "delivered",
+        status: ev.nossa ? "sent" : "delivered",
         raw: ev.bruto,
-      }, { onConflict: "wa_message_id" });
+      }, {
+        onConflict: "org_id,wa_message_id",
+        // O que saiu pelo CRM volta por aqui, e a linha de lá sabe quem escreveu.
+        ignoreDuplicates: ev.nossa,
+      });
+      if (error) console.error("whatsapp-webhook: mensagem não gravada", error.message);
     }
 
     return new Response(JSON.stringify({ ok: true }), {
@@ -151,6 +185,9 @@ Deno.serve(async (req) => {
     });
   }
 });
+
+/** Estados adiante de cada um: quem já chegou lá não volta. */
+const JA_PASSOU: Record<string, string> = { sent: "delivered,read", delivered: "read" };
 
 /** HMAC-SHA256 do corpo cru, comparado em tempo constante. */
 async function assinaturaConfere(segredo: string, assinatura: string, corpo: string): Promise<boolean> {
@@ -193,7 +230,7 @@ async function resolverDestino(
     if (orgDoToken && conexao.org_id !== orgDoToken) return null;
     return {
       orgId: conexao.org_id as string,
-      userId: conexao.user_id as string,
+      userId: conexao.user_id as string | null,
       conexaoId: conexao.id as string,
       de: (conexao.display_phone_number as string | null) ?? "",
     };
@@ -208,6 +245,9 @@ async function resolverDestino(
       .eq("phone_number_id", origem)
       .maybeSingle();
     if (cfg) {
+      // A mesma trava de cima: sem ela, o app de uma empresa assinava mensagem para o
+      // número antigo de outra.
+      if (orgDoToken && cfg.org_id !== orgDoToken) return null;
       return {
         orgId: cfg.org_id as string,
         userId: null,
@@ -218,44 +258,4 @@ async function resolverDestino(
   }
 
   return null;
-}
-
-/**
- * Contato pelo telefone, criando se não existir.
- *
- * Criar automaticamente é certo AQUI e errado no e-mail: quem manda mensagem no
- * WhatsApp da empresa está se apresentando. Um destinatário de e-mail, não.
- *
- * Casa pelos últimos 8 dígitos porque o mesmo número aparece com e sem o 9, com
- * e sem +55, com e sem parênteses.
- */
-async function acharOuCriarContato(
-  admin: Admin,
-  orgId: string,
-  telefone: string,
-  nomePerfil: string | null,
-): Promise<string | null> {
-  const cauda = telefone.replace(/\D/g, "").slice(-8);
-  if (!cauda) return null;
-
-  const { data: achado } = await admin
-    .from("contacts").select("id")
-    .eq("org_id", orgId).ilike("phone", `%${cauda}%`)
-    .limit(1).maybeSingle();
-  if (achado) return achado.id as string;
-
-  // `lifecycle_stage`, NUNCA `status`. O gatilho sync_contact_lifecycle deixa o
-  // status legado mandar no INSERT, então escrevê-lo é a armadilha registrada
-  // no CLAUDE.md — aqui o resultado seria o mesmo, mas o padrão é o que se copia.
-  const { data: novo } = await admin
-    .from("contacts")
-    .insert({
-      org_id: orgId,
-      first_name: nomePerfil || `WhatsApp +${telefone}`,
-      phone: `+${telefone}`,
-      lifecycle_stage: "lead",
-    })
-    .select("id").single();
-
-  return (novo?.id as string) ?? null;
 }

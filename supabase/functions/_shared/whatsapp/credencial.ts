@@ -15,7 +15,7 @@ import type { Credencial } from "./types.ts";
 export type MotivoAusencia = "sem_waba" | "sem_token";
 
 export type ResultadoCredencial =
-  | { ok: true; cred: Credencial; contaId: string; verifyToken: string }
+  | { ok: true; cred: Credencial; contaId: string; verifyToken: string; provider: string }
   | { ok: false; motivo: MotivoAusencia };
 
 /**
@@ -73,6 +73,7 @@ export async function carregarCredencial(
   return {
     ok: true,
     contaId: conta.id,
+    provider: conta.provider ?? "meta",
     verifyToken: conta.webhook_verify_token,
     cred: {
       provider: conta.provider ?? "meta",

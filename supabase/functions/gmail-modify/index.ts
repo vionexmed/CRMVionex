@@ -24,7 +24,7 @@
  * usuário, nada a pagar.
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { obterAccessToken } from "../_shared/gmail-token.ts";
+import { caixasDaPessoa, obterAccessToken } from "../_shared/gmail-token.ts";
 
 const GMAIL = "https://gmail.googleapis.com/gmail/v1/users/me";
 
@@ -105,9 +105,9 @@ Deno.serve(async (req) => {
     // As mensagens, com o id do Gmail. Sem `message_id` não há o que modificar
     // lá -- é o caso de e-mail que o CRM registrou ao ENVIAR e o sync ainda não
     // reconciliou.
-    const { data: mensagens, error: erroBusca } = await admin
+    const { data: encontradas, error: erroBusca } = await admin
       .from("emails")
-      .select("id, message_id, labels, synced_from")
+      .select("id, message_id, labels, synced_from, user_id")
       .eq("org_id", orgId)
       .in("id", ids as string[]);
 
@@ -115,7 +115,7 @@ Deno.serve(async (req) => {
      * O erro do select NÃO pode ser descartado.
      *
      * Sem esta checagem, uma coluna que falta -- `labels` só existe desde
-     * 20260831180000 -- fazia `mensagens` vir undefined e a resposta ser
+     * 20260831180000 -- fazia `encontradas` vir undefined e a resposta ser
      * "Mensagens não encontradas". Uma migração pendente aparecia como mensagem
      * inexistente, que é a pista errada.
      */
@@ -123,7 +123,22 @@ Deno.serve(async (req) => {
       console.error("gmail-modify: falha ao buscar mensagens", erroBusca);
       return json({ ok: false, error: `Erro ao buscar as mensagens: ${erroBusca.message}` }, 500);
     }
-    if (!mensagens?.length) return json({ ok: false, error: "Mensagens não encontradas" }, 404);
+    if (!encontradas?.length) return json({ ok: false, error: "Mensagens não encontradas" }, 404);
+
+    /*
+     * SÓ NA PRÓPRIA CAIXA, ou na da empresa.
+     *
+     * O colega LÊ no CRM a conversa com o cliente, mas arquivar, mover e apagar
+     * mexem na caixa de verdade de alguém. Antes, qualquer pessoa da empresa mandava
+     * mensagem da caixa de outra para a lixeira.
+     */
+    const caixas = await caixasDaPessoa(admin, orgId, userData.user.id);
+    const mensagens = encontradas.filter((m) =>
+      m.user_id === userData.user!.id
+      || (m.synced_from ? caixas.includes(m.synced_from as string) : m.user_id === null));
+    if (mensagens.length === 0) {
+      return json({ ok: false, error: "Esta mensagem está na caixa de outra pessoa da equipe. Só ela pode movê-la." }, 403);
+    }
 
     /*
      * QUAL CAIXA, e o que fazer quando não se sabe.
@@ -133,33 +148,25 @@ Deno.serve(async (req) => {
      * `gmail-attachment` já registra esse caso.
      *
      * O código anterior passava `null` nessas, e `obterAccessToken` com e-mail
-     * nulo devolve o token MAIS RECENTE DA ORGANIZAÇÃO -- que pode ser a caixa de
-     * outra pessoa. O Gmail então recebe um id de mensagem que não existe naquela
-     * caixa e responde 404 "Requested entity was not found". Na tela: a ação
-     * simplesmente não acontece.
+     * nulo devolvia o token MAIS RECENTE DA ORGANIZAÇÃO -- que pode ser a caixa de
+     * outra pessoa. O Gmail então recebia um id de mensagem que não existe naquela
+     * caixa e respondia 404 "Requested entity was not found". Na tela: a ação
+     * simplesmente não acontecia.
      *
      * Agora a caixa conhecida vem primeiro e as outras ficam como RESERVA, para
      * mensagem antiga funcionar em vez de falhar. É tentativa e erro, sim -- mas
      * o alvo é `messages/{id}`, que só existe na caixa certa: tentar na errada
-     * não altera nada, só recebe 404.
+     * não altera nada, só recebe 404. E a tentativa é só nas caixas DESTA pessoa.
      */
     const caixaConhecida = [...new Set(mensagens.map((m) => m.synced_from).filter(Boolean))];
-    const contas: (string | null)[] = [...caixaConhecida as string[]];
-
-    if (contas.length !== 1) {
-      // Sem caixa certa (ou várias): todas as conectadas, em ordem de uso.
-      const { data: tokens } = await admin
-        .from("gmail_oauth_tokens").select("email")
-        .eq("org_id", orgId).order("updated_at", { ascending: false });
-      for (const t of tokens ?? []) {
-        const e = t.email as string | null;
-        if (e && !contas.includes(e)) contas.push(e);
-      }
-      if (contas.length === 0) contas.push(null);
+    const contas: string[] = [...caixaConhecida as string[]];
+    if (contas.length !== 1) contas.push(...caixas.filter((c) => !contas.includes(c)));
+    if (contas.length === 0) {
+      return json({ ok: false, error: "Nenhuma conta de e-mail conectada. Conecte em Configurações › Meu e-mail." }, 400);
     }
 
     /** Token por caixa, buscado uma vez. Nulo quando a conta não dá token. */
-    const tokenDe = new Map<string | null, string>();
+    const tokenDe = new Map<string, string>();
     for (const conta of contas) {
       const t = await obterAccessToken(admin, orgId, conta);
       if (t.ok) tokenDe.set(conta, t.accessToken);
@@ -171,11 +178,11 @@ Deno.serve(async (req) => {
     if (tokenDe.size === 0) {
       return json({
         ok: false,
-        error: "Nenhuma conta de e-mail conectada. Conecte em Configurações › Conectar e-mail.",
+        error: "Nenhuma conta de e-mail conectada. Conecte em Configurações › Meu e-mail.",
       }, 400);
     }
 
-    const cabecalhosDe = (conta: string | null) => ({
+    const cabecalhosDe = (conta: string) => ({
       Authorization: `Bearer ${tokenDe.get(conta)}`,
       "Content-Type": "application/json",
     });

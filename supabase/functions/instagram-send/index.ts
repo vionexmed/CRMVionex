@@ -60,7 +60,7 @@ Deno.serve(async (req) => {
     // ---------- para quem ----------
     const { data: contato } = await admin
       .from("contacts")
-      .select("id, instagram_igsid, first_name")
+      .select("id, instagram_igsid, first_name, owner_id")
       .eq("id", contactId)
       .eq("org_id", orgId)
       .maybeSingle();
@@ -142,8 +142,9 @@ Deno.serve(async (req) => {
      * MESMO que volta no eco do webhook, então gravá-lo é o que impede a
      * mensagem de aparecer duas vezes na tela.
      */
-    const registrar = (campos: Record<string, unknown>) =>
-      admin.from("instagram_messages").insert({
+    const registrar = async (campos: Record<string, unknown>) => {
+      // Upsert: o eco pode chegar antes desta linha, e ele não sabe quem escreveu.
+      const { error } = await admin.from("instagram_messages").upsert({
         org_id: orgId,
         connection_id: conexao.id,
         user_id: userId,
@@ -155,7 +156,9 @@ Deno.serve(async (req) => {
         body: texto,
         message_type: "text",
         ...campos,
-      });
+      }, { onConflict: "org_id,ig_message_id" });
+      if (error) console.error("instagram-send: mensagem não registrada", error.message);
+    };
 
     const resultado = await enviarTexto(
       { accessToken, igUserId: conexao.ig_user_id as string },
@@ -172,6 +175,12 @@ Deno.serve(async (req) => {
     }
 
     await registrar({ status: "sent", ig_message_id: resultado.idMensagem });
+
+    // Quem responde primeiro a um contato sem responsável passa a ser o responsável.
+    if (!contato.owner_id) {
+      await admin.from("contacts").update({ owner_id: userId })
+        .eq("id", contactId).eq("org_id", orgId).is("owner_id", null);
+    }
 
     return json({
       ok: true,

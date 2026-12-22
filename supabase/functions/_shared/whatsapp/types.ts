@@ -78,6 +78,12 @@ export type EventoWebhook =
       /** Número que RECEBEU — resolve de quem é a conexão. */
       origem: string;
       idMensagem: string;
+      /**
+       * A própria equipe escreveu, direto no celular. Com o número dividido entre
+       * várias pessoas, sem isto a conversa no CRM ficava pela metade e alguém
+       * respondia de novo o que já tinha sido respondido.
+       */
+      nossa: boolean;
       de: string;
       para: string;
       texto: string | null;
@@ -88,6 +94,8 @@ export type EventoWebhook =
     }
   | {
       tipo: "status";
+      /** O mesmo papel de `origem` na mensagem: sem ele o status não tem empresa. */
+      origem: string;
       idMensagem: string;
       status: string;
       erro: string | null;

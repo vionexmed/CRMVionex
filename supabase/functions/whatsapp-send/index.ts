@@ -1,5 +1,8 @@
 /**
- * Envio de WhatsApp.
+ * Envio de WhatsApp, pelo número da empresa.
+ *
+ * A equipe inteira responde pelo mesmo número; quem escreveu fica em `user_id`. A
+ * escolha do número está em `_shared/whatsapp/conexao.ts`.
  *
  * Passou a falar com o PROVEDOR em vez de com a Graph API. Antes esta função
  * cravava `graph.facebook.com`, lia a tabela antiga `whatsapp_config` e pegava o
@@ -10,9 +13,9 @@
  * O CAMINHO LEGADO CONTINUA, E É DE PROPÓSITO
  *
  * Quem já usa a Meta não tem linha em `whatsapp_connections`: o número é da
- * organização, em `whatsapp_config`. Exigir conexão pessoal derrubaria o envio
- * dessas empresas no deploy. Então: se a pessoa tem conexão, usa o provedor; se
- * não tem e existe `whatsapp_config`, segue pelo caminho antigo.
+ * organização, em `whatsapp_config`. Exigir conexão nova derrubaria o envio
+ * dessas empresas no deploy. Então: se há conexão, usa o provedor; se não há e
+ * existe `whatsapp_config`, segue pelo caminho antigo.
  *
  * O caminho legado morre quando toda organização tiver migrado. Está marcado
  * abaixo para ser fácil de achar e apagar.
@@ -22,7 +25,11 @@ import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { captureException } from "../_shared/sentry.ts";
 import {
   carregarCredencial,
+  conexaoParaEnviar,
   explicarAusencia,
+  LIMITE_ATINGIDO,
+  origemDa,
+  reservarEnvio,
   resolverProvedor,
 } from "../_shared/whatsapp/index.ts";
 
@@ -61,8 +68,8 @@ Deno.serve(async (req) => {
     const to = normalize(String(body.to || ""));
     const text = body.text ? String(body.text).slice(0, 4000) : null;
     const template = body.template as Template | undefined;
-    const contactId = body.contactId || null;
-    const dealId = body.dealId || null;
+    const contactId = body.contactId ? String(body.contactId) : null;
+    const dealId = body.dealId ? String(body.dealId) : null;
 
     if (!to || (!text && !template)) {
       return json({ error: 'Missing "to" and ("text" or "template")' }, 400);
@@ -73,13 +80,31 @@ Deno.serve(async (req) => {
     const orgId = prof?.org_id;
     if (!orgId) return json({ error: "No organization" }, 400);
 
+    // Antes de enviar, e não ao gravar: depois que a mensagem saiu não há o que desfazer.
+    // O id do contato chega do navegador, e aqui o cliente é o do servidor, sem RLS.
+    let donoDoContato: string | null = null;
+    if (contactId) {
+      const { data: contato } = await admin
+        .from("contacts").select("owner_id").eq("id", contactId).eq("org_id", orgId).maybeSingle();
+      if (!contato) return json({ error: "Contato não encontrado nesta empresa." }, 404);
+      donoDoContato = contato.owner_id as string | null;
+    }
+    if (dealId) {
+      const { data: negocio } = await admin
+        .from("deals").select("id").eq("id", dealId).eq("org_id", orgId).maybeSingle();
+      if (!negocio) return json({ error: "Negócio não encontrado nesta empresa." }, 404);
+    }
+
     const corpoMensagem = text || `[template:${template?.name}]`;
     const tipoMensagem = template ? "template" : "text";
 
     /** Grava o que aconteceu, dando certo ou não. Um envio sem registro é um
-     *  envio que a conversa não mostra e o painel não conta. */
-    const registrar = (campos: Record<string, unknown>) =>
-      admin.from("whatsapp_messages").insert({
+     *  envio que a conversa não mostra e o painel não conta.
+     *
+     *  Upsert porque o aviso do próprio envio pode chegar no webhook antes desta
+     *  linha: com insert, ganharia a dele, que não sabe quem escreveu. */
+    const registrar = async (campos: Record<string, unknown>) => {
+      const { error } = await admin.from("whatsapp_messages").upsert({
         org_id: orgId,
         contact_id: contactId,
         deal_id: dealId,
@@ -88,31 +113,29 @@ Deno.serve(async (req) => {
         body: corpoMensagem,
         message_type: tipoMensagem,
         ...campos,
-      });
+      }, { onConflict: "org_id,wa_message_id" });
+      if (error) console.error("whatsapp-send: mensagem não registrada", error.message);
+    };
 
-    // ---------- caminho novo: conexão da pessoa + provedor ----------
-    const { data: conexao } = await admin
-      .from("whatsapp_connections")
-      .select("id, phone_number_id, instance_name, display_phone_number, provider")
-      .eq("org_id", orgId)
-      .eq("user_id", userId)
-      .eq("is_active", true)
-      .maybeSingle();
+    /** Quem responde primeiro a um contato sem responsável passa a ser o responsável. */
+    const assumir = async () => {
+      if (!contactId || donoDoContato) return;
+      await admin.from("contacts").update({ owner_id: userId })
+        .eq("id", contactId).eq("org_id", orgId).is("owner_id", null);
+    };
+
+    // ---------- caminho novo: número da empresa + provedor ----------
+    const conexao = await conexaoParaEnviar(admin, { orgId, userId, contactId, para: to });
 
     if (conexao) {
       const credencial = await carregarCredencial(admin, orgId);
       if (!credencial.ok) {
         return json({ error: explicarAusencia(credencial.motivo) }, 400);
       }
+      if (!(await reservarEnvio(admin, conexao.id))) return json({ error: LIMITE_ATINGIDO }, 429);
 
       const prov = resolverProvedor(credencial.cred.provider);
-      const rota = {
-        // Na Meta é o phone_number_id; na Evolution é o nome da instância. As
-        // duas colunas guardam o mesmo valor quando o provedor é a Evolution,
-        // então preferir `instance_name` quando existe é só clareza.
-        origem: (conexao.instance_name as string | null) ?? (conexao.phone_number_id as string),
-        para: to,
-      };
+      const rota = { origem: origemDa(conexao), para: to };
 
       const r = template
         ? await prov.enviarTemplate(credencial.cred, rota, {
@@ -122,7 +145,7 @@ Deno.serve(async (req) => {
           })
         : await prov.enviarTexto(credencial.cred, rota, text!);
 
-      const de = (conexao.display_phone_number as string | null) ?? "";
+      const de = conexao.display_phone_number ?? "";
 
       if (!r.ok) {
         await registrar({
@@ -144,17 +167,18 @@ Deno.serve(async (req) => {
         status: "sent",
         raw: r.bruto,
       });
+      await assumir();
       return json({ ok: true, wa_message_id: r.idMensagem });
     }
 
     // ---------- LEGADO: número da organização em whatsapp_config ----------
-    // Apagar quando toda organização tiver conexão pessoal. Só serve à Meta.
+    // Apagar quando toda organização tiver o número em whatsapp_connections. Só serve à Meta.
     const { data: cfg } = await admin
       .from("whatsapp_config").select("*").eq("org_id", orgId).maybeSingle();
 
     if (!cfg || !cfg.is_active) {
       return json({
-        error: "Você ainda não conectou um número de WhatsApp. Vá em Integrações para conectar.",
+        error: "O WhatsApp da empresa ainda não está conectado. Quem administra conecta em Configurações › Integrações.",
       }, 400);
     }
 
@@ -203,6 +227,7 @@ Deno.serve(async (req) => {
       status: "sent",
       raw: respJson,
     });
+    await assumir();
 
     return json({ ok: true, wa_message_id: wamid });
   } catch (e) {

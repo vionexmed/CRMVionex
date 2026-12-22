@@ -5,7 +5,11 @@ import { fireWebhooks } from "../_shared/fire-webhooks.ts";
 import { sendViaOrgAccount, renderTemplate } from "../_shared/gmail-sender.ts";
 import {
   carregarCredencial,
+  conexaoParaEnviar,
   explicarAusencia,
+  LIMITE_ATINGIDO,
+  origemDa,
+  reservarEnvio,
   resolverProvedor,
 } from "../_shared/whatsapp/index.ts";
 
@@ -69,6 +73,15 @@ async function runAutomation(supabase: any, auto: any, trigger_payload: any): Pr
       duration_ms: Date.now() - start,
     });
     return { status: "skipped" };
+  }
+
+  // O disparo manual traz os ids no corpo, e daqui para baixo tudo roda por cima da RLS:
+  // sem esta conferência, a automação de uma empresa mexia no contato de outra.
+  for (const [campo, tabela] of [["contact_id", "contacts"], ["deal_id", "deals"], ["company_id", "companies"]]) {
+    const id = trigger_payload?.[campo];
+    if (!id) continue;
+    const { data: dono } = await supabase.from(tabela).select("org_id").eq("id", id).maybeSingle();
+    if (dono && dono.org_id !== org_id) throw new Error("Registro de outra organização");
   }
 
   // Execute actions sequentially
@@ -456,31 +469,20 @@ async function executeAction(supabase: any, orgId: string, action: any, payload:
       const credencial = await carregarCredencial(supabase, orgId);
       if (!credencial.ok) throw new Error(explicarAusencia(credencial.motivo));
 
-      // Automação não tem sessão de usuário, então não há "a conexão de quem
-      // clicou". Sai pelo número do DONO do contato quando ele tem um — é o
-      // número que a pessoa já reconhece — e por qualquer conexão ativa da
-      // organização quando não tem.
-      const { data: conexoes } = await supabase
-        .from("whatsapp_connections")
-        .select("id, user_id, phone_number_id, instance_name, display_phone_number")
-        .eq("org_id", orgId)
-        .eq("is_active", true);
-
-      const ativas = (conexoes || []) as any[];
-      if (!ativas.length) {
-        throw new Error("Nenhum número de WhatsApp conectado nesta organização. Conecte um em Integrações.");
-      }
-      const conexao =
-        (donoDoContato && ativas.find((c) => c.user_id === donoDoContato)) || ativas[0];
-
+      // Sai pelo número da empresa. O pessoal só vale quando é do responsável pelo
+      // contato: escrever pelo número de um colega qualquer era o que acontecia antes.
       const destino = String(phone).replace(/\D/g, "");
+      const conexao = await conexaoParaEnviar(supabase, { orgId, userId: donoDoContato, contactId, para: destino });
+      if (!conexao) {
+        throw new Error("O WhatsApp da empresa não está conectado. Conecte em Configurações › Integrações.");
+      }
+      if (!(await reservarEnvio(supabase, conexao.id))) throw new Error(LIMITE_ATINGIDO);
+
       const prov = resolverProvedor(credencial.cred.provider);
       const envio = await prov.enviarTexto(
         credencial.cred,
         {
-          // Meta: phone_number_id. Evolution: nome da instância. Mesma
-          // preferência de `whatsapp-send`.
-          origem: (conexao.instance_name as string | null) ?? (conexao.phone_number_id as string),
+          origem: origemDa(conexao),
           para: destino,
         },
         mensagem,
@@ -488,19 +490,20 @@ async function executeAction(supabase: any, orgId: string, action: any, payload:
 
       /** Sem registro, a conversa não mostra a mensagem e o painel não a conta. */
       const registrar = (campos: Record<string, unknown>) =>
-        supabase.from("whatsapp_messages").insert({
+        supabase.from("whatsapp_messages").upsert({
           org_id: orgId,
           contact_id: contactId,
           deal_id: payload?.deal_id || null,
-          user_id: conexao.user_id,
+          // O número é da empresa: a abordagem conta para o responsável pelo contato.
+          user_id: conexao.user_id ?? donoDoContato,
           connection_id: conexao.id,
           direction: "outbound",
-          from_number: (conexao.display_phone_number as string | null) ?? "",
+          from_number: conexao.display_phone_number ?? "",
           to_number: destino,
           body: mensagem,
           message_type: "text",
           ...campos,
-        });
+        }, { onConflict: "org_id,wa_message_id" });
 
       if (!envio.ok) {
         await registrar({
@@ -546,6 +549,7 @@ async function executeAction(supabase: any, orgId: string, action: any, payload:
           .from("email_templates")
           .select("subject, body_html")
           .eq("id", cfg.template_id)
+          .eq("org_id", orgId)
           .maybeSingle();
         if (!tpl) throw new Error("Template de e-mail não encontrado");
         subject = tpl.subject || subject;

@@ -19,7 +19,7 @@
  * pastas, e o Gmail não deixa aplicá-las à mão de todo jeito.
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { obterAccessToken } from "../_shared/gmail-token.ts";
+import { caixasDaPessoa, obterAccessToken } from "../_shared/gmail-token.ts";
 
 const GMAIL = "https://gmail.googleapis.com/gmail/v1/users/me";
 
@@ -57,15 +57,10 @@ Deno.serve(async (req) => {
     const orgId = perfil?.org_id;
     if (!orgId) return json({ ok: false, error: "Você não pertence a nenhuma organização" }, 403);
 
-    // A caixa DESTA pessoa: cada um vê a própria na tela de E-mail, e listar as
-    // pastas de outra conta seria vazar organização alheia.
-    const { data: conexao } = await admin
-      .from("email_connections")
-      .select("email_address")
-      .eq("org_id", orgId).eq("user_id", userData.user.id).eq("is_active", true)
-      .maybeSingle();
-
-    const tk = await obterAccessToken(admin, orgId, conexao?.email_address as string | null);
+    // A caixa DESTA pessoa, ou a da empresa. Nunca a de um colega: nome de pasta já
+    // conta o que não é da conta de ninguém.
+    const [caixa] = await caixasDaPessoa(admin, orgId, userData.user.id);
+    const tk = await obterAccessToken(admin, orgId, caixa);
     if (!tk.ok) return json({ ok: false, error: tk.erro, motivo: tk.motivo }, 400);
 
     const cabecalhos = { Authorization: `Bearer ${tk.accessToken}`, "Content-Type": "application/json" };

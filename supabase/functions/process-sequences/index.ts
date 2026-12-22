@@ -100,6 +100,7 @@ Deno.serve(async (req) => {
             .from("email_templates")
             .select("subject, body_html")
             .eq("id", step.template_id)
+            .eq("org_id", enrollment.org_id)
             .maybeSingle();
           subject = subject || tpl?.subject || "";
           bodyHtml = bodyHtml || tpl?.body_html || "";
