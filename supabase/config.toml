@@ -35,3 +35,15 @@ verify_jwt = false
 # que ele pode ver — a tabela segue fechada por RLS.
 [functions.orcamento-publico]
 verify_jwt = false
+
+# Quem chama é outro sistema, com a chave `vx_` gerada em Integrações, que não é
+# JWT: com a verificação ligada a plataforma devolvia 401 antes de o código ler a
+# chave. A proteção real é essa chave, conferida no código, e é dela que sai a
+# organização.
+[functions.public-api]
+verify_jwt = false
+
+# O script roda no site do cliente e envia por `sendBeacon`, que não leva
+# cabeçalho de autorização. A função só grava visitas; não devolve dado nenhum.
+[functions.tracking]
+verify_jwt = false
