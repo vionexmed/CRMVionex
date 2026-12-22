@@ -1,8 +1,10 @@
-import { lazy, Suspense, useCallback, useRef, useState, type ReactNode } from "react";
+import { Suspense, useCallback, useRef, useState, type ReactNode } from "react";
+import { lazyChunk } from "@/lib/lazy-chunk";
+import { JANELAS } from "@/paginas";
 import { ContextoDeCriar, type Criar } from "./criar";
 
 /** Os seis formulários só são baixados quando alguém cria alguma coisa. */
-const JanelaDeCriar = lazy(() => import("./JanelaDeCriar").then((m) => ({ default: m.JanelaDeCriar })));
+const JanelaDeCriar = lazyChunk(JANELAS.Criar);
 
 /** Onde o foco estava. O item do menu some com ele; quem fica é o botão que o abriu. */
 function deOndeVeio(): HTMLElement | null {

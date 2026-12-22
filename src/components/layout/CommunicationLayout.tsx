@@ -1,4 +1,4 @@
-import { lazy, Suspense, useState } from "react";
+import { Suspense, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, Outlet, useLocation } from "react-router-dom";
 import { Pencil } from "@/components/icones";
@@ -7,11 +7,12 @@ import { useAuth } from "@/contexts/AuthContext";
 import { atendimentoKeys } from "@/hooks/queries/useAtendimento";
 import { emailsKeys } from "@/hooks/queries/useEmails";
 import { useOrg } from "@/hooks/useOrg";
+import { lazyChunk } from "@/lib/lazy-chunk";
 import { cn } from "@/lib/utils";
 import { getActiveNavItem, getVisibleNavigation } from "./navegacao";
 
 // A casca entra no primeiro carregamento; o compositor, só quando alguém vai escrever.
-const EmailComposeModal = lazy(() => import("@/components/crm/EmailComposeModal").then((m) => ({ default: m.EmailComposeModal })));
+const EmailComposeModal = lazyChunk(() => import("@/components/crm/EmailComposeModal").then((m) => ({ default: m.EmailComposeModal })));
 
 /** Linha de módulos contínua, sem uma segunda sidebar competindo com os dados. */
 export function AreaNavigation({ sectionId }: { sectionId: string }) {

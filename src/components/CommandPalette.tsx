@@ -37,7 +37,8 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
         onCloseAutoFocus: (event) => { event.preventDefault(); if (opener.current?.isConnected) opener.current.focus(); },
       }}>
       <CommandInput ref={inputRef} placeholder="Buscar páginas, contatos, empresas e negócios…" aria-label="Buscar no CRM" maxLength={200} value={search} onValueChange={setSearch} />
-      <CommandList aria-label="Resultados da busca">
+      {/* Altura fixa: a cada letra a lista muda de tamanho, e a janela pulava junto. */}
+      <CommandList aria-label="Resultados da busca" className="h-[min(26rem,55dvh)] max-h-none py-1">
         {term.length < 2 && <p role="status" className="px-4 py-3 text-xs text-muted-foreground">Digite pelo menos 2 caracteres para buscar registros.</p>}
         {query.isSearching && <p role="status" className="px-4 py-3 text-xs text-muted-foreground">Buscando registros…</p>}
         {query.error && <div role="alert" className="px-4 py-3 text-sm">{mensagemErro(query.error)}<Button variant="ghost" size="sm" onClick={() => void query.refetch()}>Tentar novamente</Button></div>}
@@ -79,7 +80,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
           {matchingPages.map((page) => <CommandItem key={page.path} value={`page:${page.path}`} onSelect={() => select(page.path)} className="gap-3"><page.icon aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />{page.label}</CommandItem>)}
         </CommandGroup>}
       </CommandList>
-      <p className="border-t border-border bg-surface-2 px-4 py-3 text-xs text-muted-foreground">Até 5 resultados por categoria. ↑↓ navegar · Enter abrir · Esc fechar</p>
+      <p className="border-t border-border bg-surface-2 px-4 py-3 text-xs text-muted-foreground max-sm:hidden">Até 5 resultados por categoria. ↑↓ navegar · Enter abrir · Esc fechar</p>
     </CommandDialog>
   );
 }

@@ -1,9 +1,9 @@
-import { useState, useEffect, useRef, useCallback, lazy, Suspense } from "react";
+import { useState, useEffect, useRef, useCallback, Suspense } from "react";
 import { teclaSolta, temSobreposicao } from "@/components/atalhos/atalhos";
 import { useAtalhos } from "@/components/atalhos/useAtalhos";
 import { ProvedorDeCriar } from "@/components/criar/ProvedorDeCriar";
 import { useRolagemGuardada } from "@/hooks/useRolagemGuardada";
-import { adiantarPaginasDoDia } from "@/paginas";
+import { adiantarPaginasDoDia, JANELAS } from "@/paginas";
 import { Outlet, useNavigate, useLocation } from "react-router-dom";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { AppSidebar } from "./AppSidebar";
@@ -11,27 +11,38 @@ import { AppHeader } from "./AppHeader";
 import { MobileBottomNav } from "./MobileBottomNav";
 import { AreaNavigation } from "./CommunicationLayout";
 import { getActiveSection } from "./navegacao";
+import { lazyChunk } from "@/lib/lazy-chunk";
 import { cn } from "@/lib/utils";
 /**
  * Os dois pesam no PRIMEIRO acesso e quase nunca são usados nele: a busca só abre quando
  * chamada, os primeiros passos só rodam uma vez na vida da conta. `lazy` adia o
  * download até a primeira renderização de verdade.
  */
-const CommandPalette = lazy(() =>
-  import("@/components/CommandPalette").then((m) => ({ default: m.CommandPalette })),
-);
-const JanelaDeAtalhos = lazy(() =>
+const CommandPalette = lazyChunk(JANELAS.Busca);
+const JanelaDeAtalhos = lazyChunk(() =>
   import("@/components/atalhos/JanelaDeAtalhos").then((m) => ({ default: m.JanelaDeAtalhos })),
 );
-const OnboardingModal = lazy(() =>
+const OnboardingModal = lazyChunk(() =>
   import("@/components/onboarding/OnboardingModal").then((m) => ({ default: m.OnboardingModal })),
 );
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { useIsMobile } from "@/hooks/use-mobile";
 
+/** Verdadeiro também durante a saída: desmontar no clique cortava a animação de fechar. */
+function useAteSair(aberta: boolean) {
+  const [saindo, setSaindo] = useState(false);
+  useEffect(() => {
+    if (!aberta) return;
+    setSaindo(true);
+    return () => { window.setTimeout(() => setSaindo(false), 200); };
+  }, [aberta]);
+  return aberta || saindo;
+}
+
 export function AppLayout() {
   const [searchOpen, setSearchOpen] = useState(false);
+  const buscaNaTela = useAteSair(searchOpen);
   const isMobile = useIsMobile();
   const onOpenSearch = useCallback(() => setSearchOpen(true), []);
   const [sidebarOpen, setSidebarOpen] = useState(() => {
@@ -143,7 +154,7 @@ export function AppLayout() {
           canto da tela seria pior que o atraso de alguns milissegundos. */}
       <Suspense fallback={null}>
         {/* Só monta depois de aberto: assim o cmdk nem é baixado antes da primeira busca. */}
-        {searchOpen && <CommandPalette open={searchOpen} onOpenChange={setSearchOpen} />}
+        {buscaNaTela && <CommandPalette open={searchOpen} onOpenChange={setSearchOpen} />}
         {atalhosAbertos && <JanelaDeAtalhos aberta onFechar={() => setAtalhosAbertos(false)} isAdmin={isAdmin} />}
         {/* Configuração de empresa é do dono. Funcionário herda e nunca configura. */}
         {isAdmin && <OnboardingModal />}

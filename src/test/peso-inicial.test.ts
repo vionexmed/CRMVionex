@@ -94,7 +94,7 @@ describe("as sobreposições globais não entram no primeiro acesso", () => {
 
   it.each(adiadas)("%s é carregado sob demanda", (nome) => {
     const codigo = semComentarios(LAYOUT);
-    expect(codigo).toMatch(new RegExp(`const ${nome} = lazy\\(`));
+    expect(codigo).toMatch(new RegExp(`const ${nome} = lazyChunk\\(`));
     expect(codigo).not.toMatch(new RegExp(`^import \\{ ${nome} \\}`, "m"));
   });
 
@@ -107,7 +107,7 @@ describe("as sobreposições globais não entram no primeiro acesso", () => {
    * cmdk ser baixado no primeiro acesso apesar do lazy.
    */
   it("a paleta só monta depois de aberta", () => {
-    expect(semComentarios(LAYOUT)).toMatch(/\{searchOpen && <CommandPalette/);
+    expect(semComentarios(LAYOUT)).toMatch(/\{buscaNaTela && <CommandPalette/);
   });
 });
 

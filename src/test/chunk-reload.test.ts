@@ -17,9 +17,9 @@
  * simples: se existe setItem da trava, tem de existir removeItem.
  */
 import { describe, it, expect } from "vitest";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 
-const app = readFileSync("src/App.tsx", "utf8");
+const app = readFileSync("src/lib/lazy-chunk.ts", "utf8");
 
 describe("recuperação de chunk após deploy", () => {
   it("grava a trava de recarga", () => {
@@ -40,5 +40,13 @@ describe("recuperação de chunk após deploy", () => {
     // O rewrite manda tudo para index.html, então chunk ausente volta 200 com
     // HTML em vez de 404 — a mensagem é sobre MIME type, não sobre 404.
     expect(app).toContain('msg.includes("MIME")');
+  });
+
+  it("todo componente baixado depois passa por ele", () => {
+    // `lazy` puro não se recupera: a busca e o Novo derrubavam o app na aba aberta antes do deploy.
+    const puros = readdirSync("src", { recursive: true, encoding: "utf8" })
+      .filter((f) => /\.tsx?$/.test(f) && !f.startsWith("test") && f !== "lib/lazy-chunk.ts")
+      .filter((f) => /\blazy\(/.test(readFileSync(`src/${f}`, "utf8").replace(/\/\*[\s\S]*?\*\/|\/\/.*$/gm, "")));
+    expect(puros).toEqual([]);
   });
 });

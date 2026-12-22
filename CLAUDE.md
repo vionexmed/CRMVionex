@@ -153,6 +153,8 @@ orçamento e na assinatura de e-mail. Tudo sai de tokens em `src/index.css`:
   fundo de botão e selo (no escuro são passos diferentes);
 - raios `rounded-lg` (cartão), `rounded-md` (controle) e `--radius-menu`; altura de
   controle `h-control` (32px; 44px no toque) e de linha `row`;
+- janela no centro anima por `vxJanelaEntra`/`vxJanelaSai`, nunca por `animate-in`, que troca o
+  transform que a centraliza; componente baixado depois passa por `lazyChunk`, nunca `lazy`;
 - espaço dos cartões igual em toda tela: `vx-respiro` por dentro (`--respiro`, 20px; muda com a
   densidade), `gap-4` entre eles, `pb-4` do título ao conteúdo; número do topo é
   `GradeDeIndicadores`, em cartões soltos;

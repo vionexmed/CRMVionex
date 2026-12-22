@@ -16,6 +16,12 @@ export const PAGINAS = {
   Reports: () => import("./pages/Reports"),
 } as const;
 
+/** O que abre por cima de qualquer tela. */
+export const JANELAS = {
+  Busca: () => import("./components/CommandPalette").then((m) => ({ default: m.CommandPalette })),
+  Criar: () => import("./components/criar/JanelaDeCriar").then((m) => ({ default: m.JanelaDeCriar })),
+} as const;
+
 const DA_ROTA: Record<string, (() => Promise<unknown>)[]> = {
   "/dashboard": [PAGINAS.Dashboard],
   "/contacts": [PAGINAS.Contacts],
@@ -39,7 +45,8 @@ export function adiantarPagina(rota: string) {
 export function adiantarPaginasDoDia(): () => void {
   const conexao = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection;
   if (conexao?.saveData) return () => {};
-  const fila = [PAGINAS.Contacts, PAGINAS.Deals, PAGINAS.DealDetail, PAGINAS.Activities, PAGINAS.Atendimento, PAGINAS.Companies, PAGINAS.Orcamentos];
+  // As janelas primeiro: são pequenas, e o clique nelas espera resposta na hora.
+  const fila: (() => Promise<unknown>)[] = [JANELAS.Busca, JANELAS.Criar, PAGINAS.Contacts, PAGINAS.Deals, PAGINAS.DealDetail, PAGINAS.Activities, PAGINAS.Atendimento, PAGINAS.Companies, PAGINAS.Orcamentos];
   let cancelado = false;
   let espera = 0;
   const proxima = () => {
