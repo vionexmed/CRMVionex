@@ -231,7 +231,8 @@ CREATE UNIQUE INDEX IF NOT EXISTS whatsapp_business_accounts_token_key
 -- ---------- 5. O id da mensagem é único DENTRO da empresa ----------
 CREATE UNIQUE INDEX IF NOT EXISTS whatsapp_messages_org_mensagem_key
   ON public.whatsapp_messages (org_id, wa_message_id);
-ALTER TABLE public.whatsapp_messages DROP CONSTRAINT IF EXISTS whatsapp_messages_wa_message_id_key;
+-- O único antigo, só por `wa_message_id`, sai na migração seguinte. A função de recebimento
+-- que está no ar ainda se apoia nele: sem ele, ela deixa de gravar mensagem.
 
 -- No Instagram havia um segundo defeito: o índice era parcial, e `ON CONFLICT` sem o
 -- mesmo WHERE não o reconhece. Toda mensagem recebida era recusada pelo banco.

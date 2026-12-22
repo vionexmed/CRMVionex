@@ -13,6 +13,10 @@
 -- da empresa, e os demais continuam enviando para o dono deles até alguém desligar.
 -- ============================================================================
 
+-- Vai ao ar JUNTO com as funções whatsapp-*: as antigas procuram o número pela pessoa e
+-- gravam a mensagem apoiadas no único que sai aqui.
+ALTER TABLE public.whatsapp_messages DROP CONSTRAINT IF EXISTS whatsapp_messages_wa_message_id_key;
+
 -- ---------- a conexão deixa de precisar de uma pessoa ----------
 ALTER TABLE public.whatsapp_connections ALTER COLUMN user_id DROP NOT NULL;
 ALTER TABLE public.whatsapp_connections ALTER COLUMN scope_type SET DEFAULT 'org';
