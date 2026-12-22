@@ -54,9 +54,12 @@ export function useRolagemGuardada() {
     const tentar = () => {
       for (const [nome, [topo, esquerda]] of Object.entries(faltam)) {
         const area = document.querySelector<HTMLElement>(`[data-rolagem=${JSON.stringify(nome)}]`);
-        if (!area || area.scrollHeight - area.clientHeight < topo - 1 || area.scrollWidth - area.clientWidth < esquerda - 1) continue;
+        if (!area) continue;
+        const cabe = area.scrollHeight - area.clientHeight >= topo - 1 && area.scrollWidth - area.clientWidth >= esquerda - 1;
+        // Vai até onde dá mesmo sem caber: a coluna do quadro só desenha o resto quando a rolagem chega perto do fim.
         area.scrollTop = topo;
         area.scrollLeft = esquerda;
+        if (!cabe) continue;
         delete faltam[nome];
       }
       if (Object.keys(faltam).length > 0 && Date.now() < fim) quadro = requestAnimationFrame(tentar);

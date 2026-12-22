@@ -3,8 +3,8 @@ import {
   Pagina, BarraDeFerramentas, BotaoTracejado, BotaoDeIcone, CaixaDeSelecao, CartaoDeRegistro, ConfirmarExclusao,
   GradeDeRegistros, MenuExibir,
 } from "@/components/padrao";
-import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
+import { useAoVivo } from "@/hooks/useAoVivo";
 import { useOrg } from "@/hooks/useOrg";
 import { useCompanyFromSearch } from "@/hooks/queries/useGlobalSearch";
 import { Button } from "@/components/ui/button";
@@ -109,17 +109,7 @@ export default function Companies() {
     }
   }, [searchParams, mudarUrl]);
 
-  // Realtime subscription — invalidate React Query cache on remote changes
-  useEffect(() => {
-    if (!orgId) return;
-    const channel = supabase
-      .channel(`companies:${orgId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "companies", filter: `org_id=eq.${orgId}` }, () => {
-        qc.invalidateQueries({ queryKey: companiesKeys.all(orgId) });
-      })
-      .subscribe();
-    return () => { supabase.removeChannel(channel); };
-  }, [orgId, qc]);
+  useAoVivo("companies", orgId, () => void qc.invalidateQueries({ queryKey: companiesKeys.all(orgId!) }));
 
   const invalidate = () => {
     if (orgId) qc.invalidateQueries({ queryKey: companiesKeys.all(orgId) });

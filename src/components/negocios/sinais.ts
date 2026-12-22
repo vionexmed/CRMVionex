@@ -145,7 +145,8 @@ export function dataCurta(data: string, agora: number = Date.now()): string {
 export function nomeDaAtividade(a: Pick<AtividadeDoNegocio, "type" | "title">): string {
   const t = a.title?.trim() ?? "";
   if (t && !/\s/.test(t) && t.length <= 16) return t;
-  return ATIVIDADE_ROTULO[a.type];
+  // Um tipo que esta versão ainda não conhece (banco à frente da tela) não pode derrubar o quadro.
+  return ATIVIDADE_ROTULO[a.type] ?? "Atividade";
 }
 
 /** "Ligação seg, 09:00" ou "Reunião atrasada 2 dias". */
@@ -217,7 +218,7 @@ const ATE_A_SILABA = new RegExp(`^[^${VOGAL}]*[${VOGAL}]+[^${VOGAL}]*`, "i");
  * das outras vai no `title`.
  */
 export function abreviarEtapa(nome: string): string {
-  const palavra = nome.trim().split(/\s+/)[0] ?? "";
+  const palavra = (nome ?? "").trim().split(/\s+/)[0] ?? "";
   const corte = palavra.match(ATE_A_SILABA)?.[0] ?? palavra;
   return corte.length >= palavra.length ? palavra : `${corte}.`;
 }

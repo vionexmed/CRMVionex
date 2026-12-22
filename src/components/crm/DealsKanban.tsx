@@ -278,6 +278,35 @@ const DealCard = memo(function DealCard({
 
 /* ── Stage Column ────────────────────────────────────────── */
 
+/** Quantos cartões a coluna desenha de cada vez. Cobre uma tela alta com folga. */
+export const CARTOES_POR_VEZ = 15;
+
+/**
+ * A coluna desenha só o começo e acrescenta mais conforme a pessoa rola.
+ *
+ * Desenhava todos. Cada cartão tem caixa de seleção, menu e arraste próprios: com 900 negócios
+ * abertos eram 19 mil elementos, e o Safari parava por mais de um segundo ao entrar no
+ * Pipeline e a cada clique nele. O cabeçalho continua contando e somando a coluna inteira.
+ */
+function useCartoesAosPoucos(total: number) {
+  const [quantos, setQuantos] = useState(CARTOES_POR_VEZ);
+  const corpo = useRef<HTMLDivElement | null>(null);
+  const fim = useRef<HTMLDivElement | null>(null);
+  const falta = total > quantos;
+  useEffect(() => {
+    const alvo = fim.current;
+    if (!falta || !alvo) return;
+    // 600px antes do fim: quem rola não vê a coluna acabar e recomeçar.
+    const vigia = new IntersectionObserver((e) => {
+      if (e.some((x) => x.isIntersecting)) setQuantos((n) => n + CARTOES_POR_VEZ);
+    }, { root: corpo.current, rootMargin: "600px 0px" });
+    vigia.observe(alvo);
+    return () => vigia.disconnect();
+    // `quantos` refaz a vigia: numa coluna alta, o fim pode continuar à vista depois de crescer.
+  }, [falta, quantos]);
+  return { quantos, corpo, fim, falta };
+}
+
 function StageColumn({
   stage,
   indice,
@@ -314,6 +343,8 @@ function StageColumn({
   onAlternarSelecao?: (id: string) => void;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: stage.id });
+  const { quantos, corpo, fim, falta } = useCartoesAosPoucos(deals.length);
+  const corpoRef = useCallback((el: HTMLDivElement | null) => { corpo.current = el; setNodeRef(el); }, [corpo, setNodeRef]);
   const total = deals.reduce((s, d) => s + (Number(d.value) || 0), 0);
   const prob = Number(stage.win_probability) || 0;
 
@@ -326,7 +357,7 @@ function StageColumn({
       valor={<span title={prob > 0 ? `Chance de ganho da etapa: ${prob}%` : undefined}>{formatarMoeda(total)}</span>}
       quantidade={deals.length}
       className="h-full w-[312px] shrink-0"
-      corpoRef={setNodeRef}
+      corpoRef={corpoRef}
       // Realce de soltura por COR, nunca por escala/filtro: transform num
       // ancestral do card faz o DragOverlay fugir do cursor (CLAUDE.md).
       corpoClassName={cn("flex flex-col gap-3 pt-1 transition-colors", isOver && "bg-accent")}
@@ -364,7 +395,7 @@ function StageColumn({
         </button>
       }
     >
-      {deals.map((deal) => (
+      {deals.slice(0, quantos).map((deal) => (
         <DealCard
           key={deal.id}
           deal={deal}
@@ -380,6 +411,7 @@ function StageColumn({
           onAlternarSelecao={onAlternarSelecao}
         />
       ))}
+      {falta && <div ref={fim} aria-hidden="true" className="h-px shrink-0" />}
     </ColunaKanban>
   );
 }
@@ -472,6 +504,8 @@ function WonLostDropZone({
   );
 }
 
+const VAZIA: DealWithRelations[] = [];
+
 /* ── Main Kanban ─────────────────────────────────────────── */
 
 interface DealsKanbanProps {
@@ -535,6 +569,15 @@ export function DealsKanban({
 
   const semSelecao = useMemo(() => new Set<string>(), []);
   const ordenadas = useMemo(() => etapasEmOrdem(stages), [stages]);
+  const porEtapa = useMemo(() => {
+    const grupos = new Map<string, DealWithRelations[]>();
+    for (const d of deals) {
+      if (!d.stage_id) continue;
+      const grupo = grupos.get(d.stage_id);
+      if (grupo) grupo.push(d); else grupos.set(d.stage_id, [d]);
+    }
+    return grupos;
+  }, [deals]);
 
   const pointerSensor = useSensor(PointerSensor, {
     activationConstraint: { distance: 8 },
@@ -599,7 +642,7 @@ export function DealsKanban({
               stage={stage}
               indice={i}
               totalEtapas={ordenadas.length}
-              deals={deals.filter((d) => d.stage_id === stage.id)}
+              deals={porEtapa.get(stage.id) ?? VAZIA}
               selecionados={selectedDeals ?? semSelecao}
               abertoId={openDealId}
               agora={agora}

@@ -1,6 +1,5 @@
 import { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { supabase } from "@/integrations/supabase/client";
 import { useOrg } from "@/hooks/useOrg";
 import { useAuth } from "@/contexts/AuthContext";
 import { useQueryClient } from "@tanstack/react-query";
@@ -24,6 +23,7 @@ import { EmptyState, ErrorState, LoadingState } from "@/components/layout/Estado
 import { DEFAULT_PAGE_SIZE } from "@/lib/constants";
 import { useToast } from "@/hooks/use-toast";
 import { useAcao } from "@/hooks/useAcao";
+import { useAoVivo } from "@/hooks/useAoVivo";
 import { paginaDaUrl, paginaParaUrl, useVoltarAPrimeira } from "@/hooks/useParametrosDaUrl";
 import { avisar } from "@/components/padrao/avisar";
 import { DealsKanban } from "@/components/crm/DealsKanban";
@@ -324,17 +324,19 @@ export default function Deals() {
    * URL -- voltar da página do negócio reabre o mesmo painel. Sem largura para
    * o painel, segue para a página, como sempre foi.
    *
-   * Continua estável durante o arraste: `setSearchParams` só troca de
-   * identidade quando a URL muda, e arrastar não mexe na URL.
+   * Sempre a MESMA função: `setSearchParams` troca de identidade a cada mudança da URL, e
+   * abrir um negócio muda a URL -- todos os cartões do quadro redesenhavam a cada clique.
    */
+  const mudarUrl = useRef(setSearchParams);
+  mudarUrl.current = setSearchParams;
   const abrirNegocio = useCallback((d: DealWithRelations) => {
     if (!cabePainel()) { navigate(`/deals/${d.id}`, { state: voltarParaCa() }); return; }
-    setSearchParams((prev) => {
+    mudarUrl.current((prev) => {
       const next = new URLSearchParams(prev);
       next.set("negocio", d.id);
       return next;
     }, { replace: true });
-  }, [navigate, setSearchParams]);
+  }, [navigate]);
   const fecharPainel = useCallback(() => {
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
@@ -387,17 +389,7 @@ export default function Deals() {
     }, { replace: true });
   }, [setSearchParams]);
 
-  // Realtime subscription — invalidate cache on remote changes
-  useEffect(() => {
-    if (!orgId) return;
-    const channel = supabase
-      .channel("deals-realtime")
-      .on("postgres_changes", { event: "*", schema: "public", table: "deals", filter: `org_id=eq.${orgId}` }, () => {
-        qc.invalidateQueries({ queryKey: dealsKeys.all(orgId) });
-      })
-      .subscribe();
-    return () => { supabase.removeChannel(channel); };
-  }, [orgId, qc]);
+  useAoVivo("deals", orgId, () => void qc.invalidateQueries({ queryKey: dealsKeys.all(orgId!) }));
 
   // A tela distingue três situações que antes eram uma só.
   //

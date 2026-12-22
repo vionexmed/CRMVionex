@@ -5,6 +5,8 @@ import { Button } from "@/components/ui/button";
 interface Props {
   children: ReactNode;
   fallback?: ReactNode;
+  /** Mudou, a proteção tenta desenhar de novo. */
+  chave?: string;
 }
 
 interface State {
@@ -26,6 +28,10 @@ export class ErrorBoundary extends Component<Props, State> {
 
   componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
     console.error("[ErrorBoundary]", this.state.errorId, error, errorInfo);
+  }
+
+  componentDidUpdate(antes: Props) {
+    if (this.state.hasError && antes.chave !== this.props.chave) this.setState({ hasError: false, error: null, errorId: "" });
   }
 
   render() {

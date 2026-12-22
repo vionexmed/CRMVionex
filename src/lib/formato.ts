@@ -23,12 +23,15 @@ const cacheMoeda = new Map<string, Intl.NumberFormat>();
 function formatadorDe(chave: string): Intl.NumberFormat {
   let f = cacheMoeda.get(chave);
   if (!f) {
-    const [moeda, semCentavos] = chave.split(":");
-    f = new Intl.NumberFormat("pt-BR", {
-      style: "currency",
-      currency: moeda,
-      ...(semCentavos === "0" ? { maximumFractionDigits: 0 } : {}),
-    });
+    const [escrita, semCentavos] = chave.split(":");
+    const opcoes = semCentavos === "0" ? { maximumFractionDigits: 0 } : {};
+    try {
+      f = new Intl.NumberFormat("pt-BR", { style: "currency", currency: escrita.trim(), ...opcoes });
+    } catch {
+      // `deals.currency` é texto livre no banco, e a API e a importação gravam "R$" ou "real".
+      // O Intl lança com isso, e UM negócio assim derrubava o Pipeline inteiro.
+      f = new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL", ...opcoes });
+    }
     cacheMoeda.set(chave, f);
   }
   return f;

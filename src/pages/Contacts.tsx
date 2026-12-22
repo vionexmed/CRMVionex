@@ -11,7 +11,7 @@ import {
   Bookmark, Download, Filter, LayoutGrid, Loader2, MoreHorizontal, Plus, Table2, Trash2, Upload, UserCheck,
   Users as UsersIcon, X,
 } from "@/components/icones";
-import { supabase } from "@/integrations/supabase/client";
+import { useAoVivo } from "@/hooks/useAoVivo";
 import { useOrg } from "@/hooks/useOrg";
 import { useContactFromSearch } from "@/hooks/queries/useGlobalSearch";
 import { useQueryClient } from "@tanstack/react-query";
@@ -233,17 +233,7 @@ export default function Contacts() {
   const { mutateAsync: updateLifecycle } = useUpdateContactsLifecycle();
   const { mutateAsync: updateOwner } = useUpdateContactOwner();
 
-  // Realtime — invalidate all contact queries on remote changes
-  useEffect(() => {
-    if (!orgId) return;
-    const channel = supabase
-      .channel("contacts-realtime")
-      .on("postgres_changes", { event: "*", schema: "public", table: "contacts", filter: `org_id=eq.${orgId}` }, () => {
-        qc.invalidateQueries({ queryKey: contactsKeys.all(orgId) });
-      })
-      .subscribe();
-    return () => { supabase.removeChannel(channel); };
-  }, [orgId, qc]);
+  useAoVivo("contacts", orgId, () => void qc.invalidateQueries({ queryKey: contactsKeys.all(orgId!) }));
 
   const invalidate = () => {
     if (!orgId) return;

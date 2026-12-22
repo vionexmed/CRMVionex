@@ -1,7 +1,7 @@
 import { lazy, Suspense } from "react";
 import { MutationCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { toast } from "@/hooks/use-toast";
-import { BrowserRouter, Route, Routes, Navigate } from "react-router-dom";
+import { BrowserRouter, Route, Routes, Navigate, useLocation } from "react-router-dom";
 import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/contexts/AuthContext";
@@ -76,7 +76,10 @@ function lazyChunk<T extends React.ComponentType<unknown>>(
           msg.includes("MIME") ||
           msg.includes("Failed to fetch") ||
           msg.includes("Loading chunk") ||
-          msg.includes("dynamically imported module")
+          msg.includes("dynamically imported module") ||
+          // O Safari diz a mesma coisa com outras palavras.
+          msg.includes("Importing a module script failed") ||
+          msg.includes("Unable to preload CSS")
         ) {
           if (podeRecarregar()) window.location.reload();
         }
@@ -137,9 +140,14 @@ function RouteLoader() {
   );
 }
 
+/**
+ * `chave`: a proteção é a MESMA de uma rota para outra (mesmo componente, mesmo lugar). Sem
+ * zerar ao trocar de tela, um erro numa página deixava todas as outras em "Algo deu errado".
+ */
 function SuspenseRoute({ children }: { children: React.ReactNode }) {
+  const { pathname } = useLocation();
   return (
-    <ErrorBoundary>
+    <ErrorBoundary chave={pathname}>
       <Suspense fallback={<RouteLoader />}>{children}</Suspense>
     </ErrorBoundary>
   );
