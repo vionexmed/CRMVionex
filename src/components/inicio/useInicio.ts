@@ -20,7 +20,6 @@ import { atendimentoApi } from "@/lib/api/atendimento";
 import type { OrcamentoComRelacoes } from "@/lib/api/orcamentos";
 import { nomeDoContato } from "@/lib/contato-formato";
 import { chaveDoDia } from "@/lib/formato";
-import { buscarEmBlocos } from "@/lib/paginar";
 
 const DIA = 86_400_000;
 /** Conversa parada há mais que isso já esfriou: é assunto do funil, não da fila do dia. */
@@ -74,7 +73,7 @@ const ATIVIDADE_COM_NOMES = `*,
  * mesmo que hoje mais cedo. A mais recente vem primeiro: uma de seis meses atrás no topo
  * esconderia a de ontem, que ainda dá para salvar.
  */
-export function useAtividadesDoDia(quais: "atrasadas" | "hoje" | "proximas", dono: string | null) {
+export function useAtividadesDoDia(quais: "atrasadas" | "hoje", dono: string | null) {
   const { orgId } = useOrg();
   return useQuery({
     queryKey: ["activities", orgId ?? "", "inicio", quais, dono],
@@ -87,8 +86,7 @@ export function useAtividadesDoDia(quais: "atrasadas" | "hoje" | "proximas", don
       const agora = new Date().toISOString();
       const { data, error } = await (
         quais === "atrasadas" ? minhas.lt("due_date", agora).order("due_date", { ascending: false }).limit(100)
-        : quais === "hoje" ? minhas.gte("due_date", agora).lt("due_date", meiaNoite(1)).order("due_date").limit(50)
-        : minhas.gte("due_date", meiaNoite(1)).lt("due_date", meiaNoite(8)).order("due_date").limit(6)
+        : minhas.gte("due_date", agora).lt("due_date", meiaNoite(1)).order("due_date").limit(50)
       );
       if (error) throw error;
       return (data ?? []) as unknown as AtividadeDoDia[];
@@ -164,7 +162,7 @@ export function useContatosNovos(dono: string | null) {
   });
 }
 
-/** Abertos que não avançam de etapa há 14 dias ou mais, do maior valor para o menor. */
+/** Quantos abertos não avançam de etapa há 14 dias ou mais. */
 export function useNegociosParados(dono: string | null) {
   const { orgId } = useOrg();
   return useQuery({
@@ -173,32 +171,11 @@ export function useNegociosParados(dono: string | null) {
     refetchOnMount: "always",
     placeholderData: keepPreviousData,
     queryFn: async () => {
-      const base = supabase.from("deals")
-        .select("id, title, value, currency, etapa_desde, stage:pipeline_stages!deals_stage_id_fkey(name), contact:contacts!deals_contact_id_fkey(first_name, last_name), company:companies!deals_company_id_fkey(name)", { count: "exact" })
-        .eq("org_id", orgId!).eq("status", "open").lt("etapa_desde", ha(DIAS_PARADO))
-        .order("value", { ascending: false, nullsFirst: false }).limit(5);
-      const { data, count, error } = await (dono ? base.or(deQuem(dono)) : base);
+      const base = supabase.from("deals").select("id", { count: "exact", head: true })
+        .eq("org_id", orgId!).eq("status", "open").lt("etapa_desde", ha(DIAS_PARADO));
+      const { count, error } = await (dono ? base.or(deQuem(dono)) : base);
       if (error) throw error;
-      return { lista: data ?? [], total: count ?? data?.length ?? 0 };
-    },
-  });
-}
-
-/** Vendido no mês e em aberto, da empresa toda. O mesmo critério da faixa do Pipeline. */
-export function useVendasDoMes() {
-  const { orgId } = useOrg();
-  return useQuery({
-    queryKey: ["sdr-metrics", orgId ?? "", "inicio", "mes"],
-    enabled: !!orgId,
-    refetchOnMount: "always",
-    queryFn: async () => {
-      const mes = chaveDoDia(new Date()).slice(0, 7);
-      const [ganhos, abertos] = await Promise.all([
-        buscarEmBlocos((de, ate) => supabase.from("deals").select("value, close_date").eq("org_id", orgId!).eq("status", "won").gte("close_date", `${mes}-01`).order("id").range(de, ate)),
-        buscarEmBlocos((de, ate) => supabase.from("deals").select("value").eq("org_id", orgId!).eq("status", "open").order("id").range(de, ate)),
-      ]);
-      const somar = (l: { value: number | null }[]) => ({ total: l.reduce((s, d) => s + (Number(d.value) || 0), 0), quantidade: l.length });
-      return { ganhos: somar(ganhos.filter((d) => d.close_date?.startsWith(mes))), abertos: somar(abertos) };
+      return count ?? 0;
     },
   });
 }

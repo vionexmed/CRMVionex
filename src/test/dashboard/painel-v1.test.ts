@@ -106,7 +106,7 @@ describe("o Início segue o critério da tela de destino", () => {
   /** O link "Ver todos" abre o Pipeline com `parados=` este mesmo número. */
   it("negócio parado é o de 14 dias sem avançar de etapa, como no Pipeline", () => {
     expect(SRC).toContain('.lt("etapa_desde", ha(DIAS_PARADO))');
-    expect(ler("src/components/inicio/FilaDoDia.tsx")).toContain("parados=${DIAS_PARADO}");
+    expect(ler("src/components/inicio/DoDia.tsx")).toContain("parados=${DIAS_PARADO}");
   });
 
   /** Fora destes prefixos, nenhuma gravação atualizaria a tela. */

@@ -247,7 +247,7 @@ Páginas que se repetiam foram juntadas; os endereços antigos redirecionam em `
 | Configurações, Equipe, Conexões | uma tela só, listada em `src/components/settings/secoes.ts` |
 | Leads | Contatos com o filtro `?estagio=lead` |
 | Previsão | uma visão do Pipeline |
-| Início | `src/pages/Dashboard.tsx` e `components/inicio`: só o que pede ação hoje, sem gráfico |
+| Início | `src/pages/Dashboard.tsx` e `components/inicio`: vendas (`vendas.ts`, função pura) e o que fazer hoje. Análise de período livre fica em Relatórios |
 | Métricas do período (o antigo painel) | Relatórios, abas Visão geral e Atendimento (`PainelDoPeriodo.tsx`) |
 | Marketing | aba de Relatórios, só para `owner` e `admin` |
 | E-mail, WhatsApp e Instagram | Atendimento; a caixa do Gmail é a segunda aba (`/inbox`) |

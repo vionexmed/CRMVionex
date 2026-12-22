@@ -184,7 +184,7 @@ function Anel({ percentual }: { percentual: number }) {
  * "meta R$ 200 mil" vira o próprio botão de editar, para o dono: a meta é lida
  * no cartão, e é ali que se pensa em mudá-la. Sem meta, "Definir meta".
  */
-function EditarMeta({ meta }: { meta: number | null }) {
+export function EditarMeta({ meta, rotulo }: { meta: number | null; /** No lugar de "meta R$ 200 mil", onde o valor já aparece. */ rotulo?: string }) {
   const { toast } = useToast();
   const { mutate, isPending } = useSalvarMetaMensal();
   const [aberto, setAberto] = useState(false);
@@ -202,7 +202,7 @@ function EditarMeta({ meta }: { meta: number | null }) {
         <button type="button" title="Editar a meta mensal de vendas"
           className={cn("-my-2 inline-flex h-8 shrink-0 items-center rounded hover:text-foreground hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
             meta === null && "font-semibold text-primary")}>
-          {meta === null ? "Definir meta" : `meta ${formatarMoedaCurta(meta)}`}
+          {meta === null ? "Definir meta" : rotulo ?? `meta ${formatarMoedaCurta(meta)}`}
         </button>
       </PopoverTrigger>
       <PopoverContent align="end" className="w-64 space-y-3">
