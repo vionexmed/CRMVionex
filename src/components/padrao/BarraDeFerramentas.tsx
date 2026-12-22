@@ -35,7 +35,7 @@ export interface BarraDeFerramentasProps {
  */
 export function BarraDeFerramentas({ inicio, busca, contador, children, className }: BarraDeFerramentasProps) {
   return (
-    <div className={cn("flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2", className)}>
+    <div data-fiel className={cn("flex shrink-0 flex-wrap items-center gap-x-3 gap-y-2", className)}>
       {inicio && <div className="flex min-w-0 items-center max-sm:w-full">{inicio}</div>}
       {busca && (
         <div className="relative min-w-0 flex-1 sm:w-72 sm:flex-none">

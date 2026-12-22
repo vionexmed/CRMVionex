@@ -27,7 +27,7 @@ export function ConfiguracoesLayout() {
 
   return (
     <div className="lg:grid lg:grid-cols-[14rem_minmax(0,60rem)] lg:items-start lg:gap-10">
-      <nav aria-label="Seções de Configurações" className={cn("lg:sticky lg:top-0", !naLista && "max-lg:hidden")}>
+      <nav data-fiel aria-label="Seções de Configurações" className={cn("lg:sticky lg:top-0", !naLista && "max-lg:hidden")}>
         <p className="vx-titulo-tela mb-4 lg:mb-3 lg:px-3 lg:text-xl">Configurações</p>
         {gruposVisiveis(isAdmin).map((g) => (
           <div key={g.rotulo} className="mb-5 lg:mb-4">

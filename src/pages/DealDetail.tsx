@@ -168,7 +168,7 @@ export default function DealDetail() {
             <Iniciais nome={identidade.nomeIniciais} forma={identidade.forma} tamanho="lg" className="h-12 w-12 text-sm max-sm:hidden" />
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <h1 className="vx-titulo-tela break-words">{deal.title}</h1>
+                <h1 data-traco className="vx-titulo-tela break-words">{deal.title}</h1>
                 {!aberto && <SeloDeNegocio status={situacao} />}
               </div>
               <p className="truncate text-sm text-muted-foreground">{cliente || "Sem empresa ou contato"}</p>

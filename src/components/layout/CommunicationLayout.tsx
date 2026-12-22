@@ -22,7 +22,7 @@ export function AreaNavigation({ sectionId }: { sectionId: string }) {
   const activeItem = getActiveNavItem(pathname);
   if (!section || section.items.length < 2) return null;
   return (
-    <nav aria-label={`Módulos de ${section.label}`} className="min-w-0 shrink-0 overflow-x-auto border-b border-border bg-card">
+    <nav data-fiel aria-label={`Módulos de ${section.label}`} className="min-w-0 shrink-0 overflow-x-auto border-b border-border bg-card">
       <ul className="flex min-w-max gap-5 px-4 md:px-6">
         {section.items.map((item) => <li key={item.path}>
           <Link to={item.path} aria-current={activeItem?.path === item.path ? "page" : undefined}
@@ -56,7 +56,7 @@ export function CommunicationLayout() {
   const lendo = /[?&](thread|mensagem)=/.test(search);
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <header className={cn("flex h-14 shrink-0 items-center gap-6 border-b border-border bg-card px-4 md:px-5", lendo && "max-md:hidden")}>
+      <header data-fiel className={cn("flex h-14 shrink-0 items-center gap-6 border-b border-border bg-card px-4 md:px-5", lendo && "max-md:hidden")}>
         <h1 className="vx-titulo-painel max-md:sr-only">Atendimento</h1>
         <nav aria-label="Partes do Atendimento" className="flex h-full gap-6">
           {PARTES.map((p) => (
@@ -68,7 +68,7 @@ export function CommunicationLayout() {
         </nav>
         <Button variant="outline" className="ml-auto shrink-0" onClick={() => setEscrevendo(true)}><Pencil aria-hidden="true" />Novo e-mail</Button>
       </header>
-      <div className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"><Outlet /></div>
+      <div data-traco className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"><Outlet /></div>
       {escrevendo !== null && (
         <Suspense fallback={null}>
           <EmailComposeModal open={escrevendo} onOpenChange={setEscrevendo} onSent={() => {

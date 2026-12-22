@@ -439,9 +439,9 @@ export default function Deals() {
   }
 
   /** O aviso de que a situação ou a etapa mudou, com o caminho de volta. */
-  const avisarComVolta = (titulo: string, antes: DealWithRelations[]) => avisar({
+  const avisarComVolta = (titulo: string, antes: DealWithRelations[], detalhe = antes.length === 1 ? antes[0].title : undefined) => avisar({
     titulo,
-    detalhe: antes.length === 1 ? antes[0].title : undefined,
+    detalhe,
     acao: antes.length > 0 ? {
       rotulo: "Desfazer",
       aoClicar: () => void agir(() => voltarNegocios(antes), { ok: "Desfeito", erro: "Não foi possível desfazer" }),
@@ -461,7 +461,9 @@ export default function Deals() {
     } catch {
       return; // O próprio `useUpdateDealStage` devolve o cartão e diz por quê.
     }
-    avisarComVolta(`Movido para ${allStages.find((s) => s.id === newStageId)?.name ?? "outra etapa"}`, antes);
+    const etapa = allStages.find((s) => s.id === newStageId)?.name ?? "outra etapa";
+    if (antes.length === 1) avisarComVolta(antes[0].title, antes, `movido para ${etapa}`);
+    else avisarComVolta(`Movido para ${etapa}`, antes);
   };
 
   /** "+ Nova coluna" (admin): a etapa nova entra depois da última do funil. */
@@ -802,7 +804,7 @@ export default function Deals() {
       )}
 
       {/* Carregando, falhou e "não existe" pedem respostas diferentes. */}
-      {viewMode === "kanban" && funilCarregando && <LoadingState linhas={6} />}
+      {viewMode !== "list" && funilCarregando && <LoadingState linhas={6} />}
       {viewMode === "kanban" && funilFalhou && (
         <ErrorState titulo="Não foi possível carregar o funil" descricao="Seus negócios continuam salvos." onTentarNovamente={() => { void recarregarEtapas(); void recarregarFunis(); }} />
       )}
@@ -899,9 +901,10 @@ export default function Deals() {
           onTentarNovamente={() => recarregarLista()}
         />
       )}
-      {viewMode === "list" && listaCarregando && <LoadingState linhas={8} />}
+      {/* A lista só é pedida depois do funil: sem isto ela dizia "Nenhum negócio encontrado" enquanto ele não chegava. */}
+      {viewMode === "list" && (listaCarregando || funilCarregando) && <LoadingState linhas={8} />}
 
-      {viewMode === "list" && !listaFalhou && !listaCarregando && (
+      {viewMode === "list" && !listaFalhou && !listaCarregando && !funilCarregando && (
         <div className="flex min-h-0 flex-1 flex-col gap-4">
           <DealsList
             ordem={ordem}
@@ -921,7 +924,7 @@ export default function Deals() {
         </div>
       )}
 
-      {viewMode === "forecast" && !todosFalhou && !todosCarregando && (
+      {viewMode === "forecast" && !todosFalhou && !todosCarregando && !funilCarregando && (
         <DealsForecast deals={abertosVisiveis} stages={pipelineStages} />
       )}
       </div>

@@ -22,7 +22,7 @@ export function MobileBottomNav() {
   const daArea = (url: string) => area !== null && getActiveSection(url) === area;
   const noMais = !!aberta && !ABAS_CELULAR.some((aba) => daArea(aba.url));
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-50 flex min-h-14 items-center justify-around border-t border-border bg-card pb-[env(safe-area-inset-bottom)] md:hidden" aria-label="Navegação principal no celular">
+    <nav data-fiel className="fixed inset-x-0 bottom-0 z-50 flex min-h-14 items-center justify-around border-t border-border bg-card pb-[env(safe-area-inset-bottom)] md:hidden" aria-label="Navegação principal no celular">
       {ABAS_CELULAR.map((aba) => {
         const ativa = daArea(aba.url);
         return (

@@ -65,7 +65,7 @@ export function ColunaKanban({
       aria-label={titulo}
       className={cn("flex min-h-0 flex-col overflow-hidden rounded-lg bg-coluna", className)}
     >
-      <header className="shrink-0 px-4 pt-3">
+      <header data-fiel className="shrink-0 px-4 pt-3">
         <div className="flex items-center gap-2">
           <span className={cn("h-2 w-2 shrink-0 rounded-full", c.classe)} aria-hidden="true" />
           <span className="min-w-0 flex-1 truncate text-sm font-semibold text-foreground">{titulo}</span>
@@ -79,7 +79,7 @@ export function ColunaKanban({
       <div ref={corpoRef} data-rolagem={`coluna-${titulo}`} className={cn("min-h-0 flex-1 overflow-y-auto px-3 pb-3", corpoClassName)}>
         {children}
       </div>
-      {rodape && <footer className="shrink-0">{rodape}</footer>}
+      {rodape && <footer data-fiel className="shrink-0">{rodape}</footer>}
     </section>
   );
 }

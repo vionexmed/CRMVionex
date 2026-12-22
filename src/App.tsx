@@ -3,6 +3,7 @@ import { MutationCache, QueryClient, QueryClientProvider } from "@tanstack/react
 import { toast } from "@/hooks/use-toast";
 import { BrowserRouter, Route, Routes, Navigate, useLocation } from "react-router-dom";
 import { Toaster } from "@/components/ui/toaster";
+import { Skeleton } from "@/components/ui/skeleton";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { ThemeProvider } from "@/contexts/ThemeContext";
@@ -61,13 +62,13 @@ const queryClient = new QueryClient({
   }),
 });
 
-/** O contorno de uma página: título, barra e linhas. Um giro no meio da tela parecia travamento. */
+/** Dentro do CRM quem se vê é a foto da página (`AreaDaPagina`), que espera esta marca sumir. Isto só aparece no orçamento público. */
 function RouteLoader() {
   return (
-    <div role="status" aria-label="Carregando a página" className="vx-espera mx-auto w-full max-w-[90rem] space-y-6 p-4 md:p-0">
-      <div className="vx-shimmer h-8 w-48 rounded-md" />
-      <div className="vx-shimmer h-9 w-80 max-w-full rounded-md" />
-      <div className="space-y-px">{[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="vx-shimmer h-row rounded-md" />)}</div>
+    <div role="status" aria-label="Carregando a página" data-espera-da-rota className="mx-auto w-full max-w-[90rem] space-y-6 p-4 md:p-0">
+      <Skeleton className="h-8 w-48" />
+      <Skeleton className="h-9 w-80 max-w-full" />
+      <div className="space-y-px">{[0, 1, 2, 3, 4, 5].map((i) => <Skeleton key={i} className="h-row" />)}</div>
     </div>
   );
 }

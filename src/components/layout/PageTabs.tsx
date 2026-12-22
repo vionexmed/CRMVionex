@@ -28,7 +28,7 @@ export function PageTabs<T extends string>({ abas, className }: { abas: AbaDePag
   }, []);
 
   return (
-    <TabsList ref={lista} className={cn("relative flex h-auto w-full overflow-x-auto", className)}>
+    <TabsList data-fiel ref={lista} className={cn("relative flex h-auto w-full overflow-x-auto", className)}>
       {abas.map(({ valor, rotulo, icone: Icone }) => (
         <TabsTrigger key={valor} value={valor} aria-label={rotulo}>
           {Icone && <Icone aria-hidden="true" className="h-5 w-5 shrink-0" />}

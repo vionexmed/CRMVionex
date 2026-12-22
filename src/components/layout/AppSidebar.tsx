@@ -72,7 +72,7 @@ function Topo({ recolhida, aoAlternar }: { recolhida: boolean; aoAlternar: () =>
       <Link to="/dashboard" tabIndex={recolhida ? -1 : undefined} aria-label="Ir para o Início"
         className="flex h-10 min-w-0 flex-1 items-center gap-2.5 overflow-hidden rounded-md px-1.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring">
         <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-card shadow-card"><img src={vionexSimbolo} alt="" className="h-5 w-5" /></span>
-        <span className="vx-lateral-aberta truncate pr-9 text-sm font-semibold text-sidebar-accent-foreground">{organizacao?.nome?.trim() || "Vionex"}</span>
+        <span data-fiel="com-numeros" className="vx-lateral-aberta truncate pr-9 text-sm font-semibold text-sidebar-accent-foreground">{organizacao?.nome?.trim() || "Vionex"}</span>
       </Link>
       <ComDica recolhida={recolhida} dica={`Expandir menu (${COMANDO} B)`}>
         <button type="button" onClick={aoAlternar} aria-label="Alternar navegação lateral" aria-expanded={!recolhida} aria-keyshortcuts="Control+B Meta+B"
@@ -114,7 +114,7 @@ export function AppSidebar({ onBuscar, onAtalhos }: { onBuscar?: () => void; onA
   const comuns = { recolhida, noCelular: isMobile, aoNavegar: fecharGaveta };
 
   return (
-    <Sidebar>
+    <Sidebar data-fiel>
       {isMobile ? (
         <SidebarHeader className="h-14 justify-center px-5 py-0">
           <img src={vionexLogo} alt="Vionex" className="h-7 w-auto self-start object-contain" />

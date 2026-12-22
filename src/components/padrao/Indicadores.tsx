@@ -38,7 +38,7 @@ export function CartaoDeIndicador({
   const corpo = (
     <>
       <div className={cn("flex items-center gap-1.5 text-sm", selecionado ? "font-semibold text-foreground" : "text-muted-foreground")}>
-        <span className="truncate">{rotulo}</span>
+        <span data-fiel className="truncate">{rotulo}</span>
         {info && (
           <TooltipProvider delayDuration={150}>
             <Tooltip>

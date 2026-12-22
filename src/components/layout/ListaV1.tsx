@@ -46,7 +46,7 @@ export function VisoesDaLista<T extends string>({
   return (
     // `shrink-0`: com `overflow-x-auto` a altura mínima automática vira zero, e
     // numa página de altura fixa o flex-col esmagava as abas até sumirem.
-    <div className={cn("flex min-w-0 shrink-0 items-end gap-6 overflow-x-auto", className)}>
+    <div data-fiel className={cn("flex min-w-0 shrink-0 items-end gap-6 overflow-x-auto", className)}>
       <div role="tablist" aria-label={rotulo} className="flex min-w-max items-end gap-6">
         {visoes.map((v) => {
           const ativa = v.valor === valor;

@@ -14,8 +14,9 @@ const ToastViewport = React.forwardRef<
   <ToastPrimitives.Viewport
     ref={ref}
     className={cn(
-      // No centro embaixo: à esquerda cobria a paginação, e à direita cobriria os botões das gavetas.
-      "fixed inset-x-0 top-0 z-[100] mx-auto flex max-h-screen w-full flex-col-reverse p-4 sm:bottom-0 sm:top-auto sm:max-w-[420px] sm:flex-col",
+      // No alto, no vão entre o título da página e o botão: embaixo cobria a lista, à esquerda a
+      // paginação e à direita os botões das gavetas.
+      "vx-avisos pointer-events-none fixed top-0 z-[100] flex w-full max-w-[36rem] flex-col items-center p-3 outline-none sm:pt-5",
       className,
     )}
     {...props}
@@ -24,12 +25,12 @@ const ToastViewport = React.forwardRef<
 ToastViewport.displayName = ToastPrimitives.Viewport.displayName;
 
 const toastVariants = cva(
-  "group pointer-events-auto relative flex w-full items-start gap-2 overflow-hidden rounded-md border border-transparent bg-popover p-3 pr-10 text-popover-foreground shadow-md dark:border-border transition-all data-[swipe=cancel]:translate-x-0 data-[swipe=end]:translate-x-[var(--radix-toast-swipe-end-x)] data-[swipe=move]:translate-x-[var(--radix-toast-swipe-move-x)] data-[swipe=move]:transition-none data-[state=open]:animate-in data-[state=closed]:animate-out data-[swipe=end]:animate-out data-[state=closed]:fade-out-80 data-[state=closed]:slide-out-to-top-full data-[state=open]:slide-in-from-top-full data-[state=closed]:sm:slide-out-to-bottom-full data-[state=open]:sm:slide-in-from-bottom-full",
+  "vx-aviso group pointer-events-auto relative flex min-h-11 w-fit max-w-full items-center gap-2.5 rounded-[22px] py-1.5 pl-3.5 pr-5 text-sm has-[button]:pr-1.5",
   {
     variants: {
       variant: {
         default: "",
-        destructive: "destructive group",
+        destructive: "",
       },
     },
     defaultVariants: {
@@ -53,7 +54,7 @@ const ToastAction = React.forwardRef<
   <ToastPrimitives.Action
     ref={ref}
     className={cn(
-      "inline-flex h-8 shrink-0 items-center justify-center rounded-md border bg-transparent px-3 text-sm font-medium ring-offset-background transition-colors hover:bg-secondary focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-1 disabled:pointer-events-none disabled:text-desabilitado",
+      "vx-aviso-botao inline-flex h-8 shrink-0 items-center justify-center rounded-full px-3.5 text-sm font-semibold outline-none max-md:h-9",
       className,
     )}
     {...props}
@@ -68,7 +69,7 @@ const ToastClose = React.forwardRef<
   <ToastPrimitives.Close
     ref={ref}
     className={cn(
-      "absolute right-2 top-2 rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus:outline-none focus:ring-2 focus:ring-ring",
+      "vx-aviso-fechar inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full outline-none max-md:h-9 max-md:w-9",
       className,
     )}
     toast-close=""
@@ -84,7 +85,7 @@ const ToastTitle = React.forwardRef<
   React.ElementRef<typeof ToastPrimitives.Title>,
   React.ComponentPropsWithoutRef<typeof ToastPrimitives.Title>
 >(({ className, ...props }, ref) => (
-  <ToastPrimitives.Title ref={ref} className={cn("text-sm font-semibold", className)} {...props} />
+  <ToastPrimitives.Title ref={ref} className={cn("font-semibold", className)} {...props} />
 ));
 ToastTitle.displayName = ToastPrimitives.Title.displayName;
 
@@ -92,7 +93,7 @@ const ToastDescription = React.forwardRef<
   React.ElementRef<typeof ToastPrimitives.Description>,
   React.ComponentPropsWithoutRef<typeof ToastPrimitives.Description>
 >(({ className, ...props }, ref) => (
-  <ToastPrimitives.Description ref={ref} className={cn("text-sm text-muted-foreground", className)} {...props} />
+  <ToastPrimitives.Description ref={ref} className={cn("vx-aviso-apoio", className)} {...props} />
 ));
 ToastDescription.displayName = ToastPrimitives.Description.displayName;
 

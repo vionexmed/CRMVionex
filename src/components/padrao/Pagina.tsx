@@ -5,6 +5,8 @@ import { cn } from "@/lib/utils";
 export interface PaginaProps {
   titulo: string;
   subtitulo?: string;
+  /** O título muda sozinho (a saudação do Início): o esqueleto não repete o da última visita. */
+  tituloVivo?: boolean;
   /** Ação primária à direita do título (botão azul cheio). */
   acao?: React.ReactNode;
   children?: React.ReactNode;
@@ -24,11 +26,11 @@ export interface PaginaProps {
  * barra→conteúdo 16px (`gap-4`) — por isso os filhos diretos ficam num flex-col
  * de gap-4 e o cabeçalho tem `mb-2` extra (16 + 8 = 24).
  */
-export function Pagina({ titulo, subtitulo, acao, children, className, preencher = false }: PaginaProps) {
+export function Pagina({ titulo, subtitulo, tituloVivo, acao, children, className, preencher = false }: PaginaProps) {
   return (
     <div className={cn("flex min-h-0 flex-1 flex-col gap-4", preencher && "h-full", className)}>
-      <header className="mb-2 flex shrink-0 flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0">
+      <header data-fiel className="mb-2 flex shrink-0 flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0" data-traco={tituloVivo || undefined}>
           <h1 className="vx-titulo-tela">{titulo}</h1>
           {subtitulo && <p className="text-sm text-muted-foreground">{subtitulo}</p>}
         </div>

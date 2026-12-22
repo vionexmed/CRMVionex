@@ -153,6 +153,11 @@ orçamento e na assinatura de e-mail. Tudo sai de tokens em `src/index.css`:
   fundo de botão e selo (no escuro são passos diferentes);
 - raios `rounded-lg` (cartão), `rounded-md` (controle) e `--radius-menu`; altura de
   controle `h-control` (32px; 44px no toque) e de linha `row`;
+- o carregamento de uma página é a FOTO dela (`foto-da-tela.ts`, `AreaDaPagina`): não se desenha
+  esqueleto por tela. Tudo que espera usa `Skeleton`/`LoadingState`, porque é `.vx-esqueleto` que
+  diz "ainda não"; giro ou `null` no lugar faz a página aparecer vazia. O que é fixo leva `data-fiel`;
+  título que é dado (nome de pessoa, de negócio) leva `data-traco`, para não ir para o aparelho;
+- o aviso (`toaster.tsx`) é a pílula no alto: título curto e, no `detalhe`, de quem se trata;
 - janela no centro anima por `vxJanelaEntra`/`vxJanelaSai`, nunca por `animate-in`, que troca o
   transform que a centraliza; componente baixado depois passa por `lazyChunk`, nunca `lazy`;
 - espaço dos cartões igual em toda tela: `vx-respiro` por dentro (`--respiro`, 20px; muda com a

@@ -16,4 +16,7 @@ if (typeof window !== "undefined") {
       dispatchEvent: () => false,
     }),
   });
+  // O jsdom não calcula tamanho: a área da página observa o dela e mede os textos.
+  window.ResizeObserver ??= class { observe() {} unobserve() {} disconnect() {} };
+  Range.prototype.getClientRects ??= () => [] as unknown as DOMRectList;
 }

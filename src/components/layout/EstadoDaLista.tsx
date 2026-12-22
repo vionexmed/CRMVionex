@@ -15,8 +15,7 @@ import { cn } from "@/lib/utils";
  * cadastrar, ou tentar de novo. Uma lista vazia que na verdade falhou faz alguém
  * concluir que não tem cliente nenhum.
  *
- * O CSS já tinha `.vx-empty-state` e `.vx-shimmer` prontos e **nunca usados**,
- * enquanto 36 arquivos montavam estado vazio à mão em cinco formatos diferentes.
+ * O CSS já tinha `.vx-empty-state` pronto e **nunca usado**, enquanto 36 arquivos montavam estado vazio à mão em cinco formatos diferentes.
  */
 
 export function LoadingState({

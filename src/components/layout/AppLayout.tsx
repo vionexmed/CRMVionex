@@ -6,6 +6,7 @@ import { useRolagemGuardada } from "@/hooks/useRolagemGuardada";
 import { adiantarPaginasDoDia, JANELAS } from "@/paginas";
 import { Outlet, useNavigate, useLocation } from "react-router-dom";
 import { SidebarProvider } from "@/components/ui/sidebar";
+import { AreaDaPagina, EsperaDaSessao } from "@/components/esqueletos/AreaDaPagina";
 import { AppSidebar } from "./AppSidebar";
 import { AppHeader } from "./AppHeader";
 import { MobileBottomNav } from "./MobileBottomNav";
@@ -96,11 +97,7 @@ export function AppLayout() {
   }, [onOpenSearch]);
 
   if (loading || (!profile && profileStatus === "loading")) {
-    return (
-      <div className="flex h-screen items-center justify-center bg-background">
-        <div className="h-8 w-8 animate-spin rounded-full border-2 border-primary border-t-transparent" />
-      </div>
-    );
+    return <EsperaDaSessao />;
   }
 
   if (!user) return null;
@@ -125,7 +122,7 @@ export function AppLayout() {
   }
 
   return (
-    <SidebarProvider open={sidebarOpen} onOpenChange={onSidebarOpenChange}>
+    <SidebarProvider data-casca open={sidebarOpen} onOpenChange={onSidebarOpenChange}>
     <ProvedorDeCriar>
       {/*
         A CASCA É FIXA; quem rola é o CONTEÚDO.
@@ -138,15 +135,15 @@ export function AppLayout() {
       {isMobile && !telaCheia && <AppHeader onOpenSearch={onOpenSearch} />}
       <div className="flex min-h-0 flex-1">
         <AppSidebar onBuscar={onOpenSearch} onAtalhos={abrirAtalhos} />
-        <div className="vx-folha flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background">
+        <div className="vx-folha relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background">
           {/* A lateral lista TODAS as páginas. A faixa de abas só serve no celular, onde
               ela vive escondida na gaveta. */}
           {activeSection && !communication && isMobile && <AreaNavigation sectionId={activeSection} />}
-          <main data-rolagem="pagina" className={cn("vx-page min-h-0 min-w-0 flex-1",
+          <AreaDaPagina className={cn(
             // Comunicação ocupa a altura exata: a lista e a conversa rolam por dentro.
             communication ? cn("flex flex-col overflow-hidden p-0 md:pb-0", telaCheia ? "pb-[env(safe-area-inset-bottom)]" : "pb-[calc(3.5rem+env(safe-area-inset-bottom))]") : "overflow-y-auto p-4 pb-[calc(5rem+env(safe-area-inset-bottom))] md:px-8 md:py-6 md:pb-8")}>
             <Outlet />
-          </main>
+          </AreaDaPagina>
         </div>
       </div>
       {isMobile && !telaCheia && <MobileBottomNav />}

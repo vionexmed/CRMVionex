@@ -52,7 +52,7 @@ export function LinkVoltar({ para, rotulo, className = "" }: { para: string; rot
     navigate(-1);
   };
   return (
-    <Link to={para} onClick={aoClicar} className={`-ml-1.5 inline-flex h-8 items-center gap-1.5 rounded-md px-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${className}`}>
+    <Link data-fiel to={para} onClick={aoClicar} className={`-ml-1.5 inline-flex h-8 items-center gap-1.5 rounded-md px-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${className}`}>
       <ArrowLeft aria-hidden="true" className="h-4 w-4" />{rotulo}
     </Link>
   );
@@ -80,7 +80,7 @@ export function PageHeader({
      * contador discreto "N resultados", o mesmo que a barra de ferramentas das
      * listas mostra ao lado da busca.
      */
-    <header className="mb-2 shrink-0">
+    <header data-fiel className="mb-2 shrink-0">
       {voltar && <LinkVoltar {...voltar} className="-mt-2 mb-1" />}
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">

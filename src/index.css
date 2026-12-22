@@ -35,8 +35,8 @@
     --traco-campo: 0 0% 54%;  /* #8A8A8A · linha de baixo do campo, 3,4:1 */
     --pressionado: 0 0% 88%;  /* #E0E0E0 · colorNeutralBackground1Pressed */
     --desabilitado: 0 0% 74%;  /* #BDBDBD · colorNeutralForegroundDisabled */
-    --esqueleto-1: 0 0% 90%;  /* #E6E6E6 · colorNeutralStencil1 */
-    --esqueleto-2: 0 0% 98%;  /* #FAFAFA · colorNeutralStencil2 */
+    --esqueleto: 0 0% 91%;
+    --aviso: 0 0% 12%;
     --vela: 0 0% 0% / 0.4;  /* colorBackgroundOverlay */
     --foco: 0 0% 0%;  /* #000000 · colorStrokeFocus2 */
     /* DESTAQUE — a rampa brandWeb do Fluent 2, o azul de sistema. */
@@ -202,8 +202,8 @@
     --traco-campo: 0 0% 54%;  /* #8A8A8A */
     --pressionado: 0 0% 12%;  /* #1F1F1F · colorNeutralBackground1Pressed */
     --desabilitado: 0 0% 36%;  /* #5C5C5C · colorNeutralForegroundDisabled */
-    --esqueleto-1: 0 0% 34%;  /* #575757 · colorNeutralStencil1 */
-    --esqueleto-2: 0 0% 20%;  /* #333333 · colorNeutralStencil2 */
+    --esqueleto: 0 0% 27%;
+    --aviso: 0 0% 24%;
     --vela: 0 0% 0% / 0.5;  /* colorBackgroundOverlay */
     --foco: 0 0% 100%;  /* #FFFFFF · colorStrokeFocus2 */
     /* DESTAQUE — os mesmos degraus, nos papéis do tema escuro. */
@@ -707,16 +707,13 @@
   from { opacity: 0; transform: translateY(4px); }
   to   { opacity: 1; transform: translateY(0); }
 }
-@keyframes vxShimmer {
-  0%   { background-position: -200% 0; }
-  100% { background-position: 200% 0; }
-}
-
-.vx-shimmer {
-  background: linear-gradient(90deg, hsl(var(--esqueleto-1)) 0%, hsl(var(--esqueleto-2)) 50%, hsl(var(--esqueleto-1)) 100%);
-  background-size: 200% 100%;
-  animation: vxShimmer 3s ease-in-out infinite;
-}
+/* Pulso por OPACIDADE: roda na placa de vídeo. O brilho deslizante redesenhava cada bloco a
+   cada quadro, e dezenas deles passando fora de fase pareciam defeito. */
+@keyframes vxPulsa { 50% { opacity: 0.5; } }
+.vx-esqueleto, .vx-barra { background: hsl(var(--esqueleto)); }
+.vx-pulsa, .vx-barra { animation: vxPulsa 1600ms ease-in-out infinite; }
+/* A página se montando por baixo do esqueleto: transparente, e não escondida, para o foco e o clique já valerem. */
+.vx-page.vx-montando { opacity: 0; animation: none; }
 
 /* Stagger de entrada para listas de cards */
 .vx-stagger > * { animation: vxFadeUp 200ms var(--motion-ease) backwards; }
@@ -844,13 +841,30 @@
 /* A busca fica presa no alto, como a do sistema: resultado novo não a faz subir e descer. */
 .vx-busca { --janela-y: 0px; top: min(14vh, 8rem); transform: translate(-50%, 0); }
 .vx-busca > .vx-overlay-close { top: 2px; right: 4px; background: transparent; }
+/* O aviso é escuro nos dois temas: destaca-se da tela sem cor de alarme. Centra na folha, não na janela. */
+.vx-avisos { left: 50%; transform: translateX(-50%); }
+@media (min-width: 768px) {
+  body:has(.vx-lateral[data-state="expanded"]) .vx-avisos { left: calc(50% + 7.5rem); }
+  body:has(.vx-lateral[data-state="collapsed"]) .vx-avisos { left: calc(50% + 1.75rem); }
+}
+.vx-aviso { background: hsl(var(--aviso)); color: hsl(0 0% 100%); box-shadow: 0 0 0 1px hsl(0 0% 100% / 0.08), 0 8px 24px hsl(0 0% 0% / 0.24); }
+.vx-aviso-apoio { color: hsl(0 0% 100% / 0.78); }
+.vx-aviso-certo { color: hsl(134 52% 55%); }
+.vx-aviso-falha { color: hsl(355 88% 70%); }
+.vx-aviso-botao { background: hsl(0 0% 100% / 0.14); }
+.vx-aviso-botao:hover, .vx-aviso-fechar:hover { background: hsl(0 0% 100% / 0.24); }
+.vx-aviso :is(.vx-aviso-botao, .vx-aviso-fechar):focus-visible { box-shadow: 0 0 0 2px hsl(0 0% 100%); }
+@keyframes vxAvisoEntra { from { opacity: 0; transform: translateY(-16px) scale(0.96); } }
+@keyframes vxAvisoSai { to { opacity: 0; transform: translateY(-12px) scale(0.98); } }
+.vx-aviso[data-state="open"] { animation: vxAvisoEntra 260ms var(--motion-lateral); }
+.vx-aviso[data-state="closed"] { animation: vxAvisoSai 140ms var(--motion-estado) forwards; }
+.vx-aviso[data-swipe="move"] { transform: translateY(var(--radix-toast-swipe-move-y)); }
+.vx-aviso[data-swipe="cancel"] { transform: none; transition: transform 160ms var(--motion-ease); }
+
 /* O menu do celular: o X fica na linha do logo, sem a caixa branca por trás. */
 .vx-gaveta-do-menu { animation-timing-function: var(--motion-lateral); }
 .vx-gaveta-do-menu[data-state="open"] { animation-duration: 320ms; }
 .vx-gaveta-do-menu > .vx-overlay-close { top: 6px; right: 8px; background: transparent; color: hsl(var(--sidebar-muted)); }
-
-/* A espera só aparece se a página demorar: num clique já adiantado ela seria um piscar. */
-.vx-espera { animation: vxPageIn 160ms var(--motion-ease) 200ms backwards; }
 
 /* Remove movimento sem zerar transforms de posicionamento (Radix/dnd-kit). */
 @media (prefers-reduced-motion: reduce) {
@@ -861,7 +875,7 @@
     transition-duration: 0.01ms !important;
     scroll-behavior: auto !important;
   }
-  .vx-page, .vx-stagger > *, .vx-shimmer,
+  .vx-page, .vx-stagger > *, .vx-pulsa, .vx-barra,
   .vx-dialog, .vx-sheet, .vx-overlay { animation: none !important; }
   .vx-deal-card:hover, .vx-deal-card:active { transform: none; }
 }

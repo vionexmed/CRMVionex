@@ -13,6 +13,7 @@ import { FunilPorEtapa, NegociosAbertos } from "@/components/inicio/Funil";
 import { Numeros } from "@/components/inicio/Numeros";
 import { PrimeirosPassos } from "@/components/inicio/PrimeirosPassos";
 import { Meta, ReceitaPorMes } from "@/components/inicio/Receita";
+import { aberturaDoInicio } from "@/components/inicio/saudacao";
 import { useVendas } from "@/components/inicio/useVendas";
 import { PERIODOS, porEtapa, rankingDeVendas, receitaPorMes, resumirVendas, ROTULO_DO_PERIODO, type Periodo } from "@/components/inicio/vendas";
 import { SemOrganizacao } from "@/components/layout/SemOrganizacao";
@@ -31,12 +32,6 @@ import { chanceDoNegocio } from "@/lib/previsao";
 import { cn, indexarPorId } from "@/lib/utils";
 
 const DE_QUEM = ["equipe", "eu"] as const;
-
-function saudacao(hora: number): string {
-  if (hora < 5) return "Boa noite";
-  if (hora < 12) return "Bom dia";
-  return hora < 18 ? "Boa tarde" : "Boa noite";
-}
 
 export default function Dashboard() {
   const { orgId } = useOrg();
@@ -82,8 +77,7 @@ export default function Dashboard() {
 
   if (!orgId) return <SemOrganizacao />;
 
-  const nome = profile?.name?.trim().split(/\s+/)[0];
-  const data = new Intl.DateTimeFormat("pt-BR", { weekday: "long", day: "numeric", month: "long" }).format(agora);
+  const { titulo, subtitulo } = aberturaDoInicio(agora, profile?.name);
   const meta = metaMensal?.valor ?? null;
   const falha = <FalhaNoCartao tentar={() => void vendas.refetch()} />;
   const novoNegocio = <Button size="sm" onClick={() => criar({ tipo: "negocio" })}>Novo negócio</Button>;
@@ -93,8 +87,9 @@ export default function Dashboard() {
 
   return (
     <Pagina
-      titulo={`${saudacao(agora.getHours())}${nome ? `, ${nome}` : ""}`}
-      subtitulo={data.charAt(0).toUpperCase() + data.slice(1)}
+      tituloVivo
+      titulo={titulo}
+      subtitulo={subtitulo}
       acao={
         <div className="flex flex-wrap items-center gap-2">
           {emEquipe && (
