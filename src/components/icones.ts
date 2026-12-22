@@ -54,10 +54,12 @@ import { CalendarCheckmarkRegular, CalendarCheckmarkFilled } from "@fluentui/rea
 import { CalendarClockRegular, CalendarClockFilled } from "@fluentui/react-icons/headless/svg/calendar-clock";
 import { CalendarLtrRegular, CalendarLtrFilled } from "@fluentui/react-icons/headless/svg/calendar-ltr";
 import { CallRegular, CallFilled } from "@fluentui/react-icons/headless/svg/call";
+import { CallEndRegular, CallEndFilled } from "@fluentui/react-icons/headless/svg/call-end";
 import { ChatRegular, ChatFilled } from "@fluentui/react-icons/headless/svg/chat";
 import { ChatMultipleRegular, ChatMultipleFilled } from "@fluentui/react-icons/headless/svg/chat-multiple";
 import { CheckboxCheckedRegular, CheckboxCheckedFilled } from "@fluentui/react-icons/headless/svg/checkbox-checked";
 import { CheckmarkRegular, CheckmarkFilled } from "@fluentui/react-icons/headless/svg/checkmark";
+import { DialpadRegular, DialpadFilled } from "@fluentui/react-icons/headless/svg/dialpad";
 import { CheckmarkCircleRegular, CheckmarkCircleFilled } from "@fluentui/react-icons/headless/svg/checkmark-circle";
 import { ChevronDoubleLeftRegular, ChevronDoubleLeftFilled } from "@fluentui/react-icons/headless/svg/chevron-double-left";
 import { ChevronDownRegular, ChevronDownFilled } from "@fluentui/react-icons/headless/svg/chevron-down";
@@ -135,6 +137,9 @@ import { PersonAvailableRegular, PersonAvailableFilled } from "@fluentui/react-i
 import { PersonDeleteRegular, PersonDeleteFilled } from "@fluentui/react-icons/headless/svg/person-delete";
 import { PhoneRegular, PhoneFilled } from "@fluentui/react-icons/headless/svg/phone";
 import { PhoneDesktopRegular, PhoneDesktopFilled } from "@fluentui/react-icons/headless/svg/phone-desktop";
+import { PlayRegular, PlayFilled } from "@fluentui/react-icons/headless/svg/play";
+import { MicRegular, MicFilled } from "@fluentui/react-icons/headless/svg/mic";
+import { MicOffRegular, MicOffFilled } from "@fluentui/react-icons/headless/svg/mic-off";
 import { PlugConnectedRegular, PlugConnectedFilled } from "@fluentui/react-icons/headless/svg/plug-connected";
 import { PlugConnectedSettingsRegular, PlugConnectedSettingsFilled } from "@fluentui/react-icons/headless/svg/plug-connected-settings";
 import { PlugDisconnectedRegular, PlugDisconnectedFilled } from "@fluentui/react-icons/headless/svg/plug-disconnected";
@@ -317,6 +322,11 @@ export const PanelLeftOpen = icone("PanelLeftOpen", PanelLeftExpandRegular, Pane
 export const Paperclip = icone("Paperclip", AttachRegular, AttachFilled);
 export const Pencil = icone("Pencil", EditRegular, EditFilled);
 export const Phone = icone("Phone", CallRegular, CallFilled);
+export const PhoneOff = icone("PhoneOff", CallEndRegular, CallEndFilled);
+export const Dialpad = icone("Dialpad", DialpadRegular, DialpadFilled);
+export const Mic = icone("Mic", MicRegular, MicFilled);
+export const MicOff = icone("MicOff", MicOffRegular, MicOffFilled);
+export const Play = icone("Play", PlayRegular, PlayFilled);
 export const Plug = icone("Plug", PlugConnectedRegular, PlugConnectedFilled);
 export const PlugZap = icone("PlugZap", PlugConnectedSettingsRegular, PlugConnectedSettingsFilled);
 export const Plus = icone("Plus", AddRegular, AddFilled);

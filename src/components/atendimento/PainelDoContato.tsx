@@ -1,3 +1,4 @@
+import { useLigar } from "@/components/ligacao/telefone";
 import { useState, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
@@ -60,6 +61,7 @@ export function PainelDoContato({ conversa, outrosCanais, onAbrirConversa, onCad
   const { data, isLoading, isError, refetch } = useFichaDoContato(conversa.contact_id);
   const c = data?.contato;
   const Icone = ICONE_CANAL[conversa.canal];
+  const ligar = useLigar();
 
   return (
     <aside aria-label={`Sobre ${nome}`} className="relative flex h-full min-h-0 flex-col overflow-y-auto bg-card">
@@ -91,7 +93,7 @@ export function PainelDoContato({ conversa, outrosCanais, onAbrirConversa, onCad
             {c?.lifecycle_stage && <Dado rotulo="Estágio"><EstagioSelo stage={c.lifecycle_stage} /></Dado>}
             {c?.company?.name && <Dado rotulo="Empresa">{c.company.name}</Dado>}
             {c?.title && <Dado rotulo="Cargo ou área">{c.title}</Dado>}
-            {c?.phone && <Dado rotulo="Telefone"><a href={`tel:${c.phone.replace(/[^\d+]/g, "")}`} className="hover:underline">{formatarTelefone(c.phone)}</a></Dado>}
+            {c?.phone && <Dado rotulo="Telefone"><a onClick={(e) => { if (ligar) { e.preventDefault(); ligar({ contato: c.id, nome }); } }} href={`tel:${c.phone.replace(/[^\d+]/g, "")}`} className="hover:underline">{formatarTelefone(c.phone)}</a></Dado>}
             {c?.email && <Dado rotulo="E-mail">{formatarEmail(c.email)}</Dado>}
             <Dado rotulo="Responsável">
               <Responsavel contactId={conversa.contact_id} ownerId={conversa.contato?.owner_id ?? null} className={conversa.contato?.owner_id ? "-ml-2" : "mt-1"} />

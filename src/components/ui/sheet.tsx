@@ -3,6 +3,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { X } from "@/components/icones";
 import * as React from "react";
 
+import { foraDaLigacao } from "@/lib/fora-da-ligacao";
 import { cn } from "@/lib/utils";
 
 const Sheet = SheetPrimitive.Root;
@@ -55,7 +56,7 @@ const SheetContent = React.forwardRef<React.ElementRef<typeof SheetPrimitive.Con
   ({ side = "right", className, children, ...props }, ref) => (
     <SheetPortal>
       <SheetOverlay />
-      <SheetPrimitive.Content ref={ref} className={cn(sheetVariants({ side }), className)} {...props}>
+      <SheetPrimitive.Content ref={ref} className={cn(sheetVariants({ side }), className)} {...props} onInteractOutside={foraDaLigacao(props.onInteractOutside)}>
         <div data-overlay-scroll className="-m-1 flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto p-1 [gap:inherit]">{children}</div>
         <SheetPrimitive.Close className="vx-overlay-close absolute right-2 top-2 z-20 flex h-11 w-11 items-center justify-center rounded-md bg-card text-muted-foreground ring-offset-background transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none">
           <X className="h-4 w-4" />

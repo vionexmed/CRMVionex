@@ -2012,6 +2012,85 @@ export type Database = {
           },
         ]
       }
+      ligacoes: {
+        Row: {
+          activity_id: string | null
+          contact_id: string
+          created_at: string
+          deal_id: string | null
+          duracao_s: number | null
+          erro: string | null
+          estado: string
+          etapa: string
+          etapa_em: string
+          gravacao: string | null
+          id: string
+          numero: string
+          org_id: string
+          resumo: Json | null
+          transcricao: Json | null
+          user_id: string | null
+        }
+        Insert: {
+          activity_id?: string | null
+          contact_id?: string
+          created_at?: string
+          deal_id?: string | null
+          duracao_s?: number | null
+          erro?: string | null
+          estado?: string
+          etapa?: string
+          etapa_em?: string
+          gravacao?: string | null
+          id?: string
+          numero?: string
+          org_id?: string
+          resumo?: Json | null
+          transcricao?: Json | null
+          user_id?: string | null
+        }
+        Update: {
+          activity_id?: string | null
+          contact_id?: string
+          created_at?: string
+          deal_id?: string | null
+          duracao_s?: number | null
+          erro?: string | null
+          estado?: string
+          etapa?: string
+          etapa_em?: string
+          gravacao?: string | null
+          id?: string
+          numero?: string
+          org_id?: string
+          resumo?: Json | null
+          transcricao?: Json | null
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ligacoes_activity_id_fkey"
+            columns: ["activity_id"]
+            isOneToOne: true
+            referencedRelation: "activities"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ligacoes_contact_id_fkey"
+            columns: ["contact_id"]
+            isOneToOne: false
+            referencedRelation: "contacts"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ligacoes_deal_id_fkey"
+            columns: ["deal_id"]
+            isOneToOne: false
+            referencedRelation: "deals"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       loss_reasons: {
         Row: {
           created_at: string | null
@@ -3213,6 +3292,47 @@ export type Database = {
             foreignKeyName: "teams_org_id_fkey"
             columns: ["org_id"]
             isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      telefonia_contas: {
+        Row: {
+          avisar: boolean
+          gravar: boolean
+          ligada: boolean
+          numero: string
+          org_id: string
+          provedor: string
+          resume: boolean
+          transcreve: boolean
+        }
+        Insert: {
+          avisar?: boolean
+          gravar?: boolean
+          ligada?: boolean
+          numero?: string
+          org_id?: string
+          provedor?: string
+          resume?: boolean
+          transcreve?: boolean
+        }
+        Update: {
+          avisar?: boolean
+          gravar?: boolean
+          ligada?: boolean
+          numero?: string
+          org_id?: string
+          provedor?: string
+          resume?: boolean
+          transcreve?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "telefonia_contas_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: true
             referencedRelation: "organizations"
             referencedColumns: ["id"]
           },

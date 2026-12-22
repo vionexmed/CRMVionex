@@ -47,3 +47,8 @@ verify_jwt = false
 # cabeçalho de autorização. A função só grava visitas; não devolve dado nenhum.
 [functions.tracking]
 verify_jwt = false
+
+# A Twilio e a Deepgram não enviam JWT. A Twilio é conferida pela assinatura com o Auth Token
+# da empresa daquela ligação; a Deepgram, por um selo por ligação no endereço de retorno.
+[functions.ligacao-webhook]
+verify_jwt = false

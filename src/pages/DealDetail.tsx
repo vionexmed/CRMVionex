@@ -17,6 +17,7 @@ import { EmptyState, ErrorState } from "@/components/layout/EstadoDaLista";
 import { Iniciais } from "@/components/layout/ListaV1";
 import { getActiveNavItem } from "@/components/layout/navegacao";
 import { LinkVoltar } from "@/components/layout/PageHeader";
+import { useLigar } from "@/components/ligacao/telefone";
 import { montarAcoesRapidas } from "@/components/negocios/acoes-rapidas";
 import { ClienteDoNegocio } from "@/components/negocios/ClienteDoNegocio";
 import { FormularioDeNegocio } from "@/components/negocios/FormularioDeNegocio";
@@ -55,6 +56,7 @@ type CompanyRow = Database["public"]["Tables"]["companies"]["Row"];
 export default function DealDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
+  const ligar = useLigar();
   const { state } = useLocation();
   const qc = useQueryClient();
   const agir = useAcao();
@@ -255,8 +257,8 @@ export default function DealDetail() {
         <div className="space-y-4">
           <ClienteDoNegocio
             deal={deal}
-            acoes={montarAcoesRapidas({ deal, registrar: () => {}, escreverEmail: () => setEscrevendoEmail(true) })
-              .filter((a) => a.chave === "email" || a.chave === "whatsapp")}
+            acoes={montarAcoesRapidas({ deal, registrar: () => {}, escreverEmail: () => setEscrevendoEmail(true), ligar })
+              .filter((a) => a.chave === "email" || a.chave === "whatsapp" || (a.chave === "ligar" && ligar && deal.contact?.phone))}
             onAbrirContato={() => setContatoNoPainel(deal.contact ?? null)}
             onAbrirEmpresa={() => setEmpresaNoPainel(deal.company ?? null)}
             onVincular={() => setEditando(true)}

@@ -14,7 +14,7 @@ import { formatarTelefone, nomeDoContato } from "@/lib/contato-formato";
  */
 export function ClienteDoNegocio({ deal, acoes, onAbrirContato, onAbrirEmpresa, onVincular }: {
   deal: DealWithRelations;
-  /** E-mail e WhatsApp, de `montarAcoesRapidas`: apagados com o motivo quando faltam. */
+  /** E-mail, Ligar e WhatsApp, de `montarAcoesRapidas`: apagados com o motivo quando faltam. */
   acoes: AcaoRapida[];
   onAbrirContato: () => void;
   onAbrirEmpresa: () => void;
@@ -32,7 +32,7 @@ export function ClienteDoNegocio({ deal, acoes, onAbrirContato, onAbrirEmpresa, 
               {contact.phone && <span className="block truncate">{formatarTelefone(contact.phone)}</span>}
               {!contact.email && !contact.phone && "Sem e-mail e sem telefone"}
             </Ficha>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-2 gap-2 [&>:last-child:nth-child(odd)]:col-span-2">
               {acoes.map(({ chave, rotulo, Icone, titulo, para, onClick, desabilitado }) => (
                 para && !desabilitado
                   ? <Button key={chave} asChild variant="outline" size="sm"><Link to={para} title={titulo}><Icone />{rotulo}</Link></Button>

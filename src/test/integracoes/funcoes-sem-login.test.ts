@@ -10,7 +10,7 @@ import { existsSync, readFileSync } from "node:fs";
 
 const SEM_LOGIN = [
   "email-track", "gmail-oauth-callback", "instagram-oauth-callback", "instagram-webhook",
-  "lead-capture", "orcamento-publico", "public-api", "tracking", "whatsapp-webhook",
+  "lead-capture", "ligacao-webhook", "orcamento-publico", "public-api", "tracking", "whatsapp-webhook",
 ];
 
 describe("funções sem login", () => {

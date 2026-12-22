@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
+import { GravacaoDaLigacao } from "@/components/ligacao/GravacaoDaLigacao";
 import { TipoDeAtividade } from "@/components/atividades/TipoDeAtividade";
 import { textoDeAtraso } from "@/components/atividades/prazo";
 import { AbasSegmentadas } from "@/components/padrao/AbasSegmentadas";
@@ -119,7 +120,7 @@ export function HistoricoDoNegocio({ deal, atividades, carregando, onReagendar }
           <>
             <ul className="divide-y divide-border pb-1">
               {(verTodas ? feitas : feitas.slice(0, VISIVEIS)).map((a) => (
-                <Linha key={a.id} atividade={a} acoes={
+                <Linha key={a.id} atividade={a} historico={atividades} acoes={
                   <MenuDaLinha titulo={a.title}>
                     {/* Reabrir só o que tinha o que fazer: nota não volta a ser pendente. */}
                     {a.completed_at && (a.due_date || a.type === "task") && (
@@ -264,7 +265,7 @@ function RegistrarAtividade({ deal }: { deal: DealWithRelations }) {
 
 /* ── Linha ─────────────────────────────────────────────────────────────────── */
 
-function Linha({ atividade: a, children, acoes }: { atividade: Activity; children: React.ReactNode; acoes: React.ReactNode }) {
+function Linha({ atividade: a, historico, children, acoes }: { atividade: Activity; historico?: Activity[]; children: React.ReactNode; acoes: React.ReactNode }) {
   return (
     <li className="flex items-start gap-3 px-[var(--respiro)] py-3">
       <TipoDeAtividade tipo={a.type} />
@@ -272,6 +273,7 @@ function Linha({ atividade: a, children, acoes }: { atividade: Activity; childre
         <p className="break-words text-sm font-semibold">{a.title}</p>
         <p className="text-xs text-muted-foreground">{children}</p>
         {a.body && <p className="mt-1.5 whitespace-pre-wrap break-words text-sm text-foreground">{a.body}</p>}
+        {historico && <GravacaoDaLigacao atividade={a} historico={historico} />}
       </div>
       <div className="-my-0.5 -mr-1.5 flex shrink-0 items-center">{acoes}</div>
     </li>

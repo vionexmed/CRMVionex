@@ -861,6 +861,27 @@
 .vx-aviso[data-swipe="move"] { transform: translateY(var(--radix-toast-swipe-move-y)); }
 .vx-aviso[data-swipe="cancel"] { transform: none; transition: transform 160ms var(--motion-ease); }
 
+/* A LIGAÇÃO. O círculo cresce com --voz (0 a 1) e muda de cor com --lado (0 equipe, 1 cliente);
+   quem escreve as duas é o Orbe.tsx, sem renderizar o React. */
+.vx-orbe { --voz: 0; --lado: 0; position: relative; flex-shrink: 0; transition: width 420ms var(--motion-lateral), height 420ms var(--motion-lateral); }
+.vx-orbe > *, .vx-orbe-corpo > * { position: absolute; inset: 0; border-radius: 50%; }
+.vx-orbe-halo { background: radial-gradient(circle, hsl(calc(206 + 50 * var(--lado)) 90% 60% / 0.5) 40%, transparent 70%); opacity: calc(0.35 + 0.65 * var(--voz)); transform: scale(calc(1.15 + 0.5 * var(--voz))); }
+.vx-orbe-corpo { overflow: hidden; transform: scale(calc(1 + 0.12 * var(--voz))); box-shadow: inset 0 0 0 1px hsl(0 0% 100% / 0.3); }
+.vx-orbe-equipe { background: linear-gradient(170deg, hsl(200 100% 88%), hsl(206 95% 62%) 48%, hsl(212 90% 44%)); }
+.vx-orbe-cliente { opacity: var(--lado); background: linear-gradient(170deg, hsl(280 100% 91%), hsl(256 88% 71%) 48%, hsl(246 70% 52%)); }
+.vx-orbe-brilho { background: radial-gradient(60% 42% at 34% 26%, hsl(0 0% 100% / 0.85), transparent), radial-gradient(70% 38% at 68% 74%, hsl(0 0% 100% / 0.42), transparent); animation: vxOrbeGira 9s linear infinite; }
+.vx-orbe[data-chamando] .vx-orbe-halo { animation: vxOrbeChama 1.8s var(--motion-ease) infinite; }
+@keyframes vxOrbeGira { to { transform: rotate(360deg); } }
+@keyframes vxOrbeChama { from { opacity: 0.8; transform: scale(1); } to { opacity: 0; transform: scale(1.6); } }
+.vx-tela-da-ligacao[data-state="open"] { animation: vxLigacaoAbre 280ms var(--motion-lateral); }
+.vx-tela-da-ligacao[data-state="closed"] { animation: vxLigacaoFecha 180ms var(--motion-estado) forwards; }
+@keyframes vxLigacaoAbre { from { opacity: 0; transform: translateY(24px) scale(0.98); } }
+@keyframes vxLigacaoFecha { to { opacity: 0; transform: translateY(24px) scale(0.98); } }
+/* Vermelho nos dois temas: no escuro o tom de erro é rosa, e desligar tem que ser óbvio. */
+.vx-desligar { background: hsl(354 85% 44%); color: hsl(0 0% 100%); }
+.vx-desligar:hover { background: hsl(354 85% 38%); }
+.vx-conversa-ao-vivo { mask-image: linear-gradient(to bottom, transparent, black 2.5rem); }
+
 /* O menu do celular: o X fica na linha do logo, sem a caixa branca por trás. */
 .vx-gaveta-do-menu { animation-timing-function: var(--motion-lateral); }
 .vx-gaveta-do-menu[data-state="open"] { animation-duration: 320ms; }

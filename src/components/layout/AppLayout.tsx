@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback, Suspense } from "react";
 import { teclaSolta, temSobreposicao } from "@/components/atalhos/atalhos";
 import { useAtalhos } from "@/components/atalhos/useAtalhos";
 import { ProvedorDeCriar } from "@/components/criar/ProvedorDeCriar";
+import { ProvedorDoTelefone } from "@/components/ligacao/ProvedorDoTelefone";
 import { useRolagemGuardada } from "@/hooks/useRolagemGuardada";
 import { adiantarPaginasDoDia, JANELAS } from "@/paginas";
 import { Outlet, useNavigate, useLocation } from "react-router-dom";
@@ -123,6 +124,7 @@ export function AppLayout() {
 
   return (
     <SidebarProvider data-casca open={sidebarOpen} onOpenChange={onSidebarOpenChange}>
+    <ProvedorDoTelefone>
     <ProvedorDeCriar>
       {/*
         A CASCA É FIXA; quem rola é o CONTEÚDO.
@@ -157,6 +159,7 @@ export function AppLayout() {
         {isAdmin && <OnboardingModal />}
       </Suspense>
     </ProvedorDeCriar>
+    </ProvedorDoTelefone>
     </SidebarProvider>
   );
 }

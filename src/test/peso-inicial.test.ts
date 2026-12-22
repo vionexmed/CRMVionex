@@ -36,6 +36,7 @@ describe("as bibliotecas pesadas têm chunk próprio", () => {
     ["dompurify", "sanitizador"],
     ["date-fns", "datas"],
     ["read-excel-file", "planilha"],
+    ["@twilio", "operadora"],
   ];
 
   it.each(pesadas)("%s vai para o chunk %s", (pacote, chunk) => {

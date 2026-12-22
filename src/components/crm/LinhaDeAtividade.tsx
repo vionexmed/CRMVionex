@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Pencil, Trash2, Check, X, Loader2 } from "@/components/icones";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -27,12 +27,15 @@ export function LinhaDeAtividade({
   aoSalvar,
   aoExcluir,
   mostrarTipo = true,
+  children,
 }: {
   atividade: { id: string; type: ActivityType; title: string | null; body: string | null; created_at: string | null };
   aoSalvar: (patch: { title: string; body: string | null }) => Promise<void>;
   aoExcluir: () => Promise<void>;
   /** A aba Notas já sabe que tudo ali é nota; repetir o rótulo só ocupa linha. */
   mostrarTipo?: boolean;
+  /** O que a linha tem a mais: a gravação e o resumo de uma ligação. */
+  children?: ReactNode;
 }) {
   const { toast } = useToast();
   const [editando, setEditando] = useState(false);
@@ -122,6 +125,7 @@ export function LinhaDeAtividade({
           <>
             <p className="text-sm font-semibold">{atividade.title}</p>
             {atividade.body && <p className="mt-0.5 text-xs text-muted-foreground">{atividade.body}</p>}
+            {children}
           </>
         )}
       </div>

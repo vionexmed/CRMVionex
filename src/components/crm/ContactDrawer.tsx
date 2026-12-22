@@ -8,12 +8,14 @@ import { focarAJanela, type Vizinhas } from "@/components/crm/vizinhas";
 import { FormularioDoContato, type DadosNoMetadata } from "@/components/crm/FormularioDoContato";
 import { LinhaDeAtividade } from "@/components/crm/LinhaDeAtividade";
 import { EstagioSelo, OrigemSelo } from "@/components/clientes/CelulasDeCliente";
+import { GravacaoDaLigacao } from "@/components/ligacao/GravacaoDaLigacao";
+import { useLigar } from "@/components/ligacao/telefone";
 import { TagsDoContato } from "@/components/clientes/Tags";
 import { LoadingState, ErrorState } from "@/components/layout/EstadoDaLista";
 import { Iniciais } from "@/components/layout/ListaV1";
 import { PageTabs } from "@/components/layout/PageTabs";
 import { BarraDeMensagem, BotaoDeIcone } from "@/components/padrao";
-import { Briefcase, Calendar, ChevronDown, Edit2, Loader2, Mail, MessageSquare, MoreHorizontal, Plus, Receipt, ShieldOff } from "@/components/icones";
+import { Briefcase, Calendar, ChevronDown, Edit2, Loader2, Mail, MessageSquare, MoreHorizontal, Phone, Plus, Receipt, ShieldOff } from "@/components/icones";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
@@ -337,6 +339,7 @@ function FichaDoContato({ contact: recebido, fechamento, onClose, onUpdate, comp
   const empresa = companies.find((c) => c.id === contact.company_id)?.name || texto(metadata.empresa_manual);
   const digitos = (contact.phone ?? "").split("@")[0].replace(/\D/g, "");
   const notas = activities.filter((a) => a.type === "note");
+  const ligar = useLigar();
   const novoNegocio = () => criar({ tipo: "negocio", contato: contact.id, empresa: contact.company_id });
 
   return (
@@ -356,7 +359,9 @@ function FichaDoContato({ contact: recebido, fechamento, onClose, onUpdate, comp
           </div>
           {!editing && (
             <div className="mt-4 flex flex-wrap gap-2">
-              <Button variant="outline" onClick={editar}><Edit2 aria-hidden="true" />Editar</Button>
+              {ligar && digitos
+                ? <BotaoDeIcone aria-label="Editar" title="Editar" onClick={editar} icone={<Edit2 aria-hidden="true" />} />
+                : <Button variant="outline" onClick={editar}><Edit2 aria-hidden="true" />Editar</Button>}
               {/* A conversa tem a chave `whatsapp:<contact_id>`; sem mensagem ainda, a tela abre
                   sem conversa, e o link do WhatsApp no telefone cobre o primeiro contato. */}
               {digitos && (
@@ -365,6 +370,9 @@ function FichaDoContato({ contact: recebido, fechamento, onClose, onUpdate, comp
                     <MessageSquare aria-hidden="true" />Conversar
                   </Link>
                 </Button>
+              )}
+              {ligar && digitos && (
+                <Button variant="outline" onClick={() => ligar({ contato: contact.id, nome })}><Phone aria-hidden="true" />Ligar</Button>
               )}
               {contact.email && (
                 <Button variant="outline" onClick={() => criar({ tipo: "email", para: contact.email!, contato: contact.id })}><Mail aria-hidden="true" />E-mail</Button>
@@ -492,7 +500,7 @@ function FichaDoContato({ contact: recebido, fechamento, onClose, onUpdate, comp
                   atividade={a}
                   aoSalvar={(patch) => salvarAtividade(a.id, patch)}
                   aoExcluir={() => excluirAtividade(a.id)}
-                />
+                ><GravacaoDaLigacao atividade={a} historico={activities} /></LinhaDeAtividade>
               ))}
               {activities.length === 0 && <EstadoLista vazio="Nenhuma atividade" carregando={carregando} falhou={falhou} onTentarNovamente={reler} />}
             </div>

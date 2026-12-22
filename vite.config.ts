@@ -88,6 +88,10 @@ export default defineConfig(({ mode }) => {
           // baixava os 394 kB de gráfico. Era o que anulava, na prática, a
           // saída do recharts do painel.
           manualChunks(id) {
+            // O ajudante de interoperabilidade CJS é de todos, e sem dono o Rollup o deixava
+            // no chunk da operadora do telefone: a ENTRADA baixava 198 kB para nada. Vai com o
+            // React, que continua folha (ele não importa nada).
+            if (id.includes("commonjsHelpers")) return "react";
             if (!id.includes("node_modules")) return;
 
             // Compartilhados primeiro: quem os reivindica define o acoplamento.
@@ -139,6 +143,8 @@ export default defineConfig(({ mode }) => {
             // cmdk 44 KB, dompurify 26 KB -- quase todo o
             // vendor em quatro pacotes com um ou dois importadores cada.
             if (id.includes("libphonenumber")) return "telefone";
+            // O telefone do CRM: só desce na primeira ligação, com as dependências dele.
+            if (id.includes("@twilio") || /node_modules\/(loglevel|events)\//.test(id)) return "operadora";
             // Leitor de xlsx: UM importador, e dinâmico. Sem regra própria ele
             // cai no catch-all `vendor`, que é pré-carregado na entrada -- e a
             // tela de login passa a baixar um parser de planilha. Medido: 19 kB

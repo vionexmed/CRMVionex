@@ -397,3 +397,18 @@ motivo. Teste que grita sem motivo é teste que alguém desliga.
 - Gatilhos rodam em ordem ALFABÉTICA: `pronta_*` vem depois dos que dão responsável ao lead.
 - Os padrões estão no SQL e em `src/lib/automacoes-prontas.ts`; um teste confere que batem.
 - `tag_ids` só existe em `contatos_com_ultimo_contato`. Quem recriar a visão leva a coluna.
+
+## Ligação pelo CRM
+
+- O telefone é da EMPRESA (`telefonia_contas`; chaves em `telefonia_secrets`, que o navegador não
+  lê). O navegador manda só o contato: quem escolhe o número a discar é a função `ligacao`.
+- `encerrar_ligacao` cria UMA atividade `call` por ligação. Não atendida leva
+  `automacao = 'ligacao_sem_resposta'`, e por isso o lead não vira contatado.
+- `ligacao-webhook` roda sem JWT: quem prova a origem é a assinatura da Twilio e, na transcrição,
+  um selo por ligação. Publicar com `--no-verify-jwt` (já está no `config.toml`).
+- O histórico usa a transcrição da GRAVAÇÃO. A conversa ao vivo (`ao-vivo.ts`) é só para a tela e
+  não é guardada; se falhar, a ligação segue. Ela só liga em empresa que grava.
+- O volume da voz passa por `ref` e variável CSS (`--voz`, `--lado`), nunca por estado: chega 20
+  vezes por segundo. O SDK da Twilio tem chunk próprio (`operadora`) e só desce ao ligar.
+- A barra (`.vx-ligacao`) fica por cima das gavetas. Todo `Sheet`/`Dialog` passa por
+  `foraDaLigacao`, senão desligar fechava a ficha.

@@ -2,6 +2,7 @@ import * as React from "react";
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import { X } from "@/components/icones";
 
+import { foraDaLigacao } from "@/lib/fora-da-ligacao";
 import { cn } from "@/lib/utils";
 
 const Dialog = DialogPrimitive.Root;
@@ -40,6 +41,7 @@ const DialogContent = React.forwardRef<
         className,
       )}
       {...props}
+      onInteractOutside={foraDaLigacao(props.onInteractOutside)}
     >
       <div data-overlay-scroll className="-m-1 flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto p-1 [gap:inherit]">{children}</div>
       <DialogPrimitive.Close className="vx-overlay-close absolute right-2 top-2 z-20 flex h-11 w-11 items-center justify-center rounded-md bg-card text-muted-foreground ring-offset-background transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none">

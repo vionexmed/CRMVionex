@@ -1,4 +1,6 @@
 import { Calendar, Mail, MessageCircle, Pencil, Phone } from "@/components/icones";
+import type { PedidoDeLigacao } from "@/components/ligacao/telefone";
+import { nomeDoContato } from "@/lib/contato-formato";
 import type { DealWithRelations } from "@/lib/api/deals";
 import type { AcaoRapida } from "@/components/negocios/ResumoDoNegocio";
 
@@ -14,16 +16,18 @@ export type TipoParaRegistrar = "note" | "call" | "task";
  * Nota, E-mail, Ligar, WhatsApp, Tarefa -- ligados ao que já existe.
  *
  * - Nota, Ligar e Tarefa abrem o formulário de atividade do negócio com o tipo
- *   escolhido. "Ligar" REGISTRA a ligação: discar é do telefone, e o que o CRM
- *   precisa é que ela vire histórico (é o que conta como abordagem no painel).
+ *   escolhido. "Ligar" disca pelo navegador quando a empresa conectou o telefone;
+ *   sem ele, REGISTRA a ligação (é o que conta como abordagem no painel).
  * - E-mail abre o compositor do CRM, amarrado ao contato e ao negócio.
  * - WhatsApp abre a conversa do contato em Comunicação -- o mesmo destino do
  *   "Abrir conversa" da ficha da pessoa.
  */
-export function montarAcoesRapidas({ deal, registrar, escreverEmail }: {
+export function montarAcoesRapidas({ deal, registrar, escreverEmail, ligar }: {
   deal: DealWithRelations;
   registrar: (tipo: TipoParaRegistrar) => void;
   escreverEmail?: () => void;
+  /** De `useLigar`. Nulo: telefone não conectado. */
+  ligar?: ((pedido: PedidoDeLigacao) => void) | null;
 }): AcaoRapida[] {
   const email = deal.contact?.email?.trim() || null;
   const telefone = deal.contact?.phone?.trim() || null;
@@ -35,7 +39,10 @@ export function montarAcoesRapidas({ deal, registrar, escreverEmail }: {
       desabilitado: !email || !escreverEmail,
       onClick: escreverEmail,
     },
-    { chave: "ligar", rotulo: "Ligar", Icone: Phone, titulo: "Registrar ligação", onClick: () => registrar("call") },
+    ligar && deal.contact && telefone
+      ? { chave: "ligar", rotulo: "Ligar", Icone: Phone, titulo: `Ligar para ${telefone}`,
+          onClick: () => ligar({ contato: deal.contact!.id, negocio: deal.id, nome: nomeDoContato(deal.contact!.first_name, deal.contact!.last_name) }) }
+      : { chave: "ligar", rotulo: "Ligar", Icone: Phone, titulo: "Registrar ligação", onClick: () => registrar("call") },
     {
       chave: "whatsapp", rotulo: "WhatsApp", Icone: MessageCircle,
       titulo: !deal.contact ? "Sem contato vinculado" : !telefone ? "Sem telefone no contato" : "Abrir conversa no WhatsApp",

@@ -14,6 +14,7 @@ import { SeloDeNegocio } from "@/components/crm/SeloDeNegocio";
 import {
   AcoesRapidas, AlertaDeAtraso, FatosDoNegocio, TempoNaEtapa, TrilhaDeEtapas,
 } from "@/components/negocios/ResumoDoNegocio";
+import { useLigar } from "@/components/ligacao/telefone";
 import { montarAcoesRapidas, type TipoParaRegistrar } from "@/components/negocios/acoes-rapidas";
 import { ReagendarAtividade } from "@/components/negocios/ReagendarAtividade";
 import {
@@ -71,6 +72,7 @@ export function PainelDoNegocio({
   const etapa = ordenadas.find((e) => e.id === deal.stage_id) ?? null;
   const id = identidadeDoNegocio(deal);
   const agora = Date.now();
+  const ligar = useLigar();
   const proxima = proximaAtividade(deal.atividades, agora);
   const naEtapa = diasNaEtapa(deal, agora);
   const parado = diasParado(deal, agora);
@@ -181,6 +183,7 @@ export function PainelDoNegocio({
           deal,
           registrar: (tipo) => onRegistrar(deal, tipo),
           escreverEmail: onEscreverEmail ? () => onEscreverEmail(deal) : undefined,
+          ligar,
         })} />
         <div className="flex gap-2">
           <Button asChild variant="outline" size="sm" className="flex-1">
