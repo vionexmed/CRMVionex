@@ -1,6 +1,7 @@
 import { Link } from "react-router-dom";
 import vionexLogo from "@/assets/vionex-logo-sidebar.png";
 import { NotificationBell } from "@/components/crm/NotificationBell";
+import { MenuNovo } from "@/components/criar/MenuNovo";
 import { Search } from "@/components/icones";
 import { SidebarTrigger, useSidebar } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
@@ -25,6 +26,7 @@ export function AppHeader({ onOpenSearch }: AppHeaderProps) {
       <button type="button" onClick={onOpenSearch} aria-label="Buscar no CRM" className={cn(CLASSE_DO_BOTAO_DA_BARRA, "ml-auto h-11 w-11")}>
         <Search aria-hidden="true" className="h-5 w-5" />
       </button>
+      <MenuNovo className={cn(CLASSE_DO_BOTAO_DA_BARRA, "h-11 w-11")} />
       <NotificationBell />
     </header>
   );

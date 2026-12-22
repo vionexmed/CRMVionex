@@ -146,6 +146,7 @@
        Durações da escala do Fluent: 100ms estado, 200ms entrada, 400ms gráfico. */
     --motion-ease: cubic-bezier(0, 0, 0, 1);
     --motion-estado: cubic-bezier(0.33, 0, 0.67, 1);
+    --motion-lateral: cubic-bezier(0.32, 0.72, 0, 1);
 
     /*
      * O RESPIRO, POR DENSIDADE.
@@ -504,6 +505,22 @@
     border-radius: 999px; background: hsl(var(--sidebar-primary));
   }
   .vx-nav-active svg { color: hsl(var(--sidebar-primary)); }
+  /* Uma tecla, na lista de atalhos. */
+  .vx-tecla {
+    display: inline-flex; align-items: center; justify-content: center; min-width: 24px; height: 24px; padding: 0 6px;
+    border: 1px solid hsl(var(--border)); border-bottom-width: 2px; border-radius: 4px; background: hsl(var(--card));
+    font-family: var(--font-ui); font-size: 0.75rem; line-height: 1; color: hsl(var(--muted-foreground));
+  }
+  /* Abrir e recolher a lateral. Só a largura anima, na curva de frear do Fluent; o que não
+     cabe some ANTES de a borda chegar e volta quando já há espaço. Nada muda de lugar. */
+  .vx-lateral { width: 15rem; transition: width 300ms var(--motion-lateral); }
+  .vx-lateral[data-state="collapsed"] { width: 3.5rem; }
+  .vx-lateral-aberta { transition: opacity 180ms var(--motion-estado) 90ms; }
+  .vx-lateral[data-state="collapsed"] .vx-lateral-aberta { opacity: 0; transition: opacity 90ms var(--motion-estado); }
+  .vx-lateral-recolhida { opacity: 0; transition: opacity 90ms var(--motion-estado); }
+  .vx-lateral[data-state="collapsed"] .vx-lateral-recolhida { opacity: 1; transition: opacity 180ms var(--motion-estado) 120ms; }
+  .vx-lateral-seta { transition: transform 300ms var(--motion-lateral); }
+  .vx-lateral[data-state="collapsed"] .vx-lateral-seta { transform: rotate(-180deg); }
   /* O número de não lidos sobre o sino: o Caption 2 do Fluent (10px), o único texto
      do sistema abaixo de 12px. */
   .vx-contador {
@@ -824,6 +841,13 @@
 .vx-sheet { max-height: 100dvh; overflow: hidden; }
 @media (max-width: 639px) { .vx-sheet { max-width: 100vw; } }
 .vx-dialog, .vx-sheet { animation-timing-function: var(--motion-ease); }
+/* O menu do celular: o X fica na linha do logo, sem a caixa branca por trás. */
+.vx-gaveta-do-menu { animation-timing-function: var(--motion-lateral); }
+.vx-gaveta-do-menu[data-state="open"] { animation-duration: 320ms; }
+.vx-gaveta-do-menu > .vx-overlay-close { top: 6px; right: 8px; background: transparent; color: hsl(var(--sidebar-muted)); }
+
+/* A espera só aparece se a página demorar: num clique já adiantado ela seria um piscar. */
+.vx-espera { animation: vxPageIn 160ms var(--motion-ease) 200ms backwards; }
 
 /* Remove movimento sem zerar transforms de posicionamento (Radix/dnd-kit). */
 @media (prefers-reduced-motion: reduce) {

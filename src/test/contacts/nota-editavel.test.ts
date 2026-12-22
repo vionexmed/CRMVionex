@@ -144,8 +144,10 @@ describe("a origem do contato deixou de ser só leitura", () => {
   /** Limpar o formulário tem de limpar isto também, ou o próximo cadastro
    *  herda a origem do anterior sem ninguém perceber. */
   it("fechar e reabrir volta ao padrão", () => {
-    const i = CADASTRO.indexOf("const reset");
-    expect(CADASTRO.slice(i, i + 300)).toContain('setOrigem("manual")');
+    // O formulário só existe com a janela aberta: cada abertura nasce do zero, sem um
+    // `reset` para alguém esquecer de completar.
+    expect(CADASTRO).toMatch(/<NovoContato /);
+    expect(CADASTRO).toMatch(/const \[origem, setOrigem\] = useState\("manual"\)/);
   });
 
   /** `metadata` é um JSON com mais coisa dentro (cidade, país, marca de

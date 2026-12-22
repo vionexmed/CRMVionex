@@ -84,11 +84,11 @@ describe("contactsApi.updateOwner()", () => {
 
   it("resolves when owner is set to null", async () => {
     mockFrom.mockReturnValue(makeChain({ data: null, error: null }));
-    await expect(contactsApi.updateOwner("contact-1", null)).resolves.toBeUndefined();
+    await expect(contactsApi.updateOwner(["contact-1"], null)).resolves.toBeUndefined();
   });
 
   it("resolves when owner is a valid id", async () => {
     mockFrom.mockReturnValue(makeChain({ data: null, error: null }));
-    await expect(contactsApi.updateOwner("contact-1", "user-99")).resolves.toBeUndefined();
+    await expect(contactsApi.updateOwner(["contact-1"], "user-99")).resolves.toBeUndefined();
   });
 });

@@ -13,6 +13,7 @@ import { useCreateActivity, useUpdateActivity } from "@/hooks/queries/useActivit
 import { useMembers } from "@/hooks/queries/useMembers";
 import { useAcao } from "@/hooks/useAcao";
 import { useOrg } from "@/hooks/useOrg";
+import { useFechamento, useRascunho } from "@/hooks/useRascunho";
 import type { Activity } from "@/lib/api/activities";
 import {
   ATIVIDADE_JA_ACONTECEU, ATIVIDADE_ROTULO, ATIVIDADE_TIPOS_MANUAIS, type ActivityType,
@@ -37,27 +38,32 @@ type Campos = {
   negocio: string; contato: string; responsavel: string; concluida: boolean;
 };
 
+/** O que já se sabe ao criar a partir de um negócio ou de um contato. */
+export type AtividadeInicial = { tipo?: ActivityType; titulo?: string; contato?: string | null; negocio?: string | null };
+
 /** `"none"` no responsável: "Você" ao criar, "Ninguém" ao editar. */
-const camposDe = (a: Activity | null, dia: Date | null): Campos => a ? {
+const camposDe = (a: Activity | null, dia: Date | null, inicial?: AtividadeInicial): Campos => a ? {
   tipo: a.type, titulo: a.title, corpo: a.body ?? "", quando: a.due_date ? paraCampoDeDataHora(a.due_date) : "",
   negocio: a.deal_id ?? "none", contato: a.contact_id ?? "none", responsavel: a.user_id ?? "none", concluida: !!a.completed_at,
 } : {
-  tipo: "task", titulo: "", corpo: "", quando: dia ? paraCampoDeDataHora(dia) : "",
-  negocio: "none", contato: "none", responsavel: "none", concluida: false,
+  tipo: inicial?.tipo ?? "task", titulo: inicial?.titulo ?? "", corpo: "", quando: dia ? paraCampoDeDataHora(dia) : "",
+  negocio: inicial?.negocio ?? "none", contato: inicial?.contato ?? "none", responsavel: "none", concluida: false,
 };
 
 /** Criar e editar atividade. */
-export function FormularioDeAtividade({ aberto, onFechar, atividade, dia = null, contatos, negocios, empresas, onExcluir }: {
+export function FormularioDeAtividade({ aberto, onFechar, atividade, dia = null, inicial, contatos, negocios, empresas, onExcluir }: {
   aberto: boolean;
   onFechar: () => void;
   /** Ausente: cria uma nova. */
   atividade: Activity | null;
   /** Prazo sugerido ao criar a partir de um dia do calendário. */
   dia?: Date | null;
+  inicial?: AtividadeInicial;
   contatos: Contato[];
   negocios: Negocio[];
   empresas: Empresa[];
-  onExcluir: (a: Activity) => void;
+  /** Só na edição. */
+  onExcluir?: (a: Activity) => void;
 }) {
   const { orgId } = useOrg();
   const { user } = useAuth();
@@ -65,15 +71,20 @@ export function FormularioDeAtividade({ aberto, onFechar, atividade, dia = null,
   const { data: membros = [] } = useMembers();
   const { mutateAsync: criar } = useCreateActivity();
   const { mutateAsync: atualizar } = useUpdateActivity();
-  const [form, setForm] = useState<Campos>(() => camposDe(atividade, dia));
+  const [form, setForm] = useState<Campos>(() => camposDe(atividade, dia, inicial));
   const [salvando, setSalvando] = useState(false);
   const mudar = (parte: Partial<Campos>) => setForm((f) => ({ ...f, ...parte }));
+  const fechamento = useFechamento(onFechar);
+  const { comecar } = useRascunho(fechamento, form, { ativo: aberto, ocupado: salvando });
 
   // Só ao abrir ou trocar de atividade: a lista se atualiza por baixo, e recomeçar o
   // formulário ali apagaria o que a pessoa está digitando.
   const id = atividade?.id;
   useEffect(() => {
-    if (aberto) setForm(camposDe(atividade, dia));
+    if (!aberto) return;
+    const campos = camposDe(atividade, dia, inicial);
+    setForm(campos);
+    comecar(campos);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aberto, id]);
 
@@ -137,7 +148,8 @@ export function FormularioDeAtividade({ aberto, onFechar, atividade, dia = null,
   };
 
   return (
-    <Sheet open={aberto} onOpenChange={(o) => !o && !salvando && onFechar()}>
+    <>
+    <Sheet open={aberto} onOpenChange={(o) => !o && fechamento.fechar()}>
       <SheetContent
         className="sm:max-w-md"
         // Ao editar, o foco vai para a gaveta: o primeiro campo abriria o teclado do celular.
@@ -218,12 +230,12 @@ export function FormularioDeAtividade({ aberto, onFechar, atividade, dia = null,
           </div>
 
           <SheetFooter className="mt-auto">
-            {editando && (
+            {editando && onExcluir && (
               <Button type="button" variant="ghost" className="text-destructive hover:text-destructive sm:mr-auto" disabled={salvando} onClick={() => onExcluir(atividade)}>
                 <Trash2 />Excluir
               </Button>
             )}
-            <Button type="button" variant="outline" onClick={onFechar} disabled={salvando}>Cancelar</Button>
+            <Button type="button" variant="outline" onClick={() => fechamento.fechar()} disabled={salvando}>Cancelar</Button>
             <Button type="submit" disabled={!form.titulo.trim() || salvando}>
               {salvando && <Loader2 className="animate-spin" />}{editando ? "Salvar" : "Criar atividade"}
             </Button>
@@ -231,5 +243,7 @@ export function FormularioDeAtividade({ aberto, onFechar, atividade, dia = null,
         </form>
       </SheetContent>
     </Sheet>
+    {fechamento.pergunta}
+    </>
   );
 }

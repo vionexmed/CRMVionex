@@ -121,9 +121,10 @@ describe("sidebar primária: lista plana, sem subpáginas", () => {
   it("mantém nomes acessíveis e seleção quando recolhida", () => {
     sidebar("/instagram", false);
     expect(screen.getByRole("link", { name: "Atendimento" })).toHaveAttribute("aria-current", "page");
-    // Recolhida, os grupos viram divisórias finas e o rótulo some.
-    expect(screen.queryByText("Comunicação")).toBeNull();
-    expect(screen.getAllByRole("separator").length).toBeGreaterThanOrEqual(3);
+    // O rótulo continua no lugar e some por opacidade: tirá-lo da árvore fazia os ícones
+    // pularem enquanto a lateral fecha.
+    expect(screen.getByText("Comunicação").closest(".vx-lateral-aberta")).not.toBeNull();
+    expect(document.querySelectorAll(".vx-lateral-recolhida").length).toBeGreaterThanOrEqual(3);
   });
 });
 

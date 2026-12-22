@@ -1,0 +1,39 @@
+import { lazy, Suspense, useCallback, useRef, useState, type ReactNode } from "react";
+import { ContextoDeCriar, type Criar } from "./criar";
+
+/** Os seis formulários só são baixados quando alguém cria alguma coisa. */
+const JanelaDeCriar = lazy(() => import("./JanelaDeCriar").then((m) => ({ default: m.JanelaDeCriar })));
+
+/** Onde o foco estava. O item do menu some com ele; quem fica é o botão que o abriu. */
+function deOndeVeio(): HTMLElement | null {
+  const ativo = document.activeElement;
+  const menu = ativo?.closest('[role="menu"]');
+  return (menu ? document.getElementById(menu.getAttribute("aria-labelledby") ?? "") : ativo) as HTMLElement | null;
+}
+
+/** Quanto a janela leva para sair da tela. */
+const SAIDA_MS = 300;
+
+/** Criar qualquer registro de qualquer tela. A janela abre por cima, e a tela continua onde estava. */
+export function ProvedorDeCriar({ children }: { children: ReactNode }) {
+  const [atual, setAtual] = useState<{ pedido: Criar; vez: number; aberta: boolean } | null>(null);
+  const origem = useRef<HTMLElement | null>(null);
+  const criar = useCallback((pedido: Criar) => {
+    origem.current = deOndeVeio();
+    setAtual((a) => ({ pedido, vez: (a?.vez ?? 0) + 1, aberta: true }));
+  }, []);
+  const fechar = useCallback(() => {
+    setAtual((a) => (a ? { ...a, aberta: false } : a));
+    // Quem usa o teclado continua de onde estava, a menos que o foco já tenha ido a outro lugar.
+    window.setTimeout(() => { if (document.activeElement === document.body) origem.current?.focus({ preventScroll: true }); }, SAIDA_MS);
+  }, []);
+  return (
+    <ContextoDeCriar.Provider value={criar}>
+      {children}
+      <Suspense fallback={null}>
+        {/* A `vez` na chave: cada pedido é um formulário novo, com o que ele trouxe. */}
+        {atual && <JanelaDeCriar key={atual.vez} pedido={atual.pedido} aberta={atual.aberta} onFechar={fechar} />}
+      </Suspense>
+    </ContextoDeCriar.Provider>
+  );
+}

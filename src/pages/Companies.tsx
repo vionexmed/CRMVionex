@@ -3,7 +3,6 @@ import {
   Pagina, BarraDeFerramentas, BotaoTracejado, BotaoDeIcone, CaixaDeSelecao, CartaoDeRegistro, ConfirmarExclusao,
   GradeDeRegistros, MenuExibir,
 } from "@/components/padrao";
-import { useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useAuth } from "@/contexts/AuthContext";
 import { useOrg } from "@/hooks/useOrg";
@@ -24,6 +23,8 @@ import {
 } from "@/components/icones";
 import { mensagemErro } from "@/lib/erro-supabase";
 import { useToast } from "@/hooks/use-toast";
+import { paginaDaUrl, paginaParaUrl, useBuscaNaUrl, useFichaNaUrl, useOrdenacaoNaUrl, useParametrosDaUrl } from "@/hooks/useParametrosDaUrl";
+import { vizinhasDe } from "@/components/crm/Ficha";
 import { CompanyDrawer } from "@/components/crm/CompanyDrawer";
 import { CompanyCreateModal } from "@/components/crm/CompanyCreateModal";
 import { CSVImportModal } from "@/components/crm/CSVImportModal";
@@ -33,7 +34,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { companiesApi } from "@/lib/api/companies";
 import { useCompanies, useDeleteCompanies, companiesKeys } from "@/hooks/queries/useCompanies";
 import { useMembers } from "@/hooks/queries/useMembers";
-import { SortHeader, useOrdenacao } from "@/components/layout/SortHeader";
+import { SortHeader } from "@/components/layout/SortHeader";
 import { LoadingState, ErrorState, EmptyState } from "@/components/layout/EstadoDaLista";
 import { formatarData, formatarMoedaInteira, pluralizar } from "@/lib/formato";
 import { SemOrganizacao } from "@/components/layout/SemOrganizacao";
@@ -43,6 +44,7 @@ import { BarraDeFiltros, BarraDeSelecao } from "@/components/layout/BarraDeAcoes
 type Company = Database["public"]["Tables"]["companies"]["Row"];
 
 type SortKey = "name" | "domain" | "industry" | "size" | "revenue" | "created_at";
+const COLUNAS_QUE_ORDENAM: readonly SortKey[] = ["name", "domain", "industry", "size", "revenue", "created_at"];
 type ViewMode = "table" | "cards";
 const PAGE_SIZE = 50;
 
@@ -66,47 +68,46 @@ export default function Companies() {
   const { data: members = [] } = useMembers();
   const excluirEmpresas = useDeleteCompanies();
 
-  const [search, setSearch] = useState("");
-  const [viewMode, setViewMode] = useState<ViewMode>("table");
-  const { sortKey, sortDir, toggleSort, setSortDir } = useOrdenacao<SortKey>("created_at");
-  const [page, setPage] = useState(0);
-  const [filters, setFilters] = useState<CompanyFilters>({});
+  // Busca, filtros, ordem, página e visão moram na URL: voltar devolve a lista como estava.
+  const url = useParametrosDaUrl();
+  const { params: searchParams, mudar: mudarUrl } = url;
+  const busca = useBuscaNaUrl(searchParams.get("q") ?? "", (q) => mudarUrl({ q, pagina: null }));
+  const search = busca.texto.trim();
+  const viewMode: ViewMode = searchParams.get("ver") === "cartoes" ? "cards" : "table";
+  const setViewMode = (v: ViewMode) => mudarUrl({ ver: v === "cards" ? "cartoes" : null });
+  const { sortKey, sortDir, toggleSort, setSortDir } = useOrdenacaoNaUrl<SortKey>(url, COLUNAS_QUE_ORDENAM, "created_at");
+  const setPage = (p: number) => mudarUrl({ pagina: paginaParaUrl(p) });
+  const filters = useMemo<CompanyFilters>(() => ({
+    industry: searchParams.get("segmento") ?? undefined,
+    size: searchParams.get("porte") ?? undefined,
+    ownerId: searchParams.get("responsavel") ?? undefined,
+  }), [searchParams]);
+  const setFilters = (f: CompanyFilters) => mudarUrl({ segmento: f.industry, porte: f.size, responsavel: f.ownerId, pagina: null });
+  const algumFiltro = Object.values(filters).some(Boolean);
+  const limparTudo = () => { busca.setTexto(""); mudarUrl({ q: null, segmento: null, porte: null, responsavel: null, pagina: null }); };
   const [showFilters, setShowFilters] = useState(false);
   const [selectedCompanies, setSelectedCompanies] = useState<Set<string>>(new Set());
   /** Exclusão aguardando confirmação, com o que está ligado às empresas. */
   const [exclusao, setExclusao] = useState<{ ids: string[]; contatos: number; negocios: number } | null>(null);
 
-  // Buscar estando na página 3 mostrava uma tabela vazia: o recorte continuava na página 3.
-  useEffect(() => { setPage(0); }, [search, filters, sortKey, sortDir]);
-  // Seleção não sobrevive a mudança de página ou filtro: a exclusão em lote atingiria
-  // empresas que ninguém está vendo.
-  useEffect(() => { setSelectedCompanies(new Set()); }, [page, search, filters]);
 
   const [createOpen, setCreateOpen] = useState(false);
   const [csvOpen, setCsvOpen] = useState(false);
-  const [searchParams, setSearchParams] = useSearchParams();
-  const recordId = searchParams.get("id");
+  const ficha = useFichaNaUrl();
+  const recordId = ficha.id;
   const detail = useCompanyFromSearch(recordId);
-  const drawerCompany = !detail.isError && detail.data?.org_id === orgId && detail.data?.id === recordId ? detail.data : null;
-  const setDrawerCompany = (record: Company | null) => {
-    setSearchParams((previous) => {
-      const next = new URLSearchParams(previous);
-      if (record) next.set("id", record.id);
-      else next.delete("id");
-      return next;
-    });
-  };
-
+  // Enquanto a ficha é lida, vale a linha que já está na lista: ela abre na hora.
+  const drawerCompany: Company | null = !detail.isError && detail.data?.org_id === orgId && detail.data?.id === recordId
+    ? detail.data
+    : recordId && detail.isPending ? companies.find((c) => c.id === recordId) ?? null : null;
 
   useEffect(() => {
     const acao = searchParams.get("action");
     if (acao === "new" || acao === "import") {
       if (acao === "new") setCreateOpen(true); else setCsvOpen(true);
-      const next = new URLSearchParams(searchParams);
-      next.delete("action");
-      setSearchParams(next, { replace: true });
+      mudarUrl({ action: null });
     }
-  }, [searchParams, setSearchParams]);
+  }, [searchParams, mudarUrl]);
 
   // Realtime subscription — invalidate React Query cache on remote changes
   useEffect(() => {
@@ -156,8 +157,14 @@ export default function Companies() {
   }, [filtered, sortKey, sortDir]);
 
   const totalPages = Math.ceil(sorted.length / PAGE_SIZE);
+  /** A página pedida na URL pode não existir mais: a lista encolheu, ou o link é antigo. */
+  const page = Math.min(paginaDaUrl(searchParams.get("pagina")), Math.max(0, totalPages - 1));
   const paginated = sorted.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE);
 
+
+  // Seleção não sobrevive a mudança de página ou filtro: a exclusão em lote atingiria
+  // empresas que ninguém está vendo.
+  useEffect(() => { setSelectedCompanies(new Set()); }, [page, search, filters]);
 
   const allSelected = paginated.length > 0 && paginated.every((c) => selectedCompanies.has(c.id));
   const toggleAll = () => {
@@ -220,7 +227,7 @@ export default function Companies() {
         </Button>
       }
     >
-      {recordId && detail.isPending && <p role="status" className="shrink-0 text-sm text-muted-foreground">Abrindo empresa…</p>}
+      {recordId && detail.isPending && !drawerCompany && <p role="status" className="shrink-0 text-sm text-muted-foreground">Abrindo empresa…</p>}
       {recordId && (detail.isError || (detail.isSuccess && !drawerCompany)) && (
         <div role="alert" className="flex shrink-0 flex-wrap items-center gap-3 border-b border-border pb-4">
           <div className="min-w-0 flex-1">
@@ -228,12 +235,12 @@ export default function Companies() {
             <p className="text-xs text-muted-foreground">{detail.isError ? mensagemErro(detail.error) : "O registro foi removido ou você não tem acesso nesta organização."}</p>
           </div>
           <Button variant="outline" size="sm" onClick={() => void detail.refetch()}>Tentar novamente</Button>
-          <Button variant="ghost" size="sm" onClick={() => setDrawerCompany(null)}>Voltar à lista</Button>
+          <Button variant="ghost" size="sm" onClick={ficha.fechar}>Voltar à lista</Button>
         </div>
       )}
 
       <BarraDeFerramentas
-        busca={{ valor: search, onChange: setSearch, placeholder: "Pesquisar…", rotulo: "Buscar empresas" }}
+        busca={{ valor: busca.texto, onChange: busca.setTexto, placeholder: "Pesquisar…", rotulo: "Buscar empresas" }}
         contador={filtered.length}
       >
         <BotaoTracejado icone={<Filter aria-hidden="true" />} aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}>
@@ -263,7 +270,7 @@ export default function Companies() {
           </DropdownMenuContent>
         </DropdownMenu>
       </BarraDeFerramentas>
-      {(filters.industry || filters.size || filters.ownerId) && (
+      {algumFiltro && (
         <div role="group" aria-label="Filtros aplicados" className="flex shrink-0 flex-wrap items-center gap-2">
           {filters.industry && (
             <ChipDeFiltro ativo onRemover={() => setFilters({ ...filters, industry: undefined })} rotuloRemover="Remover filtro de segmento">
@@ -319,7 +326,7 @@ export default function Companies() {
               </SelectContent>
             </Select>
           </div>
-          {Object.values(filters).some(Boolean) && (
+          {algumFiltro && (
             <Button variant="ghost" size="sm" className="self-end" onClick={() => setFilters({})}>
               <X />Limpar filtros
             </Button>
@@ -356,24 +363,21 @@ export default function Companies() {
       {!carregando && !falhou && filtered.length === 0 && (
         <EmptyState
           icone={Building2Icon}
-          titulo={search ? "Nenhuma empresa encontrada" : "Nenhuma empresa cadastrada"}
-          descricao={
-            search
-              ? "Nenhuma empresa corresponde ao que você buscou."
-              : "Cadastre a primeira empresa ou importe uma planilha."
-          }
-          acao={
-            !search && (
-              <Button size="sm" onClick={() => setCreateOpen(true)}>
-                <Plus />Nova empresa
-              </Button>
-            )
-          }
+          titulo={companies.length > 0 ? "Nenhuma empresa encontrada" : "Nenhuma empresa cadastrada"}
+          descricao={companies.length > 0 ? "Nenhum resultado para a busca e os filtros atuais." : "Cadastre a primeira empresa ou importe uma planilha."}
+          acao={companies.length > 0
+            ? <Button variant="outline" size="sm" onClick={limparTudo}>Limpar busca e filtros</Button>
+            : (
+              <>
+                <Button size="sm" onClick={() => setCreateOpen(true)}><Plus />Nova empresa</Button>
+                <Button variant="outline" size="sm" onClick={() => setCsvOpen(true)}><Upload />Importar planilha</Button>
+              </>
+            )}
         />
       )}
 
       {!carregando && !falhou && filtered.length > 0 && viewMode === "table" && (
-        <div className="vx-table min-h-0 overflow-auto" data-selecionando={selectedCompanies.size > 0 || undefined}>
+        <div data-rolagem="tabela" className="vx-table min-h-0 overflow-auto" data-selecionando={selectedCompanies.size > 0 || undefined}>
           <Table containerClassName="overflow-visible">
             <TableHeader className="sticky top-0 z-10 bg-card">
               <TableRow>
@@ -389,7 +393,7 @@ export default function Companies() {
             </TableHeader>
             <TableBody>
               {paginated.map((c) => (
-                <TableRow key={c.id} data-state={selectedCompanies.has(c.id) ? "selected" : undefined} className="cursor-pointer" onClick={() => setDrawerCompany(c)}>
+                <TableRow key={c.id} data-state={selectedCompanies.has(c.id) ? "selected" : undefined} className="cursor-pointer" onClick={() => ficha.abrir(c.id)}>
                   <TableCell onClick={(e) => e.stopPropagation()}>
                     <CaixaDeSelecao rotulo={`Selecionar ${c.name}`} estado={selectedCompanies.has(c.id)} onChange={() => toggleOne(c.id)} />
                   </TableCell>
@@ -423,7 +427,7 @@ export default function Companies() {
       {!carregando && !falhou && filtered.length > 0 && viewMode === "cards" && (
         <GradeDeRegistros>
           {paginated.map((c) => (
-            <CartaoDeRegistro key={c.id} onClick={() => setDrawerCompany(c)}>
+            <CartaoDeRegistro key={c.id} onClick={() => ficha.abrir(c.id)}>
               <span className="flex min-w-0 items-center gap-3">
                 <Iniciais nome={c.name} forma="empresa" tamanho="lg" />
                 <span className="min-w-0">
@@ -466,7 +470,8 @@ export default function Companies() {
           : "Não dá para desfazer."}
       </ConfirmarExclusao>
 
-      <CompanyDrawer key={`${user?.id}:${orgId}:${recordId}`} company={drawerCompany} onClose={() => setDrawerCompany(null)} onUpdate={invalidate} />
+      <CompanyDrawer key={`${user?.id}:${orgId}`} company={drawerCompany} onClose={ficha.fechar} onUpdate={invalidate}
+        vizinhas={vizinhasDe(paginated.map((c) => c.id), recordId, ficha.abrir)} />
       <CompanyCreateModal open={createOpen} onOpenChange={setCreateOpen} onCreated={invalidate} />
       <CSVImportModal open={csvOpen} onOpenChange={setCsvOpen} onImported={invalidate} entityType="companies" />
     </Pagina>

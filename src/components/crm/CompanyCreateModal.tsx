@@ -1,9 +1,11 @@
 import { useState, type FormEvent } from "react";
+import { useNavigate } from "react-router-dom";
 import { CamposDaEmpresa, dadosDaEmpresa, paraGravar } from "@/components/crm/CamposDaEmpresa";
 import { CamposExtras } from "@/components/crm/CamposExtras";
 import { SeletorDeContato } from "@/components/crm/SeletorDeContato";
 import { Loader2, X } from "@/components/icones";
 import { Campo } from "@/components/padrao";
+import { avisar } from "@/components/padrao/avisar";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { useAuth } from "@/contexts/AuthContext";
@@ -12,6 +14,7 @@ import { useContactsPicker } from "@/hooks/queries/useContacts";
 import { useCreateCompany } from "@/hooks/queries/useCompanies";
 import { useAcao } from "@/hooks/useAcao";
 import { useOrg } from "@/hooks/useOrg";
+import { useFechamento, useRascunho, type Fechamento } from "@/hooks/useRascunho";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
@@ -24,20 +27,28 @@ interface CompanyCreateModalProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onCreated: () => void;
+  /** O nome digitado na busca. */
+  nomeInicial?: string;
 }
 
-export function CompanyCreateModal({ open, onOpenChange, onCreated }: CompanyCreateModalProps) {
+export function CompanyCreateModal({ open, onOpenChange, ...resto }: CompanyCreateModalProps) {
+  const fechamento = useFechamento(() => onOpenChange(false));
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
-        {/* Só existe aberto: cada cadastro começa em branco. */}
-        <NovaEmpresa onFechar={() => onOpenChange(false)} onCreated={onCreated} />
-      </DialogContent>
-    </Dialog>
+    <>
+      <Dialog open={open} onOpenChange={(o) => { if (!o) fechamento.fechar(); }}>
+        <DialogContent className="sm:max-w-lg">
+          {/* Só existe aberto: cada cadastro começa em branco. */}
+          <NovaEmpresa {...resto} fechamento={fechamento} onFechar={() => onOpenChange(false)} />
+        </DialogContent>
+      </Dialog>
+      {fechamento.pergunta}
+    </>
   );
 }
 
-function NovaEmpresa({ onFechar, onCreated }: { onFechar: () => void; onCreated: () => void }) {
+function NovaEmpresa({ fechamento, onFechar, onCreated, nomeInicial = "" }:
+  Omit<CompanyCreateModalProps, "open" | "onOpenChange"> & { fechamento: Fechamento; onFechar: () => void }) {
+  const navigate = useNavigate();
   const { orgId } = useOrg();
   const { user } = useAuth();
   const { toast } = useToast();
@@ -46,10 +57,11 @@ function NovaEmpresa({ onFechar, onCreated }: { onFechar: () => void; onCreated:
   const { data: contatos = [] } = useContactsPicker();
   /** Aqui, só os obrigatórios: os outros se completam na ficha. */
   const campos = useCamposPersonalizados("companies").filter((c) => c.is_required);
-  const [dados, setDados] = useState(() => dadosDaEmpresa());
+  const [dados, setDados] = useState(() => ({ ...dadosDaEmpresa(), name: nomeInicial }));
   const [extras, setExtras] = useState<ValoresExtras>({});
   const [ligados, setLigados] = useState<string[]>([]);
   const [salvando, setSalvando] = useState(false);
+  useRascunho(fechamento, { dados, extras, ligados }, { ocupado: salvando });
 
   const salvar = async (e: FormEvent) => {
     e.preventDefault();
@@ -58,17 +70,23 @@ function NovaEmpresa({ onFechar, onCreated }: { onFechar: () => void; onCreated:
     if (faltando) { toast({ title: `Preencha “${faltando.field_label}”`, variant: "destructive" }); return; }
     setSalvando(true);
     let erroDoVinculo: unknown = null;
+    let id = "";
     const ok = await agir(async () => {
       const nova = await criar({
         org_id: orgId, owner_id: user?.id, ...paraGravar(dados), ...(campos.length > 0 ? { campos_extras: extras as Json } : {}),
       });
+      id = nova.id;
       // A empresa já existe: uma falha aqui é só do vínculo, e é isso que o aviso diz.
       if (ligados.length > 0) await gravar(supabase.from("contacts").update({ company_id: nova.id }).in("id", ligados)).catch((x: unknown) => { erroDoVinculo = x; });
     }, { erro: "Não foi possível criar a empresa" });
     setSalvando(false);
     if (!ok) return;
     if (erroDoVinculo) toast({ title: "Empresa criada, mas os contatos não foram ligados a ela", description: mensagemErro(erroDoVinculo), variant: "destructive" });
-    else toast({ title: "Empresa criada", description: ligados.length > 0 ? `${ligados.length} ${pluralizar(ligados.length, "contato ligado", "contatos ligados")}.` : undefined });
+    else avisar({
+      titulo: "Empresa criada",
+      detalhe: ligados.length > 0 ? `${ligados.length} ${pluralizar(ligados.length, "contato ligado", "contatos ligados")}.` : dados.name.trim(),
+      acao: { rotulo: "Abrir", aoClicar: () => navigate(`/companies?id=${id}`) },
+    });
     onFechar();
     onCreated();
   };
@@ -105,7 +123,7 @@ function NovaEmpresa({ onFechar, onCreated }: { onFechar: () => void; onCreated:
           </ul>
         )}
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={onFechar} disabled={salvando}>Cancelar</Button>
+          <Button type="button" variant="outline" onClick={() => fechamento.fechar()} disabled={salvando}>Cancelar</Button>
           <Button type="submit" disabled={!dados.name.trim() || salvando}>{salvando && <Loader2 aria-hidden="true" className="animate-spin" />}Criar empresa</Button>
         </DialogFooter>
       </form>

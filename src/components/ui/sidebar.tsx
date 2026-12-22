@@ -1,5 +1,5 @@
 import * as React from "react";
-import { PanelLeft } from "@/components/icones";
+import { Menu } from "@/components/icones";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { TooltipProvider } from "@/components/ui/tooltip";
@@ -87,7 +87,7 @@ const Sidebar = React.forwardRef<HTMLDivElement, React.ComponentProps<"div">>(({
   if (isMobile) {
     return (
       <Sheet open={openMobile} onOpenChange={setOpenMobile}>
-        <SheetContent side="left" data-sidebar="sidebar" data-mobile="true" className="w-72 bg-sidebar p-0 text-sidebar-foreground sm:p-0">
+        <SheetContent side="left" data-sidebar="sidebar" data-mobile="true" className="vx-gaveta-do-menu w-72 bg-sidebar p-0 text-sidebar-foreground sm:p-0">
           <SheetTitle className="sr-only">Menu</SheetTitle>
           <SheetDescription className="sr-only">Páginas do Vionex CRM</SheetDescription>
           <div className="flex min-h-0 flex-1 flex-col">{children}</div>
@@ -102,8 +102,7 @@ const Sidebar = React.forwardRef<HTMLDivElement, React.ComponentProps<"div">>(({
       data-sidebar="sidebar"
       data-state={state}
       className={cn(
-        "hidden h-full shrink-0 flex-col overflow-hidden bg-sidebar text-sidebar-foreground transition-[width] duration-200 md:flex",
-        state === "collapsed" ? "w-14" : "w-60",
+        "vx-lateral hidden h-full shrink-0 flex-col overflow-hidden bg-sidebar text-sidebar-foreground md:flex",
         className,
       )}
       {...props}
@@ -120,7 +119,7 @@ const SidebarTrigger = React.forwardRef<React.ElementRef<typeof Button>, React.C
     return (
       <Button ref={ref} data-sidebar="trigger" type="button" variant="ghost" size="icon" className={className}
         onClick={(e) => { onClick?.(e); toggleSidebar(); }} {...props}>
-        <PanelLeft aria-hidden="true" />
+        <Menu aria-hidden="true" className="!h-5 !w-5" />
       </Button>
     );
   },

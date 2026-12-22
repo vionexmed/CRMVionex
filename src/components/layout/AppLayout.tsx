@@ -1,4 +1,8 @@
 import { useState, useEffect, useRef, useCallback, lazy, Suspense } from "react";
+import { useAtalhos } from "@/components/atalhos/useAtalhos";
+import { ProvedorDeCriar } from "@/components/criar/ProvedorDeCriar";
+import { useRolagemGuardada } from "@/hooks/useRolagemGuardada";
+import { adiantarPaginasDoDia } from "@/paginas";
 import { Outlet, useNavigate, useLocation } from "react-router-dom";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { AppSidebar } from "./AppSidebar";
@@ -16,6 +20,9 @@ import { cn } from "@/lib/utils";
  */
 const CommandPalette = lazy(() =>
   import("@/components/CommandPalette").then((m) => ({ default: m.CommandPalette })),
+);
+const JanelaDeAtalhos = lazy(() =>
+  import("@/components/atalhos/JanelaDeAtalhos").then((m) => ({ default: m.JanelaDeAtalhos })),
 );
 const OnboardingModal = lazy(() =>
   import("@/components/onboarding/OnboardingModal").then((m) => ({ default: m.OnboardingModal })),
@@ -53,6 +60,13 @@ export function AppLayout() {
   useEffect(() => {
     if (profileStatus === "error" || profileStatus === "missing") profileErrorRef.current?.focus();
   }, [profileStatus]);
+
+  useRolagemGuardada();
+  const [atalhosAbertos, setAtalhosAbertos] = useState(false);
+  const abrirAtalhos = useCallback(() => setAtalhosAbertos(true), []);
+  const dentro = !!user && !!profile;
+  useAtalhos({ ligado: dentro, onAjuda: abrirAtalhos });
+  useEffect(() => (dentro ? adiantarPaginasDoDia() : undefined), [dentro]);
 
   useEffect(() => {
     if (!loading && !user) {
@@ -102,6 +116,7 @@ export function AppLayout() {
 
   return (
     <SidebarProvider open={sidebarOpen} onOpenChange={onSidebarOpenChange}>
+    <ProvedorDeCriar>
       {/*
         A CASCA É FIXA; quem rola é o CONTEÚDO.
 
@@ -111,14 +126,14 @@ export function AppLayout() {
         `min-h-0` no meio não é decorativo: filho de flex nasce com `min-height: auto`, e
         sem isso o `<main>` cresce com o conteúdo em vez de rolar.
       */}
-      {isMobile ? !telaCheia && <AppHeader onOpenSearch={onOpenSearch} /> : <BarraSuperior />}
+      {isMobile ? !telaCheia && <AppHeader onOpenSearch={onOpenSearch} /> : <BarraSuperior onAtalhos={abrirAtalhos} />}
       <div className="flex min-h-0 flex-1">
         <AppSidebar />
         <div className="vx-folha flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background">
           {/* A lateral lista TODAS as páginas. A faixa de abas só serve no celular, onde
               ela vive escondida na gaveta. */}
           {activeSection && !communication && isMobile && <AreaNavigation sectionId={activeSection} />}
-          <main className={cn("vx-page min-h-0 min-w-0 flex-1",
+          <main data-rolagem="pagina" className={cn("vx-page min-h-0 min-w-0 flex-1",
             // Comunicação ocupa a altura exata: a lista e a conversa rolam por dentro.
             communication ? cn("flex flex-col overflow-hidden p-0 md:pb-0", telaCheia ? "pb-[env(safe-area-inset-bottom)]" : "pb-[calc(3.5rem+env(safe-area-inset-bottom))]") : "overflow-y-auto p-4 pb-[calc(5rem+env(safe-area-inset-bottom))] md:px-8 md:py-6 md:pb-8")}>
             <Outlet />
@@ -131,9 +146,11 @@ export function AppLayout() {
       <Suspense fallback={null}>
         {/* Só monta depois de aberto: assim o cmdk nem é baixado antes da primeira busca. */}
         {searchOpen && <CommandPalette open={searchOpen} onOpenChange={setSearchOpen} />}
+        {atalhosAbertos && <JanelaDeAtalhos aberta onFechar={() => setAtalhosAbertos(false)} isAdmin={isAdmin} />}
         {/* Configuração de empresa é do dono. Funcionário herda e nunca configura. */}
         {isAdmin && <OnboardingModal />}
       </Suspense>
+    </ProvedorDeCriar>
     </SidebarProvider>
   );
 }

@@ -76,7 +76,7 @@ export function ColunaKanban({
           <span>{textoDeNegocios(quantidade)}</span>
         </div>
       </header>
-      <div ref={corpoRef} className={cn("min-h-0 flex-1 overflow-y-auto px-3 pb-3", corpoClassName)}>
+      <div ref={corpoRef} data-rolagem={`coluna-${titulo}`} className={cn("min-h-0 flex-1 overflow-y-auto px-3 pb-3", corpoClassName)}>
         {children}
       </div>
       {rodape && <footer className="shrink-0">{rodape}</footer>}

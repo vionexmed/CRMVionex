@@ -24,6 +24,7 @@ import {
 import { enviarPeloCanal, ROTULO_CANAL, type CanalAtendimento } from "@/lib/api/atendimento";
 import { formatarTelefone } from "@/lib/contato-formato";
 import { mensagemErro } from "@/lib/erro-supabase";
+import { guardarRascunho, lerRascunho } from "@/lib/rascunhos";
 import { cn } from "@/lib/utils";
 
 /**
@@ -144,7 +145,13 @@ export default function Atendimento() {
   }, [aberta?.key, chaveDasNaoLidas]);
 
   /** Um rascunho POR CONVERSA: com um só, o texto de uma pessoa ia parar na outra. */
-  const [rascunhos, setRascunhos] = useState<Record<string, string>>({});
+  const chaveDosRascunhos = `atendimento:${user?.id ?? ""}`;
+  const [rascunhos, setRascunhos] = useState<Record<string, string>>(() => lerRascunho(chaveDosRascunhos, {}));
+  // Guardados: ir ver a ficha da pessoa e voltar não pode apagar a resposta pela metade.
+  useEffect(() => {
+    const comTexto = Object.entries(rascunhos).filter(([, texto]) => texto.trim());
+    guardarRascunho(chaveDosRascunhos, comTexto.length > 0 ? Object.fromEntries(comTexto) : null);
+  }, [chaveDosRascunhos, rascunhos]);
   const [pendentes, setPendentes] = useState<Record<string, EnvioPendente[]>>({});
   const [erros, setErros] = useState<Record<string, string | null>>({});
   const [cadastrando, setCadastrando] = useState(false);

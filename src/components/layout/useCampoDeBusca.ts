@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type ElementType, type KeyboardEvent } from "react";
-import { Clock } from "@/components/icones";
+import { atalhosDeUmaTecla } from "@/components/atalhos/atalhos";
+import { useCriar } from "@/components/criar/criar";
+import { Briefcase, Building2, Clock, UserPlus } from "@/components/icones";
 import { useLocation, useNavigate } from "react-router-dom";
 import { mensagemErro } from "@/lib/erro-supabase";
 import type { SearchResult } from "@/lib/api/global-search";
@@ -31,6 +33,7 @@ const campoEditavel = (alvo: EventTarget | null) => alvo instanceof HTMLElement
  */
 export function useCampoDeBusca() {
   const navigate = useNavigate();
+  const criar = useCriar();
   const { pathname } = useLocation();
   const [aberta, setAberta] = useState(false);
   const [termo, setTermo] = useState("");
@@ -62,7 +65,7 @@ export function useCampoDeBusca() {
       setAberta(true);
     };
     const aoTecla = (e: globalThis.KeyboardEvent) => {
-      if (e.key !== "/" || e.metaKey || e.ctrlKey || e.altKey || e.isComposing || campoEditavel(e.target)) return;
+      if (e.key !== "/" || !atalhosDeUmaTecla() || e.metaKey || e.ctrlKey || e.altKey || e.isComposing || campoEditavel(e.target)) return;
       e.preventDefault(); focar();
     };
     window.addEventListener(EVENTO_ABRIR_BUSCA, focar);
@@ -113,7 +116,7 @@ export function useCampoDeBusca() {
         const opcoes = lista.slice(0, MAX_POR_GRUPO).map((r) => opcaoDeRegistro(r, "res"));
         if (lista.length >= MAX_POR_GRUPO) opcoes.push({
           id: `todos-${cat.key}`, titulo: `Ver todos em ${cat.label.toLocaleLowerCase("pt-BR")}`, tipo: "", icone: cat.icon,
-          aoEscolher: () => escolher(cat.key === "deals" ? `/deals?q=${encodeURIComponent(term)}` : cat.todos),
+          aoEscolher: () => escolher(`${cat.todos}?q=${encodeURIComponent(term)}`),
         });
         secoes.push({ id: cat.key, rotulo: cat.label, opcoes });
       }
@@ -122,6 +125,17 @@ export function useCampoDeBusca() {
     }
     if (query.error) falhas.push(mensagemErro(query.error));
     semResultado = term.length >= 2 && !query.isSearching && !query.error && !secoes.some((s) => s.opcoes.length || s.erro);
+    // Quem procurou e não achou quer cadastrar, com o nome que já digitou. Só depois da
+    // resposta: enquanto busca, o Enter abriria o cadastro de quem já existe.
+    if (term.length >= 2 && !query.isSearching) {
+      const opcao = (id: string, titulo: string, icone: ElementType, pedido: Parameters<typeof criar>[0]): OpcaoDaBusca =>
+        ({ id: `criar-${id}`, titulo: `${titulo} “${term}”`, tipo: "", icone, aoEscolher: () => { limpar(); criar(pedido); } });
+      secoes.push({ id: "criar", rotulo: "Criar", opcoes: [
+        opcao("contato", "Novo contato", UserPlus, { tipo: "contato", nome: term }),
+        opcao("empresa", "Nova empresa", Building2, { tipo: "empresa", nome: term }),
+        opcao("negocio", "Novo negócio", Briefcase, { tipo: "negocio", titulo: term }),
+      ] });
+    }
   }
   const opcoes = secoes.flatMap((s) => s.opcoes);
   const assinatura = opcoes.map((o) => o.id).join("|");

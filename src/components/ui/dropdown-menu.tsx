@@ -75,7 +75,12 @@ const DropdownMenuItem = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof DropdownMenuPrimitive.Item> & {
     inset?: boolean;
   }
->(({ className, inset, ...props }, ref) => (
+>(({ className, inset, onSelect, onPointerLeave, onPointerMove, ...props }, ref) => {
+  // Escolhido, o item sai de cena, e é aí que ele roubava o foco: o Radix o devolve ao menu
+  // quando o ponteiro deixa o item, e a janela que a escolha abriu ficava sem foco nenhum.
+  const escolhido = React.useRef(false);
+  const segurar = (e: React.PointerEvent) => { if (escolhido.current) e.preventDefault(); };
+  return (
   <DropdownMenuPrimitive.Item
     ref={ref}
     className={cn(
@@ -83,9 +88,13 @@ const DropdownMenuItem = React.forwardRef<
       inset && "pl-8",
       className,
     )}
+    onSelect={(e) => { onSelect?.(e); escolhido.current = !e.defaultPrevented; }}
+    onPointerLeave={(e) => { onPointerLeave?.(e); segurar(e); }}
+    onPointerMove={(e) => { onPointerMove?.(e); segurar(e); }}
     {...props}
   />
-));
+);
+});
 DropdownMenuItem.displayName = DropdownMenuPrimitive.Item.displayName;
 
 const DropdownMenuCheckboxItem = React.forwardRef<

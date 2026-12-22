@@ -15,7 +15,7 @@ import { invalidarPainel } from "@/lib/invalidar-painel";
  * `useDeleteDeal` já faz o caminho inverso (apagar negócio invalida atividades);
  * faltava o simétrico.
  */
-function invalidarAtividadeENegocios(
+export function invalidarAtividadeENegocios(
   qc: ReturnType<typeof useQueryClient>,
   orgId: string | null | undefined,
 ) {

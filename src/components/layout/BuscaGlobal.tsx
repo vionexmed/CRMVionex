@@ -55,6 +55,10 @@ function Painel({ busca }: { busca: CampoDeBusca }) {
     // clique chegar na opção.
     <div onMouseDown={(e) => e.preventDefault()}
       className="absolute inset-x-0 top-full z-50 mt-1 max-h-[min(70dvh,35rem)] overflow-y-auto rounded-menu bg-popover p-1 text-popover-foreground shadow-pop">
+      {semResultado && <div className="px-2 pb-1 pt-3">
+        <p className="text-sm font-semibold">Nenhum resultado para “{term}”</p>
+        <p className="mt-1 text-xs text-muted-foreground">Confira a grafia ou tente só parte do nome, do e-mail ou do domínio.</p>
+      </div>}
       <div id={ID_DA_LISTA_DE_BUSCA} role="listbox" aria-label="Resultados da busca">
         {secoes.map((sec) => (
           <div key={sec.id} role="group" aria-label={sec.rotulo}>
@@ -66,10 +70,6 @@ function Painel({ busca }: { busca: CampoDeBusca }) {
         ))}
       </div>
       {dica && <p className="px-2 py-2 text-xs text-muted-foreground">{dica}</p>}
-      {semResultado && <div className="px-2 py-3">
-        <p className="text-sm font-semibold">Nenhum resultado para “{term}”</p>
-        <p className="mt-1 text-xs text-muted-foreground">Confira a grafia ou tente só parte do nome, do e-mail ou do domínio.</p>
-      </div>}
       {falhas.length > 0 && <div role="alert"><button type="button" onClick={tentarDeNovo} className={acao}>Tentar novamente</button></div>}
       {!term && temHistorico && <button type="button" onClick={limparHistorico} className={acao}>Limpar recentes</button>}
     </div>

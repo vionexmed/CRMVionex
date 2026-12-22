@@ -592,7 +592,7 @@ export function DealsKanban({
         onDragEnd={handleDragEnd}
         onDragCancel={() => setActiveDeal(null)}
       >
-        <div className="flex min-h-0 flex-1 gap-3 vx-quadro overflow-x-auto pb-2">
+        <div data-rolagem="quadro" className="flex min-h-0 flex-1 gap-3 vx-quadro overflow-x-auto pb-2">
           {ordenadas.map((stage, i) => (
             <StageColumn
               key={stage.id}

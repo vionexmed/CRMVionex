@@ -1,4 +1,4 @@
-import { useQuery, useMutation, useQueryClient, keepPreviousData } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient, keepPreviousData, type QueryClient } from "@tanstack/react-query";
 import { dealsApi } from "@/lib/api/deals";
 import { useOrg } from "@/hooks/useOrg";
 import type { DealInsert, DealUpdate, DealListParams, DealWithRelations } from "@/lib/api/deals";
@@ -34,11 +34,21 @@ export function useDealsPicker() {
   });
 }
 
+/** O negócio como ele veio na lista ou no quadro, para a página abrir desenhada enquanto lê o resto. */
+function negocioDaLista(qc: QueryClient, id: string | undefined): DealWithRelations | undefined {
+  for (const [, dados] of qc.getQueriesData<{ data?: DealWithRelations[] }>({ queryKey: ["deals"] })) {
+    const achado = Array.isArray(dados?.data) ? dados.data.find((d) => d.id === id) : undefined;
+    if (achado) return achado;
+  }
+}
+
 export function useDeal(id: string | undefined) {
+  const qc = useQueryClient();
   return useQuery({
     queryKey: dealsKeys.detail(id ?? ""),
     queryFn: () => dealsApi.getById(id!),
     enabled: !!id,
+    placeholderData: () => negocioDaLista(qc, id),
   });
 }
 
@@ -151,6 +161,20 @@ export function useUpdateDealStatus() {
     onSuccess: (_data, { id }) => {
       qc.invalidateQueries({ queryKey: dealsKeys.all(orgId ?? "") });
       qc.invalidateQueries({ queryKey: dealsKeys.detail(id) });
+      invalidarPainel(qc, orgId);
+    },
+  });
+}
+
+/** O "Desfazer" de etapa, ganho, perdido e reaberto, de um negócio ou de vários. */
+export function useVoltarNegocios() {
+  const qc = useQueryClient();
+  const { orgId } = useOrg();
+  return useMutation({
+    mutationFn: (antes: DealWithRelations[]) => Promise.all(antes.map((d) => dealsApi.voltarAtras(d))),
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: ["deals"] });
+      qc.invalidateQueries({ queryKey: ["contacts"] });
       invalidarPainel(qc, orgId);
     },
   });

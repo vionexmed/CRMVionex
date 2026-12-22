@@ -17,6 +17,7 @@ import { useCriarOrcamento, useEditarOrcamento } from "@/hooks/queries/useOrcame
 import { useOrganizacao } from "@/hooks/queries/useOrganizacao";
 import { useToast } from "@/hooks/use-toast";
 import { useEnquantoAberto } from "@/hooks/useEnquantoAberto";
+import { useFechamento, useRascunho, type Fechamento } from "@/hooks/useRascunho";
 import type { ItemNovo, OrcamentoComRelacoes } from "@/lib/api/orcamentos";
 import { mensagemErro } from "@/lib/erro-supabase";
 import { formatarMoeda, MOEDAS } from "@/lib/formato";
@@ -51,13 +52,16 @@ type Alvo = {
 /** Criar e editar orçamento. */
 export function ConstrutorDeOrcamento({ aberto, aoFechar, ...props }: Alvo & { aberto: boolean; aoFechar: () => void }) {
   const alvo = useEnquantoAberto(aberto, props);
+  const fechamento = useFechamento(aoFechar);
   return (
-    <Dialog open={aberto} onOpenChange={(o) => !o && aoFechar()}>
-      {/* Clicar fora não fecha: um toque no fundo jogaria fora um orçamento inteiro. */}
-      <DialogContent className="sm:max-w-4xl" onInteractOutside={(e) => e.preventDefault()}>
-        <Formulario {...alvo} aoFechar={aoFechar} />
-      </DialogContent>
-    </Dialog>
+    <>
+      <Dialog open={aberto} onOpenChange={(o) => !o && fechamento.fechar()}>
+        <DialogContent className="sm:max-w-4xl">
+          <Formulario {...alvo} aoFechar={aoFechar} fechamento={fechamento} />
+        </DialogContent>
+      </Dialog>
+      {fechamento.pergunta}
+    </>
   );
 }
 
@@ -65,7 +69,7 @@ const NENHUM = "none";
 const idOuNulo = (v: string) => (v && v !== NENHUM ? v : null);
 
 /** Só existe com o diálogo aberto: abrir de novo é sempre um formulário novo. */
-function Formulario({ orcamento, base, dealId, contactIdInicial, aoCriar, aoFechar }: Alvo & { aoFechar: () => void }) {
+function Formulario({ orcamento, base, dealId, contactIdInicial, aoCriar, aoFechar, fechamento }: Alvo & { aoFechar: () => void; fechamento: Fechamento }) {
   const { toast } = useToast();
   const { data: contatos = [] } = useAllContacts();
   const { data: negocios = [] } = useDealsPicker();
@@ -88,6 +92,7 @@ function Formulario({ orcamento, base, dealId, contactIdInicial, aoCriar, aoFech
   const [modelo, setModelo] = useState("");
   const [tentou, setTentou] = useState(false);
   const [salvando, setSalvando] = useState(false);
+  useRascunho(fechamento, { titulo, contactId, negocioId, validoAte, moedaEscolhida, desconto, condicoes, observacoes, itens }, { ocupado: salvando });
 
   const moedaDaEmpresa = organizacao?.settings.currency;
   const moeda = moedaEscolhida ?? (typeof moedaDaEmpresa === "string" ? moedaDaEmpresa : "BRL");
@@ -227,7 +232,7 @@ function Formulario({ orcamento, base, dealId, contactIdInicial, aoCriar, aoFech
       </div>
 
       <DialogFooter>
-        <Button type="button" variant="outline" onClick={aoFechar} disabled={salvando}>Cancelar</Button>
+        <Button type="button" variant="outline" onClick={() => fechamento.fechar()} disabled={salvando}>Cancelar</Button>
         <Button type="submit" disabled={salvando}>
           {salvando && <Loader2 aria-hidden="true" className="animate-spin" />}{orcamento ? "Salvar" : "Criar orçamento"}
         </Button>

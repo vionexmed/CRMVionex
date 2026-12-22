@@ -1,5 +1,4 @@
 import { useDeferredValue, useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "react-router-dom";
 import { CalendarClock, CalendarDays, Check, CheckSquare, ChevronDown, List, Plus, Search, Trash2, User } from "@/components/icones";
 import { BarraDeSelecao } from "@/components/layout/BarraDeAcoes";
 import { EmptyState, ErrorState, LoadingState } from "@/components/layout/EstadoDaLista";
@@ -15,13 +14,15 @@ import {
   casaComBusca, contarPorPrazo, ordenarAtividades, passaNoPrazo, PRAZOS, PRAZOS_A_VISTA, PRAZOS_NO_MENU, ROTULO_DO_PRAZO, type Prazo,
 } from "@/components/atividades/filtros";
 import { Button } from "@/components/ui/button";
-import { ToastAction } from "@/components/ui/toast";
 import { useActivities, useDeleteActivities, useUpdateActivities, useUpdateActivity } from "@/hooks/queries/useActivities";
 import { useCompanies } from "@/hooks/queries/useCompanies";
 import { useAllContacts } from "@/hooks/queries/useContacts";
 import { useDealsPicker } from "@/hooks/queries/useDeals";
 import { useMembers } from "@/hooks/queries/useMembers";
 import { useAcao } from "@/hooks/useAcao";
+import { useEnquantoAberto } from "@/hooks/useEnquantoAberto";
+import { paginaDaUrl, paginaParaUrl, useBuscaNaUrl, useFichaNaUrl, useParametrosDaUrl, type MudancaDeParametros } from "@/hooks/useParametrosDaUrl";
+import { avisar } from "@/components/padrao/avisar";
 import { useOrg } from "@/hooks/useOrg";
 import { useToast } from "@/hooks/use-toast";
 import type { Activity, ActivityUpdate } from "@/lib/api/activities";
@@ -63,40 +64,40 @@ export default function Activities() {
   const { mutateAsync: excluir } = useDeleteActivities();
 
   // Os filtros moram na URL: o link leva a mesma lista, e voltar de um negócio não os perde.
-  const [params, setParams] = useSearchParams();
+  const { params, mudar } = useParametrosDaUrl();
+  /** Filtro novo começa da primeira página. */
+  const mudarUrl = (mudanca: MudancaDeParametros) => mudar({ ...mudanca, pagina: null });
   const lido = params.get("prazo") as Prazo;
   const prazo: Prazo = PRAZOS.includes(lido) ? lido : "fazer";
   const tipo = params.get("tipo") as ActivityType | null;
   const responsavel = params.get("responsavel");
   const noCalendario = params.get("ver") === "calendario";
-  const mudarUrl = (mudancas: Record<string, string | null>) =>
-    setParams((antes) => {
-      const depois = new URLSearchParams(antes);
-      for (const [chave, valor] of Object.entries(mudancas)) {
-        if (valor) depois.set(chave, valor); else depois.delete(chave);
-      }
-      return depois;
-    }, { replace: true });
 
-  const [busca, setBusca] = useState("");
-  const termo = useDeferredValue(busca).trim();
-  const [pagina, setPagina] = useState(0);
+  const busca = useBuscaNaUrl(params.get("q") ?? "", (q) => mudarUrl({ q }));
+  const termo = useDeferredValue(busca.texto).trim();
+  const pagina = paginaDaUrl(params.get("pagina"));
   const [selecionadas, setSelecionadas] = useState<Set<string>>(new Set());
-  /** A gaveta: nova (com ou sem dia sugerido) ou a atividade aberta. */
-  const [gaveta, setGaveta] = useState<{ aberta: boolean; atividade: Activity | null; dia?: Date }>({ aberta: false, atividade: null });
+  /** A gaveta: uma atividade nova (com ou sem dia sugerido) ou a que está em `?id=`. */
+  const [criando, setCriando] = useState<{ dia?: Date } | null>(null);
+  const ficha = useFichaNaUrl();
+  const aberta = ficha.id ? atividades.find((a) => a.id === ficha.id) ?? null : null;
+  const gavetaAberta = !!criando || !!aberta;
   // O conteúdo fica enquanto a gaveta desliza para fora: limpá-lo trocava o título no caminho.
-  const fecharGaveta = () => setGaveta((g) => ({ ...g, aberta: false }));
+  const naGaveta = useEnquantoAberto(gavetaAberta, { atividade: criando ? null : aberta, dia: criando?.dia });
+  const fecharGaveta = () => { if (criando) setCriando(null); else if (ficha.id) ficha.fechar(); };
   const [exclusao, setExclusao] = useState<Activity[] | null>(null);
 
   useEffect(() => {
     if (params.get("action") !== "new") return;
-    setGaveta({ aberta: true, atividade: null });
-    setParams((antes) => { const depois = new URLSearchParams(antes); depois.delete("action"); return depois; }, { replace: true });
-  }, [params, setParams]);
+    setCriando({});
+    mudar({ action: null });
+  }, [params, mudar]);
+  // Excluída, ou de um link antigo: o endereço não fica apontando para o que não existe.
+  const semRegistro = !!ficha.id && !aberta && !carregando && !falhou;
+  useEffect(() => { if (semRegistro) mudar({ id: null }); }, [semRegistro, mudar]);
 
   // Seleção não sobrevive a mudança de filtro ou de página: a barra agiria em linhas que
   // ninguém está vendo.
-  useEffect(() => { setPagina(0); }, [prazo, tipo, responsavel, termo]);
   useEffect(() => { setSelecionadas(new Set()); }, [prazo, tipo, responsavel, termo, pagina, noCalendario]);
 
   /** Mapas, e não um `find` por linha: com a base cheia a busca linear travava a digitação. */
@@ -137,37 +138,38 @@ export default function Activities() {
 
   if (!orgId) return <SemOrganizacao />;
 
-  const concluir = async (a: Activity) => {
-    const reabrir = !!a.completed_at;
-    const deuCerto = await agir(
-      () => atualizar({ id: a.id, activity: { completed_at: reabrir ? null : new Date().toISOString() } }),
-      { erro: "Não foi possível atualizar a atividade" },
-    );
-    if (!deuCerto) return;
-    // A linha some da lista na hora; quem tocou sem querer precisa de um caminho de volta.
-    toast({
-      title: reabrir ? "Atividade reaberta" : "Atividade concluída",
-      description: a.title,
-      action: (
-        <ToastAction
-          altText="Desfazer"
-          onClick={() => void agir(
-            () => atualizar({ id: a.id, activity: { completed_at: a.completed_at } }), { erro: "Não foi possível desfazer" },
-          )}
-        >
-          Desfazer
-        </ToastAction>
-      ),
-    });
-  };
+  /** O que o "Desfazer" devolve: prazo e conclusão de cada uma. */
+  const comoEstavam = (alvo: Activity[]) => alvo.map((a) => ({ id: a.id, activity: { completed_at: a.completed_at, due_date: a.due_date } }));
+
+  // A linha some da lista na hora; quem tocou sem querer precisa de um caminho de volta.
+  const concluir = (a: Activity) => agir(
+    () => atualizar({ id: a.id, activity: { completed_at: a.completed_at ? null : new Date().toISOString() } }),
+    {
+      ok: a.completed_at ? "Atividade reaberta" : "Atividade concluída", detalhe: a.title,
+      erro: "Não foi possível atualizar a atividade",
+      desfazer: () => atualizar(comoEstavam([a])[0]),
+    },
+  );
 
   const mudarSelecionadas = async (feito: string, mudanca: (a: Activity) => ActivityUpdate) => {
     const alvo = naTela.filter((a) => selecionadas.has(a.id));
     const falhas = await atualizarVarias(alvo.map((a) => ({ id: a.id, activity: mudanca(a) })));
     // Só as que falharam continuam marcadas, para tentar de novo.
     setSelecionadas(new Set(falhas.map((f) => f.id)));
-    if (falhas.length === 0) toast({ title: `${alvo.length} ${pluralizar(alvo.length, "atividade")} ${pluralizar(alvo.length, feito)}` });
-    else toast({ title: `${falhas.length} de ${alvo.length} não foram atualizadas`, description: mensagemErro(falhas[0].erro), variant: "destructive" });
+    if (falhas.length > 0) {
+      toast({ title: `${falhas.length} de ${alvo.length} não foram atualizadas`, description: mensagemErro(falhas[0].erro), variant: "destructive" });
+      return;
+    }
+    avisar({
+      titulo: `${alvo.length} ${pluralizar(alvo.length, "atividade")} ${pluralizar(alvo.length, feito)}`,
+      acao: {
+        rotulo: "Desfazer",
+        aoClicar: () => void agir(async () => {
+          const naoVoltaram = await atualizarVarias(comoEstavam(alvo));
+          if (naoVoltaram.length > 0) throw naoVoltaram[0].erro;
+        }, { ok: "Desfeito", erro: "Não foi possível desfazer" }),
+      },
+    });
   };
 
   const confirmarExclusao = async () => {
@@ -182,10 +184,10 @@ export default function Activities() {
     setSelecionadas(new Set());
   };
 
-  const limparTudo = () => { setBusca(""); mudarUrl({ prazo: "todas", tipo: null, responsavel: null }); };
+  const limparTudo = () => { busca.setTexto(""); mudarUrl({ q: null, prazo: "todas", tipo: null, responsavel: null }); };
   const nomeDoMembro = (id: string) => { const m = membros.find((x) => x.id === id); return m?.name || m?.email || "—"; };
-  const abrir = (atividade: Activity) => setGaveta({ aberta: true, atividade });
-  const nova = () => setGaveta({ aberta: true, atividade: null });
+  const abrir = (atividade: Activity) => ficha.abrir(atividade.id);
+  const nova = () => setCriando({});
 
   return (
     <Pagina preencher titulo="Atividades" acao={<Button onClick={nova}><Plus aria-hidden="true" />Nova atividade</Button>}>
@@ -219,7 +221,7 @@ export default function Activities() {
       )}
 
       <BarraDeFerramentas
-        busca={{ valor: busca, onChange: setBusca, placeholder: "Pesquisar…", rotulo: "Buscar atividades" }}
+        busca={{ valor: busca.texto, onChange: busca.setTexto, placeholder: "Pesquisar…", rotulo: "Buscar atividades" }}
         contador={noCalendario ? recorte.length : lista.length}
       >
         <SeletorTracejado
@@ -283,7 +285,7 @@ export default function Activities() {
           : falhou ? (
             <ErrorState descricao="As atividades não puderam ser carregadas. Nenhum dado foi alterado." onTentarNovamente={() => void refetch()} />
           ) : noCalendario ? (
-            <CalendarioDeAtividades atividades={recorte} onAbrir={abrir} onCriar={(dia) => setGaveta({ aberta: true, atividade: null, dia })} />
+            <CalendarioDeAtividades atividades={recorte} onAbrir={abrir} onCriar={(dia) => setCriando({ dia })} />
           ) : lista.length > 0 ? (
             <TabelaDeAtividades
               linhas={naTela.map(linhaDe)}
@@ -294,7 +296,9 @@ export default function Activities() {
               onSelecionarTodas={() => setSelecionadas((s) => (naTela.every((a) => s.has(a.id)) ? new Set() : new Set(naTela.map((a) => a.id))))}
               onConcluir={(a) => void concluir(a)}
               onAbrir={abrir}
-              onAdiar={(a) => void agir(() => atualizar({ id: a.id, activity: paraAmanha(a) }), { ok: "Adiada para amanhã", detalhe: a.title, erro: "Não foi possível adiar" })}
+              onAdiar={(a) => void agir(() => atualizar({ id: a.id, activity: paraAmanha(a) }), {
+                ok: "Adiada para amanhã", detalhe: a.title, erro: "Não foi possível adiar", desfazer: () => atualizar(comoEstavam([a])[0]),
+              })}
               onExcluir={(a) => setExclusao([a])}
             />
           ) : atividades.length === 0 ? (
@@ -315,12 +319,12 @@ export default function Activities() {
 
       {!noCalendario && (
         <div className="shrink-0">
-          <Paginacao pagina={paginaAtual} totalPaginas={totalPaginas} total={lista.length} unidade="atividade" onMudar={setPagina} />
+          <Paginacao pagina={paginaAtual} totalPaginas={totalPaginas} total={lista.length} unidade="atividade" onMudar={(p) => mudar({ pagina: paginaParaUrl(p) })} />
         </div>
       )}
 
       <FormularioDeAtividade
-        aberto={gaveta.aberta} onFechar={fecharGaveta} atividade={gaveta.atividade} dia={gaveta.dia}
+        aberto={gavetaAberta} onFechar={fecharGaveta} atividade={naGaveta.atividade} dia={naGaveta.dia}
         contatos={contatos} negocios={negocios} empresas={empresas} onExcluir={(a) => setExclusao([a])}
       />
       <ConfirmarExclusao

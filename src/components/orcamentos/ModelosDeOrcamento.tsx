@@ -13,6 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useExcluirModelo, useOrcamentoModelos, useSalvarModelo } from "@/hooks/queries/useOrcamentoModelos";
 import { useAcao } from "@/hooks/useAcao";
 import { useEnquantoAberto } from "@/hooks/useEnquantoAberto";
+import { useFechamento, useRascunho, type Fechamento } from "@/hooks/useRascunho";
 import type { OrcamentoModelo } from "@/lib/api/orcamento-modelos";
 import { formatarMoeda, lerNumero, pluralizar } from "@/lib/formato";
 import { totaisDoOrcamento } from "@/lib/orcamento-calculo";
@@ -40,16 +41,20 @@ const MODELO_VAZIO: ModeloInicial = {
  */
 export function FormularioDeModelo({ inicial, aoFechar }: { inicial: ModeloInicial | null; aoFechar: () => void }) {
   const modelo = useEnquantoAberto(!!inicial, inicial);
+  const fechamento = useFechamento(aoFechar);
   return (
-    <Dialog open={!!inicial} onOpenChange={(o) => !o && aoFechar()}>
-      <DialogContent className="sm:max-w-4xl" onInteractOutside={(e) => e.preventDefault()}>
-        {modelo && <Formulario modelo={modelo} aoFechar={aoFechar} />}
-      </DialogContent>
-    </Dialog>
+    <>
+      <Dialog open={!!inicial} onOpenChange={(o) => !o && fechamento.fechar()}>
+        <DialogContent className="sm:max-w-4xl">
+          {modelo && <Formulario modelo={modelo} aoFechar={aoFechar} fechamento={fechamento} />}
+        </DialogContent>
+      </Dialog>
+      {fechamento.pergunta}
+    </>
   );
 }
 
-function Formulario({ modelo, aoFechar }: { modelo: ModeloInicial; aoFechar: () => void }) {
+function Formulario({ modelo, aoFechar, fechamento }: { modelo: ModeloInicial; aoFechar: () => void; fechamento: Fechamento }) {
   const agir = useAcao();
   const { mutateAsync: gravar } = useSalvarModelo();
   const [nome, setNome] = useState(modelo.nome);
@@ -61,6 +66,7 @@ function Formulario({ modelo, aoFechar }: { modelo: ModeloInicial; aoFechar: () 
   const [itens, setItens] = useState<ItemEmEdicao[]>(() => modelo.itens.map(paraEdicao));
   const [tentou, setTentou] = useState(false);
   const [salvando, setSalvando] = useState(false);
+  useRascunho(fechamento, { nome, titulo, validade, desconto, condicoes, observacoes, itens }, { ocupado: salvando });
 
   const totais = useMemo(() => totaisDoOrcamento(itens.map(paraCalculo), desconto ?? 0), [itens, desconto]);
   const dias = validade.trim() ? lerNumero(validade) : null;
@@ -120,7 +126,7 @@ function Formulario({ modelo, aoFechar }: { modelo: ModeloInicial; aoFechar: () 
       </div>
 
       <DialogFooter>
-        <Button type="button" variant="outline" onClick={aoFechar} disabled={salvando}>Cancelar</Button>
+        <Button type="button" variant="outline" onClick={() => fechamento.fechar()} disabled={salvando}>Cancelar</Button>
         <Button type="submit" disabled={salvando}>
           {salvando && <Loader2 aria-hidden="true" className="animate-spin" />}{modelo.id ? "Salvar" : "Salvar modelo"}
         </Button>

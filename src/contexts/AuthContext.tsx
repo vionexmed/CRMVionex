@@ -4,6 +4,7 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 
 import { mensagemErro } from "@/lib/erro-supabase";
+import { limparRascunhos } from "@/lib/rascunhos";
 
 export type ProfileStatus = "idle" | "loading" | "ready" | "missing" | "error";
 
@@ -176,6 +177,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     currentUser.current = null;
     loadedProfileUser.current = null;
+    limparRascunhos();
     setUser(null);
     setSession(null);
     setProfile(null);

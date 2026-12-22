@@ -1,25 +1,32 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
+import { useCriar } from "@/components/criar/criar";
 import { ConsentimentoDoContato } from "@/components/crm/ConsentimentoDoContato";
-import { BlocoDeDados, LinhaDeNegocio } from "@/components/crm/Ficha";
+import { BlocoDeDados, focarAJanela, LinhaDeNegocio, NavegarNasFichas, type Vizinhas } from "@/components/crm/Ficha";
 import { FormularioDoContato, type DadosNoMetadata } from "@/components/crm/FormularioDoContato";
 import { LinhaDeAtividade } from "@/components/crm/LinhaDeAtividade";
 import { EstagioSelo, OrigemSelo } from "@/components/clientes/CelulasDeCliente";
 import { LoadingState, ErrorState } from "@/components/layout/EstadoDaLista";
 import { Iniciais } from "@/components/layout/ListaV1";
 import { PageTabs } from "@/components/layout/PageTabs";
-import { BarraDeMensagem } from "@/components/padrao";
-import { Edit2, Loader2, MessageSquare, ShieldOff } from "@/components/icones";
+import { BarraDeMensagem, BotaoDeIcone } from "@/components/padrao";
+import { Briefcase, Calendar, ChevronDown, Edit2, Loader2, Mail, MessageSquare, MoreHorizontal, Plus, Receipt, ShieldOff } from "@/components/icones";
 import { Button } from "@/components/ui/button";
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetFooter, SheetTitle } from "@/components/ui/sheet";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/AuthContext";
-import { useDeleteActivities, useUpdateActivity } from "@/hooks/queries/useActivities";
+import { activitiesKeys, invalidarAtividadeENegocios, useDeleteActivities, useUpdateActivity } from "@/hooks/queries/useActivities";
 import { useCamposPersonalizados } from "@/hooks/queries/useCamposPersonalizados";
+import { dealsKeys } from "@/hooks/queries/useDeals";
+import { pipelinesKeys } from "@/hooks/queries/usePipelines";
 import { useAcao } from "@/hooks/useAcao";
+import { useEnquantoAberto } from "@/hooks/useEnquantoAberto";
+import { useFechamento, useRascunho, type Fechamento } from "@/hooks/useRascunho";
 import { useOrg } from "@/hooks/useOrg";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
@@ -33,19 +40,21 @@ import {
 import { formatarEmail, formatarTelefone, nomeDoContato } from "@/lib/contato-formato";
 import { gravar, mensagemErro } from "@/lib/erro-supabase";
 import { formatarData, formatarDataHora } from "@/lib/formato";
+import { cn } from "@/lib/utils";
 
 type Contact = Database["public"]["Tables"]["contacts"]["Row"];
 type Company = Database["public"]["Tables"]["companies"]["Row"];
-type Deal = Database["public"]["Tables"]["deals"]["Row"];
-type Activity = Database["public"]["Tables"]["activities"]["Row"];
 type ActivityType = Database["public"]["Enums"]["activity_type"];
-type Stage = Database["public"]["Tables"]["pipeline_stages"]["Row"];
 
 interface ContactDrawerProps {
   contact: Contact | null;
   onClose: () => void;
   onUpdate: () => void;
   companies: Company[];
+  /** A anterior e a próxima da lista de onde a ficha foi aberta. */
+  vizinhas?: Vizinhas;
+  /** "Editar" no menu da linha: a ficha já abre no formulário. */
+  emEdicao?: boolean;
 }
 
 /**
@@ -64,18 +73,20 @@ interface ContactDrawerProps {
  */
 function EstadoLista({
   vazio,
+  acao,
   carregando,
   falhou,
   onTentarNovamente,
 }: {
   vazio: string;
+  acao?: ReactNode;
   carregando: boolean;
   falhou: boolean;
   onTentarNovamente: () => void;
 }) {
   if (carregando) return <LoadingState linhas={2} />;
   if (falhou) return <ErrorState descricao="" onTentarNovamente={onTentarNovamente} className="py-6" />;
-  return <p className="py-6 text-center text-sm text-muted-foreground">{vazio}</p>;
+  return <div className="flex flex-col items-center gap-3 py-6 text-center text-sm text-muted-foreground">{vazio}{acao}</div>;
 }
 
 const texto = (v: Json | undefined) => (typeof v === "string" ? v : "");
@@ -89,11 +100,82 @@ const metadataEditavel = (m: ValoresExtras): DadosNoMetadata => ({
 
 const linkExterno = (url: string) => (/^https?:/i.test(url) ? url : `https://${url}`);
 
-export function ContactDrawer({ contact: recebido, onClose, onUpdate, companies }: ContactDrawerProps) {
+/**
+ * O histórico, os negócios e as etapas. Em cache e sob as chaves de atividades e negócios:
+ * concluir, criar ou apagar em qualquer lugar atualiza a ficha aberta.
+ */
+function useLigados(id: string, orgId: string) {
+  const atividades = useQuery({
+    queryKey: [...activitiesKeys.all(orgId), "contato", id],
+    refetchOnMount: "always",
+    queryFn: async () => {
+      // O histórico de um contato antigo cresce sem parar. A gaveta mostra as mais
+      // recentes, então cortar pelo fim não esconde nada que estivesse visível.
+      const { data, error } = await supabase.from("activities").select("*").eq("contact_id", id)
+        .order("created_at", { ascending: false }).limit(500);
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+  const negocios = useQuery({
+    queryKey: [...dealsKeys.all(orgId), "contato", id],
+    refetchOnMount: "always",
+    queryFn: async () => {
+      const { data, error } = await supabase.from("deals").select("*").eq("contact_id", id)
+        .order("created_at", { ascending: false }).limit(200);
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+  const etapas = useQuery({
+    queryKey: pipelinesKeys.stages(orgId),
+    queryFn: async () => {
+      const { data, error } = await supabase.from("pipeline_stages").select("*").eq("org_id", orgId).order("order");
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
+  // O erro era descartado: falha virava lista vazia, e a aba Negócios afirmava que a pessoa
+  // não tem negócio nenhum. Quem decide abordar alguém precisa saber que a consulta falhou.
+  return {
+    activities: atividades.data ?? [], deals: negocios.data ?? [], stages: etapas.data ?? [],
+    carregando: atividades.isPending || negocios.isPending,
+    falhou: atividades.isError || negocios.isError,
+    reler: () => { void atividades.refetch(); void negocios.refetch(); void etapas.refetch(); },
+  };
+}
+
+/** A gaveta. Fechar com algo digitado pergunta antes; passar para a vizinha, também. */
+export function ContactDrawer({ contact, onClose, vizinhas, ...resto }: ContactDrawerProps) {
+  const fechamento = useFechamento(onClose);
+  /** Quem continua na tela enquanto a gaveta sai. */
+  const mostrado = useEnquantoAberto(!!contact, contact);
+  /** Fica aqui, e não na ficha: de uma pessoa para a próxima, a aba aberta continua a mesma. */
+  const [aba, setAba] = useState("overview");
+  useEffect(() => { if (!contact) setAba("overview"); }, [contact]);
+  return (
+    <>
+      <Sheet open={!!contact} onOpenChange={(o) => { if (!o) fechamento.fechar(); }}>
+        <SheetContent aria-describedby={undefined} onOpenAutoFocus={focarAJanela} className="p-0 sm:max-w-[520px] sm:p-0">
+          {vizinhas && <NavegarNasFichas vizinhas={vizinhas} fechamento={fechamento} />}
+          {mostrado && <FichaDoContato key={mostrado.id} contact={mostrado} fechamento={fechamento} onClose={onClose} aba={aba} setAba={setAba} comVizinhas={!!vizinhas} {...resto} />}
+        </SheetContent>
+      </Sheet>
+      {fechamento.pergunta}
+    </>
+  );
+}
+
+function FichaDoContato({ contact: recebido, fechamento, onClose, onUpdate, companies, emEdicao = false, aba, setAba, comVizinhas }:
+  Omit<ContactDrawerProps, "contact" | "vizinhas"> & {
+    contact: Contact; fechamento: Fechamento; aba: string; setAba: (aba: string) => void; comVizinhas: boolean;
+  }) {
   const { orgId } = useOrg();
   const { user } = useAuth();
   const { toast } = useToast();
   const agir = useAcao();
+  const criar = useCriar();
+  const qc = useQueryClient();
   const campos = useCamposPersonalizados("contacts");
   const atualizarAtividade = useUpdateActivity();
   const excluirAtividades = useDeleteActivities();
@@ -102,89 +184,48 @@ export function ContactDrawer({ contact: recebido, onClose, onUpdate, companies 
   const [salvo, setSalvo] = useState<Contact | null>(null);
   useEffect(() => setSalvo(null), [recebido]);
   const contact = salvo ?? recebido;
-  const contactId = recebido?.id;
-  const contactOrg = recebido?.org_id;
+  const metadata = useMemo(() => valoresDe(contact.metadata), [contact.metadata]);
 
-  const [editing, setEditing] = useState(false);
+  const [editing, setEditing] = useState(emEdicao);
   const [saving, setSaving] = useState(false);
-  const [form, setForm] = useState<Partial<Contact>>({});
+  const [form, setForm] = useState<Partial<Contact>>(contact);
   const [phoneValid, setPhoneValid] = useState(true);
-  const [meta, setMeta] = useState<DadosNoMetadata>(() => metadataEditavel({}));
-  const [extras, setExtras] = useState<ValoresExtras>({});
+  const [meta, setMeta] = useState<DadosNoMetadata>(() => metadataEditavel(metadata));
+  const [extras, setExtras] = useState<ValoresExtras>(metadata);
   const [consentimento, setConsentimento] = useState<"sair" | "voltar" | null>(null);
 
-  const [activities, setActivities] = useState<Activity[]>([]);
-  const [deals, setDeals] = useState<Deal[]>([]);
-  const [stages, setStages] = useState<Stage[]>([]);
+  const { activities, deals, stages, carregando, falhou, reler } = useLigados(recebido.id, recebido.org_id);
   const [activityForm, setActivityForm] = useState({ type: "note" as ActivityType, title: "", body: "" });
   const [activitySaving, setActivitySaving] = useState(false);
   const [activityError, setActivityError] = useState<string | null>(null);
   const activitySavingRef = useRef(false);
   const activityTitleRef = useRef<HTMLInputElement>(null);
-  // Carregando e falhou eram indistinguíveis de "não tem nada".
-  const [carregando, setCarregando] = useState(false);
-  const [falhou, setFalhou] = useState(false);
 
-  const fetchRelated = useCallback(async () => {
-    if (!contactId || !contactOrg) return;
-    setCarregando(true);
-    setFalhou(false);
-    const [aRes, dRes, sRes] = await Promise.all([
-      // O histórico de um contato antigo cresce sem parar. A gaveta mostra as
-      // mais recentes, então cortar pelo fim não esconde nada que estivesse
-      // visível.
-      supabase.from("activities").select("*").eq("contact_id", contactId)
-        .order("created_at", { ascending: false }).limit(500),
-      supabase.from("deals").select("*").eq("contact_id", contactId)
-        .order("created_at", { ascending: false }).limit(200),
-      supabase.from("pipeline_stages").select("*").eq("org_id", contactOrg).order("order"),
-    ]);
-    // O erro era descartado aqui: `dRes.data || []` transforma falha em lista
-    // vazia, e a aba Negócios passava a afirmar que a pessoa não tem negócio
-    // nenhum -- afirmação que ela não tinha como sustentar. Um vendedor
-    // decidindo abordar alguém "que não tem negócio aberto" merece saber que a
-    // consulta falhou.
-    const erro = aRes.error || dRes.error || sRes.error;
-    if (erro) {
-      setFalhou(true);
-      setCarregando(false);
-      return;
-    }
-    setActivities(aRes.data || []);
-    setDeals(dRes.data || []);
-    setStages(sRes.data || []);
-    setCarregando(false);
-  }, [contactId, contactOrg]);
-
-  // Só quando muda a PESSOA: a lista é relida ao vivo, e recomeçar a cada releitura
-  // apagaria o que está sendo digitado.
-  useEffect(() => {
-    if (!contactId) return;
-    setEditing(false);
-    setConsentimento(null);
-    void fetchRelated();
-  }, [contactId, fetchRelated]);
-
-  const metadata = useMemo(() => valoresDe(contact?.metadata), [contact?.metadata]);
+  /** Em edição, o formulário; fora dela, a atividade que está sendo escrita na aba. */
+  const { comecar } = useRascunho(fechamento, editing ? { form, meta, extras } : { titulo: activityForm.title, corpo: activityForm.body },
+    { ocupado: saving || activitySaving });
 
   const editar = () => {
-    if (!contact) return;
+    const daPessoa = metadataEditavel(metadata);
     setForm(contact);
-    setMeta(metadataEditavel(metadata));
-    setExtras(Object.fromEntries(campos.map((c) => [c.field_key, metadata[c.field_key]])));
+    setMeta(daPessoa);
+    setExtras(metadata);
     setPhoneValid(true);
     setEditing(true);
+    comecar({ form: contact, meta: daPessoa, extras: metadata });
   };
+  /** A atividade que ficou pela metade antes de editar continua contando como não salva. */
+  const sairDaEdicao = () => { setEditing(false); comecar({}); };
 
   /** Grava e passa a mostrar a linha que o banco devolveu. */
   const gravarContato = async (patch: Database["public"]["Tables"]["contacts"]["Update"]) => {
-    setSalvo(await gravar(supabase.from("contacts").update(patch).eq("id", contact!.id).select().single()) as Contact);
+    setSalvo(await gravar(supabase.from("contacts").update(patch).eq("id", contact.id).select().single()) as Contact);
     onUpdate();
   };
 
   const handleSave = async (e: FormEvent) => {
     e.preventDefault();
-    if (!contact || saving) return;
+    if (saving) return;
     if (!form.first_name?.trim()) {
       toast({ title: "O nome não pode ficar vazio", variant: "destructive" });
       return;
@@ -199,6 +240,8 @@ export function ContactDrawer({ contact: recebido, onClose, onUpdate, companies 
       return;
     }
     const existingMeta = metadata;
+    // Só os campos personalizados: `extras` partiu de uma cópia do metadata inteiro.
+    const personalizados = Object.fromEntries(campos.map((c) => [c.field_key, extras[c.field_key]]));
     setSaving(true);
     const ok = await agir(() => gravarContato({
       first_name: form.first_name!.trim(),
@@ -218,7 +261,7 @@ export function ContactDrawer({ contact: recebido, onClose, onUpdate, companies 
       interesse_educacao: form.interesse_educacao || null,
       metadata: {
         ...existingMeta,
-        ...extras,
+        ...personalizados,
         pais: meta.pais,
         cidade: meta.cidade,
         interesse: meta.interesse,
@@ -229,11 +272,11 @@ export function ContactDrawer({ contact: recebido, onClose, onUpdate, companies 
       } as Json,
     }), { ok: "Contato atualizado", erro: "Não foi possível salvar o contato" });
     setSaving(false);
-    if (ok) setEditing(false);
+    if (ok) sairDaEdicao();
   };
 
   const addActivity = async () => {
-    if (!orgId || !contact || !activityForm.title.trim() || activitySavingRef.current) return;
+    if (!orgId || !activityForm.title.trim() || activitySavingRef.current) return;
     activitySavingRef.current = true;
     setActivitySaving(true);
     setActivityError(null);
@@ -265,7 +308,7 @@ export function ContactDrawer({ contact: recebido, onClose, onUpdate, companies 
       });
       if (error) throw error;
       setActivityForm({ type: "note", title: "", body: "" });
-      void fetchRelated();
+      invalidarAtividadeENegocios(qc, orgId);
       toast({ title: "Atividade adicionada" });
     } catch (error) {
       const description = mensagemErro(error);
@@ -278,34 +321,24 @@ export function ContactDrawer({ contact: recebido, onClose, onUpdate, companies 
     }
   };
 
-  /*
-    Corrigir e apagar pelos hooks, e não por `supabase` cru como o resto desta
-    gaveta faz: eles invalidam o cache de atividades E o de negócios. Sem isso,
-    apagar uma nota de teste aqui deixaria a tela de Atividades e a última
-    interação do card do kanban mostrando a linha apagada até alguém recarregar.
-  */
+  // Pelos hooks, que atualizam também a tela de Atividades e o cartão do quadro.
   const salvarAtividade = async (id: string, patch: { title: string; body: string | null }) => {
     await atualizarAtividade.mutateAsync({ id, activity: patch });
-    fetchRelated();
   };
-
   const excluirAtividade = async (id: string) => {
     await excluirAtividades.mutateAsync([id]);
-    fetchRelated();
   };
-
-  if (!contact) return null;
 
   const nome = nomeDoContato(contact.first_name, contact.last_name);
   const empresa = companies.find((c) => c.id === contact.company_id)?.name || texto(metadata.empresa_manual);
   const digitos = (contact.phone ?? "").split("@")[0].replace(/\D/g, "");
   const notas = activities.filter((a) => a.type === "note");
+  const novoNegocio = () => criar({ tipo: "negocio", contato: contact.id, empresa: contact.company_id });
 
   return (
-    <Sheet open onOpenChange={(open) => !open && !saving && onClose()}>
-      <SheetContent aria-describedby={undefined} className="p-0 sm:max-w-[520px] sm:p-0">
+    <>
         <div className="border-b border-border px-6 pb-4 pt-6">
-          <div className="flex items-start gap-3 pr-10">
+          <div className={cn("flex items-start gap-3", comVizinhas ? "pr-28" : "pr-10")}>
             <Iniciais nome={nome} tamanho="lg" />
             <div className="min-w-0 flex-1">
               <SheetTitle className="break-words">{nome}</SheetTitle>
@@ -324,12 +357,30 @@ export function ContactDrawer({ contact: recebido, onClose, onUpdate, companies 
               {digitos && (
                 <Button variant="outline" asChild>
                   <Link to={`/atendimento?thread=${encodeURIComponent(`whatsapp:${contact.id}`)}`} onClick={onClose}>
-                    <MessageSquare aria-hidden="true" />Abrir conversa
+                    <MessageSquare aria-hidden="true" />Conversar
                   </Link>
                 </Button>
               )}
+              {contact.email && (
+                <Button variant="outline" onClick={() => criar({ tipo: "email", para: contact.email!, contato: contact.id })}><Mail aria-hidden="true" />E-mail</Button>
+              )}
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button variant="outline"><Plus aria-hidden="true" />Novo<ChevronDown aria-hidden="true" className="!h-3 !w-3" /></Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align="start">
+                  <DropdownMenuItem onSelect={() => criar({ tipo: "atividade", contato: contact.id })}><Calendar aria-hidden="true" />Atividade</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={novoNegocio}><Briefcase aria-hidden="true" />Negócio</DropdownMenuItem>
+                  <DropdownMenuItem onSelect={() => criar({ tipo: "orcamento", contato: contact.id })}><Receipt aria-hidden="true" />Orçamento</DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
               {!contact.descadastrado_em && (
-                <Button variant="ghost" onClick={() => setConsentimento("sair")}><ShieldOff aria-hidden="true" />Remover da lista</Button>
+                <DropdownMenu>
+                  <DropdownMenuTrigger asChild><BotaoDeIcone aria-label="Mais ações do contato" icone={<MoreHorizontal aria-hidden="true" />} /></DropdownMenuTrigger>
+                  <DropdownMenuContent align="end">
+                    <DropdownMenuItem onSelect={() => setConsentimento("sair")}><ShieldOff aria-hidden="true" />Remover da lista</DropdownMenuItem>
+                  </DropdownMenuContent>
+                </DropdownMenu>
               )}
             </div>
           )}
@@ -349,12 +400,12 @@ export function ContactDrawer({ contact: recebido, onClose, onUpdate, companies 
               companies={companies} campos={campos} extras={extras} mudarExtra={(k, v) => setExtras((e) => ({ ...e, [k]: v }))}
               onTelefone={(phone, valido) => { setForm((f) => ({ ...f, phone })); setPhoneValid(valido || !phone); }} />
             <SheetFooter className="mt-auto pb-4">
-              <Button type="button" variant="outline" onClick={() => setEditing(false)} disabled={saving}>Cancelar</Button>
+              <Button type="button" variant="outline" onClick={() => fechamento.fechar(sairDaEdicao)} disabled={saving}>Cancelar</Button>
               <Button type="submit" disabled={saving}>{saving && <Loader2 aria-hidden="true" className="animate-spin" />}Salvar</Button>
             </SheetFooter>
           </form>
         ) : (
-        <Tabs defaultValue="overview" className="px-6 pb-6 pt-2">
+        <Tabs value={aba} onValueChange={setAba} className="px-6 pb-6 pt-2">
           <PageTabs
             abas={[
               { valor: "overview", rotulo: "Visão geral" },
@@ -372,7 +423,10 @@ export function ContactDrawer({ contact: recebido, onClose, onUpdate, companies 
                   {digitos && <a href={`https://wa.me/${digitos.startsWith("55") ? digitos : `55${digitos}`}`} target="_blank" rel="noopener noreferrer" className="text-primary hover:underline">WhatsApp</a>}
                 </span>
               )],
-              ["E-mail", contact.email && <a href={`mailto:${contact.email}`} className="text-primary hover:underline">{formatarEmail(contact.email)}</a>],
+              ["E-mail", contact.email && (
+                <button type="button" onClick={() => criar({ tipo: "email", para: contact.email!, contato: contact.id })}
+                  className="rounded text-left text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{formatarEmail(contact.email)}</button>
+              )],
               ["Empresa", empresa],
               ["Especialidade", contact.title],
               ["Localização", [texto(metadata.cidade), texto(metadata.pais)].filter(Boolean).join(", ")],
@@ -435,13 +489,14 @@ export function ContactDrawer({ contact: recebido, onClose, onUpdate, companies 
                   aoExcluir={() => excluirAtividade(a.id)}
                 />
               ))}
-              {activities.length === 0 && <EstadoLista vazio="Nenhuma atividade" carregando={carregando} falhou={falhou} onTentarNovamente={fetchRelated} />}
+              {activities.length === 0 && <EstadoLista vazio="Nenhuma atividade" carregando={carregando} falhou={falhou} onTentarNovamente={reler} />}
             </div>
           </TabsContent>
 
           <TabsContent value="deals" className="-mx-2 mt-3">
             {deals.map((d) => <LinhaDeNegocio key={d.id} negocio={d} etapas={stages} />)}
-            {deals.length === 0 && <EstadoLista vazio="Nenhum negócio vinculado" carregando={carregando} falhou={falhou} onTentarNovamente={fetchRelated} />}
+            {deals.length > 0 && <Button variant="ghost" size="sm" className="mt-1" onClick={novoNegocio}><Plus aria-hidden="true" />Novo negócio</Button>}
+            {deals.length === 0 && <EstadoLista vazio="Nenhum negócio vinculado" acao={<Button variant="outline" size="sm" onClick={novoNegocio}><Plus aria-hidden="true" />Novo negócio</Button>} carregando={carregando} falhou={falhou} onTentarNovamente={reler} />}
           </TabsContent>
 
           <TabsContent value="notes" className="mt-3">
@@ -454,7 +509,7 @@ export function ContactDrawer({ contact: recebido, onClose, onUpdate, companies 
                 aoExcluir={() => excluirAtividade(a.id)}
               />
             ))}
-            {notas.length === 0 && <EstadoLista vazio="Nenhuma nota" carregando={carregando} falhou={falhou} onTentarNovamente={fetchRelated} />}
+            {notas.length === 0 && <EstadoLista vazio="Nenhuma nota" carregando={carregando} falhou={falhou} onTentarNovamente={reler} />}
           </TabsContent>
         </Tabs>
         )}
@@ -467,7 +522,6 @@ export function ContactDrawer({ contact: recebido, onClose, onUpdate, companies 
           onVoltar={() => agir(() => gravarContato({ descadastrado_em: null, descadastrado_motivo: null }),
             { ok: "Novo consentimento registrado", erro: "Não foi possível registrar" })}
         />
-      </SheetContent>
-    </Sheet>
+    </>
   );
 }

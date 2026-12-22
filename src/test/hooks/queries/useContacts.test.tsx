@@ -104,10 +104,10 @@ describe("useDeleteContacts()", () => {
 });
 
 describe("useUpdateContactOwner()", () => {
-  it("calls contactsApi.updateOwner with id and ownerId", async () => {
+  it("calls contactsApi.updateOwner with ids and ownerId", async () => {
     mockContactsApi.updateOwner.mockResolvedValue(undefined);
     const { result } = renderHook(() => useUpdateContactOwner(), { wrapper });
-    await result.current.mutateAsync({ id: "c-1", ownerId: "user-99" });
-    expect(mockContactsApi.updateOwner).toHaveBeenCalledWith("c-1", "user-99");
+    await result.current.mutateAsync({ ids: ["c-1"], ownerId: "user-99" });
+    expect(mockContactsApi.updateOwner).toHaveBeenCalledWith(["c-1"], "user-99");
   });
 });

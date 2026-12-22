@@ -132,8 +132,11 @@ export const CLASSE_DO_BOTAO_DA_BARRA = "relative flex h-9 w-9 shrink-0 items-ce
 /**
  * Classe do item da lateral: ícone de 20px + rótulo de 14px, 36px de altura (44px no
  * toque). Ativo = `.vx-nav-active` (superfície clara, barrinha e ícone na cor de destaque).
+ *
+ * O recuo é o MESMO aberta e recolhida: 8px da lateral + 10px do item põem o ícone no
+ * meio dos 56px recolhidos, e por isso ele não sai do lugar quando a largura anima.
  */
-export function classeDoItemDaLateral(recolhida: boolean, ativo: boolean) {
-  return cn("vx-nav-item relative flex h-9 w-full items-center rounded-md text-sm text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring max-md:h-11",
-    recolhida ? "justify-center px-0" : "gap-3 px-2.5", ativo && "vx-nav-active");
+export function classeDoItemDaLateral(ativo: boolean) {
+  return cn("vx-nav-item relative flex h-9 w-full items-center gap-3 overflow-hidden rounded-md px-2.5 text-sm text-sidebar-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring max-md:h-11",
+    ativo && "vx-nav-active");
 }

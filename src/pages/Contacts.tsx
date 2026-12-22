@@ -11,7 +11,6 @@ import {
   Bookmark, Download, Filter, LayoutGrid, Loader2, MoreHorizontal, Plus, Table2, Trash2, Upload, UserCheck,
   Users as UsersIcon, X,
 } from "@/components/icones";
-import { useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useOrg } from "@/hooks/useOrg";
 import { useContactFromSearch } from "@/hooks/queries/useGlobalSearch";
@@ -48,17 +47,21 @@ import {
   Select, SelectContent, SelectItem, SelectTrigger, SelectValue,
 } from "@/components/ui/select";
 import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
+  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { ContactsKanbanByOwner } from "@/components/crm/ContactsKanbanByOwner";
 import { useToast } from "@/hooks/use-toast";
+import { useAcao } from "@/hooks/useAcao";
+import { paginaDaUrl, paginaParaUrl, useBuscaNaUrl, useFichaNaUrl, useOrdenacaoNaUrl, useParametrosDaUrl, useVoltarAPrimeira } from "@/hooks/useParametrosDaUrl";
+import { filtrosDaUrl, filtrosParaUrl, SEM_FILTRO, type FiltrosDeContatos } from "@/components/clientes/filtrosDeContatos";
+import { vizinhasDe } from "@/components/crm/Ficha";
+import { agruparPor } from "@/lib/utils";
 import { ContactDrawer } from "@/components/crm/ContactDrawer";
 import { ContactCreateModal } from "@/components/crm/ContactCreateModal";
 import { CSVImportModal } from "@/components/crm/CSVImportModal";
-import { useDebounce } from "@/hooks/useDebounce";
 import { mensagemErro } from "@/lib/erro-supabase";
 import type { Database } from "@/integrations/supabase/types";
-import { SortHeader, useOrdenacao } from "@/components/layout/SortHeader";
+import { SortHeader } from "@/components/layout/SortHeader";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { SemOrganizacao } from "@/components/layout/SemOrganizacao";
 import { exportarCSV } from "@/lib/csv";
@@ -72,31 +75,12 @@ import { Paginacao } from "@/components/layout/Paginacao";
 type Contact = Database["public"]["Tables"]["contacts"]["Row"];
 
 type SortKey = "name" | "email" | "created_at" | "title" | "lifecycle_stage" | "lead_score" | "last_contact";
+const COLUNAS_QUE_ORDENAM: readonly SortKey[] = ["name", "email", "created_at", "title", "lifecycle_stage", "lead_score", "last_contact"];
 const NOVA_VISAO = "__nova_visao__";
 type ViewMode = "table" | "cards" | "owner";
+/** `?ver=`. A tabela é o padrão e não vai para a URL. */
+const VISAO_DA_URL: Record<string, ViewMode> = { cartoes: "cards", responsavel: "owner" };
 
-
-interface ContactFilters {
-  /**
-   * Ciclo de vida, não `status`.
-   *
-   * Era `status` e ia para a API por `...filters`. Espalhamento não dispara a
-   * checagem de propriedade excedente do TypeScript, então uma chave renomeada
-   * de um lado só some em silêncio do outro -- o filtro pararia de filtrar e
-   * nada acusaria.
-   */
-  lifecycleStages?: string[];
-  /** "Sem resposta há 3+ dias" -- vai para a API pelo espalhamento, com o mesmo nome. */
-  semResposta?: boolean;
-  ownerId?: string;
-  companyId?: string;
-  country?: string;
-  /** Mesmo nome que em `ContactListParams`: vai para a API pelo espalhamento. */
-  city?: string;
-  origin?: string;
-  createdFrom?: string;
-  createdTo?: string;
-}
 
 /**
  * Selo de ciclo de vida.
@@ -121,34 +105,35 @@ export default function Contacts() {
   const { orgId } = useOrg();
   const { isAdmin, user } = useAuth();
   const { toast } = useToast();
+  const agir = useAcao();
   const qc = useQueryClient();
 
-  // UI state
-  const [search, setSearch] = useState("");
-  const [viewMode, setViewMode] = useState<ViewMode>("table");
+  // Busca, filtros, ordem, página e visão moram na URL: voltar da ficha de um negócio
+  // devolve a lista como estava, e o link leva o colega à mesma lista.
+  const url = useParametrosDaUrl();
+  const { params: searchParams, mudar: mudarUrl } = url;
+  const termo = searchParams.get("q") ?? "";
+  const busca = useBuscaNaUrl(termo, (q) => mudarUrl({ q, pagina: null }));
+  const filters = useMemo(() => filtrosDaUrl(searchParams), [searchParams]);
+  const { sortKey, sortDir, toggleSort, setSortDir } = useOrdenacaoNaUrl<SortKey>(url, COLUNAS_QUE_ORDENAM, "last_contact");
+  const page = paginaDaUrl(searchParams.get("pagina"));
+  const setPage = (p: number) => mudarUrl({ pagina: paginaParaUrl(p) });
+  const viewMode: ViewMode = VISAO_DA_URL[searchParams.get("ver") ?? ""] ?? "table";
+  const setViewMode = (v: ViewMode) => mudarUrl({ ver: Object.keys(VISAO_DA_URL).find((k) => VISAO_DA_URL[k] === v) ?? null });
   const [novaVisaoAberta, setNovaVisaoAberta] = useState(false);
-  const { sortKey, sortDir, toggleSort, setSortDir } = useOrdenacao<SortKey>("last_contact");
   const celular = useIsMobile();
-  const [page, setPage] = useState(0);
-  const [filters, setFilters] = useState<ContactFilters>({});
   /** Exclusão aguardando confirmação, com o que será apagado junto. */
   const [exclusao, setExclusao] = useState<{ ids: string[]; negocios: number; atividades: number } | null>(null);
   const [showFilters, setShowFilters] = useState(false);
   const [selectedContacts, setSelectedContacts] = useState<Set<string>>(new Set());
   const [createOpen, setCreateOpen] = useState(false);
   const [csvOpen, setCsvOpen] = useState(false);
-  const [searchParams, setSearchParams] = useSearchParams();
-  const recordId = searchParams.get("id");
+  const ficha = useFichaNaUrl();
+  const recordId = ficha.id;
   const detail = useContactFromSearch(recordId);
-  const drawerContact = !detail.isError && detail.data?.org_id === orgId && detail.data?.id === recordId ? detail.data : null;
-  const setDrawerContact = (record: Contact | null) => {
-    setSearchParams((previous) => {
-      const next = new URLSearchParams(previous);
-      if (record) next.set("id", record.id);
-      else next.delete("id");
-      return next;
-    });
-  };
+  /** "Editar" no menu da linha abre a ficha já no formulário. */
+  const [abrirEditando, setAbrirEditando] = useState<string | null>(null);
+  useEffect(() => { setAbrirEditando((id) => (id === recordId ? id : null)); }, [recordId]);
 
   /**
    * As origens que EXISTEM na base, para o filtro deixar de ser lista fixa.
@@ -164,10 +149,6 @@ export default function Contacts() {
    */
   const { data: origensReais = [] } = useOrigensDeContato();
 
-  // Debounce search to avoid a query on every keystroke
-  const debouncedSearch = useDebounce(search, 300);
-  const debouncedFilters = useDebounce(filters, 300);
-
   /**
    * As cidades oferecidas seguem o ciclo de vida escolhido: em /leads, só as
    * cidades dos leads. Uma cidade já escolhida que não esteja na lista (o
@@ -178,61 +159,34 @@ export default function Contacts() {
   const cidadeForaDaLista = !!filters.city && !cidades.some((c) => c.cidade === filters.city);
 
 
-  // Reset to page 0 when filters/search/sort change
-  useEffect(() => { setPage(0); }, [debouncedSearch, debouncedFilters, sortKey, sortDir]);
-
   // Seleção não pode sobreviver a mudança de página/filtro/busca —
   // senão ações em lote atingem linhas que o usuário não está mais vendo
-  useEffect(() => { setSelectedContacts(new Set()); }, [page, debouncedSearch, filters]);
+  useEffect(() => { setSelectedContacts(new Set()); }, [page, termo, filters]);
 
   useEffect(() => {
     const acao = searchParams.get("action");
     if (acao === "new" || acao === "import") {
       if (acao === "new") setCreateOpen(true); else setCsvOpen(true);
-      const next = new URLSearchParams(searchParams);
-      next.delete("action");
-      setSearchParams(next, { replace: true });
+      mudarUrl({ action: null });
     }
-  }, [searchParams, setSearchParams]);
-
-  /**
-   * `?estagio=lead` — é para cá que /leads redireciona.
-   *
-   * A tela de Leads era uma FILA DE TRIAGEM e foi removida; o que ela mostrava
-   * é esta lista com o filtro aplicado. O parâmetro é consumido e o painel de
-   * filtros abre, senão a pessoa vê uma lista curta sem entender por quê -- uma
-   * lista filtrada em silêncio lê-se como base vazia.
-   *
-   * Diferente do `action=new`, o parâmetro NÃO é apagado da URL: apagá-lo faria
-   * um F5 perder o filtro, e o link salvo deixaria de significar o que dizia.
-   */
-  const estagioNaUrl = searchParams.get("estagio");
-  /** "Ver mais" na ficha da empresa. */
-  const empresaNaUrl = searchParams.get("empresa");
-  // Pelos VALORES, e não por `searchParams`: abrir uma ficha muda a URL, e o filtro que a
-  // pessoa tinha acabado de tirar voltava.
-  useEffect(() => {
-    if (empresaNaUrl) setFilters((f) => (f.companyId === empresaNaUrl ? f : { ...f, companyId: empresaNaUrl }));
-    // `?estagio=lead` ou, com vários, `?estagio=lead,qualified`.
-    const estagios = (estagioNaUrl ?? "").split(",").filter((e) => e in LIFECYCLE_LABELS);
-    if (estagios.length === 0) return;
-    setFilters((f) => (f.lifecycleStages?.join(",") === estagios.join(",") ? f : { ...f, lifecycleStages: estagios }));
-  }, [estagioNaUrl, empresaNaUrl]);
+  }, [searchParams, mudarUrl]);
 
   // Server-side query — all filtering, sorting and pagination on Postgres
   const queryParams = {
     page,
     pageSize: PAGE_SIZE,
-    search: debouncedSearch || undefined,
+    search: termo || undefined,
     sortKey,
     sortDir,
-    ...debouncedFilters,
+    ...filters,
   };
   const {
     data: result,
     isFetching,
     isLoading,
     isError,
+    error: erroDaLista,
+    isSuccess: listaPronta,
     refetch,
   } = useContacts(queryParams);
   const contacts = result?.data ?? [];
@@ -245,14 +199,21 @@ export default function Contacts() {
   const { data: proximas } = useProximasAtividades(orgId, contacts.map((c) => c.id));
 
 
+  useVoltarAPrimeira(page, { erro: erroDaLista, vazia: listaPronta && !isFetching && contacts.length === 0 }, setPage);
+
   // Kanban por vendedor precisa de TODOS os contatos, não só a página atual
   const { data: allContactsForKanban = [] } = useAllContacts(
-    { search: debouncedSearch || undefined, ...debouncedFilters },
+    { search: termo || undefined, ...filters },
     viewMode === "owner"
   );
 
   // Supporting data (small datasets, cached separately)
   const { data: companies = [] } = useCompanies();
+  // Enquanto a ficha é lida, vale a linha que já está na tela: ela abre na hora.
+  const linhaDaFicha = recordId ? contacts.find((c) => c.id === recordId) ?? allContactsForKanban.find((c) => c.id === recordId) : undefined;
+  const drawerContact: Contact | null = !detail.isError && detail.data?.org_id === orgId && detail.data?.id === recordId
+    ? detail.data
+    : detail.isPending ? linhaDaFicha ?? null : null;
   /**
    * Empresa por id, em vez de `.find()` dentro do `.map()` das linhas.
    *
@@ -295,30 +256,9 @@ export default function Contacts() {
 
   const { data: contagens } = useContagensDeContatos(orgId, user?.id);
 
-  /**
-   * Único caminho para mudar filtro. Além do estado, mantém `?estagio=` em
-   * sincronia: o efeito acima reaplica o parâmetro a cada mudança de URL (abrir
-   * a ficha mexe em `?id=`), então um filtro de estágio removido só no estado
-   * voltaria sozinho.
-   */
-  const aplicarFiltros = (patch: Partial<ContactFilters>) => {
-    setFilters((f) => {
-      const novo = { ...f, ...patch };
-      // Lista vazia e `false` são "sem filtro": deixá-los no objeto acenderia o
-      // botão "Limpar" e a mensagem "nenhum resultado para os filtros".
-      if (!novo.lifecycleStages?.length) delete novo.lifecycleStages;
-      if (!novo.semResposta) delete novo.semResposta;
-      return novo;
-    });
-    if ("lifecycleStages" in patch) {
-      setSearchParams((previous) => {
-        const next = new URLSearchParams(previous);
-        if (patch.lifecycleStages?.length) next.set("estagio", patch.lifecycleStages.join(","));
-        else next.delete("estagio");
-        return next;
-      }, { replace: true });
-    }
-  };
+  /** Único caminho para mudar filtro. Filtro novo começa da primeira página. */
+  const aplicarFiltros = (patch: Partial<FiltrosDeContatos>) => mudarUrl({ ...filtrosParaUrl(patch), pagina: null });
+  const limparTudo = () => { busca.setTexto(""); mudarUrl({ ...SEM_FILTRO, q: null, pagina: null }); };
 
   const { visoes: visoesSalvas, salvar: salvarVisao, remover: removerVisao } = useVisoesSalvas(orgId);
   const { visivel, alternar: alternarColuna } = useColunasVisiveis(orgId);
@@ -340,7 +280,7 @@ export default function Contacts() {
     return "todos";
   })();
   const escolherVisao = (v: string) => {
-    const limpo: Partial<ContactFilters> = { lifecycleStages: undefined, ownerId: undefined, semResposta: undefined };
+    const limpo: Partial<FiltrosDeContatos> = { lifecycleStages: undefined, ownerId: undefined, semResposta: undefined };
     if (v === "todos") aplicarFiltros(limpo);
     else if (v === "leads") aplicarFiltros({ ...limpo, lifecycleStages: ["lead"] });
     else if (v === "meus") aplicarFiltros({ ...limpo, ownerId: user?.id });
@@ -354,15 +294,23 @@ export default function Contacts() {
     }
   };
 
-  const handleOwnerChange = async (contactId: string, newOwnerId: string | null) => {
-    try {
-      await updateOwner({ id: contactId, ownerId: newOwnerId });
-      toast({ title: newOwnerId ? "Responsável atribuído" : "Responsável removido" });
-    } catch (e: unknown) {
-      toast({ title: "Erro ao atribuir responsável", description: mensagemErro(e), variant: "destructive" });
-    }
+  /** Um responsável, para um contato ou para a seleção. Desfazer devolve cada um ao dele. */
+  const mudarResponsavel = async (ids: string[], ownerId: string | null) => {
+    const antes = agruparPor([...contacts, ...allContactsForKanban].filter((c) => ids.includes(c.id)), (c) => c.owner_id ?? null);
+    const quem = ids.length === 1 ? "Responsável" : `Responsável de ${ids.length} contatos`;
+    const ok = await agir(() => updateOwner({ ids, ownerId }), {
+      ok: `${quem} ${ownerId ? "atribuído" : "removido"}`,
+      detalhe: ownerId ? nomeDoMembro(ownerId) : undefined,
+      erro: "Não foi possível mudar o responsável",
+      desfazer: () => Promise.all([...antes].map(([dono, dele]) => updateOwner({ ids: dele, ownerId: dono }))),
+    });
+    if (ok && ids.length > 1) setSelectedContacts(new Set());
   };
-
+  const handleOwnerChange = (contactId: string, novo: string | null) => mudarResponsavel([contactId], novo);
+  const nomeDoMembro = (id?: string) => {
+    const m = members.find((x) => x.id === id);
+    return m?.name || m?.email || "—";
+  };
 
   const allSelected = contacts.length > 0 && contacts.every((c) => selectedContacts.has(c.id));
   const algumaSelecionada = selectedContacts.size > 0;
@@ -420,13 +368,13 @@ export default function Contacts() {
    */
   const batchChangeLifecycle = async (stage: LifecycleStage) => {
     const ids = Array.from(selectedContacts);
-    try {
-      await updateLifecycle({ ids, stage });
-      setSelectedContacts(new Set());
-      toast({ title: `${ids.length} contatos movidos para ${LIFECYCLE_LABELS[stage]}` });
-    } catch (e: unknown) {
-      toast({ title: "Erro ao mover contatos", description: mensagemErro(e), variant: "destructive" });
-    }
+    const antes = agruparPor(contacts.filter((c) => selectedContacts.has(c.id)), (c) => c.lifecycle_stage ?? "lead");
+    const ok = await agir(() => updateLifecycle({ ids, stage }), {
+      ok: ids.length === 1 ? `Contato movido para ${LIFECYCLE_LABELS[stage]}` : `${ids.length} contatos movidos para ${LIFECYCLE_LABELS[stage]}`,
+      erro: "Não foi possível mover os contatos",
+      desfazer: () => Promise.all([...antes].map(([estagio, deles]) => updateLifecycle({ ids: deles, stage: estagio }))),
+    });
+    if (ok) setSelectedContacts(new Set());
   };
 
   const [exporting, setExporting] = useState(false);
@@ -436,7 +384,7 @@ export default function Contacts() {
     try {
       // Exporta TODOS os contatos com os filtros atuais, não só a página visível
       const allContacts = await contactsApi.listAll(orgId, {
-        search: debouncedSearch || undefined, sortKey, sortDir, ...filters,
+        search: termo || undefined, sortKey, sortDir, ...filters,
       });
       const rows = allContacts.map((c) => {
         const comp = empresaPorId.get((c as Record<string, unknown>).company_id as string);
@@ -463,10 +411,6 @@ export default function Contacts() {
   if (!orgId) return <SemOrganizacao />;
 
   const limparEstagio = () => aplicarFiltros({ lifecycleStages: undefined });
-  const nomeDoMembro = (id?: string) => {
-    const m = members.find((x) => x.id === id);
-    return m?.name || m?.email || "—";
-  };
   const rotuloDaOrigem = (o: string) => {
     if (o.startsWith(PREFIXO_ORIGEM_EXATA)) return o.slice(PREFIXO_ORIGEM_EXATA.length);
     return ORIGIN_OPTIONS.find((x) => x.value === o)?.label ?? o;
@@ -546,10 +490,18 @@ export default function Contacts() {
         icone={UsersIcon}
         titulo="Nenhum contato encontrado"
         descricao={
-          debouncedSearch || algumFiltro
+          termo || algumFiltro
             ? "Nenhum resultado para a busca e os filtros atuais."
             : "Cadastre o primeiro contato ou importe uma planilha."
         }
+        acao={termo || algumFiltro
+          ? <Button variant="outline" size="sm" onClick={limparTudo}>Limpar busca e filtros</Button>
+          : (
+            <>
+              <Button size="sm" onClick={() => setCreateOpen(true)}><Plus aria-hidden="true" />Novo contato</Button>
+              <Button variant="outline" size="sm" onClick={() => setCsvOpen(true)}><Upload aria-hidden="true" />Importar planilha</Button>
+            </>
+          )}
       />
     )
   );
@@ -560,7 +512,7 @@ export default function Contacts() {
       titulo="Contatos"
       acao={<Button onClick={() => setCreateOpen(true)}><Plus aria-hidden="true" />Novo contato</Button>}
     >
-      {recordId && detail.isPending && <p role="status" className="text-sm text-muted-foreground">Abrindo contato…</p>}
+      {recordId && detail.isPending && !drawerContact && <p role="status" className="text-sm text-muted-foreground">Abrindo contato…</p>}
       {recordId && (detail.isError || (detail.isSuccess && !drawerContact)) && (
         <div role="alert" className="flex flex-wrap items-center gap-3 border-b border-border pb-4">
           <div className="min-w-0 flex-1">
@@ -568,7 +520,7 @@ export default function Contacts() {
             <p className="text-xs text-muted-foreground">{detail.isError ? mensagemErro(detail.error) : "O registro foi removido ou você não tem acesso nesta organização."}</p>
           </div>
           <Button variant="outline" size="sm" onClick={() => void detail.refetch()}>Tentar novamente</Button>
-          <Button variant="ghost" size="sm" onClick={() => setDrawerContact(null)}>Voltar à lista</Button>
+          <Button variant="ghost" size="sm" onClick={ficha.fechar}>Voltar à lista</Button>
         </div>
       )}
 
@@ -576,7 +528,7 @@ export default function Contacts() {
           e a visão ativa é deduzida dele. Estado paralelo faria o seletor dizer
           "Todos" com um chip de estágio ligado ao lado. */}
       <BarraDeFerramentas
-        busca={{ valor: search, onChange: setSearch, placeholder: "Pesquisar…", rotulo: "Buscar contatos" }}
+        busca={{ valor: busca.texto, onChange: busca.setTexto, placeholder: "Pesquisar…", rotulo: "Buscar contatos" }}
         contador={totalCount}
       >
         {isFetching && <Loader2 aria-label="Atualizando" className="mx-1 h-4 w-4 animate-spin text-muted-foreground" />}
@@ -751,7 +703,7 @@ export default function Contacts() {
             <Input type="date" className="w-36" value={filters.createdTo ?? ""} onChange={(e) => aplicarFiltros({ createdTo: e.target.value || undefined })} />
           </div>
           {algumFiltro && (
-            <Button variant="ghost" size="sm" className="self-end" onClick={() => aplicarFiltros({ lifecycleStages: undefined, semResposta: undefined, ownerId: undefined, companyId: undefined, origin: undefined, country: undefined, city: undefined, createdFrom: undefined, createdTo: undefined })}>
+            <Button variant="ghost" size="sm" className="self-end" onClick={() => mudarUrl({ ...SEM_FILTRO, pagina: null })}>
               <X />Limpar filtros
             </Button>
           )}
@@ -782,6 +734,18 @@ export default function Contacts() {
               </DropdownMenuItem>
             </DropdownMenuContent>
           </DropdownMenu>
+          {members.length > 0 && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild><Button size="sm" variant="outline">Mudar responsável</Button></DropdownMenuTrigger>
+              <DropdownMenuContent className="max-h-80 overflow-y-auto">
+                {members.map((m) => (
+                  <DropdownMenuItem key={m.id} onSelect={() => void mudarResponsavel([...selectedContacts], m.id)}>{m.name || m.email}</DropdownMenuItem>
+                ))}
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={() => void mudarResponsavel([...selectedContacts], null)}>Ninguém</DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
           {isAdmin && (
             <Button size="sm" variant="destructive" onClick={pedirExclusao}>
               <Trash2 />Excluir
@@ -805,7 +769,7 @@ export default function Contacts() {
               ? (c.ultimo_contato ? new Date(c.ultimo_contato) : null)
               : (lastActivityMap.get(c.id) ?? null);
             return (
-              <TabelaDeCartoes.Linha key={c.id} selecionada={marcado} onClick={() => setDrawerContact(c)}>
+              <TabelaDeCartoes.Linha key={c.id} selecionada={marcado} onClick={() => ficha.abrir(c.id)}>
                 <CaixaDeSelecao rotulo={`Selecionar ${c.first_name}`} estado={marcado} onChange={() => toggleOne(c.id)} />
                 <CelulaDeNome
                   nome={nome}
@@ -838,8 +802,8 @@ export default function Contacts() {
                 <MenuDeLinha
                   rotulo={`Mais ações de ${nome}`}
                   acoes={[
-                    { rotulo: "Abrir", onSelect: () => setDrawerContact(c) },
-                    { rotulo: "Editar", onSelect: () => setDrawerContact(c) },
+                    { rotulo: "Abrir", onSelect: () => ficha.abrir(c.id) },
+                    { rotulo: "Editar", onSelect: () => { setAbrirEditando(c.id); ficha.abrir(c.id); } },
                     ...(members.length > 0 ? [{
                       rotulo: c.owner_id === user?.id ? "Remover responsável" : "Atribuir a mim",
                       onSelect: () => handleOwnerChange(c.id, c.owner_id === user?.id ? null : user?.id ?? null),
@@ -857,7 +821,7 @@ export default function Contacts() {
       {viewMode === "cards" && (
         <GradeDeRegistros>
           {contacts.map((c) => (
-            <CartaoDeRegistro key={c.id} onClick={() => setDrawerContact(c)}>
+            <CartaoDeRegistro key={c.id} onClick={() => ficha.abrir(c.id)}>
               <CelulaDeNome
                 nome={nomeDoContato(c.first_name, c.last_name)}
                 apoio={c.title || (c.email ? formatarEmail(c.email) : undefined)}
@@ -878,7 +842,7 @@ export default function Contacts() {
           contacts={allContactsForKanban}
           companies={companies}
           members={members}
-          onContactClick={(c) => setDrawerContact(c)}
+          onContactClick={(c) => ficha.abrir(c.id)}
           onOwnerChange={handleOwnerChange}
         />
         </div>
@@ -931,9 +895,12 @@ export default function Contacts() {
       />
 
       <ContactDrawer
-        key={`${user?.id}:${orgId}:${recordId}`}
+        // A gaveta é a mesma de uma ficha para a outra; muda com quem está logado.
+        key={`${user?.id}:${orgId}`}
         contact={drawerContact}
-        onClose={() => setDrawerContact(null)}
+        onClose={ficha.fechar}
+        vizinhas={viewMode === "owner" ? undefined : vizinhasDe(contacts.map((c) => c.id), recordId, ficha.abrir)}
+        emEdicao={abrirEditando !== null && abrirEditando === recordId}
         onUpdate={invalidate}
         companies={companies}
       />

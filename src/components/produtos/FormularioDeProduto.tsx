@@ -12,6 +12,7 @@ import { useAtualizarProduto, useCriarProduto } from "@/hooks/queries/useProduto
 import { useOrganizacao } from "@/hooks/queries/useOrganizacao";
 import { useAcao } from "@/hooks/useAcao";
 import { useEnquantoAberto } from "@/hooks/useEnquantoAberto";
+import { useFechamento, useRascunho, type Fechamento } from "@/hooks/useRascunho";
 import type { Produto } from "@/lib/api/produtos";
 import { MOEDAS } from "@/lib/formato";
 import { ROTULO_DO_TIPO } from "@/lib/produtos-catalogo";
@@ -27,20 +28,25 @@ export function FormularioDeProduto({ aberto, produto, categorias, aoFechar, aoE
   aoExcluir: (p: Produto) => void;
 }) {
   const atual = useEnquantoAberto(aberto, produto);
+  const fechamento = useFechamento(aoFechar);
   return (
-    <Sheet open={aberto} onOpenChange={(o) => !o && aoFechar()}>
+    <>
+    <Sheet open={aberto} onOpenChange={(o) => !o && fechamento.fechar()}>
       <SheetContent
         className="sm:max-w-md"
         onOpenAutoFocus={(e) => { if (atual) { e.preventDefault(); (e.currentTarget as HTMLElement).focus(); } }}
       >
-        <Formulario produto={atual} categorias={categorias} aoFechar={aoFechar} aoExcluir={aoExcluir} />
+        <Formulario produto={atual} categorias={categorias} aoFechar={aoFechar} aoExcluir={aoExcluir} fechamento={fechamento} />
       </SheetContent>
     </Sheet>
+    {fechamento.pergunta}
+    </>
   );
 }
 
 /** Só existe com a gaveta aberta: abrir de novo é sempre um formulário novo. */
-function Formulario({ produto, categorias, aoFechar, aoExcluir }: Omit<Parameters<typeof FormularioDeProduto>[0], "aberto">) {
+function Formulario({ produto, categorias, aoFechar, aoExcluir, fechamento }:
+  Omit<Parameters<typeof FormularioDeProduto>[0], "aberto"> & { fechamento: Fechamento }) {
   const agir = useAcao();
   const sugestoes = useId();
   const { data: organizacao } = useOrganizacao();
@@ -60,6 +66,7 @@ function Formulario({ produto, categorias, aoFechar, aoExcluir }: Omit<Parameter
   const [rotuloClientes, setRotuloClientes] = useState(produto?.rotulo_clientes ?? "");
   const [ativo, setAtivo] = useState(produto?.ativo ?? true);
   const [salvando, setSalvando] = useState(false);
+  useRascunho(fechamento, { nome, descricao, foto, preco, moedaEscolhida, unidade, sku, categoria, tipo, rotuloClientes, ativo }, { ocupado: salvando });
   const moeda = moedaEscolhida ?? (typeof moedaDaEmpresa === "string" ? moedaDaEmpresa : "BRL");
 
   const salvar = async (e: FormEvent) => {
@@ -145,7 +152,7 @@ function Formulario({ produto, categorias, aoFechar, aoExcluir }: Omit<Parameter
             <Trash2 aria-hidden="true" />Excluir
           </Button>
         )}
-        <Button type="button" variant="outline" onClick={aoFechar} disabled={salvando}>Cancelar</Button>
+        <Button type="button" variant="outline" onClick={() => fechamento.fechar()} disabled={salvando}>Cancelar</Button>
         <Button type="submit" disabled={!nome.trim() || salvando}>
           {salvando && <Loader2 aria-hidden="true" className="animate-spin" />}{produto ? "Salvar" : "Cadastrar"}
         </Button>

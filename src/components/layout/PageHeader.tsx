@@ -1,5 +1,5 @@
-import { ReactNode } from "react";
-import { Link } from "react-router-dom";
+import type { MouseEvent, ReactNode } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ArrowLeft } from "@/components/icones";
 import { formatarNumero, pluralizar } from "@/lib/formato";
 
@@ -40,8 +40,19 @@ interface PageHeaderProps {
 
 /** O caminho de volta, acima do título. Diz PARA ONDE volta, e não só "Voltar". */
 export function LinkVoltar({ para, rotulo, className = "" }: { para: string; rotulo: string; className?: string }) {
+  const navigate = useNavigate();
+  const { state } = useLocation();
+  // Quem veio da lista VOLTA pelo histórico: ela reaparece na mesma linha e na mesma página.
+  // Navegar para o endereço dela abriria uma lista nova, do topo. Por link, vai ao endereço.
+  const veioDeLa = (state as { voltar?: string } | null)?.voltar === para;
+  const aoClicar = (e: MouseEvent) => {
+    const temOnde = (window.history.state as { idx?: number } | null)?.idx;
+    if (!veioDeLa || !temOnde || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+    e.preventDefault();
+    navigate(-1);
+  };
   return (
-    <Link to={para} className={`-ml-1.5 inline-flex h-8 items-center gap-1.5 rounded-md px-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${className}`}>
+    <Link to={para} onClick={aoClicar} className={`-ml-1.5 inline-flex h-8 items-center gap-1.5 rounded-md px-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${className}`}>
       <ArrowLeft aria-hidden="true" className="h-4 w-4" />{rotulo}
     </Link>
   );

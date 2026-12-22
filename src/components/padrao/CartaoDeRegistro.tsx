@@ -23,7 +23,7 @@ export function CartaoDeRegistro({ children, className, ...props }: React.Button
 /** A grade dos cartões: rola por dentro sem cortar a sombra nem desalinhar da barra acima. */
 export function GradeDeRegistros({ children, className }: { children: React.ReactNode; className?: string }) {
   return (
-    <div className={cn("-m-1 grid min-h-0 flex-1 auto-rows-min grid-cols-1 content-start gap-3 overflow-y-auto p-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4", className)}>
+    <div data-rolagem="cartoes" className={cn("-m-1 grid min-h-0 flex-1 auto-rows-min grid-cols-1 content-start gap-3 overflow-y-auto p-1 sm:grid-cols-2 md:grid-cols-3 xl:grid-cols-4", className)}>
       {children}
     </div>
   );

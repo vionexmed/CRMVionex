@@ -16,6 +16,7 @@ import { useDealsPicker } from "@/hooks/queries/useDeals";
 import { useEmailConnections } from "@/hooks/queries/useEmails";
 import { useAcao } from "@/hooks/useAcao";
 import { useOrg } from "@/hooks/useOrg";
+import { useFechamento, useRascunho, type Fechamento } from "@/hooks/useRascunho";
 import { useToast } from "@/hooks/use-toast";
 import { supabase } from "@/integrations/supabase/client";
 import { nomeDoContato } from "@/lib/contato-formato";
@@ -36,23 +37,25 @@ interface Props {
 }
 
 export function EmailComposeModal({ open, onOpenChange, ...resto }: Props) {
-  /** Clicar fora não descarta um e-mail começado; Cancelar e o X descartam. */
-  const comecado = useRef(false);
+  const fechamento = useFechamento(() => onOpenChange(false));
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-2xl" onInteractOutside={(e) => { if (comecado.current) e.preventDefault(); }}>
-        {/* Só existe aberto: cada abertura começa limpa e nada é lido antes dela. */}
-        <Compor {...resto} onFechar={() => onOpenChange(false)} onComecar={(v) => { comecado.current = v; }} />
-      </DialogContent>
-    </Dialog>
+    <>
+      <Dialog open={open} onOpenChange={(o) => { if (!o) fechamento.fechar(); }}>
+        <DialogContent className="sm:max-w-2xl">
+          {/* Só existe aberto: cada abertura começa limpa e nada é lido antes dela. */}
+          <Compor {...resto} fechamento={fechamento} onFechar={() => onOpenChange(false)} />
+        </DialogContent>
+      </Dialog>
+      {fechamento.pergunta}
+    </>
   );
 }
 
 type Endereco = string | { email?: string } | null;
 
-function Compor({ onFechar, onComecar, onSent, defaultTo, defaultContactId, defaultDealId, defaultSubject, defaultBody }: Omit<Props, "open" | "onOpenChange"> & {
+function Compor({ onFechar, fechamento, onSent, defaultTo, defaultContactId, defaultDealId, defaultSubject, defaultBody }: Omit<Props, "open" | "onOpenChange"> & {
   onFechar: () => void;
-  onComecar: (comecou: boolean) => void;
+  fechamento: Fechamento;
 }) {
   const { orgId } = useOrg();
   const { user, profile, isAdmin } = useAuth();
@@ -73,7 +76,8 @@ function Compor({ onFechar, onComecar, onSent, defaultTo, defaultContactId, defa
   const [negocioId, setNegocioId] = useState(defaultDealId || "none");
   const [enviando, setEnviando] = useState(false);
   const campoDoCorpo = useRef<HTMLTextAreaElement>(null);
-  useEffect(() => onComecar(corpo.trim() !== "" && corpo !== defaultBody), [corpo, defaultBody, onComecar]);
+  // Só o que foi escrito: o destinatário muitas vezes entra sozinho, pelo contato.
+  useRascunho(fechamento, { assunto, corpo }, { ocupado: enviando });
 
   const contato = useQuery({
     queryKey: ["contacts", orgId, "para-email", contatoId],
@@ -250,7 +254,7 @@ function Compor({ onFechar, onComecar, onSent, defaultTo, defaultContactId, defa
         <Textarea ref={campoDoCorpo} aria-label="Mensagem" value={corpo} onChange={(e) => setCorpo(e.target.value)} placeholder="Escreva a mensagem" rows={10} />
 
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={onFechar} disabled={enviando}>Cancelar</Button>
+          <Button type="button" variant="outline" onClick={() => fechamento.fechar()} disabled={enviando}>Cancelar</Button>
           <Button type="submit" disabled={!pronto || enviando}>
             {enviando ? <Loader2 aria-hidden="true" className="animate-spin" /> : <Send aria-hidden="true" />}{enviando ? "Enviando…" : "Enviar"}
           </Button>

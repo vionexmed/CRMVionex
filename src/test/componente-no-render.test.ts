@@ -83,8 +83,8 @@ describe("os sete que foram içados continuam fora do render", () => {
   ])("%s usa o SortHeader compartilhado", (arquivo) => {
     const src = readFileSync(arquivo, "utf8");
     expect(src).toContain('from "@/components/layout/SortHeader"');
-    // Contatos e Empresas ordenam no cliente; a lista de negócios, no servidor.
-    expect(src).toMatch(/useOrdenacao<SortKey>|onOrdenar/);
+    // Contatos e Empresas guardam a ordem na URL; a lista de negócios recebe do Pipeline.
+    expect(src).toMatch(/useOrdenacao(NaUrl)?<SortKey>|onOrdenar/);
     expect(src).not.toMatch(/^\s+const SortHeader/m);
   });
 });

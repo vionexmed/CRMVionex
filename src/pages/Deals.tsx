@@ -1,10 +1,10 @@
-import { useState, useMemo, useEffect, useCallback } from "react";
+import { useState, useMemo, useEffect, useCallback, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useOrg } from "@/hooks/useOrg";
 import { useAuth } from "@/contexts/AuthContext";
 import { useQueryClient } from "@tanstack/react-query";
-import { useDeals, useUpdateDeal, useUpdateDealStage, useUpdateDealStatus, useBatchUpdateDeals, dealsKeys } from "@/hooks/queries/useDeals";
+import { useDeals, useUpdateDeal, useUpdateDealStage, useUpdateDealStatus, useBatchUpdateDeals, useVoltarNegocios, dealsKeys } from "@/hooks/queries/useDeals";
 import { useCompanies } from "@/hooks/queries/useCompanies";
 import { useMembers } from "@/hooks/queries/useMembers";
 import { usePipelines, usePipelineStages, useCriarEtapa } from "@/hooks/queries/usePipelines";
@@ -23,6 +23,9 @@ import { BarraDeSelecao } from "@/components/layout/BarraDeAcoes";
 import { EmptyState, ErrorState, LoadingState } from "@/components/layout/EstadoDaLista";
 import { DEFAULT_PAGE_SIZE } from "@/lib/constants";
 import { useToast } from "@/hooks/use-toast";
+import { useAcao } from "@/hooks/useAcao";
+import { paginaDaUrl, paginaParaUrl, useVoltarAPrimeira } from "@/hooks/useParametrosDaUrl";
+import { avisar } from "@/components/padrao/avisar";
 import { DealsKanban } from "@/components/crm/DealsKanban";
 import { ContactDrawer } from "@/components/crm/ContactDrawer";
 import { EmailComposeModal } from "@/components/crm/EmailComposeModal";
@@ -32,6 +35,7 @@ import { DealsFilters, type DealFilters } from "@/components/crm/DealsFilters";
 import type { Database } from "@/integrations/supabase/types";
 import { mensagemErro } from "@/lib/erro-supabase";
 import { cn, indexarPorId } from "@/lib/utils";
+import { voltarParaCa } from "@/lib/voltar";
 import { PageShell } from "@/components/layout/PageShell";
 import { SemOrganizacao } from "@/components/layout/SemOrganizacao";
 import type { DealWithRelations } from "@/lib/api/deals";
@@ -103,12 +107,6 @@ function sinaisDaUrl(sp: URLSearchParams): FiltroDeSinal {
     paradosHa: Number.isInteger(dias) && dias > 0 ? dias : null,
   };
 }
-
-/**
- * O "Pipeline" no alto da página do negócio volta para ESTA visão, com funil, busca e
- * filtros. Da janela, e não de `useLocation`, para os callbacks dos cards seguirem estáveis.
- */
-const voltarParaCa = () => ({ voltar: `/deals${window.location.search}` });
 
 /** Painel lateral só onde há largura para ele ao lado do quadro (lg do Tailwind). */
 const cabePainel = () =>
@@ -187,13 +185,20 @@ export default function Deals() {
   }, [setSearchParams]);
   const inicio = inicioDoIntervalo(intervalo);
   const termo = normalizarBusca(busca);
-  const [listPage, setListPage] = useState(0);
+  const listPage = paginaDaUrl(searchParams.get("pagina"));
+  const setListPage = (p: number) => setParametro("pagina", paginaParaUrl(p));
   // Filtro novo, página 1: na página 4 de uma lista que encolheu para duas, a
   // tela mostraria "nenhum negócio" com negócios existindo. Pela chave em
   // texto, e não pelo objeto: `filters` é refeito a cada mudança de URL --
   // inclusive as que não são filtro, como abrir o painel de um negócio.
   const chaveDosFiltros = JSON.stringify([filters, busca, intervalo, ordem, sentido, searchParams.get("funil")]);
-  useEffect(() => { setListPage(0); }, [chaveDosFiltros]);
+  const filtrosDeAntes = useRef(chaveDosFiltros);
+  useEffect(() => {
+    // Só na MUDANÇA: ao voltar de um negócio, a página que está na URL é a que vale.
+    if (filtrosDeAntes.current === chaveDosFiltros) return;
+    filtrosDeAntes.current = chaveDosFiltros;
+    setParametro("pagina", null);
+  }, [chaveDosFiltros, setParametro]);
 
   // Supporting data
   const { data: allStages = [], isLoading: stagesLoading, isError: stagesError, refetch: recarregarEtapas } = usePipelineStages();
@@ -234,6 +239,8 @@ export default function Deals() {
     isFetching: listFetching,
     isLoading: listaCarregando,
     isError: listaFalhou,
+    error: erroDaLista,
+    isSuccess: listaPronta,
     refetch: recarregarLista,
   } = useDeals(
     {
@@ -258,6 +265,8 @@ export default function Deals() {
     { enabled: viewMode === "list" && !stagesLoading && !pipelinesLoading },
   );
 
+  useVoltarAPrimeira(listPage, { erro: erroDaLista, vazia: listaPronta && !listFetching && listDealsResult.data.length === 0 }, setListPage);
+
   /**
    * O PostgREST corta em 1000 linhas sem avisar. A consulta já pede
    * `count: "exact"`, então count > data.length É o sinal de truncamento --
@@ -271,6 +280,8 @@ export default function Deals() {
   const { mutateAsync: updateStage } = useUpdateDealStage();
   const { mutateAsync: updateStatus } = useUpdateDealStatus();
   const { mutateAsync: batchUpdate } = useBatchUpdateDeals();
+  const { mutateAsync: voltarNegocios } = useVoltarNegocios();
+  const agir = useAcao();
   const { data: metaMensal } = useMetaMensal();
   const { mutateAsync: criarEtapaNoBanco } = useCriarEtapa();
 
@@ -435,15 +446,30 @@ export default function Deals() {
     }
   }
 
-  // Arraste e trilha do painel passam por aqui. Com o toast: antes uma falha
-  // ao mover virava rejeição de promessa sem dono, e o card voltava sozinho
-  // para a coluna antiga sem dizer por quê.
+  /** O aviso de que a situação ou a etapa mudou, com o caminho de volta. */
+  const avisarComVolta = (titulo: string, antes: DealWithRelations[]) => avisar({
+    titulo,
+    detalhe: antes.length === 1 ? antes[0].title : undefined,
+    acao: antes.length > 0 ? {
+      rotulo: "Desfazer",
+      aoClicar: () => void agir(() => voltarNegocios(antes), { ok: "Desfeito", erro: "Não foi possível desfazer" }),
+    } : undefined,
+  });
+  /** Como os negócios estão agora, antes da mudança. A lista paginada e o quadro têm caches diferentes. */
+  const comoEstao = (ids: string[]) => {
+    const conhecidos = new Map<string, DealWithRelations>([...allDeals, ...listDeals].map((d) => [d.id, d]));
+    return ids.map((id) => conhecidos.get(id)).filter((d): d is DealWithRelations => !!d);
+  };
+
+  // Arraste e trilha do painel passam por aqui.
   const handleDragEnd = async (dealId: string, newStageId: string) => {
+    const antes = allDeals.filter((d) => d.id === dealId);
     try {
       await updateStage({ id: dealId, stageId: newStageId });
-    } catch (e: unknown) {
-      toast({ title: "Erro ao mover negócio", description: mensagemErro(e), variant: "destructive" });
+    } catch {
+      return; // O próprio `useUpdateDealStage` devolve o cartão e diz por quê.
     }
+    avisarComVolta(`Movido para ${allStages.find((s) => s.id === newStageId)?.name ?? "outra etapa"}`, antes);
   };
 
   /** "+ Nova coluna" (admin): a etapa nova entra depois da última do funil. */
@@ -500,9 +526,10 @@ export default function Deals() {
   }, [updateDeal, toast]);
 
   const markAsWon = async (dealId: string) => {
+    const antes = comoEstao([dealId]);
     try {
       await updateStatus({ id: dealId, status: "won" });
-      toast({ title: "Negócio marcado como ganho" });
+      avisarComVolta("Negócio marcado como ganho", antes);
     } catch (e: unknown) {
       toast({ title: "Erro ao atualizar negócio", description: mensagemErro(e), variant: "destructive" });
     }
@@ -510,9 +537,10 @@ export default function Deals() {
 
   /** Ganho ou perdido por engano: volta a aberto, sem data de fechamento e sem motivo. */
   const reabrir = async (dealId: string) => {
+    const antes = comoEstao([dealId]);
     try {
       await updateStatus({ id: dealId, status: "open" });
-      toast({ title: "Negócio reaberto" });
+      avisarComVolta("Negócio reaberto", antes);
     } catch (e: unknown) {
       toast({ title: "Não foi possível reabrir o negócio", description: mensagemErro(e), variant: "destructive" });
     }
@@ -521,12 +549,13 @@ export default function Deals() {
   const openLossModal = (dealId: string) => setParaPerder([dealId]);
 
   const confirmLoss = async (lossReasonId: string | null, lossReasonNote: string | null) => {
+    const antes = comoEstao(paraPerder);
     try {
       // `loss_reason_id` carrega a categoria, `loss_reason` só a nota -- sem
       // concatenar. Ver dealsApi.updateStatus.
       if (paraPerder.length === 1) await updateStatus({ id: paraPerder[0], status: "lost", lossReasonId, lossReasonNote });
       else await batchUpdate({ ids: paraPerder, action: "lost", lossReasonId, lossReasonNote });
-      toast({ title: paraPerder.length === 1 ? "Negócio marcado como perdido" : `${paraPerder.length} negócios marcados como perdidos` });
+      avisarComVolta(paraPerder.length === 1 ? "Negócio marcado como perdido" : `${paraPerder.length} negócios marcados como perdidos`, antes);
       setSelectedDeals((sel) => new Set([...sel].filter((id) => !paraPerder.includes(id))));
       setParaPerder([]);
     } catch (e: unknown) {
@@ -537,12 +566,13 @@ export default function Deals() {
 
   const aplicarEmLote = async (action: "won" | "delete") => {
     const ids = Array.from(selectedDeals);
+    const antes = action === "won" ? comoEstao(ids) : [];
     try {
       await batchUpdate({ ids, action });
       setSelectedDeals(new Set());
       setExclusaoEmLote(null);
       const feito = { won: ["marcado como ganho", "marcados como ganhos"], delete: ["excluído", "excluídos"] }[action];
-      toast({ title: ids.length === 1 ? `Negócio ${feito[0]}` : `${ids.length} negócios ${feito[1]}` });
+      avisarComVolta(ids.length === 1 ? `Negócio ${feito[0]}` : `${ids.length} negócios ${feito[1]}`, antes);
     } catch (e: unknown) {
       toast({ title: "Não foi possível concluir a ação", description: mensagemErro(e), variant: "destructive" });
     }

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database, Json } from "@/integrations/supabase/types";
 import { Loader2 } from "@/components/icones";
@@ -7,10 +8,11 @@ import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle } from "@/components/ui/sheet";
 import { CamposExtras } from "@/components/crm/CamposExtras";
 import { SeletorDeContato } from "@/components/crm/SeletorDeContato";
+import { avisar } from "@/components/padrao/avisar";
 import { CampoDeValor } from "@/components/padrao/CampoDeValor";
 import { SeletorComBusca } from "@/components/padrao/SeletorComBusca";
 import { etapasEmOrdem, ROTULO_DA_TEMPERATURA, temColunaTemperatura, TEMPERATURAS } from "@/components/negocios/sinais";
@@ -22,14 +24,19 @@ import { useCreateDeal, useUpdateDeal } from "@/hooks/queries/useDeals";
 import { useMembers } from "@/hooks/queries/useMembers";
 import { useOrganizacao } from "@/hooks/queries/useOrganizacao";
 import { useOrg } from "@/hooks/useOrg";
+import { useFechamento, useRascunho } from "@/hooks/useRascunho";
 import { useToast } from "@/hooks/use-toast";
 import { contactsApi } from "@/lib/api/contacts";
 import type { DealWithRelations } from "@/lib/api/deals";
 import { obrigatorioFaltando, valoresDe, type ValoresExtras } from "@/lib/campos-extras";
 import { mensagemErro } from "@/lib/erro-supabase";
 import { MOEDAS, lerNumero } from "@/lib/formato";
+import { voltarParaCa } from "@/lib/voltar";
 
 type Etapa = Database["public"]["Tables"]["pipeline_stages"]["Row"];
+
+/** O que já se sabe ao criar a partir da ficha de alguém ou da busca. */
+export type NegocioInicial = { title?: string; contact_id?: string | null; company_id?: string | null };
 
 type Campos = {
   title: string;
@@ -52,7 +59,7 @@ type Campos = {
  * Morava dentro do Pipeline, então na página do negócio não havia como trocar o
  * responsável, a previsão ou o contato: era preciso voltar ao quadro e achar o cartão.
  */
-export function FormularioDeNegocio({ aberto, onFechar, negocio, etapas, etapaInicial, comTemperatura = false }: {
+export function FormularioDeNegocio({ aberto, onFechar, negocio, etapas, etapaInicial, inicial, funis, comTemperatura = false, onCriado }: {
   aberto: boolean;
   onFechar: () => void;
   /** Ausente: cria um novo. */
@@ -60,12 +67,17 @@ export function FormularioDeNegocio({ aberto, onFechar, negocio, etapas, etapaIn
   /** Do funil do negócio (ou do funil aberto, ao criar). */
   etapas: Etapa[];
   etapaInicial?: string | null;
+  inicial?: NegocioInicial;
+  /** Com mais de um, as etapas aparecem agrupadas por funil: criar fora do quadro não tem um funil aberto. */
+  funis?: { id: string; name: string }[];
   comTemperatura?: boolean;
+  onCriado?: (id: string) => void;
 }) {
   const { orgId } = useOrg();
   const { user } = useAuth();
   const { toast } = useToast();
   const qc = useQueryClient();
+  const navigate = useNavigate();
   const { data: contatos = [] } = useContactsPicker();
   const { data: empresas = [] } = useCompanies();
   const { data: membros = [] } = useMembers();
@@ -81,21 +93,26 @@ export function FormularioDeNegocio({ aberto, onFechar, negocio, etapas, etapaIn
   const editando = !!negocio;
   const emOrdem = useMemo(() => etapasEmOrdem(etapas), [etapas]);
   const opcoesDeEmpresa = useMemo(() => empresas.map((c) => ({ valor: c.id, rotulo: c.name, busca: c.domain })), [empresas]);
-  const [form, setForm] = useState<Campos>(() => camposDe(negocio, etapaInicial ?? null, moedaPadrao));
+  const [form, setForm] = useState<Campos>(() => camposDe(negocio, etapaInicial ?? null, moedaPadrao, inicial));
   const [criarContato, setCriarContato] = useState(false);
   const [salvando, setSalvando] = useState(false);
   /** O que já foi criado numa tentativa que falhou no meio: tentar de novo não duplica a pessoa. */
   const jaCriados = useRef<{ contato: string | null; negocio: string | null }>({ contato: null, negocio: null });
   const mudar = (patch: Partial<Campos>) => setForm((f) => ({ ...f, ...patch }));
+  const fechamento = useFechamento(onFechar);
+  const { comecar } = useRascunho(fechamento, { form, extras, criarContato }, { ativo: aberto, ocupado: salvando });
 
   // Só ao ABRIR: o negócio é refeito a cada atualização da lista, e recomeçar o formulário
   // ali apagaria o que a pessoa está digitando.
   const primeiraEtapa = etapaInicial ?? emOrdem[0]?.id ?? null;
   useEffect(() => {
     if (!aberto) return;
-    setForm(camposDe(negocio, primeiraEtapa, moedaPadrao));
-    setExtras(valoresDe(negocio?.campos_extras));
+    const campos = camposDe(negocio, primeiraEtapa, moedaPadrao, inicial);
+    const valores = valoresDe(negocio?.campos_extras);
+    setForm(campos);
+    setExtras(valores);
     setCriarContato(false);
+    comecar({ form: campos, extras: valores, criarContato: false });
     jaCriados.current = { contato: null, negocio: null };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aberto]);
@@ -124,6 +141,7 @@ export function FormularioDeNegocio({ aberto, onFechar, negocio, etapas, etapaIn
       ...("temperatura" in form ? { temperatura: form.temperatura ?? null } : {}),
       ...(campos.length > 0 ? { campos_extras: extras as Json } : {}),
     };
+    let criado: string | null = null;
     try {
       if (negocio) {
         await updateDeal({ id: negocio.id, deal: { ...dados, contact_id: form.contact_id, owner_id: form.owner_id } });
@@ -170,16 +188,20 @@ export function FormularioDeNegocio({ aberto, onFechar, negocio, etapas, etapaIn
         if (negocioDoGatilho) {
           await updateDeal({ id: negocioDoGatilho, deal: { ...dados, contact_id: contactId, owner_id } });
         } else {
-          await createDeal({ ...dados, org_id: orgId, status: "open", contact_id: contactId, owner_id });
+          criado = (await createDeal({ ...dados, org_id: orgId, status: "open", contact_id: contactId, owner_id }))?.id ?? null;
         }
+        criado = criado ?? negocioDoGatilho;
         // A pessoa nova precisa aparecer no seletor e na tela de Contatos.
         if (criarContato) qc.invalidateQueries({ queryKey: ["contacts"] });
       }
-      toast({
-        title: editando ? "Negócio atualizado" : "Negócio criado",
-        description: !editando && criarContato && !form.contact_id ? "O contato foi criado junto." : undefined,
+      const id = criado;
+      avisar({
+        titulo: editando ? "Negócio atualizado" : "Negócio criado",
+        detalhe: !editando && criarContato && !form.contact_id ? "O contato foi criado junto." : undefined,
+        acao: id ? { rotulo: "Abrir", aoClicar: () => navigate(`/deals/${id}`, { state: voltarParaCa() }) } : undefined,
       });
       onFechar();
+      if (id) onCriado?.(id);
     } catch (erro: unknown) {
       toast({ title: "Não foi possível salvar o negócio", description: mensagemErro(erro), variant: "destructive" });
     } finally {
@@ -188,7 +210,8 @@ export function FormularioDeNegocio({ aberto, onFechar, negocio, etapas, etapaIn
   };
 
   return (
-    <Sheet open={aberto} onOpenChange={(o) => !o && !salvando && onFechar()}>
+    <>
+    <Sheet open={aberto} onOpenChange={(o) => !o && fechamento.fechar()}>
       <SheetContent className="sm:max-w-md">
         <form onSubmit={salvar} className="flex min-h-full flex-1 flex-col gap-4">
           <SheetHeader>
@@ -220,7 +243,14 @@ export function FormularioDeNegocio({ aberto, onFechar, negocio, etapas, etapaIn
               <Select value={form.stage_id ?? ""} onValueChange={(stage_id) => mudar({ stage_id })}>
                 <SelectTrigger id="negocio-etapa"><SelectValue placeholder="Selecionar etapa" /></SelectTrigger>
                 <SelectContent>
-                  {emOrdem.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
+                  {funis && funis.length > 1
+                    ? funis.map((f) => (
+                      <SelectGroup key={f.id}>
+                        <SelectLabel>{f.name}</SelectLabel>
+                        {emOrdem.filter((s) => s.pipeline_id === f.id).map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
+                      </SelectGroup>
+                    ))
+                    : emOrdem.map((s) => <SelectItem key={s.id} value={s.id}>{s.name}</SelectItem>)}
                 </SelectContent>
               </Select>
             </div>
@@ -295,7 +325,7 @@ export function FormularioDeNegocio({ aberto, onFechar, negocio, etapas, etapaIn
             <CamposExtras campos={campos} valores={extras} onChange={(k, v) => setExtras((x) => ({ ...x, [k]: v }))} />
           </div>
           <SheetFooter className="mt-auto">
-            <Button type="button" variant="outline" onClick={onFechar} disabled={salvando}>Cancelar</Button>
+            <Button type="button" variant="outline" onClick={() => fechamento.fechar()} disabled={salvando}>Cancelar</Button>
             <Button type="submit" disabled={!form.title.trim() || salvando}>
               {salvando && <Loader2 className="animate-spin" />}{editando ? "Salvar" : "Criar negócio"}
             </Button>
@@ -303,13 +333,16 @@ export function FormularioDeNegocio({ aberto, onFechar, negocio, etapas, etapaIn
         </form>
       </SheetContent>
     </Sheet>
+    {fechamento.pergunta}
+    </>
   );
 }
 
-function camposDe(d: DealWithRelations | null | undefined, etapaInicial: string | null, moeda: string): Campos {
+function camposDe(d: DealWithRelations | null | undefined, etapaInicial: string | null, moeda: string, inicial?: NegocioInicial): Campos {
   if (!d) {
     return {
-      title: "", value: null, currency: moeda, stage_id: etapaInicial, contact_id: null, company_id: null,
+      title: inicial?.title ?? "", value: null, currency: moeda, stage_id: etapaInicial,
+      contact_id: inicial?.contact_id ?? null, company_id: inicial?.company_id ?? null,
       owner_id: null, close_date: "", probability: "",
     };
   }

@@ -2,7 +2,8 @@ import { useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import type { Database } from "@/integrations/supabase/types";
-import { Handshake, MoreHorizontal, Pencil, RotateCcw, Trash2 } from "@/components/icones";
+import { useCriar } from "@/components/criar/criar";
+import { Calendar, Handshake, MoreHorizontal, Pencil, RotateCcw, Trash2 } from "@/components/icones";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
@@ -33,7 +34,7 @@ import { ConfirmarExclusao } from "@/components/padrao/ConfirmarExclusao";
 import { BotaoDeIcone } from "@/components/padrao/Controles";
 import { activitiesKeys, useDealActivities } from "@/hooks/queries/useActivities";
 import { useCompanies } from "@/hooks/queries/useCompanies";
-import { dealsKeys, useDeal, useDeleteDeal, useUpdateDealStage, useUpdateDealStatus } from "@/hooks/queries/useDeals";
+import { dealsKeys, useDeal, useDeleteDeal, useUpdateDealStage, useUpdateDealStatus, useVoltarNegocios } from "@/hooks/queries/useDeals";
 import { useLossReasons } from "@/hooks/queries/useLossReasons";
 import { useMembers } from "@/hooks/queries/useMembers";
 import { usePipelines, usePipelineStages } from "@/hooks/queries/usePipelines";
@@ -73,7 +74,9 @@ export default function DealDetail() {
   const { data: motivos = [] } = useLossReasons(false);
 
   const { mutateAsync: mudarSituacao, isPending: mudandoSituacao } = useUpdateDealStatus();
-  const { mutate: mudarEtapa } = useUpdateDealStage();
+  const { mutateAsync: mudarEtapa } = useUpdateDealStage();
+  const { mutateAsync: voltarNegocios } = useVoltarNegocios();
+  const criar = useCriar();
   const { mutateAsync: excluirNegocio } = useDeleteDeal();
 
   const [editando, setEditando] = useState(false);
@@ -126,16 +129,23 @@ export default function DealDetail() {
   const cliente = [deal.company?.name !== deal.title ? deal.company?.name : null, identidade.nomeContato].filter(Boolean).join(" · ");
   const recarregarNegocio = () => qc.invalidateQueries({ queryKey: dealsKeys.detail(deal.id) });
 
+  /** O negócio como está agora: é para ele que "Desfazer" volta. */
+  const desfazer = () => voltarNegocios([deal]);
   const marcarGanho = () => {
-    void agir(() => mudarSituacao({ id: deal.id, status: "won" }), { ok: "Negócio marcado como ganho", erro: "Não foi possível atualizar o negócio" });
+    void agir(() => mudarSituacao({ id: deal.id, status: "won" }), { ok: "Negócio marcado como ganho", erro: "Não foi possível atualizar o negócio", desfazer });
   };
   const reabrir = () => {
-    void agir(() => mudarSituacao({ id: deal.id, status: "open" }), { ok: "Negócio reaberto", erro: "Não foi possível reabrir o negócio" });
+    void agir(() => mudarSituacao({ id: deal.id, status: "open" }), { ok: "Negócio reaberto", erro: "Não foi possível reabrir o negócio", desfazer });
+  };
+  const moverPara = (stageId: string) => {
+    void agir(() => mudarEtapa({ id: deal.id, stageId }), {
+      ok: `Movido para ${etapas.find((e) => e.id === stageId)?.name ?? "outra etapa"}`, erro: "Não foi possível mudar a etapa", desfazer,
+    });
   };
   const confirmLoss = async (lossReasonId: string | null, lossReasonNote: string | null) => {
     // `loss_reason_id` leva a categoria, `loss_reason` só a observação (ver dealsApi.updateStatus).
     const ok = await agir(() => mudarSituacao({ id: deal.id, status: "lost", lossReasonId, lossReasonNote }), {
-      ok: "Negócio marcado como perdido", erro: "Não foi possível marcar como perdido",
+      ok: "Negócio marcado como perdido", erro: "Não foi possível marcar como perdido", desfazer,
     });
     if (ok) setPerdendo(false);
   };
@@ -203,6 +213,17 @@ export default function DealDetail() {
         <AlertaDeAtraso proxima={proxima} onReagendar={() => setParaReagendar(proxima.atividade)} />
       )}
 
+      {/* Negócio aberto sem nada marcado é o que esfria sem ninguém perceber. */}
+      {aberto && !proxima && !carregandoAtividades && (
+        <BarraDeMensagem tom="info" acao={(
+          <Button variant="outline" size="sm" className="shrink-0" onClick={() => criar({ tipo: "atividade", atividade: "task", negocio: deal.id, contato: deal.contact_id })}>
+            <Calendar />Agendar
+          </Button>
+        )}>
+          Nenhum próximo passo agendado.
+        </BarraDeMensagem>
+      )}
+
       <Card>
         <section aria-label="Resumo do negócio" className="vx-respiro space-y-4">
           <FatosDoNegocio
@@ -221,7 +242,7 @@ export default function DealDetail() {
           {etapas.length > 0 && (
             <div className="space-y-2">
               <TrilhaDeEtapas ampla etapas={etapas} atualId={deal.stage_id} status={situacao}
-                onEscolher={(stageId) => mudarEtapa({ id: deal.id, stageId })} />
+                onEscolher={moverPara} />
               {aberto && <TempoNaEtapa naEtapa={diasNaEtapa(deal)} parado={diasParado(comAtividades)} />}
             </div>
           )}

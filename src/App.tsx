@@ -17,6 +17,7 @@ import ResetPassword from "./pages/ResetPassword";
 import AcceptInvite from "./pages/AcceptInvite";
 import NotFound from "./pages/NotFound";
 import { mensagemErro } from "@/lib/erro-supabase";
+import { PAGINAS } from "@/paginas";
 
 const TRAVA_RECARGA = "chunk_reload";
 
@@ -85,19 +86,19 @@ function lazyChunk<T extends React.ComponentType<unknown>>(
 }
 
 // Route-based code splitting (lazyChunk auto-reloads on MIME type errors after deploy)
-const Dashboard        = lazyChunk(() => import("./pages/Dashboard"));
-const Contacts         = lazyChunk(() => import("./pages/Contacts"));
-const Companies        = lazyChunk(() => import("./pages/Companies"));
-const Produtos         = lazyChunk(() => import("./pages/Produtos"));
-const Orcamentos       = lazyChunk(() => import("./pages/Orcamentos"));
+const Dashboard        = lazyChunk(PAGINAS.Dashboard);
+const Contacts         = lazyChunk(PAGINAS.Contacts);
+const Companies        = lazyChunk(PAGINAS.Companies);
+const Produtos         = lazyChunk(PAGINAS.Produtos);
+const Orcamentos       = lazyChunk(PAGINAS.Orcamentos);
 const OrcamentoPublico = lazyChunk(() => import("./pages/OrcamentoPublico"));
-const Deals            = lazyChunk(() => import("./pages/Deals"));
-const DealDetail       = lazyChunk(() => import("./pages/DealDetail"));
-const Activities       = lazyChunk(() => import("./pages/Activities"));
+const Deals            = lazyChunk(PAGINAS.Deals);
+const DealDetail       = lazyChunk(PAGINAS.DealDetail);
+const Activities       = lazyChunk(PAGINAS.Activities);
 const Inbox            = lazyChunk(() => import("./pages/Inbox"));
 const MyEmail          = lazyChunk(() => import("./pages/MyEmail"));
-const Atendimento      = lazyChunk(() => import("./pages/Atendimento"));
-const Reports          = lazyChunk(() => import("./pages/Reports"));
+const Atendimento      = lazyChunk(PAGINAS.Atendimento);
+const Reports          = lazyChunk(PAGINAS.Reports);
 const Settings         = lazyChunk(() => import("./pages/Settings"));
 const Integrations     = lazyChunk(() => import("./pages/Integrations"));
 const SecuritySettings = lazyChunk(() => import("./pages/SecuritySettings"));
@@ -125,10 +126,13 @@ const queryClient = new QueryClient({
   }),
 });
 
+/** O contorno de uma página: título, barra e linhas. Um giro no meio da tela parecia travamento. */
 function RouteLoader() {
   return (
-    <div className="flex items-center justify-center py-20">
-      <div className="h-6 w-6 animate-spin rounded-full border-2 border-primary border-t-transparent" />
+    <div role="status" aria-label="Carregando a página" className="vx-espera mx-auto w-full max-w-[90rem] space-y-6 p-4 md:p-0">
+      <div className="vx-shimmer h-8 w-48 rounded-md" />
+      <div className="vx-shimmer h-9 w-80 max-w-full rounded-md" />
+      <div className="space-y-px">{[0, 1, 2, 3, 4, 5].map((i) => <div key={i} className="vx-shimmer h-row rounded-md" />)}</div>
     </div>
   );
 }

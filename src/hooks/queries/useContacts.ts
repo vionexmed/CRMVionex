@@ -117,8 +117,8 @@ export function useUpdateContactOwner() {
   const qc = useQueryClient();
   const { orgId } = useOrg();
   return useMutation({
-    mutationFn: ({ id, ownerId }: { id: string; ownerId: string | null }) =>
-      contactsApi.updateOwner(id, ownerId),
+    mutationFn: ({ ids, ownerId }: { ids: string[]; ownerId: string | null }) =>
+      contactsApi.updateOwner(ids, ownerId),
     onSuccess: () => qc.invalidateQueries({ queryKey: contactsKeys.all(orgId ?? "") }),
   });
 }

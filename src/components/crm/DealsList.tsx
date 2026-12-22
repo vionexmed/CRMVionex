@@ -99,7 +99,7 @@ export function DealsList({
         </BarraDeSelecao>
       )}
 
-      <div className="vx-table min-h-0 overflow-auto" data-selecionando={selectedDeals.size > 0 || undefined}>
+      <div data-rolagem="tabela" className="vx-table min-h-0 overflow-auto" data-selecionando={selectedDeals.size > 0 || undefined}>
         <Table containerClassName="overflow-visible">
           <TableHeader className="sticky top-0 z-10 bg-card">
             <TableRow>

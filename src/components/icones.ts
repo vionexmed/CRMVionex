@@ -59,6 +59,7 @@ import { ChatMultipleRegular, ChatMultipleFilled } from "@fluentui/react-icons/h
 import { CheckboxCheckedRegular, CheckboxCheckedFilled } from "@fluentui/react-icons/headless/svg/checkbox-checked";
 import { CheckmarkRegular, CheckmarkFilled } from "@fluentui/react-icons/headless/svg/checkmark";
 import { CheckmarkCircleRegular, CheckmarkCircleFilled } from "@fluentui/react-icons/headless/svg/checkmark-circle";
+import { ChevronDoubleLeftRegular, ChevronDoubleLeftFilled } from "@fluentui/react-icons/headless/svg/chevron-double-left";
 import { ChevronDownRegular, ChevronDownFilled } from "@fluentui/react-icons/headless/svg/chevron-down";
 import { ChevronLeftRegular, ChevronLeftFilled } from "@fluentui/react-icons/headless/svg/chevron-left";
 import { ChevronRightRegular, ChevronRightFilled } from "@fluentui/react-icons/headless/svg/chevron-right";
@@ -108,6 +109,7 @@ import { ImageRegular, ImageFilled } from "@fluentui/react-icons/headless/svg/im
 import { InfoRegular, InfoFilled } from "@fluentui/react-icons/headless/svg/info";
 import { KeyRegular, KeyFilled } from "@fluentui/react-icons/headless/svg/key";
 import { LayerRegular, LayerFilled } from "@fluentui/react-icons/headless/svg/layer";
+import { KeyboardRegular, KeyboardFilled } from "@fluentui/react-icons/headless/svg/keyboard";
 import { LinkRegular, LinkFilled } from "@fluentui/react-icons/headless/svg/link";
 import { MailRegular, MailFilled } from "@fluentui/react-icons/headless/svg/mail";
 import { MailCheckmarkRegular, MailCheckmarkFilled } from "@fluentui/react-icons/headless/svg/mail-checkmark";
@@ -235,6 +237,7 @@ export const ChevronDown = icone("ChevronDown", ChevronDownRegular, ChevronDownF
 export const ChevronLeft = icone("ChevronLeft", ChevronLeftRegular, ChevronLeftFilled);
 export const ChevronRight = icone("ChevronRight", ChevronRightRegular, ChevronRightFilled);
 export const ChevronUp = icone("ChevronUp", ChevronUpRegular, ChevronUpFilled);
+export const ChevronsLeft = icone("ChevronsLeft", ChevronDoubleLeftRegular, ChevronDoubleLeftFilled);
 export const ChevronsUpDown = icone("ChevronsUpDown", ChevronUpDownRegular, ChevronUpDownFilled);
 export const Circle = icone("Circle", CircleRegular, CircleFilled);
 export const CircleCheck = icone("CircleCheck", CheckmarkCircleRegular, CheckmarkCircleFilled);
@@ -277,6 +280,7 @@ export const Info = icone("Info", InfoRegular, InfoFilled);
 export const Key = icone("Key", KeyRegular, KeyFilled);
 export const KeyRound = icone("KeyRound", KeyRegular, KeyFilled);
 export const Layers = icone("Layers", LayerRegular, LayerFilled);
+export const Keyboard = icone("Keyboard", KeyboardRegular, KeyboardFilled);
 export const LayoutDashboard = icone("LayoutDashboard", BoardRegular, BoardFilled);
 export const LayoutGrid = icone("LayoutGrid", GridRegular, GridFilled);
 export const LayoutList = icone("LayoutList", AppsListRegular, AppsListFilled);

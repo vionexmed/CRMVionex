@@ -42,3 +42,12 @@ export function indexarPorId<T extends { id: string }>(itens: readonly T[] | nul
   return indice;
 }
 
+/** Os ids de cada grupo. Serve ao "Desfazer" em lote: cada um volta ao que era. */
+export function agruparPor<T extends { id: string }, C>(itens: T[], chave: (item: T) => C): Map<C, string[]> {
+  const grupos = new Map<C, string[]>();
+  for (const id of new Set(itens.map((i) => i.id))) {
+    const c = chave(itens.find((i) => i.id === id)!);
+    grupos.set(c, [...(grupos.get(c) ?? []), id]);
+  }
+  return grupos;
+}

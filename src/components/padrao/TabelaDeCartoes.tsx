@@ -48,7 +48,7 @@ function Raiz({ colunas, comCheckbox = false, larguraMinima = 880, preencher = f
   const valor = React.useMemo(() => ({ grade, larguraMinima, comCheckbox, preencher }), [grade, larguraMinima, comCheckbox, preencher]);
   return (
     <TabelaContext.Provider value={valor}>
-      <div className={cn("w-full rounded-lg bg-card shadow-card", preencher ? "min-h-0 shrink overflow-auto" : "overflow-x-auto", className)} data-tabela-de-cartoes data-selecionando={selecionando || undefined}>
+      <div className={cn("w-full rounded-lg bg-card shadow-card", preencher ? "min-h-0 shrink overflow-auto" : "overflow-x-auto", className)} data-rolagem="tabela" data-tabela-de-cartoes data-selecionando={selecionando || undefined}>
         <div role="table" aria-label={rotulo} className="flex flex-col" style={{ minWidth: larguraMinima }}>
           {children}
         </div>

@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent } from "react";
+import { useNavigate } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { useOrg } from "@/hooks/useOrg";
 import { useAuth } from "@/contexts/AuthContext";
@@ -11,6 +12,8 @@ import { CamposExtras } from "@/components/crm/CamposExtras";
 import { Escolher } from "@/components/crm/Ficha";
 import { Loader2 } from "@/components/icones";
 import { Campo, SeletorComBusca } from "@/components/padrao";
+import { avisar } from "@/components/padrao/avisar";
+import { useFechamento, useRascunho, type Fechamento } from "@/hooks/useRascunho";
 import { useToast } from "@/hooks/use-toast";
 import { PhoneInput } from "@/components/ui/phone-input";
 import { AREAS_ATUACAO, PAISES } from "@/lib/contact-options";
@@ -27,19 +30,39 @@ interface ContactCreateModalProps {
   onOpenChange: (open: boolean) => void;
   onCreated: () => void;
   companies: Company[];
+  /** O nome digitado na busca e a empresa da ficha de onde se veio. */
+  nomeInicial?: string;
+  empresaInicial?: string | null;
 }
 
-export function ContactCreateModal({ open, onOpenChange, onCreated, companies }: ContactCreateModalProps) {
+export function ContactCreateModal({ open, onOpenChange, ...resto }: ContactCreateModalProps) {
+  const fechamento = useFechamento(() => onOpenChange(false));
+  return (
+    <>
+      <Dialog open={open} onOpenChange={(o) => { if (!o) fechamento.fechar(); }}>
+        <DialogContent className="sm:max-w-lg">
+          {/* Só existe aberto: cada cadastro começa em branco. */}
+          <NovoContato {...resto} fechamento={fechamento} onFechar={() => onOpenChange(false)} />
+        </DialogContent>
+      </Dialog>
+      {fechamento.pergunta}
+    </>
+  );
+}
+
+function NovoContato({ onCreated, companies, nomeInicial = "", empresaInicial, fechamento, onFechar }:
+  Omit<ContactCreateModalProps, "open" | "onOpenChange"> & { fechamento: Fechamento; onFechar: () => void }) {
+  const navigate = useNavigate();
   const { orgId } = useOrg();
   const { user } = useAuth();
   const { toast } = useToast();
 
   const [saving, setSaving] = useState(false);
-  const [fullName, setFullName] = useState("");
+  const [fullName, setFullName] = useState(nomeInicial);
   const [email, setEmail] = useState("");
   const [phone, setPhone] = useState("");
   const [phoneValid, setPhoneValid] = useState(false);
-  const [companyId, setCompanyId] = useState("none");
+  const [companyId, setCompanyId] = useState(empresaInicial || "none");
   const [companyName, setCompanyName] = useState("");
   const [pais, setPais] = useState("");
   const [cidade, setCidade] = useState("");
@@ -57,15 +80,7 @@ export function ContactCreateModal({ open, onOpenChange, onCreated, companies }:
   const empresas = useMemo(() => companies.map((c) => ({ valor: c.id, rotulo: c.name, busca: c.domain })), [companies]);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
-  const reset = () => {
-    setFullName(""); setEmail(""); setPhone(""); setPhoneValid(false);
-    setCompanyId("none"); setCompanyName(""); setPais(""); setCidade("");
-    setAreaAtuacao(""); setInteresse(""); setOrigem("manual"); setErrors({}); setExtras({});
-  };
-
-  useEffect(() => {
-    if (!open) reset();
-  }, [open]);
+  useRascunho(fechamento, { fullName, email, phone, companyId, companyName, pais, cidade, areaAtuacao, interesse, origem, extras }, { ocupado: saving });
 
   const validate = () => {
     const errs: Record<string, string> = {};
@@ -90,7 +105,7 @@ export function ContactCreateModal({ open, onOpenChange, onCreated, companies }:
     // salvamos no título/metadata
     const resolvedCompanyId = companyId !== "none" ? companyId : null;
 
-    const { error } = await supabase.from("contacts").insert({
+    const { data: novo, error } = await supabase.from("contacts").insert({
       org_id: orgId,
       first_name: first,
       last_name: last,
@@ -118,64 +133,62 @@ export function ContactCreateModal({ open, onOpenChange, onCreated, companies }:
         empresa_manual: companyId === "none" ? companyName : "",
         responsavel_cadastro: user?.email || "",
       } as never,
-    });
+    }).select("id").single();
 
     setSaving(false);
     if (error) {
       toast({ title: "Não foi possível criar o contato", description: mensagemErro(error), variant: "destructive" });
       return;
     }
-    onOpenChange(false);
+    onFechar();
     onCreated();
-    toast({ title: "Contato criado" });
+    avisar({ titulo: "Contato criado", detalhe: fullName.trim(), acao: { rotulo: "Abrir", aoClicar: () => navigate(`/contacts?id=${novo.id}`) } });
   };
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>Novo contato</DialogTitle>
-          <DialogDescription>{campos.length > 0 ? "Só o nome e os campos marcados são obrigatórios." : "Só o nome é obrigatório."}</DialogDescription>
-        </DialogHeader>
-        <form onSubmit={handleCreate} noValidate className="space-y-3">
-          <Campo rotulo="Nome completo" erro={errors.fullName}>
-            <Input value={fullName} onChange={(e) => { setFullName(e.target.value); setErrors({}); }} placeholder="Ex.: Ana Beatriz Costa" autoFocus />
+    <>
+      <DialogHeader>
+        <DialogTitle>Novo contato</DialogTitle>
+        <DialogDescription>{campos.length > 0 ? "Só o nome e os campos marcados são obrigatórios." : "Só o nome é obrigatório."}</DialogDescription>
+      </DialogHeader>
+      <form onSubmit={handleCreate} noValidate className="space-y-3">
+        <Campo rotulo="Nome completo" erro={errors.fullName}>
+          <Input value={fullName} onChange={(e) => { setFullName(e.target.value); setErrors({}); }} placeholder="Ex.: Ana Beatriz Costa" autoFocus />
+        </Campo>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Campo rotulo="Telefone" erro={errors.phone}>
+            <PhoneInput value={phone} onChange={(e164, valid) => { setPhone(e164); setPhoneValid(valid); }} />
           </Campo>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            <Campo rotulo="Telefone" erro={errors.phone}>
-              <PhoneInput value={phone} onChange={(e164, valid) => { setPhone(e164); setPhoneValid(valid); }} />
-            </Campo>
-            <Campo rotulo="E-mail" erro={errors.email}>
-              <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="nome@clinica.com.br" />
-            </Campo>
-          </div>
-          <Campo rotulo="Empresa">
-            {(p) => companies.length > 0 ? (
-              <SeletorComBusca id={p.id} opcoes={empresas} valor={companyId} aoMudar={setCompanyId} permitirNenhum rotuloNenhum="Nenhuma"
-                textoDaBusca="Buscar empresa" textoVazio="Nenhuma empresa encontrada." />
-            ) : (
-              <Input {...p} value={companyName} onChange={(e) => setCompanyName(e.target.value)} placeholder="Nome da empresa" />
-            )}
+          <Campo rotulo="E-mail" erro={errors.email}>
+            <Input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="nome@clinica.com.br" />
           </Campo>
-          <div className="grid grid-cols-2 gap-3">
-            <Campo rotulo="Cidade"><Input value={cidade} onChange={(e) => setCidade(e.target.value)} placeholder="Ex.: São Paulo" /></Campo>
-            <Campo rotulo="País"><Escolher valor={pais} aoMudar={setPais} opcoes={PAISES.map((v) => [v, v])} /></Campo>
-          </div>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {/* O mesmo campo (`title`) que a lista de Contatos chama de "Especialidade". */}
-            <Campo rotulo="Especialidade"><Escolher valor={areaAtuacao} aoMudar={setAreaAtuacao} opcoes={AREAS_ATUACAO.map((v) => [v, v])} vazio="Nenhuma" /></Campo>
-            <Campo rotulo="Origem">{(p) => <SeletorDeOrigem id={p.id} valor={origem} aoMudar={setOrigem} permitirVazio={false} />}</Campo>
-          </div>
-          <Campo rotulo="Produto de interesse">
-            <Input value={interesse} onChange={(e) => setInteresse(e.target.value)} placeholder="Ex.: ondas de choque" />
-          </Campo>
-          <CamposExtras campos={campos} valores={extras} onChange={(k, v) => setExtras((x) => ({ ...x, [k]: v }))} />
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>Cancelar</Button>
-            <Button type="submit" disabled={saving}>{saving && <Loader2 aria-hidden="true" className="animate-spin" />}Criar contato</Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+        </div>
+        <Campo rotulo="Empresa">
+          {(p) => companies.length > 0 ? (
+            <SeletorComBusca id={p.id} opcoes={empresas} valor={companyId} aoMudar={setCompanyId} permitirNenhum rotuloNenhum="Nenhuma"
+              textoDaBusca="Buscar empresa" textoVazio="Nenhuma empresa encontrada." />
+          ) : (
+            <Input {...p} value={companyName} onChange={(e) => setCompanyName(e.target.value)} placeholder="Nome da empresa" />
+          )}
+        </Campo>
+        <div className="grid grid-cols-2 gap-3">
+          <Campo rotulo="Cidade"><Input value={cidade} onChange={(e) => setCidade(e.target.value)} placeholder="Ex.: São Paulo" /></Campo>
+          <Campo rotulo="País"><Escolher valor={pais} aoMudar={setPais} opcoes={PAISES.map((v) => [v, v])} /></Campo>
+        </div>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {/* O mesmo campo (`title`) que a lista de Contatos chama de "Especialidade". */}
+          <Campo rotulo="Especialidade"><Escolher valor={areaAtuacao} aoMudar={setAreaAtuacao} opcoes={AREAS_ATUACAO.map((v) => [v, v])} vazio="Nenhuma" /></Campo>
+          <Campo rotulo="Origem">{(p) => <SeletorDeOrigem id={p.id} valor={origem} aoMudar={setOrigem} permitirVazio={false} />}</Campo>
+        </div>
+        <Campo rotulo="Produto de interesse">
+          <Input value={interesse} onChange={(e) => setInteresse(e.target.value)} placeholder="Ex.: ondas de choque" />
+        </Campo>
+        <CamposExtras campos={campos} valores={extras} onChange={(k, v) => setExtras((x) => ({ ...x, [k]: v }))} />
+        <DialogFooter>
+          <Button type="button" variant="outline" onClick={() => fechamento.fechar()} disabled={saving}>Cancelar</Button>
+          <Button type="submit" disabled={saving}>{saving && <Loader2 aria-hidden="true" className="animate-spin" />}Criar contato</Button>
+        </DialogFooter>
+      </form>
+    </>
   );
 }

@@ -84,16 +84,21 @@ describe("selos da lateral", () => {
 
 /** Como no Microsoft 365: menu e logo à esquerda, busca no centro, o que é da pessoa à direita. */
 describe("barra superior", () => {
-  it("logo leva ao Painel, ajuda e configurações levam a lugares de verdade", () => {
-    montar(<BarraSuperior />);
+  it("logo leva ao Painel, ajuda e configurações levam a lugares de verdade", async () => {
+    const onAtalhos = vi.fn();
+    montar(<BarraSuperior onAtalhos={onAtalhos} />);
     expect(screen.getByRole("img", { name: "Vionex" }).closest("a")).toHaveAttribute("href", "/dashboard");
-    expect(screen.getByRole("link", { name: "Ajuda" })).toHaveAttribute("href", expect.stringMatching(/^mailto:suporte@/));
     expect(screen.getByRole("link", { name: "Configurações" })).toHaveAttribute("href", "/settings");
     expect(screen.getByRole("combobox", { name: "Buscar no CRM" })).toBeVisible();
+    fireEvent.keyDown(screen.getByRole("button", { name: "Ajuda" }), { key: "Enter" });
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).getByRole("menuitem", { name: /suporte/i })).toHaveAttribute("href", expect.stringMatching(/^mailto:suporte@/));
+    fireEvent.click(within(menu).getByRole("menuitem", { name: /Atalhos de teclado/ }));
+    expect(onAtalhos).toHaveBeenCalled();
   });
 
   it("o menu da conta traz a pessoa, Configurações e Sair", async () => {
-    montar(<BarraSuperior />);
+    montar(<BarraSuperior onAtalhos={vi.fn()} />);
     fireEvent.keyDown(screen.getByRole("button", { name: /^Conta de / }), { key: "Enter" });
     const menu = await screen.findByRole("menu");
     expect(within(menu).getByText("lucas@example.test")).toBeVisible();
@@ -108,7 +113,7 @@ describe("barra superior", () => {
 
   it("uma barra por vez: a superior no computador, a compacta no celular", () => {
     const casca = readFileSync("src/components/layout/AppLayout.tsx", "utf8");
-    expect(casca).toMatch(/\{isMobile \?[^\n]*<AppHeader[^\n]*: <BarraSuperior \/>\}/);
+    expect(casca).toMatch(/\{isMobile \?[^\n]*<AppHeader[^\n]*: <BarraSuperior onAtalhos=\{\w+\} \/>\}/);
   });
 
   it("a barra do celular tem menu, logo e busca, com alvo de toque de 44px", () => {

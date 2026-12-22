@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useLocation, useSearchParams } from "react-router-dom";
 import { Calendar, Check, Loader2, MoreHorizontal, RotateCcw, Trash2 } from "@/components/icones";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -26,6 +26,7 @@ import {
   aconteceuEm, ATIVIDADE_ICONE, ATIVIDADE_JA_ACONTECEU, ATIVIDADE_ROTULO, ATIVIDADE_TIPOS_MANUAIS, type ActivityType,
 } from "@/lib/atividade-tipos";
 import { formatarDataHoraCurta } from "@/lib/formato";
+import { guardarRascunho, lerRascunho } from "@/lib/rascunhos";
 
 /** Tipos que se agendam (têm "Quando"). Os outros só registram o que já houve. */
 const TIPOS_COM_QUANDO: ActivityType[] = ["task", "meeting", "call"];
@@ -65,13 +66,16 @@ export function HistoricoDoNegocio({ deal, atividades, carregando, onReagendar }
   const alternarConclusao = (a: Activity) => {
     void agir(
       () => atualizar({ id: a.id, activity: { completed_at: a.completed_at ? null : new Date().toISOString() } }),
-      { ok: a.completed_at ? "Atividade reaberta" : "Atividade concluída", erro: "Não foi possível atualizar a atividade" },
+      {
+        ok: a.completed_at ? "Atividade reaberta" : "Atividade concluída", erro: "Não foi possível atualizar a atividade",
+        desfazer: () => atualizar({ id: a.id, activity: { completed_at: a.completed_at } }),
+      },
     );
   };
 
   return (
     <div className="space-y-4">
-      <RegistrarAtividade deal={deal} />
+      <RegistrarAtividade key={deal.id} deal={deal} />
 
       {pendentes.length > 0 && (
         <Card>
@@ -158,12 +162,18 @@ function RegistrarAtividade({ deal }: { deal: DealWithRelations }) {
   const { user } = useAuth();
   const agir = useAcao();
   const { mutateAsync: criar, isPending } = useCreateActivity();
-  const [activityForm, setActivityForm] = useState({ type: "note" as ActivityType, title: "", body: "", quando: "" });
+  // Guardado por negócio: abrir a ficha do contato ou outra página no meio da nota não a apaga.
+  const chaveDoRascunho = `negocio:${deal.id}`;
+  const [activityForm, setActivityForm] = useState(() => lerRascunho(chaveDoRascunho, { type: "note" as ActivityType, title: "", body: "", quando: "" }));
+  useEffect(() => {
+    guardarRascunho(chaveDoRascunho, activityForm.title.trim() || activityForm.body.trim() ? activityForm : null);
+  }, [chaveDoRascunho, activityForm]);
   const titulo = useRef<HTMLInputElement>(null);
 
   // Vindo do painel do quadro com `?registrar=call`: abre direto no tipo, com o cursor no
   // título. O parâmetro sai da URL em seguida, senão recarregar repetiria o atalho.
   const [searchParams, setSearchParams] = useSearchParams();
+  const { state } = useLocation();
   const naUrl = searchParams.get("registrar") as TipoParaRegistrar | null;
   useEffect(() => {
     if (!naUrl || !PARA_REGISTRAR.includes(naUrl)) return;
@@ -177,8 +187,9 @@ function RegistrarAtividade({ deal }: { deal: DealWithRelations }) {
       const next = new URLSearchParams(prev);
       next.delete("registrar");
       return next;
-    }, { replace: true });
-  }, [naUrl, setSearchParams]);
+      // O `state` diz para onde voltar: sem repeti-lo, "Pipeline" levava ao quadro sem os filtros.
+    }, { replace: true, state });
+  }, [naUrl, setSearchParams, state]);
 
   // "Quando" só faz sentido para o que se agenda. Nota e e-mail registram algo que já
   // aconteceu, e um prazo neles viraria um vencimento que ninguém cumpre.

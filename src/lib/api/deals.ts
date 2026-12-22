@@ -231,6 +231,39 @@ export const dealsApi = {
     if (error) throw error;
   },
 
+  /**
+   * Desfaz uma mudança de etapa ou de situação: devolve o negócio ao que ele era em `antes`.
+   *
+   * Não basta reabrir: aberto, `close_date` é a previsão, e ela tinha sido trocada pelo dia
+   * do fechamento. Os gatilhos também mexeram em outras coisas, que voltam junto: a data em
+   * que virou oportunidade, há quanto tempo está na etapa e o estágio da PESSOA (o banco só
+   * sabe avançar o ciclo de vida, nunca voltar).
+   */
+  voltarAtras: async (antes: DealWithRelations): Promise<void> => {
+    const { error } = await supabase.from(TABLES.DEALS).update({
+      stage_id: antes.stage_id,
+      status: antes.status,
+      close_date: antes.close_date,
+      loss_reason_id: antes.loss_reason_id,
+      loss_reason: antes.loss_reason,
+      // Só com a coluna na linha lida: num banco sem a migração, mandá-la daria 42703.
+      ...("oportunidade_em" in antes ? { oportunidade_em: antes.oportunidade_em } : {}),
+    }).eq("id", antes.id);
+    if (error) throw error;
+    // Em outra gravação: na primeira, o gatilho da troca de etapa a poria em "agora".
+    if (antes.etapa_desde) {
+      const { error: erroDaData } = await supabase.from(TABLES.DEALS).update({ etapa_desde: antes.etapa_desde }).eq("id", antes.id);
+      if (erroDaData) throw erroDaData;
+    }
+    const estagio = antes.contact?.lifecycle_stage;
+    if (antes.contact && estagio && !["customer", "disqualified"].includes(estagio)) {
+      const { error: erroDoContato } = await supabase.from(TABLES.CONTACTS)
+        .update({ lifecycle_stage: estagio, qualified_at: antes.contact.qualified_at, qualified_by: antes.contact.qualified_by })
+        .eq("id", antes.contact.id).in("lifecycle_stage", ["opportunity", "customer"]).neq("lifecycle_stage", estagio);
+      if (erroDoContato) throw erroDoContato;
+    }
+  },
+
   batchUpdateStatus: async (
     ids: string[], status: DealStatus, lossReasonId?: string | null, lossReasonNote?: string | null,
   ): Promise<void> => {

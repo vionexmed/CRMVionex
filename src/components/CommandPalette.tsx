@@ -1,6 +1,7 @@
 import { useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
-import { Search } from "@/components/icones";
+import { useCriar, type Criar } from "@/components/criar/criar";
+import { Briefcase, Building2, Search, UserPlus } from "@/components/icones";
 import { CommandDialog, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Button } from "@/components/ui/button";
 import { Iniciais } from "@/components/layout/ListaV1";
@@ -14,6 +15,7 @@ interface CommandPaletteProps { open: boolean; onOpenChange: (open: boolean) => 
 
 export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
   const navigate = useNavigate();
+  const criar = useCriar();
   const [search, setSearch] = useState("");
   const inputRef = useRef<HTMLInputElement>(null);
   const opener = useRef(document.activeElement instanceof HTMLElement ? document.activeElement : null);
@@ -53,6 +55,17 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
                 ))}
           </CommandGroup>
         ))}
+        {term.length >= 2 && !query.isSearching && <CommandGroup heading="Criar" className={GRUPO}>
+          {([
+            ["Novo contato", UserPlus, { tipo: "contato", nome: term }],
+            ["Nova empresa", Building2, { tipo: "empresa", nome: term }],
+            ["Novo negócio", Briefcase, { tipo: "negocio", titulo: term }],
+          ] as [string, typeof UserPlus, Criar][]).map(([rotulo, Icone, pedido]) => (
+            <CommandItem key={rotulo} value={`criar:${pedido.tipo}`} onSelect={() => { onOpenChange(false); criar(pedido); }} className="gap-3">
+              <Icone aria-hidden="true" className="h-4 w-4" /><span className="truncate">{rotulo} “{term}”</span>
+            </CommandItem>
+          ))}
+        </CommandGroup>}
         {!term && recent.length > 0 && <CommandGroup heading="Buscas recentes" className={GRUPO}>
           {recent.map((item) => <CommandItem key={item} value={`recent:${item}`} onSelect={() => setSearch(item)} className="gap-3"><Search aria-hidden="true" className="h-4 w-4" /><span className="truncate">{item}</span></CommandItem>)}
           <Button variant="ghost" size="sm" onClick={clearHistory}>Limpar histórico</Button>

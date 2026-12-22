@@ -1,7 +1,11 @@
-import { Fragment, type ReactNode } from "react";
+import { Fragment, useEffect, useRef, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
+import { teclaSolta } from "@/components/atalhos/atalhos";
 import { SeloDeNegocio } from "@/components/crm/SeloDeNegocio";
+import { ChevronDown, ChevronUp } from "@/components/icones";
+import { BotaoDeIcone } from "@/components/padrao/Controles";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import type { Fechamento } from "@/hooks/useRascunho";
 import type { Database } from "@/integrations/supabase/types";
 import { formatarMoedaInteira } from "@/lib/formato";
 
@@ -26,6 +30,57 @@ export function Escolher({ valor, aoMudar, opcoes, vazio = "Não informado", ...
         {opcoes.map(([v, r]) => <SelectItem key={v} value={v}>{r}</SelectItem>)}
       </SelectContent>
     </Select>
+  );
+}
+
+/**
+ * A janela que se abre para LER começa com o foco nela, e não no primeiro botão: ele nascia
+ * com o anel de foco aceso, como se já estivesse escolhido.
+ */
+export const focarAJanela = (e: Event) => {
+  const janela = e.currentTarget as HTMLElement;
+  // Um campo com `autoFocus` já pegou o foco: a ficha abriu em edição.
+  e.preventDefault();
+  if (!janela.contains(document.activeElement)) janela.focus();
+};
+
+/** As vizinhas da ficha na lista. Sem `anterior`, é a primeira da página; sem `proxima`, a última. */
+export type Vizinhas = { anterior?: () => void; proxima?: () => void };
+
+/** As vizinhas de `id` em `ids`, na ordem em que a lista está na tela. */
+export function vizinhasDe(ids: string[], id: string | null | undefined, abrir: (id: string) => void): Vizinhas | undefined {
+  const i = id ? ids.indexOf(id) : -1;
+  if (i < 0 || ids.length < 2) return undefined;
+  return {
+    anterior: i > 0 ? () => abrir(ids[i - 1]) : undefined,
+    proxima: i < ids.length - 1 ? () => abrir(ids[i + 1]) : undefined,
+  };
+}
+
+/**
+ * Ir para a ficha de cima ou de baixo sem voltar à lista, ao lado do X. Também com J e K,
+ * como no Gmail. Passa pelo `fechamento`: o que está em edição não se perde na troca.
+ */
+export function NavegarNasFichas({ vizinhas, fechamento }: { vizinhas: Vizinhas; fechamento: Fechamento }) {
+  const { fechar } = fechamento;
+  const atuais = useRef(vizinhas);
+  atuais.current = vizinhas;
+  useEffect(() => {
+    const aoTeclar = (e: KeyboardEvent) => {
+      const ir = e.key === "j" ? atuais.current.proxima : e.key === "k" ? atuais.current.anterior : undefined;
+      // Com outra janela por cima da ficha, a tecla não é daqui.
+      if (!ir || !teclaSolta(e) || document.querySelectorAll('[role="dialog"], [role="alertdialog"], [role="menu"]').length > 1) return;
+      e.preventDefault();
+      fechar(ir);
+    };
+    document.addEventListener("keydown", aoTeclar);
+    return () => document.removeEventListener("keydown", aoTeclar);
+  }, [fechar]);
+  return (
+    <div className="absolute right-14 top-2.5 z-20 flex">
+      <BotaoDeIcone aria-label="Ficha anterior" aria-keyshortcuts="K" disabled={!vizinhas.anterior} onClick={() => vizinhas.anterior && fechar(vizinhas.anterior)} icone={<ChevronUp aria-hidden="true" />} />
+      <BotaoDeIcone aria-label="Próxima ficha" aria-keyshortcuts="J" disabled={!vizinhas.proxima} onClick={() => vizinhas.proxima && fechar(vizinhas.proxima)} icone={<ChevronDown aria-hidden="true" />} />
+    </div>
   );
 }
 

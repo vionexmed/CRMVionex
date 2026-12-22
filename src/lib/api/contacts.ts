@@ -410,8 +410,8 @@ export const contactsApi = {
   // lote de Leads -- passou a chamar `qualify_lead`. O gatilho continua
   // mantendo a coluna em dia para quem a leia fora do CRM.
 
-  updateOwner: async (id: string, ownerId: string | null): Promise<void> => {
-    const { error } = await supabase.from(TABLES.CONTACTS).update({ owner_id: ownerId }).eq("id", id);
+  updateOwner: async (ids: string[], ownerId: string | null): Promise<void> => {
+    const { error } = await supabase.from(TABLES.CONTACTS).update({ owner_id: ownerId }).in("id", ids);
     if (error) throw error;
   },
 

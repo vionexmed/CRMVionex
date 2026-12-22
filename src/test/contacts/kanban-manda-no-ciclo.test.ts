@@ -18,6 +18,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync, existsSync } from "node:fs";
+import { filtrosDaUrl } from "@/components/clientes/filtrosDeContatos";
 import { join } from "node:path";
 import { MENU_DA_CONTA, NAV_SECTIONS, getActiveNavItem } from "@/components/layout/navegacao";
 
@@ -151,10 +152,11 @@ describe("a tela de Leads saiu inteira", () => {
   });
 
   it("Contatos entende o parâmetro", () => {
+    expect(filtrosDaUrl(new URLSearchParams("estagio=lead"))).toEqual({ lifecycleStages: ["lead"] });
     const tela = semComentarios(ler("src/pages/Contacts.tsx"));
-    expect(tela).toMatch(/searchParams\.get\("estagio"\)/);
-    // O painel de filtros abre: lista filtrada em silêncio lê-se como base vazia.
-    expect(tela).toMatch(/setShowFilters\(true\)/);
+    expect(tela).toMatch(/filtrosDaUrl\(searchParams\)/);
+    // O filtro aparece num chip: lista filtrada em silêncio lê-se como base vazia.
+    expect(tela).toMatch(/onRemover=\{limparEstagio\}/);
   });
 
   /**
