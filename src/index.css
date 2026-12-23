@@ -183,6 +183,7 @@
   }
 
   .dark {
+    color-scheme: dark; /* ícone do campo de data e hora, barras de rolagem */
     /* Escuro: os neutros do webDarkTheme. A superfície sobe em luz e o destaque clareia. */
     /* NEUTROS — tokens colorNeutral* do Fluent 2, sem ajuste. */
     --background: 0 0% 12%;  /* #1F1F1F · colorNeutralBackground2 */

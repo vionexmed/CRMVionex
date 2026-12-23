@@ -25,6 +25,8 @@
  */
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
+import { atender } from "../_shared/atendente/atender.ts";
+import { depois } from "../_shared/telefonia/processar.ts";
 import { resolverProvedor } from "../_shared/whatsapp/index.ts";
 
 type Admin = ReturnType<typeof createClient>;
@@ -152,7 +154,7 @@ Deno.serve(async (req) => {
       // mensagem do cliente é pior.
       if (erroDoContato) console.error("whatsapp-webhook: contato não resolvido", erroDoContato.message);
 
-      const { error } = await admin.from("whatsapp_messages").upsert({
+      const { data: gravada, error } = await admin.from("whatsapp_messages").upsert({
         org_id: destino.orgId,
         user_id: destino.userId,
         connection_id: destino.conexaoId,
@@ -169,8 +171,12 @@ Deno.serve(async (req) => {
         onConflict: "org_id,wa_message_id",
         // O que saiu pelo CRM volta por aqui, e a linha de lá sabe quem escreveu.
         ignoreDuplicates: ev.nossa,
-      });
+      }).select("id").maybeSingle();
       if (error) console.error("whatsapp-webhook: mensagem não gravada", error.message);
+      // Depois de responder ao provedor: ele repete o aviso de quem demora.
+      else if (!ev.nossa && gravada && !SEM_ATENDENTE.test(ev.tipoConteudo)) {
+        void depois(atender(admin, { orgId: destino.orgId, mensagemId: gravada.id as string, telefone: ev.de, contactId: (contactId as string | null) ?? null }));
+      }
     }
 
     return new Response(JSON.stringify({ ok: true }), {
@@ -185,6 +191,9 @@ Deno.serve(async (req) => {
     });
   }
 });
+
+/** Reação e figurinha não pedem resposta. */
+const SEM_ATENDENTE = /reaction|sticker|protocol|system|unsupported/i;
 
 /** Estados adiante de cada um: quem já chegou lá não volta. */
 const JA_PASSOU: Record<string, string> = { sent: "delivered,read", delivered: "read" };

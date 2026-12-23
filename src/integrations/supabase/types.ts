@@ -188,6 +188,63 @@ export type Database = {
           },
         ]
       }
+      atendente_conversas: {
+        Row: {
+          avisado_em: string | null
+          erros_de_menu: number
+          liberado_em: string | null
+          menu_em: string | null
+          org_id: string
+          pausado_ate: string | null
+          telefone: string
+        }
+        Insert: {
+          avisado_em?: string | null
+          erros_de_menu?: number
+          liberado_em?: string | null
+          menu_em?: string | null
+          org_id?: string
+          pausado_ate?: string | null
+          telefone?: string
+        }
+        Update: {
+          avisado_em?: string | null
+          erros_de_menu?: number
+          liberado_em?: string | null
+          menu_em?: string | null
+          org_id?: string
+          pausado_ate?: string | null
+          telefone?: string
+        }
+        Relationships: []
+      }
+      atendentes: {
+        Row: {
+          config: Json
+          ligado: boolean
+          org_id: string
+          respostas: number
+          ultima_em: string | null
+          ultimo_erro: string | null
+        }
+        Insert: {
+          config?: Json
+          ligado?: boolean
+          org_id?: string
+          respostas?: number
+          ultima_em?: string | null
+          ultimo_erro?: string | null
+        }
+        Update: {
+          config?: Json
+          ligado?: boolean
+          org_id?: string
+          respostas?: number
+          ultima_em?: string | null
+          ultimo_erro?: string | null
+        }
+        Relationships: []
+      }
       automacoes_prontas: {
         Row: {
           ajustes: Json
@@ -3624,6 +3681,7 @@ export type Database = {
       }
       whatsapp_messages: {
         Row: {
+          automatica: string | null
           body: string | null
           connection_id: string | null
           contact_id: string | null
@@ -3643,6 +3701,7 @@ export type Database = {
           wa_message_id: string | null
         }
         Insert: {
+          automatica?: string | null
           body?: string | null
           connection_id?: string | null
           contact_id?: string | null
@@ -3662,6 +3721,7 @@ export type Database = {
           wa_message_id?: string | null
         }
         Update: {
+          automatica?: string | null
           body?: string | null
           connection_id?: string | null
           contact_id?: string | null
@@ -3759,6 +3819,7 @@ export type Database = {
     Views: {
       mensagens_do_atendimento: {
         Row: {
+          automatica: string | null
           body: string | null
           canal: string | null
           connection_id: string | null
@@ -3781,6 +3842,18 @@ export type Database = {
       }
     }
     Functions: {
+      conversa_com_equipe: {
+        Args: { _equipe: boolean; _telefone: string }
+        Returns: undefined
+      }
+      estado_do_atendente: {
+        Args: { _org_id: string }
+        Returns: {
+          chave: string | null
+          ligado: boolean
+          pausa_horas: number
+        }[]
+      }
       avancar_ciclo_do_contato: {
         Args: {
           _contact_id: string

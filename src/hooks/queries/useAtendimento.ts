@@ -94,6 +94,7 @@ function mensagemDaLinha(
     // Coluna ausente (banco sem a migração) é "não sei", e não "não lida".
     lido: !entrada || linha.lida_em !== null,
     user_id: (linha.user_id as string | null) ?? null,
+    automatica: (linha.automatica as string | null) ?? null,
   };
 }
 

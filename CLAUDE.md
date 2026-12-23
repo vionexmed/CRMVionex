@@ -399,6 +399,21 @@ motivo. Teste que grita sem motivo é teste que alguém desliga.
 - Os padrões estão no SQL e em `src/lib/automacoes-prontas.ts`; um teste confere que batem.
 - `tag_ids` só existe em `contatos_com_ultimo_contato`. Quem recriar a visão leva a coluna.
 
+## Atendimento automático do WhatsApp
+
+- Configurações › Atendimento automático (`atendentes`, uma linha por empresa). O que responder
+  sai de `decidir`, em `supabase/functions/_shared/atendente/regras.ts`: a função que responde e
+  o teste da tela usam a MESMA. Regra nova entra ali, sem Deno, sem banco e sem relógio próprio.
+- `whatsapp_messages.automatica` diz quem escreveu: nulo é pessoa, `sequencia` é o motor antigo, o
+  resto é o módulo. Todo envio automático novo precisa preenchê-la, ou conta como gente nas
+  métricas, muda o lead para "contatado" e cala o atendente.
+- Quem recriar as funções `sdr_*` lê `whatsapp_das_pessoas`, e não `whatsapp_messages`.
+- Uma pessoa sempre vence: respondeu ou assumiu, o atendente se cala por `equipe.pausa_horas`
+  (`estaComEquipe`). `SEM_RESPOSTA_AINDA` mantém a conversa em "Aguardando resposta".
+- A resposta é reservada no banco (`reservar_atendimento`) e anotada ANTES do envio: é assim que o
+  eco do QR code é reconhecido como automático. Inverter a ordem faz o robô se passar por gente.
+- A chave da IA é da empresa (`atendente_secrets`); sem ela, vale a do telefone.
+
 ## Ligação pelo CRM
 
 - O telefone é da EMPRESA (`telefonia_contas`; chaves em `telefonia_secrets`, que o navegador não

@@ -205,3 +205,16 @@ describe("um número para a equipe toda", () => {
     expect(janelaDaConversa(velha, agora, true)).toMatchObject({ podeEnviar: true });
   });
 });
+
+describe("mensagem do atendente automático", () => {
+  const robo = (automatica: string) => montarConversas([msg({}), msg({ direction: "outbound", automatica, created_at: "2026-09-01T10:01:00Z" })], {})[0];
+  it("aviso que não resolve nada não tira a conversa da fila de espera; resposta tira", () => {
+    expect(["boas_vindas", "fora_do_horario", "equipe"].map((m) => robo(m).aguardando)).toEqual([true, true, true]);
+    expect(["ia", "resposta", "menu"].map((m) => robo(m).aguardando)).toEqual([false, false, false]);
+  });
+  it("a equipe vê que foi o robô, e não um colega", () => {
+    const m = robo("ia").ultima;
+    expect(autorDaMensagem(m, "eu", {})).toBe("Atendente automático");
+    expect(prefixoDaUltima(m, "eu", {})).toBe("Automático: ");
+  });
+});

@@ -42,6 +42,8 @@ export type MensagemUnificada = {
   lido: boolean;
   /** Quem da equipe escreveu. Nulo quando saiu por fora do CRM. */
   user_id: string | null;
+  /** O módulo do atendente que escreveu, ou "sequencia". Ausente: uma pessoa. */
+  automatica?: string | null;
 };
 
 export type ContatoDoAtendimento = {
@@ -73,13 +75,14 @@ type LinhaDaView = {
   status: string | null;
   created_at: string | null;
   lida_em?: string | null;
+  automatica?: string | null;
 };
 
 const COLUNAS_DA_VIEW =
-  "id, user_id, canal, contact_id, deal_id, direction, de, para, body, message_type, status, created_at";
+  "id, user_id, canal, contact_id, deal_id, direction, de, para, body, message_type, status, created_at, lida_em";
 
-/** `lida_em` entrou na view em 20261222130000. Fica falso se o banco ainda não a tiver. */
-let viewTemLeitura = true;
+/** `automatica` entrou na view em 20261223120000. Fica falso se o banco ainda não a tiver. */
+let viewTemAutomatica = true;
 const semColuna = (e: unknown) => (e as { code?: string } | null)?.code === "42703";
 
 export const atendimentoApi = {
@@ -98,14 +101,14 @@ export const atendimentoApi = {
         const ler = () => {
           const base = supabase
             .from("mensagens_do_atendimento")
-            .select(viewTemLeitura ? `${COLUNAS_DA_VIEW}, lida_em` : COLUNAS_DA_VIEW)
+            .select(viewTemAutomatica ? `${COLUNAS_DA_VIEW}, automatica` : COLUNAS_DA_VIEW)
             .eq("org_id", orgId);
           return (desde ? base.gte("created_at", desde) : base).order("created_at", { ascending: false }).range(inicio, fim);
         };
         let { data, error } = await ler();
-        // Tela nova com banco antigo: segue sem o "não lida", em vez de quebrar.
-        if (viewTemLeitura && semColuna(error)) {
-          viewTemLeitura = false;
+        // Tela nova com banco antigo: segue sem dizer quem é automático, em vez de quebrar.
+        if (viewTemAutomatica && semColuna(error)) {
+          viewTemAutomatica = false;
           ({ data, error } = await ler());
         }
         return { data: (data ?? null) as unknown as LinhaDaView[] | null, error };
@@ -131,6 +134,7 @@ export const atendimentoApi = {
           created_at: l.created_at,
           lido: !entrada || l.lida_em !== null,
           user_id: l.user_id,
+          automatica: l.automatica ?? null,
         };
       })
       .reverse();

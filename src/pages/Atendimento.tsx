@@ -6,6 +6,7 @@ import { SemOrganizacao } from "@/components/layout/SemOrganizacao";
 import { Avatar, ListaDeConversas } from "@/components/atendimento/ListaDeConversas";
 import { Mensagens, type EnvioPendente } from "@/components/atendimento/Mensagens";
 import { CadastrarContato, PainelDoContato } from "@/components/atendimento/PainelDoContato";
+import { QuemResponde } from "@/components/atendimento/QuemResponde";
 import { Responsavel } from "@/components/atendimento/Responsavel";
 import { Resposta, type EnvioDeModelo } from "@/components/atendimento/Resposta";
 import {
@@ -272,6 +273,7 @@ export default function Atendimento() {
               <PanelRight aria-hidden="true" className="!size-5" />
             </Button>
           </header>
+          <QuemResponde conversa={aberta} />
           <Mensagens conversa={aberta} nome={nome} eu={eu} nomes={nomes} pendentes={pendentes[aberta.key] ?? []} />
           <Resposta
             conversa={aberta} whatsappLivre={whatsappLivre} rascunho={rascunhos[aberta.key] ?? ""}

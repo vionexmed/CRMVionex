@@ -1,6 +1,6 @@
 import type { TipoIcone } from "@/components/icones";
 import {
-  ArrowLeftRight, FormInput, GitBranch, KeyRound, Magnet, Mail, MonitorSmartphone, Palette, Pencil, Plug, Radar,
+  ArrowLeftRight, Bot, FormInput, GitBranch, KeyRound, Magnet, Mail, MonitorSmartphone, Palette, Pencil, Plug, Radar,
   ScrollText, SlidersHorizontal, User, UsersRound, Zap,
 } from "@/components/icones";
 
@@ -29,6 +29,7 @@ export const GRUPOS_DE_SECOES: { rotulo: string; secoes: Secao[] }[] = [
     { rotulo: "Equipe", descricao: "Convide, mude o papel e remova quem usa o CRM", rota: "/team", icone: UsersRound },
     { rotulo: "Funis e etapas", descricao: "Por onde um negócio passa até fechar", rota: "/settings", aba: "pipelines", icone: GitBranch, admin: true },
     { rotulo: "Automações", descricao: "O que o CRM faz sozinho quando algo acontece", rota: "/settings", aba: "automacoes", icone: Zap, admin: true },
+    { rotulo: "Atendimento automático", descricao: "O que o WhatsApp responde sozinho e quando chama a equipe", rota: "/settings", aba: "atendente", icone: Bot, admin: true },
     { rotulo: "Campos personalizados", descricao: "Informações extras nas fichas e as tags dos contatos", rota: "/settings", aba: "custom-fields", icone: FormInput, admin: true },
     { rotulo: "Assinatura de e-mail", descricao: "A assinatura de quem ainda não montou a própria", rota: "/settings", aba: "email-signature", icone: Pencil, admin: true },
   ] },

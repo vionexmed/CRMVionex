@@ -1,6 +1,7 @@
 import type { CanalAtendimento, ContatoDoAtendimento, MensagemUnificada } from "@/lib/api/atendimento";
 import { chaveDoDia, formatarDataCurta, formatarHora } from "@/lib/formato";
 import { formatarTelefone } from "@/lib/contato-formato";
+import { SEM_RESPOSTA_AINDA } from "@/lib/atendente";
 
 /**
  * As regras do Atendimento, sem React: quem é a mesma conversa, para onde vai a
@@ -25,7 +26,7 @@ export type Conversa = {
   ultima_entrada_em: string | null;
   deal_id: string | null;
   nao_lidas: number;
-  /** A última palavra foi da pessoa: alguém precisa responder. */
+  /** Alguém precisa responder: a última palavra foi da pessoa, ou de um aviso automático que não resolve nada. */
   aguardando: boolean;
 };
 
@@ -78,7 +79,7 @@ export function montarConversas(
     }
     c.mensagens.push(m);
     c.ultima = m;
-    c.aguardando = entrada;
+    c.aguardando = entrada || (c.aguardando && SEM_RESPOSTA_AINDA.includes(m.automatica ?? ""));
     if (m.deal_id) c.deal_id = m.deal_id;
     if (entrada) {
       c.ultima_entrada_em = m.created_at;
@@ -126,13 +127,16 @@ export function filtrarConversas(conversas: Conversa[], f: { canal: Filtro; fila
  * olhando (a tela diz "Você") ou quando não dá para saber.
  */
 export function autorDaMensagem(m: MensagemUnificada, eu: string | null, nomes: Record<string, string>): string | null {
-  if (m.direction !== "outbound" || !m.user_id || m.user_id === eu) return null;
+  if (m.direction !== "outbound") return null;
+  if (m.automatica) return m.automatica === "sequencia" ? "Automação" : "Atendente automático";
+  if (!m.user_id || m.user_id === eu) return null;
   return nomes[m.user_id] ?? null;
 }
 
 /** O começo da linha na lista: "Você: ", "Ana: " ou, sem saber quem, "Equipe: ". */
 export function prefixoDaUltima(m: MensagemUnificada, eu: string | null, nomes: Record<string, string>): string {
   if (m.direction !== "outbound") return "";
+  if (m.automatica) return "Automático: ";
   if (m.user_id && m.user_id === eu) return "Você: ";
   const autor = autorDaMensagem(m, eu, nomes);
   return `${autor ? autor.split(" ")[0] : "Equipe"}: `;

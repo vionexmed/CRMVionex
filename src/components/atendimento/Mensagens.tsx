@@ -102,7 +102,7 @@ export function Mensagens({ conversa, nome, eu, nomes, pendentes }: {
             const dia = chaveDoDia(m.created_at);
             const virou = dia !== diaAnterior;
             diaAnterior = dia;
-            const perto = (a: MensagemUnificada | undefined, b: MensagemUnificada | undefined) => !!a && !!b && a.direction === b.direction && (a.direction === "inbound" || a.user_id === b.user_id)
+            const perto = (a: MensagemUnificada | undefined, b: MensagemUnificada | undefined) => !!a && !!b && a.direction === b.direction && (a.direction === "inbound" || (a.user_id === b.user_id && a.automatica === b.automatica))
               && chaveDoDia(a.created_at) === chaveDoDia(b.created_at) && Math.abs(Date.parse(b.created_at) - Date.parse(a.created_at)) < 5 * 60_000;
             return [
               virou && <li key={`dia-${dia}`} className="mb-1 mt-5 text-center text-xs text-muted-foreground first-letter:uppercase">{tituloDoDia(m.created_at)}</li>,

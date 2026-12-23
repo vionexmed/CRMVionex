@@ -502,6 +502,7 @@ async function executeAction(supabase: any, orgId: string, action: any, payload:
           to_number: destino,
           body: mensagem,
           message_type: "text",
+          automatica: "sequencia",
           ...campos,
         }, { onConflict: "org_id,wa_message_id" });
 
