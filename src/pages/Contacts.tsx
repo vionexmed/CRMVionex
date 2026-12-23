@@ -6,6 +6,7 @@ import {
   SeletorComBusca,
 } from "@/components/padrao";
 import { LoadingState, ErrorState, EmptyState } from "@/components/layout/EstadoDaLista";
+import { comLicenca } from "@/lib/ficha-aberta";
 import { formatarData, formatarDataPorExtenso, formatarNumero, pluralizar } from "@/lib/formato";
 import {
   Bookmark, Download, Filter, LayoutGrid, Loader2, MoreHorizontal, Plus, Table2, Trash2, Upload, UserCheck,
@@ -56,6 +57,7 @@ import { paginaDaUrl, paginaParaUrl, useBuscaNaUrl, useFichaNaUrl, useOrdenacaoN
 import { filtrosDaUrl, filtrosParaUrl, SEM_FILTRO, type FiltrosDeContatos } from "@/components/clientes/filtrosDeContatos";
 import { vizinhasDe } from "@/components/crm/vizinhas";
 import { agruparPor } from "@/lib/utils";
+import { useListaEstreita } from "@/components/crm/lado";
 import { ContactDrawer } from "@/components/crm/ContactDrawer";
 import { EscolherTag, TagsEmLinha } from "@/components/clientes/Tags";
 import { useMudarTags, useTags } from "@/hooks/queries/useTags";
@@ -133,10 +135,12 @@ export default function Contacts() {
   const [csvOpen, setCsvOpen] = useState(false);
   const ficha = useFichaNaUrl();
   const recordId = ficha.id;
+  /** Com a ficha ao lado ficam as duas primeiras colunas: o resto está na ficha. */
+  const estreita = useListaEstreita(!!recordId);
   const detail = useContactFromSearch(recordId);
   /** "Editar" no menu da linha abre a ficha já no formulário. */
-  const [abrirEditando, setAbrirEditando] = useState<string | null>(null);
-  useEffect(() => { setAbrirEditando((id) => (id === recordId ? id : null)); }, [recordId]);
+  const [abrirEditando, setAbrirEditando] = useState<{ id: string } | null>(null);
+  useEffect(() => { setAbrirEditando((e) => (e?.id === recordId ? e : null)); }, [recordId]);
 
   /**
    * As origens que EXISTEM na base, para o filtro deixar de ser lista fixa.
@@ -447,7 +451,8 @@ export default function Contacts() {
   const colunasDaTabela = (["estagio", "empresa", "origem", "tags", "pontuacao", "responsavel", "ultimoContato", "proximaAtividade"] as const)
     // No celular a linha é nome, e-mail e estágio empilhados: nove colunas em 390px só
     // podiam ser vistas arrastando para o lado.
-    .filter((id) => !celular && visivel(id) && (id !== "pontuacao" || temPontuacao) && (id !== "tags" || temTags));
+    .filter((id) => !celular && visivel(id) && (id !== "pontuacao" || temPontuacao) && (id !== "tags" || temTags))
+    .slice(0, estreita ? 2 : undefined);
 
 
   const opcoesDeVisao = [
@@ -468,9 +473,9 @@ export default function Contacts() {
     responsavel: "7rem", ultimoContato: "8rem", proximaAtividade: "minmax(13rem,1.2fr)",
   };
   const colunasDaGrade = celular ? "1rem minmax(0,1fr) 2.75rem" : [
-    "1rem", "minmax(14rem,2fr)",
-    ...colunasDaTabela.map((id) => larguraDaColuna[id]),
-    "9rem", "2.5rem",
+    "1rem", estreita ? "minmax(0,2fr)" : "minmax(14rem,2fr)",
+    ...colunasDaTabela.map((id) => (estreita && id !== "estagio" ? "minmax(0,1fr)" : larguraDaColuna[id])),
+    ...(estreita ? [] : ["9rem"]), "2.5rem",
   ].join(" ");
   const ordenavel = (rotulo: string, chave: SortKey) => (
     <SortHeader rotulo={rotulo} campo={chave} sortKey={sortKey} sortDir={sortDir} onToggle={toggleSort} />
@@ -488,7 +493,7 @@ export default function Contacts() {
       ultimoContato: ordenavel("Último contato", "last_contact"),
       proximaAtividade: "Próxima atividade",
     })[id]),
-    ...(celular ? [] : [ordenavel("Criado em", "created_at")]),
+    ...(celular || estreita ? [] : [ordenavel("Criado em", "created_at")]),
     "",
   ];
   const vazioOuErro = (
@@ -779,7 +784,7 @@ export default function Contacts() {
       )}
 
       {viewMode === "table" && (
-        <TabelaDeCartoes preencher selecionando={algumaSelecionada} colunas={colunasDaGrade} larguraMinima={celular ? 0 : colunasDaTabela.length * 130 + 520} rotulo="Contatos">
+        <TabelaDeCartoes preencher selecionando={algumaSelecionada} colunas={colunasDaGrade} larguraMinima={celular || estreita ? 0 : colunasDaTabela.length * 130 + 520} rotulo="Contatos">
           <TabelaDeCartoes.Cabecalho rotulos={rotulosDoCabecalho} />
           {contacts.map((c: ContactRow) => {
             const comp = empresaPorId.get((c as Record<string, unknown>).company_id as string);
@@ -793,7 +798,7 @@ export default function Contacts() {
               ? (c.ultimo_contato ? new Date(c.ultimo_contato) : null)
               : (lastActivityMap.get(c.id) ?? null);
             return (
-              <TabelaDeCartoes.Linha key={c.id} selecionada={marcado} onClick={() => ficha.abrir(c.id)}>
+              <TabelaDeCartoes.Linha key={c.id} selecionada={marcado} aberta={c.id === recordId} onClick={() => ficha.abrir(c.id)}>
                 <CaixaDeSelecao rotulo={`Selecionar ${c.first_name}`} estado={marcado} onChange={() => toggleOne(c.id)} />
                 <CelulaDeNome
                   nome={nome}
@@ -825,12 +830,12 @@ export default function Contacts() {
                 )}
                 {colunasDaTabela.includes("ultimoContato") && <UltimoContato data={ultimo} />}
                 {colunasDaTabela.includes("proximaAtividade") && <ProximaAtividade info={proximas?.get(c.id)} />}
-                {!celular && <span className="block truncate text-muted-foreground">{formatarDataPorExtenso(c.created_at)}</span>}
+                {!celular && !estreita && <span className="block truncate text-muted-foreground">{formatarDataPorExtenso(c.created_at)}</span>}
                 <MenuDeLinha
                   rotulo={`Mais ações de ${nome}`}
                   acoes={[
                     { rotulo: "Abrir", onSelect: () => ficha.abrir(c.id) },
-                    { rotulo: "Editar", onSelect: () => { setAbrirEditando(c.id); ficha.abrir(c.id); } },
+                    { rotulo: "Editar", onSelect: () => comLicenca(() => { setAbrirEditando({ id: c.id }); ficha.abrir(c.id); }) },
                     ...(members.length > 0 ? [{
                       rotulo: c.owner_id === user?.id ? "Remover responsável" : "Atribuir a mim",
                       onSelect: () => handleOwnerChange(c.id, c.owner_id === user?.id ? null : user?.id ?? null),
@@ -928,7 +933,7 @@ export default function Contacts() {
         contact={drawerContact}
         onClose={ficha.fechar}
         vizinhas={viewMode === "owner" ? undefined : vizinhasDe(contacts.map((c) => c.id), recordId, ficha.abrir)}
-        emEdicao={abrirEditando !== null && abrirEditando === recordId}
+        emEdicao={abrirEditando?.id === recordId ? abrirEditando : null}
         onUpdate={invalidate}
         companies={companies}
       />

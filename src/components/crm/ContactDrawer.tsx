@@ -4,7 +4,8 @@ import { Link } from "react-router-dom";
 import { useCriar } from "@/components/criar/criar";
 import { ConsentimentoDoContato } from "@/components/crm/ConsentimentoDoContato";
 import { BlocoDeDados, LinhaDeNegocio, NavegarNasFichas } from "@/components/crm/Ficha";
-import { focarAJanela, type Vizinhas } from "@/components/crm/vizinhas";
+import { JanelaDaFicha } from "@/components/crm/JanelaDaFicha";
+import type { Vizinhas } from "@/components/crm/vizinhas";
 import { FormularioDoContato, type DadosNoMetadata } from "@/components/crm/FormularioDoContato";
 import { LinhaDeAtividade } from "@/components/crm/LinhaDeAtividade";
 import { EstagioSelo, OrigemSelo } from "@/components/clientes/CelulasDeCliente";
@@ -20,7 +21,7 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { Sheet, SheetContent, SheetFooter, SheetTitle } from "@/components/ui/sheet";
+import { SheetFooter, SheetTitle } from "@/components/ui/sheet";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/AuthContext";
@@ -59,7 +60,7 @@ interface ContactDrawerProps {
   /** A anterior e a próxima da lista de onde a ficha foi aberta. */
   vizinhas?: Vizinhas;
   /** "Editar" no menu da linha: a ficha já abre no formulário. */
-  emEdicao?: boolean;
+  emEdicao?: object | null;
 }
 
 /**
@@ -160,18 +161,16 @@ export function ContactDrawer({ contact, onClose, vizinhas, ...resto }: ContactD
   useEffect(() => { if (!contact) setAba("overview"); }, [contact]);
   return (
     <>
-      <Sheet open={!!contact} onOpenChange={(o) => { if (!o) fechamento.fechar(); }}>
-        <SheetContent aria-describedby={undefined} onOpenAutoFocus={focarAJanela} className="p-0 sm:max-w-[520px] sm:p-0">
-          {vizinhas && <NavegarNasFichas vizinhas={vizinhas} fechamento={fechamento} />}
-          {mostrado && <FichaDoContato key={mostrado.id} contact={mostrado} fechamento={fechamento} onClose={onClose} aba={aba} setAba={setAba} comVizinhas={!!vizinhas} {...resto} />}
-        </SheetContent>
-      </Sheet>
+      <JanelaDaFicha aberta={!!contact} registro={contact?.id} onFechar={onClose} fechamento={fechamento} className="p-0 sm:p-0">
+        {vizinhas && <NavegarNasFichas vizinhas={vizinhas} fechamento={fechamento} />}
+        {mostrado && <FichaDoContato key={mostrado.id} contact={mostrado} fechamento={fechamento} onClose={onClose} aba={aba} setAba={setAba} comVizinhas={!!vizinhas} {...resto} />}
+      </JanelaDaFicha>
       {fechamento.pergunta}
     </>
   );
 }
 
-function FichaDoContato({ contact: recebido, fechamento, onClose, onUpdate, companies, emEdicao = false, aba, setAba, comVizinhas }:
+function FichaDoContato({ contact: recebido, fechamento, onClose, onUpdate, companies, emEdicao, aba, setAba, comVizinhas }:
   Omit<ContactDrawerProps, "contact" | "vizinhas"> & {
     contact: Contact; fechamento: Fechamento; aba: string; setAba: (aba: string) => void; comVizinhas: boolean;
   }) {
@@ -192,7 +191,7 @@ function FichaDoContato({ contact: recebido, fechamento, onClose, onUpdate, comp
   const contact = salvo ?? recebido;
   const metadata = useMemo(() => valoresDe(contact.metadata), [contact.metadata]);
 
-  const [editing, setEditing] = useState(emEdicao);
+  const [editing, setEditing] = useState(!!emEdicao);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState<Partial<Contact>>(contact);
   const [phoneValid, setPhoneValid] = useState(true);
@@ -220,6 +219,13 @@ function FichaDoContato({ contact: recebido, fechamento, onClose, onUpdate, comp
     setEditing(true);
     comecar({ form: contact, meta: daPessoa, extras: metadata });
   };
+  const editarAgora = useRef(editar);
+  editarAgora.current = editar;
+  // Com a ficha ao lado, dá para escolher "Editar" na linha de quem já está aberto.
+  const emEdicaoAgora = useRef(editing);
+  emEdicaoAgora.current = editing;
+  useEffect(() => { if (emEdicao && !emEdicaoAgora.current) editarAgora.current(); }, [emEdicao]);
+
   /** A atividade que ficou pela metade antes de editar continua contando como não salva. */
   const sairDaEdicao = () => { setEditing(false); comecar({}); };
 

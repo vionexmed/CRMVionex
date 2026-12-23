@@ -103,7 +103,7 @@ describe("a configuração abre numa gaveta, como o perfil de contato", () => {
   /** Mesma largura do perfil de contato: é o mesmo gesto, e larguras diferentes
    *  para a mesma gaveta leem como duas coisas. */
   it("tem a mesma largura da gaveta de contato", () => {
-    const DRAWER = ler("src/components/crm/ContactDrawer.tsx");
+    const DRAWER = ler("src/components/crm/JanelaDaFicha.tsx");
     const largura = DRAWER.match(/w-\[(\d+)px\]/)?.[1];
     expect(largura).toBeTruthy();
     expect(PAINEL).toContain(`w-[${largura}px]`);

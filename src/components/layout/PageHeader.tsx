@@ -1,6 +1,7 @@
 import type { MouseEvent, ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ArrowLeft } from "@/components/icones";
+import { comLicenca } from "@/lib/ficha-aberta";
 import { formatarNumero, pluralizar } from "@/lib/formato";
 
 /**
@@ -49,7 +50,7 @@ export function LinkVoltar({ para, rotulo, className = "" }: { para: string; rot
     const temOnde = (window.history.state as { idx?: number } | null)?.idx;
     if (!veioDeLa || !temOnde || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
     e.preventDefault();
-    navigate(-1);
+    comLicenca(() => navigate(-1));
   };
   return (
     <Link data-fiel to={para} onClick={aoClicar} className={`-ml-1.5 inline-flex h-8 items-center gap-1.5 rounded-md px-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${className}`}>

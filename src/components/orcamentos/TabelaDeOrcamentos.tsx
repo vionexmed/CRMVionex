@@ -31,13 +31,13 @@ export function TabelaDeOrcamentos({ orcamentos, abertoId, membros, ordem, senti
         <TableHeader className="sticky top-0 z-10 bg-card">
           <TableRow>
             <TableHead className="w-[110px]">{cabecalho("numero", "Número")}</TableHead>
-            <TableHead>{cabecalho("cliente", "Cliente")}</TableHead>
-            <TableHead className="hidden xl:table-cell">Título</TableHead>
+            <TableHead className="vx-col-elastica">{cabecalho("cliente", "Cliente")}</TableHead>
+            <TableHead className="vx-col-folga hidden xl:table-cell">Título</TableHead>
             <TableHead className="w-[150px]">Situação</TableHead>
-            <TableHead className="hidden w-[120px] lg:table-cell">{cabecalho("validade", "Validade")}</TableHead>
-            <TableHead className="hidden w-[150px] lg:table-cell">Responsável</TableHead>
+            <TableHead className="vx-col-folga hidden w-[120px] lg:table-cell">{cabecalho("validade", "Validade")}</TableHead>
+            <TableHead className="vx-col-folga hidden w-[150px] lg:table-cell">Responsável</TableHead>
             <TableHead className="w-[140px] text-right">{cabecalho("valor", "Valor", "flex-row-reverse")}</TableHead>
-            <TableHead className="w-12"><span className="sr-only">Ações</span></TableHead>
+            <TableHead className="vx-col-folga w-12"><span className="sr-only">Ações</span></TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -48,21 +48,21 @@ export function TabelaDeOrcamentos({ orcamentos, abertoId, membros, ordem, senti
             const dias = diasParaVencer(o.valido_ate);
             const pedeAtencao = dias !== null && (situacao === "enviado" ? dias <= 2 : situacao === "rascunho" && dias < 0);
             return (
-              <TableRow key={o.id} data-state={o.id === abertoId ? "selected" : undefined} className="cursor-pointer" onClick={() => aoAbrir(o)}>
+              <TableRow key={o.id} aria-current={o.id === abertoId || undefined} className={cn("cursor-pointer", o.id === abertoId && "vx-linha-aberta")} onClick={() => aoAbrir(o)}>
                 <TableCell className="whitespace-nowrap tabular-nums text-muted-foreground">{codigo}</TableCell>
-                <TableCell>
+                <TableCell className="vx-col-elastica">
                   {/* Botão, e não só a linha clicável: é por ele que o teclado abre o orçamento. */}
                   <button type="button" aria-label={`Abrir ${codigo}, ${nome}`} className="block max-w-full truncate rounded text-left font-semibold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{nome}</button>
                   {apoio !== "—" && <p className="truncate text-xs text-muted-foreground xl:hidden">{apoio}</p>}
                 </TableCell>
-                <TableCell className="hidden xl:table-cell"><span className="block max-w-[360px] truncate">{o.titulo || <span className="text-muted-foreground">—</span>}</span></TableCell>
+                <TableCell className="vx-col-folga hidden xl:table-cell"><span className="block max-w-[360px] truncate">{o.titulo || <span className="text-muted-foreground">—</span>}</span></TableCell>
                 <TableCell><SeloDeOrcamento orcamento={o} /></TableCell>
-                <TableCell className={cn("hidden whitespace-nowrap tabular-nums lg:table-cell", pedeAtencao ? "text-warning" : !o.valido_ate && "text-muted-foreground")}>
+                <TableCell className={cn("vx-col-folga hidden whitespace-nowrap tabular-nums lg:table-cell", pedeAtencao ? "text-warning" : !o.valido_ate && "text-muted-foreground")}>
                   {o.valido_ate ? formatarDataCurta(o.valido_ate) : "—"}
                 </TableCell>
-                <TableCell className="hidden lg:table-cell"><ResponsavelCelula ownerId={o.owner_id} membros={membros} rotuloDe={`Responsável por ${codigo}`} /></TableCell>
+                <TableCell className="vx-col-folga hidden lg:table-cell"><ResponsavelCelula ownerId={o.owner_id} membros={membros} rotuloDe={`Responsável por ${codigo}`} /></TableCell>
                 <TableCell className="whitespace-nowrap text-right font-semibold tabular-nums">{formatarMoeda(totalDe(o), o.moeda)}</TableCell>
-                <TableCell onClick={(e) => e.stopPropagation()}><MenuDeLinha rotulo={`Ações de ${codigo}`} acoes={acoesDe(o)} /></TableCell>
+                <TableCell className="vx-col-folga" onClick={(e) => e.stopPropagation()}><MenuDeLinha rotulo={`Ações de ${codigo}`} acoes={acoesDe(o)} /></TableCell>
               </TableRow>
             );
           })}

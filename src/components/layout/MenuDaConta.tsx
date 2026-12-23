@@ -6,6 +6,7 @@ import {
   DropdownMenuSeparator, DropdownMenuShortcut, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { useAuth } from "@/contexts/AuthContext";
+import { comLicenca } from "@/lib/ficha-aberta";
 import { cn } from "@/lib/utils";
 import { iniciais } from "./ListaV1";
 import { ACCOUNT_ITEMS, LINK_DE_AJUDA } from "./navegacao";
@@ -50,7 +51,7 @@ export function MenuDaConta({ aoNavegar, onAtalhos }: { aoNavegar?: () => void; 
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         {ACCOUNT_ITEMS.filter((item) => isAdmin || !item.adminOnly).map((item) => (
-          <DropdownMenuItem key={item.path} onSelect={() => { aoNavegar?.(); navigate(item.path); }}>
+          <DropdownMenuItem key={item.path} onSelect={() => { aoNavegar?.(); comLicenca(() => navigate(item.path)); }}>
             <item.icon aria-hidden="true" />{item.label}
           </DropdownMenuItem>
         ))}

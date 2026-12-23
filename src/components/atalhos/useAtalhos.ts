@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
+import { comLicenca } from "@/lib/ficha-aberta";
 import { EVENTO_ABRIR_NOVO, LETRA_DA_PAGINA, teclaSolta, temSobreposicao } from "./atalhos";
 
 /** Quanto tempo o G espera pela segunda letra. */
@@ -23,7 +24,7 @@ export function useAtalhos({ ligado, onAjuda }: { ligado: boolean; onAjuda: () =
       if (Date.now() < depoisDoG) {
         depoisDoG = 0;
         const pagina = Object.entries(LETRA_DA_PAGINA).find(([, letra]) => letra === tecla)?.[0];
-        if (pagina) { e.preventDefault(); navigate(pagina); }
+        if (pagina) { e.preventDefault(); comLicenca(() => navigate(pagina)); }
         return;
       }
       if (tecla === "g") depoisDoG = Date.now() + ESPERA;

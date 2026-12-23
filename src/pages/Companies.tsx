@@ -40,6 +40,7 @@ import { formatarData, formatarMoedaInteira, pluralizar } from "@/lib/formato";
 import { SemOrganizacao } from "@/components/layout/SemOrganizacao";
 import { exportarCSV } from "@/lib/csv";
 import { BarraDeFiltros, BarraDeSelecao } from "@/components/layout/BarraDeAcoes";
+import { cn } from "@/lib/utils";
 
 type Company = Database["public"]["Tables"]["companies"]["Row"];
 
@@ -375,15 +376,15 @@ export default function Companies() {
                 <TableHead><SortHeader rotulo="Empresa" campo="name" sortKey={sortKey} sortDir={sortDir} onToggle={toggleSort} /></TableHead>
                 <TableHead className="hidden sm:table-cell"><SortHeader rotulo="Domínio" campo="domain" sortKey={sortKey} sortDir={sortDir} onToggle={toggleSort} /></TableHead>
                 <TableHead className="hidden md:table-cell"><SortHeader rotulo="Segmento" campo="industry" sortKey={sortKey} sortDir={sortDir} onToggle={toggleSort} /></TableHead>
-                <TableHead className="hidden lg:table-cell"><SortHeader rotulo="Tamanho" campo="size" sortKey={sortKey} sortDir={sortDir} onToggle={toggleSort} /></TableHead>
-                <TableHead className="hidden lg:table-cell"><SortHeader rotulo="Receita" campo="revenue" sortKey={sortKey} sortDir={sortDir} onToggle={toggleSort} /></TableHead>
-                <TableHead className="hidden md:table-cell w-[140px]">Responsável</TableHead>
-                <TableHead className="hidden md:table-cell"><SortHeader rotulo="Criado em" campo="created_at" sortKey={sortKey} sortDir={sortDir} onToggle={toggleSort} /></TableHead>
+                <TableHead className="vx-col-folga hidden lg:table-cell"><SortHeader rotulo="Tamanho" campo="size" sortKey={sortKey} sortDir={sortDir} onToggle={toggleSort} /></TableHead>
+                <TableHead className="vx-col-folga hidden lg:table-cell"><SortHeader rotulo="Receita" campo="revenue" sortKey={sortKey} sortDir={sortDir} onToggle={toggleSort} /></TableHead>
+                <TableHead className="vx-col-folga hidden md:table-cell w-[140px]">Responsável</TableHead>
+                <TableHead className="vx-col-folga hidden md:table-cell"><SortHeader rotulo="Criado em" campo="created_at" sortKey={sortKey} sortDir={sortDir} onToggle={toggleSort} /></TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {paginated.map((c) => (
-                <TableRow key={c.id} data-state={selectedCompanies.has(c.id) ? "selected" : undefined} className="cursor-pointer" onClick={() => ficha.abrir(c.id)}>
+                <TableRow key={c.id} data-state={selectedCompanies.has(c.id) ? "selected" : undefined} aria-current={c.id === recordId || undefined} className={cn("cursor-pointer", c.id === recordId && "vx-linha-aberta")} onClick={() => ficha.abrir(c.id)}>
                   <TableCell onClick={(e) => e.stopPropagation()}>
                     <CaixaDeSelecao rotulo={`Selecionar ${c.name}`} estado={selectedCompanies.has(c.id)} onChange={() => toggleOne(c.id)} />
                   </TableCell>
@@ -399,12 +400,12 @@ export default function Companies() {
                   </TableCell>
                   <TableCell className="hidden text-muted-foreground sm:table-cell">{c.domain || "—"}</TableCell>
                   <TableCell className="hidden md:table-cell">{c.industry || "—"}</TableCell>
-                  <TableCell className="hidden text-muted-foreground lg:table-cell">{c.size || "—"}</TableCell>
-                  <TableCell className="hidden tabular-nums lg:table-cell">{c.revenue ? formatarMoedaInteira(Number(c.revenue)) : "—"}</TableCell>
-                  <TableCell className="hidden md:table-cell" onClick={(e) => e.stopPropagation()}>
+                  <TableCell className="vx-col-folga hidden text-muted-foreground lg:table-cell">{c.size || "—"}</TableCell>
+                  <TableCell className="vx-col-folga hidden tabular-nums lg:table-cell">{c.revenue ? formatarMoedaInteira(Number(c.revenue)) : "—"}</TableCell>
+                  <TableCell className="vx-col-folga hidden md:table-cell" onClick={(e) => e.stopPropagation()}>
                     <ResponsavelCelula ownerId={c.owner_id} membros={members} rotuloDe={`Responsável por ${c.name}`} />
                   </TableCell>
-                  <TableCell className="hidden whitespace-nowrap tabular-nums text-muted-foreground md:table-cell">
+                  <TableCell className="vx-col-folga hidden whitespace-nowrap tabular-nums text-muted-foreground md:table-cell">
                     {c.created_at ? formatarData(c.created_at) : "—"}
                   </TableCell>
                 </TableRow>

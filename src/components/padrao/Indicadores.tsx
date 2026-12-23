@@ -38,7 +38,7 @@ export function CartaoDeIndicador({
   const corpo = (
     <>
       <div className={cn("flex items-center gap-1.5 text-sm", selecionado ? "font-semibold text-foreground" : "text-muted-foreground")}>
-        <span data-fiel className="truncate">{rotulo}</span>
+        <span data-fiel className="vx-indicador-texto truncate">{rotulo}</span>
         {info && (
           <TooltipProvider delayDuration={150}>
             <Tooltip>
@@ -53,7 +53,7 @@ export function CartaoDeIndicador({
         )}
       </div>
       <div className={cn("truncate text-xl font-semibold tabular-nums sm:text-2xl", tom === "atencao" ? "text-warning" : tom === "perigo" ? "text-destructive" : "text-foreground")}>{valor}</div>
-      {subtexto && <p className="text-xs text-muted-foreground sm:truncate">{subtexto}</p>}
+      {subtexto && <p className="vx-indicador-texto text-xs text-muted-foreground sm:truncate">{subtexto}</p>}
     </>
   );
   return onClick ? (

@@ -412,3 +412,12 @@ motivo. Teste que grita sem motivo é teste que alguém desliga.
   vezes por segundo. O SDK da Twilio tem chunk próprio (`operadora`) e só desce ao ligar.
 - A barra (`.vx-ligacao`) fica por cima das gavetas. Todo `Sheet`/`Dialog` passa por
   `foraDaLigacao`, senão desligar fechava a ficha.
+
+## Ficha ao lado da lista
+
+- **Ficha de registro abre por `JanelaDaFicha`** (contato, empresa, orçamento), e não por `Sheet`
+  direto: a partir de 1280px ela se encaixa ao lado da página, sem véu, e a lista segue clicável;
+  abaixo disso é a gaveta. Formulário e configuração continuam em `Sheet`.
+- Com ela ao lado, quem troca de registro ou de página por código passa por `comLicenca`
+  (`lib/ficha-aberta.ts`), senão o que está digitado na ficha some. Link comum já está coberto.
+- Coluna que pode sair com a ficha aberta leva `vx-col-folga`; a linha aberta, `vx-linha-aberta`.

@@ -89,6 +89,8 @@ function Cabecalho({ rotulos, className }: CabecalhoProps) {
 export interface LinhaProps {
   children: React.ReactNode;
   selecionada?: boolean;
+  /** A ficha desta linha está aberta ao lado. */
+  aberta?: boolean;
   /** Torna a linha clicável (e acessível por Enter/Espaço). */
   onClick?: () => void;
   /** Só tem efeito se a tabela foi criada com `comCheckbox`. */
@@ -97,7 +99,7 @@ export interface LinhaProps {
   className?: string;
 }
 
-function Linha({ children, selecionada = false, onClick, onSelecionadaChange, rotuloDoCheckbox = "Selecionar linha", className }: LinhaProps) {
+function Linha({ children, selecionada = false, aberta = false, onClick, onSelecionadaChange, rotuloDoCheckbox = "Selecionar linha", className }: LinhaProps) {
   const { grade, comCheckbox } = React.useContext(TabelaContext);
   const clicavel = !!onClick;
   return (
@@ -105,6 +107,7 @@ function Linha({ children, selecionada = false, onClick, onSelecionadaChange, ro
       role="row"
       aria-selected={comCheckbox || clicavel ? selecionada : undefined}
       data-selecionada={selecionada || undefined}
+      aria-current={aberta || undefined}
       tabIndex={clicavel ? 0 : undefined}
       onClick={onClick}
       onKeyDown={(e) => {
@@ -120,6 +123,7 @@ function Linha({ children, selecionada = false, onClick, onSelecionadaChange, ro
         "grid min-h-[var(--row-h)] items-center gap-3 border-b border-border px-[var(--respiro)] py-1.5 transition-colors last:border-b-0 hover:bg-surface-2 [&>*]:min-w-0",
         clicavel && "cursor-pointer outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring",
         selecionada && "bg-accent hover:bg-accent",
+        aberta && "vx-linha-aberta",
         className,
       )}
       style={{ gridTemplateColumns: grade }}

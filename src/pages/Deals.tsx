@@ -16,6 +16,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { BarraDeFerramentas, BarraDeMensagem, BotaoTracejado, BotaoDeIcone, ConfirmarExclusao, MenuExibir } from "@/components/padrao";
 import { ChipDeFiltro } from "@/components/layout/ListaV1";
 import { Paginacao } from "@/components/layout/Paginacao";
+import { comLicenca } from "@/lib/ficha-aberta";
 import { dealsApi } from "@/lib/api/deals";
 import { formatarNumero, pluralizar } from "@/lib/formato";
 import { BarraDeSelecao } from "@/components/layout/BarraDeAcoes";
@@ -329,14 +330,16 @@ export default function Deals() {
    */
   const mudarUrl = useRef(setSearchParams);
   mudarUrl.current = setSearchParams;
-  const abrirNegocio = useCallback((d: DealWithRelations) => {
+  const abrirNegocio = useCallback((d: DealWithRelations) => comLicenca(() => {
     if (!cabePainel()) { navigate(`/deals/${d.id}`, { state: voltarParaCa() }); return; }
+    setContatoNoPainel(null);
     mudarUrl.current((prev) => {
       const next = new URLSearchParams(prev);
       next.set("negocio", d.id);
       return next;
     }, { replace: true });
-  }, [navigate]);
+  }), [navigate]);
+  const abrirContato = useCallback((c: ContactRow | null) => comLicenca(() => setContatoNoPainel(c)), []);
   const fecharPainel = useCallback(() => {
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
@@ -861,7 +864,7 @@ export default function Deals() {
               onDealClick={abrirNegocio}
               onOpenPage={abrirPagina}
               openDealId={negocioAberto?.id ?? null}
-              onContactClick={setContatoNoPainel}
+              onContactClick={abrirContato}
               onAddDeal={openNew}
               onEditDeal={abrirEdicao}
               onMarkWon={markAsWon}
@@ -874,7 +877,7 @@ export default function Deals() {
             />
           </div>
           {negocioAberto && (
-            <div className="hidden min-h-0 w-[380px] shrink-0 lg:flex">
+            <div className="vx-painel-do-quadro hidden min-h-0 w-[380px] shrink-0 lg:flex">
               <PainelDoNegocio
                 deal={negocioAberto}
                 etapas={etapasDoAberto}

@@ -1,3 +1,4 @@
+import { comLicenca } from "@/lib/ficha-aberta";
 import { useState } from "react";
 import { Plus } from "@/components/icones";
 import { ErrorState } from "@/components/layout/EstadoDaLista";
@@ -34,7 +35,7 @@ export function OrcamentosDoNegocio({ dealId, contactId }: { dealId: string; con
         <CardContent><p className="text-sm text-muted-foreground">Nenhum orçamento ainda.</p></CardContent>
       ) : (
         <ul className="divide-y divide-border border-t border-border">
-          {orcamentos.map((o) => <LinhaDeOrcamento key={o.id} orcamento={o} aoAbrir={() => setAbertoId(o.id)} noNegocio />)}
+          {orcamentos.map((o) => <LinhaDeOrcamento key={o.id} orcamento={o} aoAbrir={() => comLicenca(() => setAbertoId(o.id))} noNegocio />)}
         </ul>
       )}
 

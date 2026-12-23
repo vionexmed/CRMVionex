@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback, Suspense } from "react";
 import { teclaSolta, temSobreposicao } from "@/components/atalhos/atalhos";
 import { useAtalhos } from "@/components/atalhos/useAtalhos";
+import { ContextoDoLado } from "@/components/crm/lado";
 import { ProvedorDeCriar } from "@/components/criar/ProvedorDeCriar";
 import { ProvedorDoTelefone } from "@/components/ligacao/ProvedorDoTelefone";
 import { useRolagemGuardada } from "@/hooks/useRolagemGuardada";
@@ -43,6 +44,7 @@ function useAteSair(aberta: boolean) {
 }
 
 export function AppLayout() {
+  const [lado, setLado] = useState<HTMLElement | null>(null);
   const [searchOpen, setSearchOpen] = useState(false);
   const buscaNaTela = useAteSair(searchOpen);
   const isMobile = useIsMobile();
@@ -144,9 +146,11 @@ export function AppLayout() {
           <AreaDaPagina className={cn(
             // Comunicação ocupa a altura exata: a lista e a conversa rolam por dentro.
             communication ? cn("flex flex-col overflow-hidden p-0 md:pb-0", telaCheia ? "pb-[env(safe-area-inset-bottom)]" : "pb-[calc(3.5rem+env(safe-area-inset-bottom))]") : "overflow-y-auto p-4 pb-[calc(5rem+env(safe-area-inset-bottom))] md:px-8 md:py-6 md:pb-8")}>
-            <Outlet />
+            <ContextoDoLado.Provider value={lado}><Outlet /></ContextoDoLado.Provider>
           </AreaDaPagina>
         </div>
+        {/* A ficha aberta se encaixa aqui, ao lado da folha, e não dentro dela. */}
+        <div ref={setLado} className="contents" />
       </div>
       {isMobile && !telaCheia && <MobileBottomNav />}
       {/* Sem `fallback` visível: são sobreposições, e um esqueleto piscando no

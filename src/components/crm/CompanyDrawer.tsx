@@ -4,7 +4,8 @@ import { Link } from "react-router-dom";
 import { CamposDaEmpresa, dadosDaEmpresa, paraGravar, type DadosDaEmpresa } from "@/components/crm/CamposDaEmpresa";
 import { CamposExtras } from "@/components/crm/CamposExtras";
 import { BlocoDeDados, LinhaDeNegocio, NavegarNasFichas } from "@/components/crm/Ficha";
-import { focarAJanela, type Vizinhas } from "@/components/crm/vizinhas";
+import { JanelaDaFicha } from "@/components/crm/JanelaDaFicha";
+import type { Vizinhas } from "@/components/crm/vizinhas";
 import { useCriar } from "@/components/criar/criar";
 import { Briefcase, ChevronDown, Edit2, Loader2, Plus, UserPlus } from "@/components/icones";
 import { ErrorState, LoadingState } from "@/components/layout/EstadoDaLista";
@@ -12,7 +13,7 @@ import { Iniciais } from "@/components/layout/ListaV1";
 import { PageTabs } from "@/components/layout/PageTabs";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { Sheet, SheetContent, SheetFooter, SheetTitle } from "@/components/ui/sheet";
+import { SheetFooter, SheetTitle } from "@/components/ui/sheet";
 import { Tabs, TabsContent } from "@/components/ui/tabs";
 import { useCamposPersonalizados } from "@/hooks/queries/useCamposPersonalizados";
 import { companiesKeys, useUpdateCompany } from "@/hooks/queries/useCompanies";
@@ -67,12 +68,10 @@ export function CompanyDrawer({ company, onClose, onUpdate, vizinhas }: Props) {
   useEffect(() => { if (!company) setAba("overview"); }, [company]);
   return (
     <>
-      <Sheet open={!!company} onOpenChange={(o) => { if (!o) fechamento.fechar(); }}>
-        <SheetContent aria-describedby={undefined} onOpenAutoFocus={focarAJanela} className="p-0 sm:max-w-[520px] sm:p-0">
-          {vizinhas && <NavegarNasFichas vizinhas={vizinhas} fechamento={fechamento} />}
-          {mostrada && <FichaDaEmpresa key={mostrada.id} company={mostrada} fechamento={fechamento} onUpdate={onUpdate} aba={aba} setAba={setAba} comVizinhas={!!vizinhas} />}
-        </SheetContent>
-      </Sheet>
+      <JanelaDaFicha aberta={!!company} registro={company?.id} onFechar={onClose} fechamento={fechamento} className="p-0 sm:p-0">
+        {vizinhas && <NavegarNasFichas vizinhas={vizinhas} fechamento={fechamento} />}
+        {mostrada && <FichaDaEmpresa key={mostrada.id} company={mostrada} fechamento={fechamento} onUpdate={onUpdate} aba={aba} setAba={setAba} comVizinhas={!!vizinhas} />}
+      </JanelaDaFicha>
       {fechamento.pergunta}
     </>
   );

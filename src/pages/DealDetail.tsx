@@ -41,6 +41,7 @@ import { useMembers } from "@/hooks/queries/useMembers";
 import { usePipelines, usePipelineStages } from "@/hooks/queries/usePipelines";
 import { useAcao } from "@/hooks/useAcao";
 import { useAuth } from "@/contexts/AuthContext";
+import { comLicenca } from "@/lib/ficha-aberta";
 import { dealsApi, type AtividadeDoNegocio } from "@/lib/api/deals";
 import { formatarData, formatarMoeda, pluralizar } from "@/lib/formato";
 
@@ -229,7 +230,7 @@ export default function DealDetail() {
       <Card>
         <section aria-label="Resumo do negócio" className="vx-respiro space-y-4">
           <FatosDoNegocio
-            className="sm:grid-cols-3 xl:grid-cols-[minmax(0,1.4fr)_repeat(4,minmax(0,1fr))]"
+            className="vx-fatos sm:grid-cols-3 xl:grid-cols-[minmax(0,1.4fr)_repeat(4,minmax(0,1fr))]"
             fatos={[
               { rotulo: "Valor", valor: <span className="tabular-nums">{formatarMoeda(Number(deal.value) || 0, deal.currency || "BRL")}</span> },
               { rotulo: aberto ? "Previsão de fechamento" : "Fechado em", valor: deal.close_date ? formatarData(deal.close_date) : "—" },
@@ -251,7 +252,7 @@ export default function DealDetail() {
         </section>
       </Card>
 
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <div className="vx-duas-colunas grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
         <HistoricoDoNegocio deal={deal} atividades={atividades} carregando={carregandoAtividades} onReagendar={setParaReagendar} />
 
         <div className="space-y-4">
@@ -259,8 +260,8 @@ export default function DealDetail() {
             deal={deal}
             acoes={montarAcoesRapidas({ deal, registrar: () => {}, escreverEmail: () => setEscrevendoEmail(true), ligar })
               .filter((a) => a.chave === "email" || a.chave === "whatsapp" || (a.chave === "ligar" && ligar && deal.contact?.phone))}
-            onAbrirContato={() => setContatoNoPainel(deal.contact ?? null)}
-            onAbrirEmpresa={() => setEmpresaNoPainel(deal.company ?? null)}
+            onAbrirContato={() => comLicenca(() => setContatoNoPainel(deal.contact ?? null))}
+            onAbrirEmpresa={() => comLicenca(() => setEmpresaNoPainel(deal.company ?? null))}
             onVincular={() => setEditando(true)}
           />
           <OrcamentosDoNegocio dealId={deal.id} contactId={deal.contact_id} />

@@ -492,6 +492,17 @@
       box-shadow: 0 0 0 1px hsl(var(--sidebar-border)), var(--shadow-xs);
     }
   }
+  /* A ficha encaixada: a segunda folha da casca. Se a janela encolher com ela aberta, passa a
+     ficar por cima (o corte é o mesmo de `lado.ts`). */
+  .vx-ficha-ao-lado {
+    width: clamp(26rem, 34vw, 32rem); margin: 0.5rem 0.5rem 0.5rem 0; border-radius: 12px;
+    box-shadow: 0 0 0 1px hsl(var(--sidebar-border)), var(--shadow-xs);
+  }
+  @media (max-width: 1279px) {
+    .vx-ficha-ao-lado { position: fixed; inset: 0 0 0 auto; z-index: 50; max-width: 100vw; margin: 0; border-radius: 0; box-shadow: var(--shadow-janela); }
+  }
+  .vx-ficha-ao-lado[data-state="open"] { animation: vxFichaEntra 220ms var(--motion-lateral); }
+  .vx-ficha-ao-lado[data-state="closed"] { animation: vxFichaSai 110ms var(--motion-estado) forwards; }
   /* Item aberto: superfície clara, texto cheio e a cor de destaque só no ícone. */
   .vx-nav-item { transition: background 100ms var(--motion-estado); }
   .vx-nav-item:hover { background: hsl(var(--sidebar-accent)); color: hsl(var(--sidebar-accent-foreground)); }
@@ -871,6 +882,8 @@
 .vx-orbe-cliente { opacity: var(--lado); background: linear-gradient(170deg, hsl(280 100% 91%), hsl(256 88% 71%) 48%, hsl(246 70% 52%)); }
 .vx-orbe-brilho { background: radial-gradient(60% 42% at 34% 26%, hsl(0 0% 100% / 0.85), transparent), radial-gradient(70% 38% at 68% 74%, hsl(0 0% 100% / 0.42), transparent); animation: vxOrbeGira 9s linear infinite; }
 .vx-orbe[data-chamando] .vx-orbe-halo { animation: vxOrbeChama 1.8s var(--motion-ease) infinite; }
+@keyframes vxFichaEntra { from { opacity: 0; transform: translateX(16px); } }
+@keyframes vxFichaSai { to { opacity: 0; } }
 @keyframes vxOrbeGira { to { transform: rotate(360deg); } }
 @keyframes vxOrbeChama { from { opacity: 0.8; transform: scale(1); } to { opacity: 0; transform: scale(1.6); } }
 .vx-tela-da-ligacao[data-state="open"] { animation: vxLigacaoAbre 280ms var(--motion-lateral); }
@@ -934,6 +947,25 @@
 .vx-documento .vx-doc-destaque { color: var(--doc-destaque); }
 .vx-documento .vx-doc-linha-b { border-bottom: 1px solid hsl(var(--doc-linha)); }
 .vx-documento .vx-doc-fundo { background: hsl(var(--doc-fundo-leve)); }
+
+/* ── A página com a ficha ao lado ─────────────────────── */
+/* Fora das camadas: precisa vencer as utilitárias da célula. */
+.vx-linha-aberta:is(div), .vx-linha-aberta > td { background: hsl(var(--accent)); }
+.vx-linha-aberta:is(div), .vx-linha-aberta > td:first-child { box-shadow: inset 3px 0 0 hsl(var(--primary)); }
+@media (min-width: 1280px) {
+  /* O painel do quadro dá lugar à ficha, e a página do negócio vira uma coluna. */
+  body:has(.vx-ficha-ao-lado) .vx-painel-do-quadro { display: none; }
+  body:has(.vx-ficha-ao-lado) .vx-duas-colunas { grid-template-columns: minmax(0, 1fr); }
+  /* O cartão do cliente, de onde a ficha foi aberta, não vai parar embaixo do histórico. */
+  body:has(.vx-ficha-ao-lado) .vx-duas-colunas > :last-child { order: -1; }
+}
+@media (min-width: 1280px) and (max-width: 1799px) {
+  /* Ficam as colunas que dizem quem é; o resto está na ficha. O corte é o de `useListaEstreita`. */
+  body:has(.vx-ficha-ao-lado) .vx-col-folga { display: none; }
+  body:has(.vx-ficha-ao-lado) .vx-col-elastica { width: 100%; max-width: 0; }
+  body:has(.vx-ficha-ao-lado) .vx-fatos { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  body:has(.vx-ficha-ao-lado) .vx-indicador-texto { white-space: normal; }
+}
 
 @media print {
   @page { size: A4; margin: 12mm; }

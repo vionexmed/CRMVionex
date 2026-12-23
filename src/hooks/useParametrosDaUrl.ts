@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { comLicenca } from "@/lib/ficha-aberta";
 
 export type MudancaDeParametros = Record<string, string | null | undefined>;
 
@@ -88,13 +89,14 @@ export function useFichaNaUrl(parametro = "id") {
   const { state } = useLocation();
   const estado = (state ?? {}) as Record<string, unknown>;
 
-  const abrir = (id: string) => {
+  const abrir = (id: string) => comLicenca(() => {
+    if (id === params.get(parametro)) return;
     const proximo = new URLSearchParams(params);
     proximo.set(parametro, id);
     // De uma ficha para a vizinha troca no lugar: o Voltar sai da ficha, não passa por todas.
     const vizinha = params.has(parametro);
     setParams(proximo, { replace: vizinha, state: vizinha ? estado : { ...estado, [DA_LISTA]: true } });
-  };
+  });
   const fechar = () => {
     if (estado[DA_LISTA]) { navigate(-1); return; }
     const proximo = new URLSearchParams(params);

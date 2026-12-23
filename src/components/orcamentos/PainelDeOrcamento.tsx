@@ -1,11 +1,12 @@
 import { Link, useLocation } from "react-router-dom";
 import { FileText, Link2, Loader2, Mail } from "@/components/icones";
+import { JanelaDaFicha } from "@/components/crm/JanelaDaFicha";
 import { BlocoDeDados } from "@/components/crm/Ficha";
 import { SeloDeOrcamento } from "@/components/orcamentos/SeloDeOrcamento";
 import type { AcoesDeOrcamento } from "@/components/orcamentos/useAcoesDeOrcamento";
 import { BarraDeMensagem, MenuDeLinha } from "@/components/padrao";
 import { Button } from "@/components/ui/button";
-import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import { SheetTitle } from "@/components/ui/sheet";
 import { useDeal, useUpdateDeal } from "@/hooks/queries/useDeals";
 import { useMembers } from "@/hooks/queries/useMembers";
 import { useAcao } from "@/hooks/useAcao";
@@ -26,11 +27,9 @@ export function PainelDeOrcamento({ orcamento, acoes, aoFechar, noNegocio = fals
 }) {
   const o = useEnquantoAberto(!!orcamento, orcamento);
   return (
-    <Sheet open={!!orcamento} onOpenChange={(aberto) => !aberto && aoFechar()}>
-      <SheetContent aria-describedby={undefined} className="sm:max-w-[560px]" onOpenAutoFocus={(e) => { e.preventDefault(); (e.currentTarget as HTMLElement).focus(); }}>
-        {o && <Ficha orcamento={o} acoes={acoes} noNegocio={noNegocio} />}
-      </SheetContent>
-    </Sheet>
+    <JanelaDaFicha aberta={!!orcamento} registro={orcamento?.id} onFechar={aoFechar} className="sm:max-w-[560px]">
+      {o && <Ficha orcamento={o} acoes={acoes} noNegocio={noNegocio} />}
+    </JanelaDaFicha>
   );
 }
 

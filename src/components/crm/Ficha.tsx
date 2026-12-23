@@ -40,13 +40,14 @@ export function Escolher({ valor, aoMudar, opcoes, vazio = "Não informado", ...
  */
 export function NavegarNasFichas({ vizinhas, fechamento }: { vizinhas: Vizinhas; fechamento: Fechamento }) {
   const { fechar } = fechamento;
+  const barra = useRef<HTMLDivElement>(null);
   const atuais = useRef(vizinhas);
   atuais.current = vizinhas;
   useEffect(() => {
     const aoTeclar = (e: KeyboardEvent) => {
       const ir = e.key === "j" ? atuais.current.proxima : e.key === "k" ? atuais.current.anterior : undefined;
       // Com outra janela por cima da ficha, a tecla não é daqui.
-      if (!ir || !teclaSolta(e) || document.querySelectorAll('[role="dialog"], [role="alertdialog"], [role="menu"]').length > 1) return;
+      if (!ir || !teclaSolta(e) || [...document.querySelectorAll('[role="dialog"], [role="alertdialog"], [role="menu"]')].some((j) => !j.contains(barra.current))) return;
       e.preventDefault();
       fechar(ir);
     };
@@ -54,7 +55,7 @@ export function NavegarNasFichas({ vizinhas, fechamento }: { vizinhas: Vizinhas;
     return () => document.removeEventListener("keydown", aoTeclar);
   }, [fechar]);
   return (
-    <div className="absolute right-14 top-2.5 z-20 flex">
+    <div ref={barra} className="absolute right-14 top-2.5 z-20 flex">
       <BotaoDeIcone aria-label="Ficha anterior" aria-keyshortcuts="K" disabled={!vizinhas.anterior} onClick={() => vizinhas.anterior && fechar(vizinhas.anterior)} icone={<ChevronUp aria-hidden="true" />} />
       <BotaoDeIcone aria-label="Próxima ficha" aria-keyshortcuts="J" disabled={!vizinhas.proxima} onClick={() => vizinhas.proxima && fechar(vizinhas.proxima)} icone={<ChevronDown aria-hidden="true" />} />
     </div>

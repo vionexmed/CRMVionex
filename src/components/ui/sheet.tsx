@@ -48,6 +48,16 @@ const sheetVariants = cva(
   },
 );
 
+const Miolo = ({ children }: { children: React.ReactNode }) => (
+  <>
+    <div data-overlay-scroll className="-m-1 flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto p-1 [gap:inherit]">{children}</div>
+    <SheetPrimitive.Close className="vx-overlay-close absolute right-2 top-2 z-20 flex h-11 w-11 items-center justify-center rounded-md bg-card text-muted-foreground ring-offset-background transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none">
+      <X className="h-4 w-4" />
+      <span className="sr-only">Fechar</span>
+    </SheetPrimitive.Close>
+  </>
+);
+
 interface SheetContentProps
   extends React.ComponentPropsWithoutRef<typeof SheetPrimitive.Content>,
     VariantProps<typeof sheetVariants> {}
@@ -57,16 +67,29 @@ const SheetContent = React.forwardRef<React.ElementRef<typeof SheetPrimitive.Con
     <SheetPortal>
       <SheetOverlay />
       <SheetPrimitive.Content ref={ref} className={cn(sheetVariants({ side }), className)} {...props} onInteractOutside={foraDaLigacao(props.onInteractOutside)}>
-        <div data-overlay-scroll className="-m-1 flex min-h-0 min-w-0 flex-1 flex-col overflow-y-auto p-1 [gap:inherit]">{children}</div>
-        <SheetPrimitive.Close className="vx-overlay-close absolute right-2 top-2 z-20 flex h-11 w-11 items-center justify-center rounded-md bg-card text-muted-foreground ring-offset-background transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:pointer-events-none">
-          <X className="h-4 w-4" />
-          <span className="sr-only">Fechar</span>
-        </SheetPrimitive.Close>
+        <Miolo>{children}</Miolo>
       </SheetPrimitive.Content>
     </SheetPortal>
   ),
 );
 SheetContent.displayName = SheetPrimitive.Content.displayName;
+
+/**
+ * A gaveta encaixada ao lado da página, sem véu e sem prender o foco: o que está do lado continua
+ * em uso, e clicar nele não a fecha. Vai dentro de um `Sheet` com `modal={false}`.
+ */
+const SheetAoLado = React.forwardRef<
+  React.ElementRef<typeof SheetPrimitive.Content>,
+  Omit<React.ComponentPropsWithoutRef<typeof SheetPrimitive.Content>, "onInteractOutside"> & { container: HTMLElement }
+>(({ className, children, container, ...props }, ref) => (
+  <SheetPortal container={container}>
+    <SheetPrimitive.Content ref={ref} role="complementary" onInteractOutside={(e) => e.preventDefault()}
+      className={cn("vx-ficha-ao-lado relative flex shrink-0 flex-col gap-4 overflow-hidden bg-card p-6 outline-none", className)} {...props}>
+      <Miolo>{children}</Miolo>
+    </SheetPrimitive.Content>
+  </SheetPortal>
+));
+SheetAoLado.displayName = "SheetAoLado";
 
 const SheetHeader = ({ className, ...props }: React.HTMLAttributes<HTMLDivElement>) => (
   <div className={cn("sticky -top-1 z-10 flex shrink-0 flex-col gap-1 bg-card pb-2 pr-10 text-left", className)} {...props} />
@@ -96,6 +119,7 @@ SheetDescription.displayName = SheetPrimitive.Description.displayName;
 
 export {
   Sheet,
+  SheetAoLado,
   SheetClose,
   SheetContent,
   SheetDescription,

@@ -1,3 +1,4 @@
+import { comLicenca } from "@/lib/ficha-aberta";
 import { useState, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useCriar, type Criar } from "@/components/criar/criar";
@@ -24,7 +25,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
 
   const select = (href: string, registro?: Parameters<typeof lembrar>[0]) => {
     lembrar(registro);
-    navigate(href);
+    comLicenca(() => navigate(href));
     onOpenChange(false);
     setSearch("");
   };
