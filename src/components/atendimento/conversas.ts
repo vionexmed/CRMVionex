@@ -1,7 +1,6 @@
 import type { CanalAtendimento, ContatoDoAtendimento, MensagemUnificada } from "@/lib/api/atendimento";
 import { chaveDoDia, formatarDataCurta, formatarHora } from "@/lib/formato";
 import { formatarTelefone } from "@/lib/contato-formato";
-import { SEM_RESPOSTA_AINDA } from "@/lib/atendente";
 
 /**
  * As regras do Atendimento, sem React: quem é a mesma conversa, para onde vai a
@@ -26,7 +25,7 @@ export type Conversa = {
   ultima_entrada_em: string | null;
   deal_id: string | null;
   nao_lidas: number;
-  /** Alguém precisa responder: a última palavra foi da pessoa, ou de um aviso automático que não resolve nada. */
+  /** Alguém precisa responder: a última palavra foi da pessoa, ou do fluxo só avisando algo. */
   aguardando: boolean;
 };
 
@@ -44,6 +43,9 @@ export function identidadeCanonica(canal: CanalAtendimento, identidade: string):
   if (/^[1-9][1-9](9\d{8}|[2-9]\d{7})$/.test(digitos)) digitos = `55${digitos}`;
   return /^55[1-9]\d[6-9]\d{7}$/.test(digitos) ? `${digitos.slice(0, 4)}9${digitos.slice(4)}` : digitos;
 }
+
+/** Blocos do fluxo que não perguntam nada: a vez de falar continua sendo da equipe. */
+const SO_AVISO: readonly string[] = ["mensagem", "equipe"];
 
 /**
  * Junta as mensagens em conversas, da mais recente para a mais antiga.
@@ -79,7 +81,7 @@ export function montarConversas(
     }
     c.mensagens.push(m);
     c.ultima = m;
-    c.aguardando = entrada || (c.aguardando && SEM_RESPOSTA_AINDA.includes(m.automatica ?? ""));
+    c.aguardando = entrada || (c.aguardando && SO_AVISO.includes(m.automatica ?? ""));
     if (m.deal_id) c.deal_id = m.deal_id;
     if (entrada) {
       c.ultima_entrada_em = m.created_at;

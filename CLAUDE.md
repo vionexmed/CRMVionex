@@ -399,20 +399,28 @@ motivo. Teste que grita sem motivo é teste que alguém desliga.
 - Os padrões estão no SQL e em `src/lib/automacoes-prontas.ts`; um teste confere que batem.
 - `tag_ids` só existe em `contatos_com_ultimo_contato`. Quem recriar a visão leva a coluna.
 
-## Atendimento automático do WhatsApp
+## Fluxo automático do WhatsApp
 
-- Configurações › Atendimento automático (`atendentes`, uma linha por empresa). O que responder
-  sai de `decidir`, em `supabase/functions/_shared/atendente/regras.ts`: a função que responde e
-  o teste da tela usam a MESMA. Regra nova entra ali, sem Deno, sem banco e sem relógio próprio.
+- Atendimento › Fluxo automático (`/atendimento/fluxo`, só quem administra). A empresa desenha
+  blocos e setas; tudo mora em `atendentes.config`, uma linha por empresa.
+- O que cada bloco faz está em `andar`, em `supabase/functions/_shared/atendente/fluxo.ts`. O
+  servidor e o "Testar" da tela usam a MESMA função (a tela importa por `src/lib/atendente.ts`).
+  Bloco novo entra ali, em `saidasDe`, `problemas` e no `catalogo.ts`, sem Deno, banco ou relógio.
+- `base.ts` não importa nada em tempo de execução: `regras.ts` usa `MODELOS` ao carregar, e um
+  import circular ali quebra só em produção, conforme a ordem dos arquivos.
 - `whatsapp_messages.automatica` diz quem escreveu: nulo é pessoa, `sequencia` é o motor antigo, o
-  resto é o módulo. Todo envio automático novo precisa preenchê-la, ou conta como gente nas
-  métricas, muda o lead para "contatado" e cala o atendente.
+  resto é o tipo do bloco. Todo envio automático novo precisa preenchê-la, ou conta como gente nas
+  métricas, muda o lead para "contatado" e cala o fluxo.
 - Quem recriar as funções `sdr_*` lê `whatsapp_das_pessoas`, e não `whatsapp_messages`.
-- Uma pessoa sempre vence: respondeu ou assumiu, o atendente se cala por `equipe.pausa_horas`
-  (`estaComEquipe`). `SEM_RESPOSTA_AINDA` mantém a conversa em "Aguardando resposta".
-- A resposta é reservada no banco (`reservar_atendimento`) e anotada ANTES do envio: é assim que o
-  eco do QR code é reconhecido como automático. Inverter a ordem faz o robô se passar por gente.
+- Uma pessoa sempre vence: respondeu ou assumiu, o fluxo se cala por `equipe.pausa_horas`
+  (`estaComEquipe`).
+- A resposta é reservada no banco (`reservar_atendimento`) e cada texto é anotado ANTES do seu
+  envio: é assim que o eco do QR code é reconhecido como automático.
+- "Não respondeu" sai de `prazo_em`, pelo `pg_cron` `atendente-prazos`, que chama a função
+  `atendente` com a chave de serviço do Vault (a mesma do Gmail). Sem o segredo, não dispara.
 - A chave da IA é da empresa (`atendente_secrets`); sem ela, vale a do telefone.
+- O quadro é `@xyflow/react`, só no pedaço desta página. Quem escuta teclado ao lado dele leva a
+  classe `nokey`: sem ela, Backspace num botão do painel apaga o bloco escolhido.
 
 ## Ligação pelo CRM
 

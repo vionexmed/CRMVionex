@@ -5,30 +5,45 @@
  * recebimento da mensagem, e uma pessoa que entrou na conversa sempre vence o atendente.
  */
 import { carregarCredencial, conexaoParaEnviar, LIMITE_ATINGIDO, origemDa, reservarEnvio, resolverProvedor } from "../whatsapp/index.ts";
-import { motivoDaIa, perguntarParaIa, type FalaDaConversa } from "./ia.ts";
-import { assinatura, decidir, estaComEquipe, lerConfig, primeiroNome, type Modulo } from "./regras.ts";
+import { conversarComIa, escolherCaminho, motivoDaIa, type FalaDaConversa } from "./ia.ts";
+import { objeto, primeiroNome } from "./base.ts";
+import { andar, type Entrada, type Estado, type Ia } from "./fluxo.ts";
+import { estaComEquipe, lerConfig } from "./regras.ts";
 
 // deno-lint-ignore no-explicit-any
 type Banco = any;
 type Mensagem = { id: string; direction: string; body: string | null; status: string; created_at: string; automatica: string | null };
+type Conversa = { orgId: string; telefone: string; contactId: string | null };
+type Linha = { telefone: string; pausado_ate: string | null; liberado_em: string | null; bloco: string | null; erros: number; dados: unknown; terminou_em: string | null };
 
 /** Quem escreve "oi", "tudo bem?" e "queria saber o preço" em três mensagens recebe UMA resposta. */
 const ESPERA = 6_000;
 const HORA = 3_600_000;
+const COLUNAS = "telefone, pausado_ate, liberado_em, bloco, erros, dados, terminou_em";
 
-export async function atender(db: Banco, p: { orgId: string; mensagemId: string; telefone: string; contactId: string | null }): Promise<void> {
+export async function atender(db: Banco, p: Conversa & { mensagemId: string }): Promise<void> {
   const { data: atendente } = await db.from("atendentes").select("ligado, config").eq("org_id", p.orgId).maybeSingle();
   if (!atendente?.ligado) return;
   await new Promise((r) => setTimeout(r, ESPERA));
-  try {
-    await responder(db, p, atendente.config);
-  } catch (e) {
+  await comRegistro(db, p.orgId, () => responder(db, p, atendente.config, p.mensagemId));
+}
+
+/** O prazo de "Não respondeu" venceu. Quem chama já reservou a conversa (`vencidas_do_atendente`). */
+export async function cobrar(db: Banco, p: Conversa): Promise<void> {
+  const { data: atendente } = await db.from("atendentes").select("ligado, config").eq("org_id", p.orgId).maybeSingle();
+  if (!atendente?.ligado) return;
+  await comRegistro(db, p.orgId, () => responder(db, p, atendente.config, null));
+}
+
+async function comRegistro(db: Banco, orgId: string, fazer: () => Promise<void>) {
+  try { await fazer(); } catch (e) {
     console.error("atendente", e instanceof Error ? e.message : e);
-    await db.rpc("anotar_atendente", { _org: p.orgId, _erro: motivoDaIa(e) });
+    await db.rpc("anotar_atendente", { _org: orgId, _erro: motivoDaIa(e) });
   }
 }
 
-async function responder(db: Banco, p: { orgId: string; mensagemId: string; telefone: string; contactId: string | null }, gravado: unknown) {
+/** `mensagemId` nulo: ninguém escreveu, foi o prazo que venceu. */
+async function responder(db: Banco, p: Conversa, gravado: unknown, mensagemId: string | null) {
   const config = lerConfig(gravado);
   const ler = async (): Promise<Mensagem[]> => {
     const base = db.from("whatsapp_messages").select("id, direction, body, status, created_at, automatica").eq("org_id", p.orgId);
@@ -39,19 +54,29 @@ async function responder(db: Banco, p: { orgId: string; mensagemId: string; tele
   };
 
   const mensagens = await ler();
-  // Chegou outra depois desta, ou alguém já respondeu: quem veio por último cuida.
-  if (mensagens.at(-1)?.id !== p.mensagemId) return;
-  const { data: reservas, error: naoReservou } = await db.rpc("reservar_atendimento", { _org: p.orgId, _telefone: p.telefone, _mensagem: p.mensagemId });
-  if (naoReservou) throw new Error(naoReservou.message);
-  const estado = reservas?.[0];
+  const ultima = mensagens.at(-1);
+  let estado: Linha | undefined;
+  if (mensagemId) {
+    // Chegou outra depois desta, ou alguém já respondeu: quem veio por último cuida.
+    if (ultima?.id !== mensagemId) return;
+    const { data, error } = await db.rpc("reservar_atendimento", { _org: p.orgId, _telefone: p.telefone, _mensagem: mensagemId });
+    if (error) throw new Error(error.message);
+    estado = data?.[0];
+  } else {
+    // A pessoa respondeu no instante em que o prazo venceu: a resposta dela já está sendo tratada.
+    if (ultima?.direction !== "outbound") return;
+    const { data, error } = await db.rpc("conversa_do_atendente", { _org: p.orgId, _telefone: p.telefone });
+    if (error) throw new Error(error.message);
+    estado = data?.[0];
+  }
   if (!estado) return;
 
   const agora = new Date();
   const ha = (m: Mensagem) => agora.getTime() - Date.parse(m.created_at);
-  const ultimaSaida = mensagens.findLastIndex((m) => m.direction === "outbound");
+  let ultimaSaida = mensagens.length - 1;
+  while (ultimaSaida >= 0 && mensagens[ultimaSaida].direction !== "outbound") ultimaSaida--;
   const novas = mensagens.slice(ultimaSaida + 1).filter((m) => ha(m) < HORA);
-  const anterior = mensagens[mensagens.length - novas.length - 1];
-  const daEquipe = mensagens.findLast((m) => m.direction === "outbound" && !m.automatica && m.status !== "failed");
+  const daEquipe = [...mensagens].reverse().find((m) => m.direction === "outbound" && !m.automatica && m.status !== "failed");
   const hoje = mensagens.filter((m) => m.direction === "outbound" && m.automatica && m.automatica !== "sequencia" && ha(m) < 24 * HORA);
 
   const [{ data: contato }, { data: empresa }, { data: propria }, { data: telefonia }] = await Promise.all([
@@ -62,52 +87,54 @@ async function responder(db: Banco, p: { orgId: string; mensagemId: string; tele
   ]);
   const chave = (propria?.anthropic_key ?? telefonia?.anthropic_key ?? null) as string | null;
   const nome = primeiroNome(contato?.first_name), daEmpresa = (empresa?.name ?? "") as string;
+  const conversa = mensagens.slice(-30).filter((m) => m.body && m.status !== "failed").map((m): FalaDaConversa => ({
+    quem: m.direction === "inbound" ? "cliente" : m.automatica && m.automatica !== "sequencia" ? "atendente" : "equipe", texto: m.body!,
+  }));
+  const ia: Ia | null = chave ? {
+    escolher: (x) => escolherCaminho(chave, { config, ...x }),
+    conversar: (x) => conversarComIa(chave, { config, empresa: daEmpresa, nome, conversa, agora, ...x }),
+  } : null;
 
-  const d = decidir(config, {
-    texto: novas.map((m) => m.body ?? "").filter(Boolean).join("\n"), agora, nome, empresa: daEmpresa,
-    diasParada: anterior ? ha(anterior) / (24 * HORA) : null,
+  const antes: Estado = {
+    bloco: estado.bloco, erros: estado.erros, terminouEm: estado.terminou_em ? new Date(estado.terminou_em) : null,
+    dados: Object.fromEntries(Object.entries(objeto(estado.dados)).filter((x): x is [string, string] => typeof x[1] === "string")),
+  };
+  const entrada: Entrada = mensagemId ? { tipo: "mensagem", texto: novas.map((m) => m.body ?? "").filter(Boolean).join("\n") } : { tipo: "prazo" };
+  const r = await andar(config, {
+    agora, nome, empresa: daEmpresa, primeira: mensagens.length === novas.length,
     comEquipe: estaComEquipe({ pausadoAte: estado.pausado_ate, liberadoEm: estado.liberado_em, ultimaDaEquipe: daEquipe?.created_at ?? null, pausaHoras: config.equipe.pausa_horas, agora: agora.getTime() }),
     lead: !contato || contato.lifecycle_stage === "lead" || contato.lifecycle_stage === "contacted",
-    menuAberto: !!estado.menu_em && agora.getTime() - Date.parse(estado.menu_em) < 24 * HORA, errosDeMenu: estado.erros_de_menu,
-    avisadoEm: estado.avisado_em ? new Date(estado.avisado_em) : null,
-    automaticasHoje: hoje.length, respostasDaIaHoje: hoje.filter((m) => m.automatica === "ia").length, iaDisponivel: !!chave,
-  });
-  if (d.calado) return;
+    automaticasHoje: hoje.length, respostasDaIaHoje: hoje.filter((m) => m.automatica === "ia").length,
+  }, antes, entrada, ia);
+  if (r.calado) return;
+  if (r.erroDaIa) await db.rpc("anotar_atendente", { _org: p.orgId, _erro: motivoDaIa(r.erroDaIa) });
+  // A IA leva alguns segundos. Se nesse meio tempo alguém escreveu, a resposta já nasceu velha.
+  if (ia && (await ler()).at(-1)?.id !== ultima!.id) return;
 
-  let texto = d.texto, resumo = "";
-  let passar = d.passar;
-  const modulos: Modulo[] = [...d.modulos];
-  if (d.ia) {
-    const conversa = mensagens.slice(-30).filter((m) => m.body && m.status !== "failed").map((m): FalaDaConversa => ({
-      quem: m.direction === "inbound" ? "cliente" : m.automatica && m.automatica !== "sequencia" ? "atendente" : "equipe", texto: m.body!,
-    }));
-    try {
-      const r = await perguntarParaIa(chave!, { config, empresa: daEmpresa, nome, conversa, instrucao: d.ia.instrucao, jaDisse: d.texto, agora });
-      texto = [d.texto, r.resposta].filter(Boolean).join("\n\n");
-      modulos.push("ia");
-      if (r.passar) { passar = "A IA passou a conversa."; resumo = r.resumo; modulos.push("equipe"); }
-    } catch (e) {
-      // Sem a IA a pessoa não fica no vácuo: a equipe assume, e quem administra vê o motivo.
-      await db.rpc("anotar_atendente", { _org: p.orgId, _erro: motivoDaIa(e) });
-      passar = "A IA não conseguiu responder.";
-      texto = [d.texto, config.equipe.texto].filter(Boolean).join("\n\n");
-      modulos.push("equipe");
-    }
-    // A IA leva alguns segundos. Se nesse meio tempo alguém escreveu, a resposta já nasceu velha.
-    if ((await ler()).at(-1)?.id !== p.mensagemId) return;
-  }
-
-  if (texto) await enviar(db, p, texto, assinatura(modulos));
+  // O estado vai ANTES das mensagens: se o envio falhar no meio, a conversa não recomeça do zero.
   await db.from("atendente_conversas").update({
-    menu_em: d.menuAberto ? agora.toISOString() : null, erros_de_menu: d.errosDeMenu, ...(d.avisou ? { avisado_em: agora.toISOString() } : {}),
+    bloco: r.estado.bloco, erros: r.estado.erros, dados: r.estado.dados, terminou_em: r.estado.terminouEm?.toISOString() ?? null,
+    prazo_em: r.esperaMin > 0 ? new Date(agora.getTime() + r.esperaMin * 60_000).toISOString() : null, numero: p.telefone, contact_id: p.contactId,
   }).eq("org_id", p.orgId).eq("telefone", estado.telefone).throwOnError();
-  if (passar) {
-    const { error } = await db.rpc("passar_para_equipe", { _org: p.orgId, _telefone: p.telefone, _contato: p.contactId, _resumo: [passar, resumo].filter(Boolean).join("\n\n") });
+
+  const tipoDo = new Map(config.fluxo.blocos.map((b) => [b.id, b.tipo]));
+  const textos = r.passos.filter((x) => x.tipo === "texto");
+  for (const passo of r.passos) {
+    if (passo.tipo !== "texto") {
+      const { error } = await db.rpc("acao_do_atendente", { _org: p.orgId, _contato: p.contactId, _tipo: passo.tipo, _valor: passo.valor });
+      if (error) throw new Error(error.message);
+      continue;
+    }
+    const daPassagem = !!r.passar && passo === textos.at(-1);
+    await enviar(db, p, passo.valor, daPassagem ? "equipe" : tipoDo.get(passo.bloco) ?? "mensagem");
+  }
+  if (r.passar) {
+    const { error } = await db.rpc("passar_para_equipe", { _org: p.orgId, _telefone: p.telefone, _contato: p.contactId, _resumo: [r.passar, r.resumo].filter(Boolean).join("\n\n") });
     if (error) throw new Error(error.message);
   }
 }
 
-async function enviar(db: Banco, p: { orgId: string; telefone: string; contactId: string | null }, texto: string, automatica: Modulo) {
+async function enviar(db: Banco, p: Conversa, texto: string, automatica: string) {
   const conexao = await conexaoParaEnviar(db, { orgId: p.orgId, userId: null, contactId: p.contactId, para: p.telefone });
   const credencial = conexao ? await carregarCredencial(db, p.orgId) : null;
   if (!conexao || !credencial?.ok) throw new Error("O WhatsApp da empresa não está conectado.");

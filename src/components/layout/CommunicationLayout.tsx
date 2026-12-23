@@ -36,17 +36,19 @@ export function AreaNavigation({ sectionId }: { sectionId: string }) {
 }
 
 const PARTES = [
-  { rotulo: "Conversas", para: "/atendimento" },
-  { rotulo: "Caixa de e-mail", para: "/inbox" },
+  { rotulo: "Conversas", para: "/atendimento", admin: false },
+  { rotulo: "Caixa de e-mail", para: "/inbox", admin: false },
+  { rotulo: "Fluxo automático", para: "/atendimento/fluxo", admin: true },
 ];
 
 /**
- * A página de Atendimento e as suas duas partes: as conversas (WhatsApp e Instagram) e a caixa
- * de e-mail. São endereços diferentes, então são links, e não abas de um só. Tudo
+ * A página de Atendimento e as suas partes: as conversas (WhatsApp e Instagram), a caixa de
+ * e-mail e, para quem administra, o fluxo automático. São endereços diferentes, então são links, e não abas de um só. Tudo
  * encosta nas bordas, em painéis que rolam por dentro.
  */
 export function CommunicationLayout() {
   const { orgId } = useOrg();
+  const { isAdmin } = useAuth();
   const { pathname, search } = useLocation();
   const qc = useQueryClient();
   /** `null` enquanto ninguém abriu: depois disso fica montado, para a janela fechar com a animação. */
@@ -57,8 +59,8 @@ export function CommunicationLayout() {
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <header data-fiel className={cn("flex h-14 shrink-0 items-center gap-6 border-b border-border bg-card px-4 md:px-5", lendo && "max-md:hidden")}>
         <h1 className="vx-titulo-painel max-md:sr-only">Atendimento</h1>
-        <nav aria-label="Partes do Atendimento" className="flex h-full gap-6">
-          {PARTES.map((p) => (
+        <nav aria-label="Partes do Atendimento" className="flex h-full gap-6 overflow-x-auto">
+          {PARTES.filter((p) => isAdmin || !p.admin).map((p) => (
             <Link key={p.para} to={p.para} aria-current={pathname === p.para ? "page" : undefined}
               className="vx-aba inline-flex h-full items-center whitespace-nowrap px-0.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
               {p.rotulo}

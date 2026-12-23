@@ -190,28 +190,19 @@ export type Database = {
       }
       atendente_conversas: {
         Row: {
-          avisado_em: string | null
-          erros_de_menu: number
           liberado_em: string | null
-          menu_em: string | null
           org_id: string
           pausado_ate: string | null
           telefone: string
         }
         Insert: {
-          avisado_em?: string | null
-          erros_de_menu?: number
           liberado_em?: string | null
-          menu_em?: string | null
           org_id?: string
           pausado_ate?: string | null
           telefone?: string
         }
         Update: {
-          avisado_em?: string | null
-          erros_de_menu?: number
           liberado_em?: string | null
-          menu_em?: string | null
           org_id?: string
           pausado_ate?: string | null
           telefone?: string

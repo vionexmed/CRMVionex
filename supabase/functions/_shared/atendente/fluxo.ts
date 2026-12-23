@@ -1,0 +1,355 @@
+/**
+ * O fluxo que a empresa desenha: blocos ligados por setas. Aqui estão o formato, o que cada
+ * bloco faz (`andar`) e os modelos prontos. Sem Deno e sem banco, como `regras.ts`: o servidor
+ * e o teste da tela andam pelo MESMO caminho.
+ */
+import { contemPalavra, estaAberto, lista, MAXIMO_POR_DIA, normalizar, objeto, preencher, um } from "./base.ts";
+import type { Config } from "./regras.ts";
+
+export const TIPOS = ["inicio", "mensagem", "pergunta", "ia", "condicao", "acao", "equipe"] as const;
+export type TipoDeBloco = (typeof TIPOS)[number];
+/** Uma saída que a empresa cria. `quando` explica à IA (ou lista palavras) que resposta cai aqui. */
+export type Caminho = { id: string; nome: string; quando: string };
+export type Condicao = "aberto" | "lead" | "primeira";
+export type Acao = "tag" | "responsavel" | "tarefa";
+export type Bloco = {
+  id: string; tipo: TipoDeBloco; x: number; y: number; texto: string; caminhos: Caminho[];
+  /** Pergunta: mostra os caminhos numerados, para a pessoa responder com o número. */
+  opcoes: boolean;
+  /** Pergunta: com que nome a resposta fica guardada. `nome` e `email` vão para o contato. */
+  guardar: string;
+  /** Minutos sem resposta até seguir por "Não respondeu". Zero: espera para sempre. */
+  espera: number;
+  condicao: Condicao; acao: Acao; valor: string;
+};
+export type Ligacao = { de: string; saida: string; para: string };
+export type Fluxo = { blocos: Bloco[]; ligacoes: Ligacao[] };
+
+export const LIMITES = { blocos: 80, caminhos: 8 } as const;
+/** Até 23 h: depois de 24 h sem a pessoa escrever, a Meta não deixa mandar texto livre. */
+export const ESPERA_MAXIMA = 23 * 60;
+
+const VAZIO: Bloco = { id: "", tipo: "mensagem", x: 0, y: 0, texto: "", caminhos: [], opcoes: false, guardar: "", espera: 0, condicao: "aberto", acao: "tag", valor: "" };
+export const novoBloco = (tipo: TipoDeBloco, id: string, m: Partial<Bloco> = {}): Bloco => ({ ...VAZIO, id, tipo, ...m });
+
+export function lerFluxo(gravado: unknown): Fluxo {
+  const g = objeto(gravado);
+  const vistos = new Set<string>();
+  const blocos = lista(VAZIO, g.blocos, LIMITES.blocos).map((b): Bloco => ({
+    ...b, tipo: um(b.tipo, ["mensagem", ...TIPOS]), condicao: um(b.condicao, ["aberto", "lead", "primeira"]), acao: um(b.acao, ["tag", "responsavel", "tarefa"]),
+    espera: Math.min(ESPERA_MAXIMA, Math.max(0, Math.round(b.espera))),
+    caminhos: lista({ id: "", nome: "", quando: "" }, b.caminhos, LIMITES.caminhos).filter((c) => c.id),
+  })).filter((b) => b.id && !vistos.has(b.id) && vistos.add(b.id) && (b.tipo !== "inicio" || b.id === "inicio"));
+  if (!vistos.has("inicio")) blocos.unshift(novoBloco("inicio", "inicio"));
+  const saidas = new Map(blocos.map((b) => [b.id, new Set(saidasDe(b).map((s) => s.id))]));
+  const usadas = new Set<string>();
+  const ligacoes = lista({ de: "", saida: "", para: "" }, g.ligacoes, 600).filter((l) => {
+    const chave = `${l.de}:${l.saida}`;
+    if (!saidas.get(l.de)?.has(l.saida) || !saidas.has(l.para) || l.para === "inicio" || usadas.has(chave)) return false;
+    return usadas.add(chave);
+  });
+  return { blocos, ligacoes };
+}
+
+/** 90 → "1 h 30 min". */
+export const duracao = (min: number) => [min >= 60 ? `${Math.floor(min / 60)} h` : "", min % 60 ? `${min % 60} min` : ""].filter(Boolean).join(" ");
+
+const SIM_NAO: Record<Condicao, [string, string]> = { aberto: ["Aberto", "Fechado"], lead: ["Lead novo", "Já é cliente"], primeira: ["Primeira conversa", "Já conversou antes"] };
+/** Por onde se sai de um bloco, de cima para baixo. */
+export function saidasDe(b: Bloco): { id: string; nome: string }[] {
+  const caminhos = b.caminhos.map((c) => ({ id: c.id, nome: c.nome.trim() || "Sem nome" }));
+  const prazo = b.espera > 0 ? [{ id: "sem_resposta", nome: `Não respondeu em ${duracao(b.espera)}` }] : [];
+  switch (b.tipo) {
+    case "equipe": return [];
+    case "condicao": return SIM_NAO[b.condicao].map((nome, i) => ({ id: i ? "nao" : "sim", nome }));
+    case "pergunta": return [...caminhos, { id: "outra", nome: caminhos.length ? "Qualquer outra resposta" : "Respondeu" }, ...prazo];
+    case "ia": return [...caminhos, { id: "nao_sabe", nome: "Não soube responder" }, ...prazo];
+    default: return [{ id: "seguir", nome: "" }];
+  }
+}
+const destino = (f: Fluxo, de: string, saida: string) => f.ligacoes.find((l) => l.de === de && l.saida === saida)?.para ?? null;
+
+// ---------- andar ----------
+export type Situacao = {
+  agora: Date; nome: string; empresa: string;
+  comEquipe: boolean; lead: boolean;
+  /** Nunca houve conversa com esta pessoa antes desta mensagem. */
+  primeira: boolean;
+  automaticasHoje: number; respostasDaIaHoje: number;
+};
+/** Onde a conversa parou. `bloco` nulo: ainda não começou, ou terminou em `terminouEm`. */
+export type Estado = { bloco: string | null; erros: number; dados: Record<string, string>; terminouEm: Date | null };
+export const ESTADO_NOVO: Estado = { bloco: null, erros: 0, dados: {}, terminouEm: null };
+export type Entrada = { tipo: "mensagem"; texto: string } | { tipo: "prazo" };
+export type Passo = { bloco: string; tipo: "texto" | Acao | "nome" | "email"; valor: string };
+/** O que a IA faz por um bloco. O servidor chama a Anthropic; a tela chama o servidor. */
+export type Ia = {
+  escolher: (p: { pergunta: string; resposta: string; caminhos: Caminho[] }) => Promise<string | null>;
+  conversar: (p: { objetivo: string; caminhos: Caminho[]; dados: Record<string, string>; jaDisse: string }) => Promise<{ resposta: string; saida: string | null; resumo: string }>;
+};
+export type Andamento = {
+  estado: Estado; passos: Passo[];
+  /** Os blocos por onde passou, na ordem. A tela acende cada um. */
+  trilha: string[];
+  passar: string | null; resumo: string; esperaMin: number;
+  /** Por que não respondeu nada. */
+  calado: string | null;
+  /** A IA falhou: a conversa seguiu sem ela, e quem administra precisa saber. */
+  erroDaIa: unknown;
+  falasDaIa: number;
+};
+
+const EMAIL = /[^\s@<>(),;]+@[^\s@<>(),;]+\.[a-z]{2,}/i;
+const soNome = (t: string) => t.trim().replace(/^(oi|ol[aá])[,!.\s]+/i, "").replace(/^(o\s+)?(meu nome [eé]|me chamo|pode me chamar de|aqui [eé]( [oa])?|(eu )?sou( [oa])?)\s+/i, "").replace(/[.!]+$/, "").trim().slice(0, 80);
+const comOpcoes = (b: Bloco) => {
+  const nomes = b.caminhos.map((c) => c.nome.trim()).filter(Boolean);
+  return b.opcoes && nomes.length ? `${b.texto.trim()}\n\n${b.caminhos.map((c, i) => `${i + 1}. ${c.nome.trim()}`).join("\n")}` : b.texto;
+};
+
+/** Sem gastar IA: o número da opção ou o nome exato do caminho. Sem IA nenhuma, também as palavras. */
+function caminhoPorTexto(b: Bloco, texto: string, palavras: boolean): Caminho | null {
+  const t = normalizar(texto).trim();
+  const numero = /^(?:opcao |numero |a |o )?(\d)$/.exec(t)?.[1];
+  if (numero && b.opcoes) return b.caminhos[Number(numero) - 1] ?? null;
+  const exato = b.caminhos.find((c) => t && normalizar(c.nome).trim() === t);
+  return exato ?? (palavras ? b.caminhos.find((c) => contemPalavra(texto, `${c.nome},${c.quando}`)) ?? null : null);
+}
+
+export async function andar(c: Config, s: Situacao, antes: Estado, entrada: Entrada, ia: Ia | null): Promise<Andamento> {
+  const r: Andamento = { estado: { ...antes, dados: { ...antes.dados } }, passos: [], trilha: [], passar: null, resumo: "", esperaMin: 0, calado: null, erroDaIa: null, falasDaIa: 0 };
+  const e = r.estado, f = c.fluxo;
+  const texto = entrada.tipo === "mensagem" ? entrada.texto.trim() : "";
+  const dizer = (bloco: string, t: string) => { const x = preencher(t, { ...s, fuso: c.fuso, dados: e.dados }); if (x) r.passos.push({ bloco, tipo: "texto", valor: x }); };
+  const calar = (motivo: string) => { r.calado = motivo; return r; };
+  const terminar = () => {
+    // O lembrete de "não respondeu" acabou: a pergunta segue de pé, e a pessoa ainda pode responder a ela.
+    if (entrada.tipo === "prazo" && !r.passar) Object.assign(e, { bloco: antes.bloco, erros: 0 });
+    else Object.assign(e, { bloco: null, erros: 0, terminouEm: s.agora });
+    return r;
+  };
+  const passar = (motivo: string, bloco = "", t = "") => {
+    // A IA já se despediu ao passar a conversa: o aviso padrão diria a mesma coisa de novo.
+    if (t.trim() || f.blocos.find((b) => b.id === r.passos.at(-1)?.bloco)?.tipo !== "ia") dizer(bloco, t.trim() || c.equipe.texto);
+    r.passar = motivo;
+    r.resumo = [r.resumo, ...Object.entries(e.dados).map(([k, v]) => `${k === "nome" ? "Nome" : k === "email" ? "E-mail" : k}: ${v}`)].filter(Boolean).join("\n");
+    return terminar();
+  };
+  const jaDisse = () => r.passos.filter((p) => p.tipo === "texto").map((p) => p.valor).join("\n\n");
+
+  if (s.comEquipe) return calar("A conversa está com a equipe.");
+  if (c.publico === "leads" && !s.lead) return calar("Só leads são atendidos, e este contato já passou dessa fase.");
+  if (s.automaticasHoje >= MAXIMO_POR_DIA) { r.passar = "Conversa longa demais para o atendimento automático."; return terminar(); }
+  if (texto && contemPalavra(texto, c.equipe.palavras)) return passar("Pediu para falar com uma pessoa.");
+
+  /** Deixa a IA conversar neste bloco. Devolve a saída, ou nulo se a conversa continua nele. */
+  const conversar = async (b: Bloco): Promise<string | null> => {
+    if (!ia) return "nao_sabe";
+    if (s.respostasDaIaHoje + r.falasDaIa >= c.ia.limite) return "nao_sabe";
+    try {
+      const x = await ia.conversar({ objetivo: b.texto, caminhos: b.caminhos, dados: e.dados, jaDisse: jaDisse() });
+      r.falasDaIa += 1;
+      if (x.resumo) r.resumo = x.resumo;
+      const saida = x.saida && (x.saida === "nao_sabe" || b.caminhos.some((k) => k.id === x.saida)) ? x.saida : null;
+      if (x.resposta) r.passos.push({ bloco: b.id, tipo: "texto", valor: x.resposta });
+      return saida;
+    } catch (erro) { r.erroDaIa = erro; return "nao_sabe"; }
+  };
+  /** Para onde vai quem saiu de `b` por `saida`. Seta que falta: a conversa acaba, ou a equipe assume se ninguém a atendeu. */
+  const sair = (b: Bloco, saida: string): string | null => {
+    const para = destino(f, b.id, saida);
+    e.erros = 0;
+    if (para) return para;
+    if (saida === "nao_sabe") passar(r.erroDaIa ? "A IA não conseguiu responder." : "A IA não soube responder.", b.id);
+    else terminar();
+    return null;
+  };
+
+  // ---------- de onde continua ----------
+  const parado = e.bloco ? f.blocos.find((b) => b.id === e.bloco) : undefined;
+  let id: string | null;
+  if (!parado) {
+    if (entrada.tipo === "prazo") return calar("Não havia ninguém esperando.");
+    if (e.terminouEm && s.agora.getTime() - e.terminouEm.getTime() < c.recomecar_horas * 3_600_000) return calar("O fluxo já terminou. A conversa espera a equipe.");
+    Object.assign(e, { bloco: null, erros: 0, dados: {}, terminouEm: null });
+    r.trilha.push("inicio");
+    id = destino(f, "inicio", "seguir");
+    if (!id) return calar("O início não está ligado a nenhum bloco.");
+  } else {
+    r.trilha.push(parado.id);
+    let saida: string | null;
+    if (entrada.tipo === "prazo") saida = "sem_resposta";
+    else if (parado.tipo === "ia") {
+      saida = await conversar(parado);
+      if (!saida) { r.esperaMin = parado.espera; return r; }
+    } else {
+      let caminho = texto ? caminhoPorTexto(parado, texto, !ia) : null;
+      if (!caminho && texto && ia && parado.caminhos.length) {
+        try {
+          const escolhido = await ia.escolher({ pergunta: comOpcoes(parado), resposta: texto, caminhos: parado.caminhos });
+          caminho = parado.caminhos.find((k) => k.id === escolhido) ?? null;
+        } catch (erro) { r.erroDaIa = erro; caminho = caminhoPorTexto(parado, texto, true); }
+      }
+      const email = parado.guardar === "email" ? EMAIL.exec(texto)?.[0] ?? null : null;
+      const entendeu = parado.caminhos.length ? !!caminho : parado.guardar !== "email" || !!email;
+      // Ninguém ligou "Qualquer outra resposta": pergunta de novo uma vez, e depois chama alguém.
+      if (!entendeu && !(parado.caminhos.length && destino(f, parado.id, "outra"))) {
+        if (e.erros >= 1) return passar("Não entendi a resposta a uma pergunta do fluxo.", parado.id);
+        e.erros += 1;
+        dizer(parado.id, `Não entendi. ${comOpcoes(parado)}`);
+        r.esperaMin = parado.espera;
+        return r;
+      }
+      if (parado.guardar) {
+        const valor = parado.guardar === "nome" ? soNome(texto) : email ?? caminho?.nome.trim() ?? texto.slice(0, 500);
+        if (valor) e.dados[parado.guardar] = valor;
+        else if (!texto) e.dados[parado.guardar] = "Mandou áudio ou arquivo";
+        if (valor && (parado.guardar === "nome" || parado.guardar === "email")) r.passos.push({ bloco: parado.id, tipo: parado.guardar, valor });
+      }
+      saida = caminho?.id ?? "outra";
+    }
+    id = sair(parado, saida);
+  }
+
+  // ---------- bloco a bloco, até alguém precisar responder ----------
+  for (let n = 0; id; n++) {
+    const b = f.blocos.find((x) => x.id === id);
+    if (!b) return terminar();
+    // Setas em círculo sem nenhuma pergunta no meio girariam para sempre.
+    if (n >= 30) return passar("O fluxo ficou dando voltas.", b.id);
+    r.trilha.push(b.id);
+    if (b.tipo === "equipe") return passar("O fluxo chamou a equipe.", b.id, b.texto);
+    if (b.tipo === "pergunta") {
+      dizer(b.id, comOpcoes(b));
+      Object.assign(e, { bloco: b.id, erros: 0 });
+      r.esperaMin = b.espera;
+      return r;
+    }
+    let saida = "seguir";
+    if (b.tipo === "mensagem") dizer(b.id, b.texto);
+    else if (b.tipo === "acao") { const valor = b.acao === "responsavel" ? b.valor : preencher(b.valor, { ...s, fuso: c.fuso, dados: e.dados }); if (valor) r.passos.push({ bloco: b.id, tipo: b.acao, valor }); }
+    else if (b.tipo === "condicao") saida = (b.condicao === "aberto" ? estaAberto(c, s.agora) : b.condicao === "lead" ? s.lead : s.primeira) ? "sim" : "nao";
+    else {
+      const x = await conversar(b);
+      if (!x) { Object.assign(e, { bloco: b.id, erros: 0 }); r.esperaMin = b.espera; return r; }
+      saida = x;
+    }
+    id = sair(b, saida);
+  }
+  return r;
+}
+
+// ---------- conferir ----------
+/** O que falta para o fluxo funcionar. `bloqueia`: não dá para ligar assim. */
+export function problemas(c: Config, temChave: boolean): { bloco: string; texto: string; bloqueia?: boolean }[] {
+  const { blocos, ligacoes } = c.fluxo;
+  const lista: { bloco: string; texto: string; bloqueia?: boolean }[] = [];
+  const alcancados = new Set(["inicio"]);
+  for (const id of alcancados) for (const l of ligacoes) if (l.de === id) alcancados.add(l.para);
+  for (const b of blocos) {
+    const diz = (texto: string, bloqueia?: boolean) => lista.push({ bloco: b.id, texto, bloqueia });
+    if (b.tipo === "inicio") { if (!destino(c.fluxo, "inicio", "seguir")) diz("Ligue o início ao primeiro bloco.", true); continue; }
+    if (!alcancados.has(b.id)) { diz("Nenhuma seta chega aqui."); continue; }
+    if ((b.tipo === "mensagem" || b.tipo === "pergunta") && !b.texto.trim()) diz(b.tipo === "pergunta" ? "Escreva a pergunta." : "Escreva a mensagem.");
+    if (b.tipo === "acao" && !b.valor.trim()) diz(b.acao === "tag" ? "Escreva o nome da tag." : b.acao === "tarefa" ? "Escreva a tarefa." : "Escolha a pessoa.");
+    if (b.caminhos.some((k) => !k.nome.trim())) diz("Há um caminho sem nome.");
+    if (b.tipo === "ia" && !temChave) diz("Falta a chave da IA, em Ajustes.");
+    else if (b.tipo === "ia" && !c.ia.sobre.trim()) diz("Conte à IA sobre a empresa, em Ajustes.");
+    for (const s of saidasDe(b)) if ((b.caminhos.some((k) => k.id === s.id) || (b.tipo === "pergunta" && !b.caminhos.length && s.id === "outra")) && !destino(c.fluxo, b.id, s.id)) diz(`“${s.nome}” não leva a lugar nenhum.`);
+  }
+  return lista;
+}
+
+// ---------- posição ----------
+export const LARGURA = 272;
+export function alturaDe(b: Bloco): number {
+  const linhas = b.texto.trim() ? Math.min(3, b.texto.split("\n").reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 34)), 0)) : b.tipo === "inicio" ? 2 : 1;
+  const saidas = saidasDe(b);
+  return 52 + linhas * 20 + 12 + (saidas.length === 1 && !saidas[0].nome ? 0 : saidas.length * 32 + 8);
+}
+/** Da esquerda para a direita, cada bloco depois de todos os que chegam nele. O que está solto vai embaixo. */
+export function organizar(f: Fluxo): Fluxo {
+  const porId = new Map(f.blocos.map((b) => [b.id, b]));
+  const destinos = (id: string) => { const b = porId.get(id); return b ? saidasDe(b).map((s) => destino(f, id, s.id)).filter((x): x is string => !!x) : []; };
+  // Ordem em que ninguém vem antes de quem o chama. Seta que volta (um laço) não conta.
+  const ordem: string[] = [], aberto = new Set<string>(), volta = new Set<string>();
+  const visitar = (id: string) => {
+    aberto.add(id);
+    for (const d of [...destinos(id)].reverse()) { if (ordem.includes(d)) continue; if (aberto.has(d)) volta.add(`${id}>${d}`); else visitar(d); }
+    ordem.unshift(id);
+  };
+  visitar("inicio");
+  const coluna = new Map<string, number>([["inicio", 0]]);
+  for (const id of ordem) for (const d of destinos(id)) if (!volta.has(`${id}>${d}`)) coluna.set(d, Math.max(coluna.get(d) ?? 0, (coluna.get(id) ?? 0) + 1));
+  const altura = new Map<number, number>();
+  for (const id of ordem) { const b = porId.get(id); if (b) altura.set(coluna.get(id)!, (altura.get(coluna.get(id)!) ?? -40) + alturaDe(b) + 40); }
+  const maior = Math.max(...altura.values());
+  const y = new Map([...altura].map(([c, h]) => [c, (maior - h) / 2]));
+  let soltoX = 0;
+  const posicao = new Map(ordem.map((id) => {
+    const c = coluna.get(id)!, b = porId.get(id), aqui = y.get(c)!;
+    if (b) y.set(c, aqui + alturaDe(b) + 40);
+    return [id, { x: c * (LARGURA + 96), y: Math.round(aqui) }];
+  }));
+  return { ...f, blocos: f.blocos.map((b) => ({ ...b, ...(posicao.get(b.id) ?? { x: (soltoX++) * (LARGURA + 40), y: Math.round(maior) + 80 }) })) };
+}
+
+// ---------- modelos ----------
+const montar = (blocos: Bloco[], setas: string): Fluxo => organizar({
+  blocos: [novoBloco("inicio", "inicio"), ...blocos],
+  ligacoes: setas.trim().split(/\s*\n\s*/).map((l) => { const [de, saida, para] = l.split(" "); return { de, saida, para }; }),
+});
+export const MODELOS: { id: string; nome: string; descricao: string; fluxo: Fluxo }[] = [
+  {
+    id: "triagem", nome: "Triagem", descricao: "Pergunta o que a pessoa quer, separa quem vai comprar de quem já é cliente e chama a equipe.",
+    fluxo: montar([
+      novoBloco("pergunta", "motivo", { texto: "{saudacao}, {nome}! Aqui é da {empresa}. Como posso ajudar?", espera: 180, opcoes: true, caminhos: [
+        { id: "comprar", nome: "Quero um orçamento", quando: "quer comprar, saber preço, contratar, valor, quanto custa" },
+        { id: "cliente", nome: "Já sou cliente", quando: "tem dúvida, problema, reclamação ou pedido em andamento" },
+      ] }),
+      novoBloco("pergunta", "produto", { texto: "Que bom! O que você está procurando?", guardar: "O que procura" }),
+      novoBloco("pergunta", "prazo", { texto: "E para quando você precisa?", guardar: "Para quando" }),
+      novoBloco("acao", "marcar", { acao: "tag", valor: "Quer orçamento" }),
+      novoBloco("equipe", "vendas", { texto: "Perfeito! Já passei tudo para a equipe, e alguém continua com você por aqui." }),
+      novoBloco("pergunta", "ajuda", { texto: "Certo! Me conta em uma mensagem o que aconteceu.", guardar: "O que precisa" }),
+      novoBloco("equipe", "suporte"),
+      novoBloco("mensagem", "lembrete", { texto: "Ainda está por aí? Quando quiser continuar, é só escrever." }),
+    ], `inicio seguir motivo
+      motivo comprar produto
+      motivo cliente ajuda
+      motivo outra ajuda
+      motivo sem_resposta lembrete
+      produto outra prazo
+      prazo outra marcar
+      marcar seguir vendas
+      ajuda outra suporte`),
+  },
+  {
+    id: "ia", nome: "Conversa com IA", descricao: "A IA tira dúvidas com o que sabe da sua empresa e chama alguém quando a pessoa quer fechar.",
+    fluxo: montar([
+      novoBloco("ia", "conversa", { texto: "Cumprimente, tire dúvidas e descubra o que a pessoa procura, para quando e em que cidade.", espera: 180, caminhos: [
+        { id: "comprar", nome: "Quer comprar", quando: "quer fechar, agendar ou receber um orçamento, e já disse o que procura" },
+        { id: "cliente", nome: "Já é cliente", quando: "tem problema, reclamação ou pedido em andamento" },
+      ] }),
+      novoBloco("acao", "marcar", { acao: "tag", valor: "Quer comprar" }),
+      novoBloco("equipe", "vendas", { texto: "Já chamei alguém da equipe para fechar com você por aqui." }),
+      novoBloco("equipe", "suporte"),
+      novoBloco("mensagem", "lembrete", { texto: "Ficou alguma dúvida? É só escrever por aqui." }),
+    ], `inicio seguir conversa
+      conversa comprar marcar
+      marcar seguir vendas
+      conversa cliente suporte
+      conversa nao_sabe suporte
+      conversa sem_resposta lembrete`),
+  },
+  {
+    id: "fechado", nome: "Só fora do horário", descricao: "De dia a equipe responde. Quando está fechado, avisa e anota o recado.",
+    fluxo: montar([
+      novoBloco("condicao", "horario", { condicao: "aberto" }),
+      novoBloco("pergunta", "recado", { texto: "{saudacao}, {nome}! Agora a {empresa} está fechada. Me conta o que você precisa, e respondemos assim que abrirmos.", guardar: "Recado" }),
+      novoBloco("equipe", "anotar", { texto: "Anotado! Assim que abrirmos, alguém te responde por aqui." }),
+    ], `inicio seguir horario
+      horario nao recado
+      recado outra anotar`),
+  },
+  { id: "vazio", nome: "Em branco", descricao: "Só o início. Você monta o resto.", fluxo: { blocos: [novoBloco("inicio", "inicio")], ligacoes: [] } },
+];

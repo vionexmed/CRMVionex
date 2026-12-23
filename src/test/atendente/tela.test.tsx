@@ -21,53 +21,81 @@ vi.mock("@/integrations/supabase/client", () => ({
     },
   },
 }));
-import { AtendenteTab } from "@/components/atendente/AtendenteTab";
+/** O quadro mede o navegador, e o jsdom não mede nada: aqui basta que ele receba o fluxo. O arrastar está no teste com navegador. */
+vi.mock("@/components/atendente/Quadro", () => ({
+  Quadro: ({ fluxo, escolher, trilha }: { fluxo: Fluxo; escolher: (id: string) => void; trilha: string[] }) => (
+    <ul aria-label="Quadro" data-trilha={trilha.join()}>{fluxo.blocos.map((b) => <li key={b.id}><button type="button" onClick={() => escolher(b.id)}>{b.id}</button></li>)}</ul>
+  ),
+}));
+import FluxoAutomatico from "@/pages/FluxoAutomatico";
+import { novoBloco, type Fluxo } from "@/lib/atendente";
 
 const abrir = async () => {
-  render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><AtendenteTab /></QueryClientProvider></MemoryRouter>);
-  await screen.findByText("Responder o WhatsApp sozinho");
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><FluxoAutomatico /></QueryClientProvider></MemoryRouter>);
+  await screen.findByRole("list", { name: "Quadro" });
 };
-const teste = () => screen.getByRole("region", { name: "Testar o atendente" });
-const dizer = (t: string) => { fireEvent.change(within(teste()).getByLabelText("Mensagem do cliente"), { target: { value: t } }); fireEvent.click(within(teste()).getByRole("button", { name: "Enviar no teste" })); };
+const botao = (name: string | RegExp) => screen.getByRole("button", { name });
+const dizer = (t: string) => { fireEvent.change(screen.getByLabelText("Mensagem do cliente"), { target: { value: t } }); fireEvent.click(botao("Enviar no teste")); };
+const salvar = () => botao("Salvar") as HTMLButtonElement;
 
-describe("montar o atendimento automático", () => {
+describe("montar o fluxo automático", () => {
   beforeEach(() => { sessionStorage.clear(); gravar.mockClear(); chamar.mockReset(); estado.linha = null; estado.chave = null; });
 
   it("nada é gravado até salvar, e salvar não liga sozinho", async () => {
     await abrir();
-    expect(screen.queryByText("Alterações não salvas")).toBeNull();
-    fireEvent.click(screen.getByRole("switch", { name: "Menu de opções" }));
-    fireEvent.change(screen.getByLabelText("Opção 1"), { target: { value: "Comprar" } });
+    expect(salvar().disabled).toBe(true);
+    fireEvent.click(botao("motivo"));
+    fireEvent.change(screen.getByLabelText("Pergunta"), { target: { value: "O que você procura?" } });
     expect(gravar).not.toHaveBeenCalled();
-    fireEvent.click(screen.getByRole("button", { name: "Salvar" }));
+    fireEvent.click(salvar());
     await waitFor(() => expect(gravar).toHaveBeenCalled());
-    expect(gravar.mock.calls[0][0]).toMatchObject({ org_id: "org-a", ligado: false, config: { menu: { ligado: true, opcoes: expect.arrayContaining([expect.objectContaining({ titulo: "Comprar" })]) } } });
+    const [linha] = gravar.mock.calls[0];
+    expect(linha).toMatchObject({ org_id: "org-a", ligado: false });
+    expect(linha.config.fluxo.blocos.find((b: { id: string }) => b.id === "motivo").texto).toBe("O que você procura?");
   });
-  it("o teste responde com o que está na tela, antes de salvar, sem enviar nada", async () => {
+  it("bloco da paleta entra ligado no escolhido, e desfazer tira os dois", async () => {
     await abrir();
+    const antes = screen.getAllByRole("listitem", { hidden: true }).length;
+    fireEvent.click(botao("lembrete"));
+    fireEvent.click(within(screen.getByRole("complementary", { name: "Blocos" })).getByText("Chamar a equipe"));
+    expect(screen.getByRole("region", { name: "Editar Chamar a equipe" })).toBeTruthy();
+    fireEvent.click(botao("lembrete"));
+    expect(screen.getByRole("combobox", { name: "Depois" }).textContent).toContain("Chamar a equipe");
+    fireEvent.click(botao("Desfazer"));
+    expect(screen.getAllByRole("listitem", { hidden: true }).length).toBe(antes);
+    expect(salvar().disabled).toBe(true);
+  });
+  it("o teste anda pelo que está no quadro, antes de salvar, e acende o caminho", async () => {
+    await abrir();
+    fireEvent.click(botao("Testar"));
     dizer("Oi");
-    expect(await within(teste()).findByText(/Aqui é da Loja/)).toBeTruthy();
+    expect(await screen.findByText(/Aqui é da Loja/)).toBeTruthy();
+    dizer("1");
+    expect(await screen.findByText("Que bom! O que você está procurando?")).toBeTruthy();
+    expect(screen.getByRole("list", { name: "Quadro" }).dataset.trilha).toBe("motivo,produto");
     expect(chamar).not.toHaveBeenCalled(); expect(gravar).not.toHaveBeenCalled();
   });
-  it("com IA, o teste pergunta à função; sem chave, a tela diz o que falta", async () => {
+  it("com a chave, é a IA quem escolhe o caminho no teste", async () => {
+    estado.chave = "propria"; chamar.mockResolvedValue({ caminho: "comprar" });
     await abrir();
-    fireEvent.click(screen.getByRole("switch", { name: "Atendente com IA" }));
-    expect(await screen.findByText("Falta a chave da IA para ela responder.")).toBeTruthy();
+    fireEvent.click(botao("Testar"));
+    dizer("Oi"); await screen.findByText(/Aqui é da Loja/);
+    dizer("vi o anúncio de vocês");
+    expect(await screen.findByText("Que bom! O que você está procurando?")).toBeTruthy();
+    expect(chamar).toHaveBeenCalledWith("atendente", expect.objectContaining({ acao: "escolher", resposta: "vi o anúncio de vocês" }));
   });
-  it("com IA e chave, mostra a resposta dela", async () => {
-    estado.chave = "propria"; estado.linha = { ligado: true, respostas: 0, ultima_em: null, ultimo_erro: null, config: { boas_vindas: { ligado: false }, ia: { ligado: true } } };
-    chamar.mockResolvedValue({ resposta: "Custa 10.", passar: false, resumo: "" });
-    await abrir();
-    await waitFor(() => expect(screen.queryByText(/Falta a chave/)).toBeNull());
-    dizer("Quanto custa?");
-    expect(await within(teste()).findByText("Custa 10.")).toBeTruthy();
-    expect(chamar).toHaveBeenCalledWith("atendente", expect.objectContaining({ acao: "testar", conversa: [{ quem: "cliente", texto: "Quanto custa?" }] }));
-  });
-  it("sem módulo que responda não dá para ligar, e o que falta conectar aparece", async () => {
+  it("com o início solto não dá para ligar, e o que falta conectar aparece", async () => {
+    estado.linha = { ligado: false, respostas: 0, ultima_em: null, ultimo_erro: null, config: { fluxo: { blocos: [novoBloco("inicio", "inicio")], ligacoes: [] } } };
     await abrir();
     expect(screen.getByRole("link", { name: "Conectar" }).getAttribute("href")).toBe("/settings/integrations");
-    fireEvent.click(screen.getByRole("switch", { name: "Boas-vindas" }));
-    expect((screen.getByRole("switch", { name: "Responder o WhatsApp sozinho" }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole("switch", { name: "Desligado" }) as HTMLButtonElement).disabled).toBe(true);
+    expect(botao(/1\s*aviso/)).toBeTruthy();
+  });
+  it("o que foi desenhado sem salvar volta ao reabrir a página", async () => {
+    await abrir();
+    fireEvent.click(botao("motivo"));
+    fireEvent.change(screen.getByLabelText("Pergunta"), { target: { value: "Rascunho" } });
+    await waitFor(() => expect(Object.values({ ...sessionStorage }).join()).toContain("Rascunho"));
   });
 });
 

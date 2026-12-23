@@ -46,15 +46,22 @@ CREATE TABLE IF NOT EXISTS public.atendente_conversas (
   pausado_ate     timestamptz,
   -- Devolvida ao atendente: o que a equipe escreveu antes disto não o cala mais.
   liberado_em     timestamptz,
-  menu_em         timestamptz,
-  erros_de_menu   integer NOT NULL DEFAULT 0,
-  avisado_em      timestamptz,
+  -- O bloco do fluxo que espera a pessoa. Nulo: não começou, ou terminou em `terminou_em`.
+  bloco           text,
+  erros           integer NOT NULL DEFAULT 0,
+  dados           jsonb NOT NULL DEFAULT '{}'::jsonb,
+  terminou_em     timestamptz,
+  -- Quando seguir por "Não respondeu", e para quem.
+  prazo_em        timestamptz,
+  numero          text,
+  contact_id      uuid REFERENCES public.contacts(id) ON DELETE SET NULL,
   ultima_mensagem uuid,
   enviando        text,
   enviando_como   text,
   enviando_em     timestamptz,
   PRIMARY KEY (org_id, telefone)
 );
+CREATE INDEX IF NOT EXISTS atendente_conversas_prazo ON public.atendente_conversas (prazo_em) WHERE prazo_em IS NOT NULL;
 ALTER TABLE public.atendente_conversas ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS atendente_conversas_equipe ON public.atendente_conversas;
 CREATE POLICY atendente_conversas_equipe ON public.atendente_conversas FOR SELECT TO authenticated
@@ -151,9 +158,63 @@ RETURNS SETOF public.atendente_conversas
 LANGUAGE sql SECURITY DEFINER SET search_path = public AS $$
   INSERT INTO public.atendente_conversas AS c (org_id, telefone, ultima_mensagem)
   VALUES (_org, public.telefone_canonico(_telefone), _mensagem)
-  ON CONFLICT (org_id, telefone) DO UPDATE SET ultima_mensagem = excluded.ultima_mensagem
+  ON CONFLICT (org_id, telefone) DO UPDATE SET ultima_mensagem = excluded.ultima_mensagem, prazo_em = NULL
    WHERE c.ultima_mensagem IS DISTINCT FROM excluded.ultima_mensagem
   RETURNING c.*;
+$$;
+
+CREATE OR REPLACE FUNCTION public.conversa_do_atendente(_org uuid, _telefone text)
+RETURNS SETOF public.atendente_conversas
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+  SELECT * FROM public.atendente_conversas WHERE org_id = _org AND telefone = public.telefone_canonico(_telefone);
+$$;
+
+-- As conversas em que o prazo de "Não respondeu" venceu. Tira o prazo ao entregar: a rodada
+-- seguinte do relógio não pode pegar a mesma.
+CREATE OR REPLACE FUNCTION public.vencidas_do_atendente()
+RETURNS TABLE (org_id uuid, numero text, contact_id uuid)
+LANGUAGE sql SECURITY DEFINER SET search_path = public AS $$
+  UPDATE public.atendente_conversas AS c SET prazo_em = NULL
+    FROM (SELECT v.org_id, v.telefone FROM public.atendente_conversas v
+           WHERE v.prazo_em <= now() AND v.numero IS NOT NULL
+           ORDER BY v.prazo_em LIMIT 30 FOR UPDATE SKIP LOCKED) x
+   WHERE c.org_id = x.org_id AND c.telefone = x.telefone
+  RETURNING c.org_id, c.numero, c.contact_id;
+$$;
+
+-- O que um bloco faz no contato. Contato, pessoa e tag são sempre conferidos contra a empresa.
+CREATE OR REPLACE FUNCTION public.acao_do_atendente(_org uuid, _contato uuid, _tipo text, _valor text)
+RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
+DECLARE _c record; _id uuid;
+BEGIN
+  SELECT id, first_name, last_name, email, company_id, owner_id INTO _c FROM public.contacts WHERE id = _contato AND org_id = _org;
+  _valor := btrim(coalesce(_valor, ''));
+  IF NOT FOUND OR _valor = '' THEN RETURN; END IF;
+  IF _tipo = 'tag' THEN
+    _valor := left(_valor, 40);
+    INSERT INTO public.tags (org_id, name) VALUES (_org, _valor) ON CONFLICT (org_id, name) DO NOTHING;
+    SELECT id INTO _id FROM public.tags WHERE org_id = _org AND name = _valor;
+    INSERT INTO public.contact_tags (contact_id, tag_id) VALUES (_c.id, _id) ON CONFLICT DO NOTHING;
+  ELSIF _tipo = 'responsavel' THEN
+    -- Só alguém que ainda é da empresa, e só para quem não tem responsável.
+    IF _c.owner_id IS NULL AND _valor ~ '^[0-9a-f-]{36}$' THEN
+      UPDATE public.contacts SET owner_id = p.id FROM public.profiles p
+       WHERE contacts.id = _c.id AND p.id = _valor::uuid AND p.org_id = _org;
+    END IF;
+  ELSIF _tipo = 'tarefa' THEN
+    INSERT INTO public.activities (org_id, type, title, contact_id, company_id, user_id, due_date)
+    VALUES (_org, 'task', left(_valor, 200), _c.id, _c.company_id, _c.owner_id, now() + interval '1 day');
+  ELSIF _tipo = 'email' THEN
+    UPDATE public.contacts SET email = lower(left(_valor, 200)) WHERE id = _c.id AND nullif(btrim(coalesce(email, '')), '') IS NULL;
+  ELSIF _tipo = 'nome' THEN
+    -- Só por cima do nome provisório ("WhatsApp +55…"): o que a equipe escreveu fica.
+    IF coalesce(_c.first_name, '') = '' OR _c.first_name ~ '[0-9]' OR lower(_c.first_name) = 'whatsapp' THEN
+      UPDATE public.contacts SET first_name = split_part(left(_valor, 80), ' ', 1),
+             last_name = coalesce(nullif(btrim(substr(left(_valor, 80), length(split_part(_valor, ' ', 1)) + 1)), ''), CASE WHEN _c.last_name ~ '[0-9]' THEN '' ELSE _c.last_name END)
+       WHERE id = _c.id;
+    END IF;
+  END IF;
+END;
 $$;
 
 CREATE OR REPLACE FUNCTION public.anotar_envio_do_atendente(_org uuid, _telefone text, _texto text, _modulo text)
@@ -178,30 +239,19 @@ RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path = public AS $$
 DECLARE
   _e    jsonb;
   _para uuid;
-  _tag  text;
-  _id   uuid;
   _c    record;
 BEGIN
   SELECT coalesce(config -> 'equipe', '{}'::jsonb) INTO _e FROM public.atendentes WHERE org_id = _org;
   INSERT INTO public.atendente_conversas AS c (org_id, telefone, pausado_ate)
   VALUES (_org, public.telefone_canonico(_telefone), now() + make_interval(hours => public.numero_do_ajuste(_e, 'pausa_horas', 24, 1, 720)))
-  ON CONFLICT (org_id, telefone) DO UPDATE SET pausado_ate = excluded.pausado_ate, menu_em = NULL, erros_de_menu = 0;
+  ON CONFLICT (org_id, telefone) DO UPDATE SET pausado_ate = excluded.pausado_ate, bloco = NULL, erros = 0, prazo_em = NULL, terminou_em = now();
 
   SELECT id, first_name, last_name, company_id, owner_id INTO _c FROM public.contacts WHERE id = _contato AND org_id = _org;
   IF NOT FOUND THEN RETURN; END IF;
 
-  -- Só alguém que ainda é da empresa, e só para quem não tem responsável.
-  IF _c.owner_id IS NULL AND _e ->> 'para' ~ '^[0-9a-f-]{36}$' THEN
-    SELECT id INTO _para FROM public.profiles WHERE id = (_e ->> 'para')::uuid AND org_id = _org;
-    IF _para IS NOT NULL THEN UPDATE public.contacts SET owner_id = _para WHERE id = _c.id; END IF;
-  END IF;
-
-  _tag := left(btrim(coalesce(_e ->> 'tag', '')), 40);
-  IF _tag <> '' THEN
-    INSERT INTO public.tags (org_id, name) VALUES (_org, _tag) ON CONFLICT (org_id, name) DO NOTHING;
-    SELECT id INTO _id FROM public.tags WHERE org_id = _org AND name = _tag;
-    INSERT INTO public.contact_tags (contact_id, tag_id) VALUES (_c.id, _id) ON CONFLICT DO NOTHING;
-  END IF;
+  PERFORM public.acao_do_atendente(_org, _c.id, 'responsavel', _e ->> 'para');
+  PERFORM public.acao_do_atendente(_org, _c.id, 'tag', _e ->> 'tag');
+  SELECT owner_id INTO _para FROM public.contacts WHERE id = _c.id;
 
   IF coalesce(_e ->> 'tarefa', 'true') = 'true' AND NOT EXISTS (
     SELECT 1 FROM public.activities WHERE contact_id = _c.id AND automacao = 'atendente' AND completed_at IS NULL) THEN
@@ -209,7 +259,7 @@ BEGIN
     VALUES (_org, 'task', 'Responder no WhatsApp: ' || coalesce(nullif(btrim(concat_ws(' ', _c.first_name, _c.last_name)), ''), 'contato sem nome'),
       nullif(left(btrim(coalesce(_resumo, '')), 4000), ''), _c.id, _c.company_id,
       (SELECT d.id FROM public.deals d WHERE d.contact_id = _c.id AND coalesce(d.status, 'open') = 'open' ORDER BY d.created_at DESC LIMIT 1),
-      coalesce(_c.owner_id, _para), now() + interval '1 hour', 'atendente');
+      _para, now() + interval '1 hour', 'atendente');
   END IF;
 END;
 $$;
@@ -242,7 +292,8 @@ BEGIN
           CASE WHEN _equipe THEN now() + make_interval(hours => coalesce(_horas, 24)) END,
           CASE WHEN NOT _equipe THEN now() END)
   ON CONFLICT (org_id, telefone) DO UPDATE
-    SET pausado_ate = excluded.pausado_ate, liberado_em = coalesce(excluded.liberado_em, c.liberado_em), menu_em = NULL, erros_de_menu = 0;
+    SET pausado_ate = excluded.pausado_ate, liberado_em = coalesce(excluded.liberado_em, c.liberado_em),
+        bloco = NULL, erros = 0, prazo_em = NULL, terminou_em = CASE WHEN _equipe THEN now() END;
 END;
 $$;
 
@@ -264,9 +315,34 @@ REVOKE ALL ON FUNCTION public.passar_para_equipe(uuid, text, uuid, text) FROM PU
 REVOKE ALL ON FUNCTION public.tg_equipe_respondeu() FROM PUBLIC, anon, authenticated;
 REVOKE ALL ON FUNCTION public.conversa_com_equipe(text, boolean) FROM PUBLIC, anon;
 REVOKE ALL ON FUNCTION public.estado_do_atendente(uuid) FROM PUBLIC, anon;
+REVOKE ALL ON FUNCTION public.conversa_do_atendente(uuid, text) FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.vencidas_do_atendente() FROM PUBLIC, anon, authenticated;
+REVOKE ALL ON FUNCTION public.acao_do_atendente(uuid, uuid, text, text) FROM PUBLIC, anon, authenticated;
+GRANT EXECUTE ON FUNCTION public.conversa_do_atendente(uuid, text) TO service_role;
+GRANT EXECUTE ON FUNCTION public.vencidas_do_atendente() TO service_role;
+GRANT EXECUTE ON FUNCTION public.acao_do_atendente(uuid, uuid, text, text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.reservar_atendimento(uuid, text, uuid) TO service_role;
 GRANT EXECUTE ON FUNCTION public.anotar_envio_do_atendente(uuid, text, text, text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.anotar_atendente(uuid, text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.passar_para_equipe(uuid, text, uuid, text) TO service_role;
 GRANT EXECUTE ON FUNCTION public.conversa_com_equipe(text, boolean) TO authenticated;
 GRANT EXECUTE ON FUNCTION public.estado_do_atendente(uuid) TO authenticated;
+
+-- ---------- 6. O relógio do "Não respondeu" ----------
+-- Chama a função só quando há prazo vencido. Usa o mesmo segredo do Vault que o Gmail e as
+-- automações; sem ele, não faz nada.
+DO $do$
+BEGIN
+  PERFORM cron.unschedule(jobid) FROM cron.job WHERE jobname = 'atendente-prazos';
+  PERFORM cron.schedule('atendente-prazos', '* * * * *', $job$
+    SELECT net.http_post(
+      url := 'https://kschuwekbrrwmhzinsrv.supabase.co/functions/v1/atendente',
+      headers := jsonb_build_object('Content-Type', 'application/json',
+        'Authorization', 'Bearer ' || (SELECT decrypted_secret FROM vault.decrypted_secrets WHERE name = 'service_role_key' LIMIT 1)),
+      body := '{}'::jsonb)
+    WHERE EXISTS (SELECT 1 FROM public.atendente_conversas WHERE prazo_em <= now())
+      AND EXISTS (SELECT 1 FROM vault.decrypted_secrets WHERE name = 'service_role_key');
+  $job$);
+EXCEPTION WHEN undefined_table OR undefined_function OR invalid_schema_name THEN
+  RAISE NOTICE 'Sem pg_cron: a saída "Não respondeu" não dispara.';
+END $do$;

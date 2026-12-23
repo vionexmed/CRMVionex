@@ -208,9 +208,9 @@ describe("um número para a equipe toda", () => {
 
 describe("mensagem do atendente automático", () => {
   const robo = (automatica: string) => montarConversas([msg({}), msg({ direction: "outbound", automatica, created_at: "2026-09-01T10:01:00Z" })], {})[0];
-  it("aviso que não resolve nada não tira a conversa da fila de espera; resposta tira", () => {
-    expect(["boas_vindas", "fora_do_horario", "equipe"].map((m) => robo(m).aguardando)).toEqual([true, true, true]);
-    expect(["ia", "resposta", "menu"].map((m) => robo(m).aguardando)).toEqual([false, false, false]);
+  it("aviso que não resolve nada não tira a conversa da fila de espera; pergunta tira", () => {
+    expect(["mensagem", "equipe"].map((m) => robo(m).aguardando)).toEqual([true, true]);
+    expect(["ia", "pergunta"].map((m) => robo(m).aguardando)).toEqual([false, false]);
   });
   it("a equipe vê que foi o robô, e não um colega", () => {
     const m = robo("ia").ultima;

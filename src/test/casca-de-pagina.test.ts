@@ -59,6 +59,8 @@ const SEM_CASCA: Record<string, string> = {
   // Era `Conversations.tsx`. A tela de um canal virou a dos três, com o mesmo
   // motivo para ficar fora da casca: lista e thread rolam por dentro.
   "src/pages/Atendimento.tsx": "altura cheia",
+  // O quadro ocupa a tela e se move por dentro. O título é o do Atendimento.
+  "src/pages/FluxoAutomatico.tsx": "altura cheia",
 
   // Título editável no lugar: clicar no nome do negócio abre o campo. Não é
   // cabeçalho de página, é um controle.

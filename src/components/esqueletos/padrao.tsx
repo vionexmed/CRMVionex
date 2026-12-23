@@ -98,6 +98,20 @@ const Conversas = ({ email }: { email: boolean }) => (
   </div>
 );
 
+/** O quadro do fluxo: a barra, os blocos da esquerda e o começo do desenho. */
+const Fluxo = () => (
+  <div className="flex h-full min-h-0 flex-1 flex-col">
+    <div className="flex min-h-14 shrink-0 items-center gap-2 border-b border-border bg-card px-4 py-2 md:px-5">
+      <Forma className="h-5 w-10" /><span className="mr-auto text-sm"><Traco w={56} /></span>
+      {[112, 106, 98, 80].map((w) => <Forma key={w} className="h-control max-md:h-11 max-sm:max-w-12" w={w} />)}
+    </div>
+    <div className="flex min-h-0 flex-1">
+      <div className="w-52 shrink-0 space-y-1.5 border-r border-border bg-card p-3 max-lg:hidden"><span className="text-xs"><Traco w={120} /></span>{contar(6).map((i) => <Forma key={i} className="h-[50px] w-full" />)}</div>
+      <div className="flex flex-1 items-center gap-16 overflow-hidden bg-background px-8">{[64, 168, 136].map((h) => <div key={h} className="w-52 shrink-0 rounded-lg border border-border bg-card" style={{ height: h }} />)}</div>
+    </div>
+  </div>
+);
+
 function Secao({ rota, aba }: { rota: string; aba: string | null }) {
   const { isAdmin } = useAuth();
   // Durante a sessão ainda não se sabe o papel; o título da seção pedida é o mais provável.
@@ -129,6 +143,7 @@ export function EsqueletoPadrao({ pathname, busca }: { pathname: string; busca: 
   if (rota === "/deals") return params.get("visao") === "list" ? <Tela titulo="Pipeline"><Barra inicio /><Tabela colunas={["Negócio", "Valor", "Etapa", "Chance", "Fechamento", "Situação", "Responsável"]} /></Tela> : <Funil />;
   if (rota.startsWith("/deals/")) return <Negocio />;
   if (rota === "/reports") return <Relatorios />;
+  if (rota === "/atendimento/fluxo") return <Fluxo />;
   if (rota === "/atendimento" || rota === "/inbox") return <Conversas email={rota === "/inbox"} />;
   if (rota === "/team" || rota.startsWith("/settings")) return <Secao rota={rota} aba={params.get("aba")} />;
   return <Tela titulo={<Traco w={200} />}><Barra /><Tabela colunas={["Nome"]} /></Tela>;
