@@ -27,4 +27,9 @@ describe("título da aba do navegador", () => {
     rerender(<Pagina nome="Orçamento 7" marca="Loja" />); expect(document.title).toBe("Orçamento 7 · Loja");
     unmount(); expect(document.title).toBe("Negócio · Vionex");
   });
+  it("a página que sai atrasada não apaga o título da seguinte", () => {
+    const { unmount } = render(<Pagina nome="Reforma" />);
+    document.title = "Contatos · Vionex";
+    unmount(); expect(document.title).toBe("Contatos · Vionex");
+  });
 });

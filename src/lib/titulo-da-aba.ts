@@ -27,8 +27,9 @@ export function nomeDaPagina(pathname: string, busca: string, isAdmin: boolean):
 export function useTituloDaAba(texto: string | null | undefined, marca?: string) {
   useEffect(() => {
     if (!texto) return;
-    const antes = document.title;
-    document.title = comMarca(texto, marca);
-    return () => { document.title = antes; };
+    const antes = document.title, meu = comMarca(texto, marca);
+    document.title = meu;
+    // A página pode sair DEPOIS de a seguinte já ter escrito o título dela: aí não se mexe.
+    return () => { if (document.title === meu) document.title = antes; };
   }, [texto, marca]);
 }
