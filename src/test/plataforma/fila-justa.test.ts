@@ -41,3 +41,13 @@ describe("o que roda sozinho atende muitas empresas", () => {
     }
   });
 });
+
+it("o relatório lê as mensagens uma vez só, e não uma vez por contato", () => {
+  // Com 4 mil contatos e 40 mil mensagens no mês, uma subconsulta por contato levava 20 segundos, e o Supabase corta em 8.
+  // Os números são conferidos no banco; aqui, que a troca alcança o texto que está lá.
+  const motor = readFileSync("supabase/migrations/20261222120000_motor_das_metricas.sql", "utf8");
+  const lento = /\(SELECT min\(w\.created_at\) FROM wa w\s+WHERE w\.contact_id = k\.contact_id\s+AND w\.direction = '(\w+)'\s+AND w\.created_at > (k\.\w+)\)/g;
+  expect(motor.match(lento)).toHaveLength(3);
+  expect(motor.replace(lento, "")).not.toContain("SELECT min(w.created_at) FROM wa w");
+  expect(readFileSync("supabase/migrations/20261227100000_muitas_empresas.sql", "utf8")).toContain("JOIN wa w ON w.contact_id = k.contact_id");
+});

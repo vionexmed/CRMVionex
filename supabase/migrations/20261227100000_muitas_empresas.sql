@@ -257,3 +257,33 @@ REVOKE ALL ON FUNCTION public.medicao_da_plataforma() FROM PUBLIC, anon, authent
 REVOKE ALL ON FUNCTION public.plataforma_medir(text, text, text) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION public.guardar_origem(jsonb), public.plataforma_origens(), public.plataforma_medir(text, text, text) TO authenticated, service_role;
 GRANT EXECUTE ON FUNCTION public.medicao_da_plataforma() TO anon, authenticated, service_role;
+
+-- 7. RELATÓRIO DE CLIENTE GRANDE -----------------------------------------------------------------------
+-- O tempo de resposta relia todas as mensagens do período para cada contato: com 4 mil contatos e 40 mil
+-- mensagens, levava 20 segundos, e o Supabase corta em 8. Agora é uma passada só, com o mesmo resultado.
+-- Troca só esse trecho: as regras do relatório continuam todas em 20261222120000_motor_das_metricas.sql.
+DO $relatorio$
+DECLARE
+  f regprocedure;
+  antes text;
+  depois text;
+BEGIN
+  FOR f IN SELECT p.oid::regprocedure FROM pg_proc p
+            WHERE p.pronamespace = 'public'::regnamespace AND p.proname IN ('sdr_metrics', 'sdr_metric_leads') LOOP
+    antes := pg_get_functiondef(f);
+    CONTINUE WHEN antes !~ 'SELECT min\(w\.created_at\) FROM wa w';
+    depois := regexp_replace(antes,
+      '\(SELECT min\(w\.created_at\) FROM wa w\s+WHERE w\.contact_id = k\.contact_id\s+AND w\.direction = ''(\w+)''\s+AND w\.created_at > (k\.\w+)\)',
+      'min(w.created_at) FILTER (WHERE w.direction = ''\1'' AND w.created_at > \2)', 'g');
+    depois := regexp_replace(depois, 'FROM wa_contato k WHERE k\.primeiro_envio IS NOT NULL\s*\n',
+      E'FROM wa_contato k JOIN wa w ON w.contact_id = k.contact_id\n      WHERE k.primeiro_envio IS NOT NULL GROUP BY 1, 2\n');
+    depois := regexp_replace(depois, 'FROM wa_contato k\s*\n(\s*\))',
+      E'FROM wa_contato k JOIN wa w ON w.contact_id = k.contact_id\n    GROUP BY 1, 2, 3\n\\1');
+    IF depois ~ 'SELECT min\(w\.created_at\) FROM wa w' OR depois !~ 'JOIN wa w ON w\.contact_id = k\.contact_id' THEN
+      RAISE WARNING 'O relatório % não foi acelerado: o texto da função é outro.', f;
+      CONTINUE;
+    END IF;
+    EXECUTE depois;
+  END LOOP;
+END
+$relatorio$;
