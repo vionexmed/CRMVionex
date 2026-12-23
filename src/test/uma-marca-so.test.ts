@@ -27,8 +27,8 @@ describe("uma marca só", () => {
       if (!/\.(tsx?|html|css|js)$/.test(f)) return false;
       try {
         const codigo = readFileSync(f, "utf8").replace(/\/\*[\s\S]*?\*\/|<!--[\s\S]*?-->/g, "").replace(/(^|\s)\/\/.*$/gm, "");
-        // Ficam: chaves que só a máquina lê (trocá-las apagaria a preferência de quem já usa) e, até haver outros, o domínio e o e-mail de suporte.
-        return /vionex/i.test(codigo.replace(/vionex[-:_][a-z$]|suporte@vionex\.com|crmvionex\.vercel\.app/g, ""));
+        // Ficam: chaves que só a máquina lê (trocá-las apagaria a preferência de quem já usa) e, até haver outro, o domínio.
+        return /vionex/i.test(codigo.replace(/vionex[-:_][a-z$]|crmvionex\.vercel\.app/g, ""));
       } catch { return false; }
     });
     expect(achados).toEqual([]);

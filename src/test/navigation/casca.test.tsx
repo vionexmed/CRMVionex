@@ -102,7 +102,7 @@ describe("o que é da pessoa e da empresa", () => {
     const menu = await screen.findByRole("menu");
     expect(within(menu).getByText("lucas@example.test")).toBeVisible();
     expect(within(menu).getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Configurações", "Atalhos de teclado?", "Falar com o suporte", "Sair"]);
-    expect(within(menu).getByRole("menuitem", { name: /suporte/i })).toHaveAttribute("href", expect.stringMatching(/^mailto:suporte@/));
+    expect(within(menu).getByRole("menuitem", { name: /suporte/i })).toHaveAttribute("href", expect.stringMatching(/^mailto:contato@iabrazil\.com/));
     fireEvent.click(within(menu).getByRole("menuitem", { name: /Atalhos de teclado/ }));
     expect(onAtalhos).toHaveBeenCalled();
   });
