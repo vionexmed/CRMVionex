@@ -18,6 +18,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { ehOServidor } from "../_shared/quem-chama.ts";
 import { empresasBloqueadas } from "../_shared/acesso.ts";
+import { emParalelo, emSegundoPlano } from "../_shared/fila.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -237,37 +238,29 @@ Deno.serve(async (req) => {
     const { org_id, all_orgs } = corpo as { org_id?: string; all_orgs?: boolean };
 
     // Quais organizações processar. O cron manda all_orgs; teste manda org_id.
-    let orgs: { id: string; name: string }[] = [];
-    if (all_orgs) {
-      const { data } = await sb.from("organizations").select("id, name");
-      orgs = data ?? [];
-    } else if (org_id) {
-      const { data } = await sb.from("organizations").select("id, name").eq("id", org_id).maybeSingle();
-      if (data) orgs = [data];
-    } else {
+    // Só as que cadastraram o Slack: percorrer todas para achar as três que usam não cabe no tempo da função.
+    if (!all_orgs && !org_id) {
       return new Response(JSON.stringify({ error: "Informe org_id ou all_orgs" }), {
         status: 400,
         headers: { ...cors, "Content-Type": "application/json" },
       });
     }
+    let quais = sb.from("org_secrets").select("key_value, organizations!inner(id, name)").eq("key_name", "slack_webhook_url").order("org_id");
+    if (!all_orgs) quais = quais.eq("org_id", org_id!);
+    const { data: segredos } = await quais.throwOnError();
+    const orgs = ((segredos ?? []) as unknown as { key_value: string; organizations: { id: string; name: string } }[])
+      .map((x) => ({ ...x.organizations, webhook: x.key_value }));
 
     const resultado: Record<string, string> = {};
 
     const bloqueadas = await empresasBloqueadas(sb);
-    for (const org of orgs) {
-      if (bloqueadas.has(org.id)) continue;
-      const { data: segredo } = await sb
-        .from("org_secrets")
-        .select("key_value")
-        .eq("org_id", org.id)
-        .eq("key_name", "slack_webhook_url")
-        .maybeSingle();
-
-      const webhook = segredo?.key_value;
+    const enviar = emParalelo(orgs, 5, async (org) => {
+      if (bloqueadas.has(org.id)) return;
+      const webhook = org.webhook;
       if (!webhook?.startsWith("https://hooks.slack.com/")) {
         // Ninguém configurou. Não é falha.
         resultado[org.id] = "sem webhook";
-        continue;
+        return;
       }
 
       const { data: cfg } = await sb
@@ -280,7 +273,7 @@ Deno.serve(async (req) => {
       const conf = (cfg?.config ?? {}) as Record<string, unknown>;
       if (cfg?.is_active === false || conf.daily_summary === false) {
         resultado[org.id] = "desligado";
-        continue;
+        return;
       }
 
       const dias = Number(conf.stale_days) > 0 ? Number(conf.stale_days) : 7;
@@ -297,7 +290,8 @@ Deno.serve(async (req) => {
       // O Slack devolve "ok" em texto puro, não JSON.
       const corpoResposta = await r.text();
       resultado[org.id] = r.ok ? "enviado" : `falhou: HTTP ${r.status} ${corpoResposta.slice(0, 80)}`;
-    }
+    });
+    await emSegundoPlano(enviar);
 
     return new Response(JSON.stringify({ ok: true, resultado }), {
       headers: { ...cors, "Content-Type": "application/json" },

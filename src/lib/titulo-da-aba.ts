@@ -9,6 +9,9 @@ export const tituloDaAba = (texto?: string | null) => texto?.trim() || PLATAFORM
 const FORA_DO_MENU: Record<string, string> = {
   "/": PLATAFORMA,
   "/entrar": PLATAFORMA,
+  "/criar-conta": "Criar conta",
+  "/termos": "Termos de uso",
+  "/privacidade": "Privacidade",
   "/reset-password": "Nova senha",
   "/accept-invite": "Convite",
   "/inbox": "Caixa de e-mail",

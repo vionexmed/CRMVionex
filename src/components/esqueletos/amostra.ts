@@ -109,7 +109,7 @@ const fluxoDoInstagram = (i: number): Linha => {
 
 const clienteDaPlataforma = (i: number): Linha => ({
   id: id("cliente", i), nome: da(EMPRESAS, i), criada_em: ha(4 + i * 9), dono_nome: da(NOMES, i).join(" "), dono_email: "pessoa@empresa.com.br", pessoas: 2 + (i % 5), ultimo_acesso: ha(i / 2, 1),
-  contatos: 1_240 - i * 80, negocios: 90 - i * 4, mensagens: 2_310 - i * 150, conexoes: ["whatsapp"], bloqueada: false, recado: null, desligados: [], ia: i % 2 === 0, limite_sugestoes: 1000, limite_agente: 300, usou_sugestoes: 120, usou_agente: 30,
+  contatos: 1_240 - i * 80, negocios: 90 - i * 4, mensagens: 2_310 - i * 150, conexoes: ["whatsapp"], bloqueada: false, recado: null, desligados: [], ia: i % 2 === 0, limite_sugestoes: 1000, limite_agente: 300, usou_sugestoes: 120, usou_agente: 30, origem: i % 3 ? { utm_source: "meta", utm_medium: "cpc", utm_campaign: "Campanha de janeiro" } : undefined,
 });
 
 /** A resposta de amostra para uma consulta, ou `undefined` quando a página se vira sem ela. */
@@ -124,7 +124,7 @@ export function amostraDe(chave: Chave, fora: Fora): unknown {
     case "telefone": return null;
     case "ia-ligada": return true;
     case "acesso": return fora.emCache(chave) ?? { bloqueada: false, recado: null, desligados: [], plataforma: false };
-    case "plataforma": return que === "banco" ? 120_000_000 : que === "empresa" ? undefined : lista(12, clienteDaPlataforma);
+    case "plataforma": return que === "banco" ? 120_000_000 : que === "empresa" || que === "medicao" ? undefined : lista(12, clienteDaPlataforma);
     case "members": return lista(PESSOAS, pessoa);
     case "pipelines":
       if (que === "codigos") return [];

@@ -1,14 +1,14 @@
-User-agent: Googlebot
-Allow: /
-
-User-agent: Bingbot
-Allow: /
-
-User-agent: Twitterbot
-Allow: /
-
+# Os leitores de prévia (WhatsApp, Facebook, LinkedIn) precisam abrir o link do orçamento.
 User-agent: facebookexternalhit
+User-agent: Facebot
+User-agent: Twitterbot
+User-agent: LinkedInBot
+User-agent: WhatsApp
 Allow: /
 
+# Orçamento e convite são de quem recebeu o link: ficam fora da busca.
 User-agent: *
+Disallow: /o/
+Disallow: /accept-invite
+Disallow: /reset-password
 Allow: /

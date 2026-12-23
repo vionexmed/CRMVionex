@@ -3715,6 +3715,10 @@ export type Database = {
         Returns: undefined
       }
       meu_acesso: { Args: never; Returns: Json }
+      guardar_origem: { Args: { _origem: Json }; Returns: undefined }
+      medicao_da_plataforma: { Args: never; Returns: Json }
+      plataforma_medir: { Args: { _cadastro: string; _google: string; _meta: string }; Returns: undefined }
+      plataforma_origens: { Args: never; Returns: { org_id: string; origem: Json }[] }
       plataforma_banco: { Args: never; Returns: number }
       plataforma_bloquear: {
         Args: { _bloqueada: boolean; _org: string; _recado?: string }

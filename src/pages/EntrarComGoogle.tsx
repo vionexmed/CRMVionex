@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Loader2 } from "@/components/icones";
 import { supabase } from "@/integrations/supabase/client";
 import { lerVoltaDoGoogle } from "@/lib/entrar-com-google";
+import { contarCadastro, medicaoLigada } from "@/lib/medicao";
 
 /** Por onde o Google devolve a pessoa. Fica na tela só o tempo de conferir; se falhar, a entrada diz o motivo. */
 export default function EntrarComGoogle() {
@@ -17,9 +18,11 @@ export default function EntrarComGoogle() {
     void (async () => {
       try {
         const { token, nonce } = lerVoltaDoGoogle(hash);
-        const { error } = await supabase.auth.signInWithIdToken({ provider: "google", token, nonce });
+        const { data, error } = await supabase.auth.signInWithIdToken({ provider: "google", token, nonce });
         if (error) throw error;
-        navigate("/dashboard", { replace: true });
+        // Conta que nasceu agora: conta para o anúncio, e a página troca por inteiro para os códigos dele não entrarem no CRM.
+        if (data.user && Date.now() - Date.parse(data.user.created_at) < 120_000) await contarCadastro();
+        if (medicaoLigada()) window.location.replace("/dashboard"); else navigate("/dashboard", { replace: true });
       } catch (e) {
         navigate(`/#${new URLSearchParams({ error_description: e instanceof Error ? e.message : "A entrada com o Google não foi concluída. Tente de novo." })}`, { replace: true });
       }

@@ -1,10 +1,11 @@
 import type { Database } from "@/integrations/supabase/types";
 import { supabase } from "@/integrations/supabase/client";
 import { gravar } from "@/lib/erro-supabase";
+import type { Origem } from "@/lib/origem";
 import type { Recurso } from "./acesso";
 
 /** Uma empresa cliente, só em números. Conversa, contato e negócio dela não saem do banco. */
-export type EmpresaCliente = Database["public"]["Functions"]["plataforma_empresas"]["Returns"][number];
+export type EmpresaCliente = Database["public"]["Functions"]["plataforma_empresas"]["Returns"][number] & { origem?: Origem };
 
 export type DetalheDaEmpresa = {
   pessoas: { id: string; nome: string | null; email: string | null; papel: string | null; ultimo_acesso: string | null }[];
@@ -27,8 +28,20 @@ export function situacaoDe(e: Pick<EmpresaCliente, "bloqueada" | "ultimo_acesso"
 export const nomeDaEmpresa = (e: Pick<EmpresaCliente, "nome" | "dono_nome">) =>
   e.nome.trim() && e.nome !== "Minha Empresa" ? e.nome : e.dono_nome?.trim() ? `Empresa de ${e.dono_nome.trim()}` : "Sem nome";
 
+export type NumerosDosAnuncios = { meta: string; google: string; cadastro: string };
+/** Aceitam o número solto ou o trecho de código que a Meta e o Google mandam copiar. Vazio: não reconhecido. */
+export const lerPixel = (t: string) => t.match(/(?:^|\D)(\d{8,20})(?!\d)/)?.[1] ?? "";
+export const lerTagDoGoogle = (t: string) => t.toUpperCase().match(/\b(?:AW|GT|G)-[A-Z0-9]{4,20}\b/)?.[0] ?? "";
+export const lerCadastroDoGoogle = (t: string) => t.match(/\bAW-\d{4,20}\/[\w-]{4,60}/)?.[0] ?? "";
+
 export const plataformaApi = {
-  empresas: async () => (await supabase.rpc("plataforma_empresas").throwOnError()).data ?? [],
+  medicao: async (): Promise<NumerosDosAnuncios> => ({ meta: "", google: "", cadastro: "", ...((await supabase.rpc("medicao_da_plataforma").throwOnError()).data as Partial<NumerosDosAnuncios>) }),
+  medir: ({ meta, google, cadastro }: NumerosDosAnuncios) => gravar(supabase.rpc("plataforma_medir", { _meta: meta, _google: google, _cadastro: cadastro })),
+  empresas: async (): Promise<EmpresaCliente[]> => {
+    const [empresas, origens] = await Promise.all([supabase.rpc("plataforma_empresas").throwOnError(), supabase.rpc("plataforma_origens")]);
+    const de = new Map((origens.data ?? []).map((o) => [o.org_id, o.origem as Origem]));
+    return (empresas.data ?? []).map((e) => ({ ...e, origem: de.get(e.id) }));
+  },
   empresa: async (id: string) => (await supabase.rpc("plataforma_empresa", { _org: id }).throwOnError()).data as unknown as DetalheDaEmpresa,
   /** Bytes que o banco inteiro ocupa. */
   banco: async () => (await supabase.rpc("plataforma_banco").throwOnError()).data ?? 0,

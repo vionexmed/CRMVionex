@@ -14,6 +14,7 @@ import {
   resolverProvedor,
 } from "../_shared/whatsapp/index.ts";
 import { empresaDaPessoa, empresasBloqueadas } from "../_shared/acesso.ts";
+import { emSegundoPlano, enquantoHouver } from "../_shared/fila.ts";
 
 const log = createLogger("process-automation");
 
@@ -21,6 +22,7 @@ const log = createLogger("process-automation");
  * Avisos que só a fila enxerga: mudança de negócio acontece na tela, e nenhuma outra função a
  * vê. Os de criação NÃO entram aqui, porque `lead-capture` e `public-api` já os enviam.
  */
+type Evento = { id: string; org_id: string; event_type: string; payload: any; created_at: string };
 const AVISOS_DA_FILA = ["deal.won", "deal.lost", "deal.stage_changed"];
 
 const corsHeaders = {
@@ -163,51 +165,45 @@ function automationMatchesEvent(auto: any, event: { event_type: string; payload:
   }
 }
 
-/** Modo agendado (cron): drena a fila de eventos + gatilhos de data relativa */
+/** Modo agendado (cron): drena a fila, um pouco de cada empresa por vez, e depois os gatilhos de data relativa. */
 async function runScheduledBatch(supabase: any) {
-  const summary = { events: 0, executed: 0, date_relative: 0 };
+  const summary = { empresas: 0, executed: 0, date_relative: 0 };
   const bloqueadas = await empresasBloqueadas(supabase);
 
-  // 1. Eventos pendentes
-  const { data: events } = await supabase
-    .from("automation_events")
-    .select("*")
-    .is("processed_at", null)
-    .order("created_at", { ascending: true })
-    .limit(100);
-
-  if (events?.length) {
-    const { data: autos } = await supabase
-      .from("automations")
-      .select("*")
-      .eq("is_active", true);
-
-    const avisos: Promise<void>[] = [];
-    for (const event of events) {
-      // O evento da empresa bloqueada sai da fila sem fazer nada: senão, ao desbloquear, tudo dispararia de uma vez.
-      const matching = bloqueadas.has(event.org_id) ? [] : (autos || []).filter(
-        (a: any) => a.org_id === event.org_id && automationMatchesEvent(a, event)
-      );
-      for (const auto of matching) {
-        try {
-          await runAutomation(supabase, auto, event.payload);
-          summary.executed++;
-        } catch (e) {
-          console.error("automation run failed", auto.id, e);
+  // 1. Eventos pendentes. O banco já os entrega marcados: se a função cair no meio, o aviso não sai em dobro.
+  // O da empresa bloqueada também sai da fila, sem fazer nada: ao desbloquear, tudo dispararia de uma vez.
+  summary.empresas = await enquantoHouver({
+    quantos: 8, segundos: 80, maximo: 600,
+    pegar: async () => {
+      const eventos = ((await supabase.rpc("proximos_eventos", { _limite: 60 }).throwOnError()).data ?? []) as Evento[];
+      if (!eventos.length) return [];
+      const { data: autos } = await supabase.from("automations").select("*").eq("is_active", true).in("org_id", [...new Set(eventos.map((e) => e.org_id))]);
+      // Os de uma empresa seguem em ordem; as empresas andam lado a lado.
+      const porEmpresa = new Map<string, { eventos: Evento[]; autos: any[] }>();
+      for (const e of eventos) {
+        const x = porEmpresa.get(e.org_id) ?? { eventos: [], autos: (autos ?? []).filter((a: any) => a.org_id === e.org_id) };
+        x.eventos.push(e);
+        porEmpresa.set(e.org_id, x);
+      }
+      return [...porEmpresa.values()];
+    },
+    fazer: async ({ eventos, autos }) => {
+      if (bloqueadas.has(eventos[0].org_id)) return;
+      const avisos: Promise<void>[] = [];
+      for (const event of eventos.sort((a, b) => a.created_at.localeCompare(b.created_at))) {
+        for (const auto of autos.filter((a) => automationMatchesEvent(a, event))) {
+          try {
+            await runAutomation(supabase, auto, event.payload);
+            summary.executed++;
+          } catch (e) {
+            console.error("automation run failed", auto.id, e);
+          }
         }
+        if (AVISOS_DA_FILA.includes(event.event_type)) avisos.push(fireWebhooks(supabase, event.org_id, event.event_type, event.payload));
       }
-      await supabase
-        .from("automation_events")
-        .update({ processed_at: new Date().toISOString() })
-        .eq("id", event.id);
-      summary.events++;
-      // Depois de marcar como processado: se a função cair no meio, o aviso não sai em dobro.
-      if (AVISOS_DA_FILA.includes(event.event_type)) {
-        avisos.push(fireWebhooks(supabase, event.org_id, event.event_type, event.payload));
-      }
-    }
-    await Promise.allSettled(avisos);
-  }
+      await Promise.allSettled(avisos);
+    },
+  });
 
   // 2. Gatilhos de data relativa (inatividade) — avaliados a cada execução
   const { data: dateAutos } = await supabase
@@ -275,8 +271,8 @@ Deno.serve(async (req) => {
     // ── Modo agendado (pg_cron chama com a service role key) ──
     if (body.scheduled === true) {
       if (bearer !== serviceKey) return json({ error: "Unauthorized" }, 401);
-      const summary = await runScheduledBatch(supabase);
-      return json({ ok: true, ...summary });
+      await emSegundoPlano(runScheduledBatch(supabase).then((r) => console.log("automações", JSON.stringify(r))));
+      return json({ ok: true });
     }
 
     // ── Modo manual (usuário autenticado dispara uma automação específica) ──

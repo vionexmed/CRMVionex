@@ -1,6 +1,13 @@
-import { defineConfig, loadEnv } from "vite";
+import { defineConfig, loadEnv, type Plugin } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
+
+/** No ar quem faz isto é o `vercel.json` e a Cloudflare: `/conheca` é um arquivo, e não uma tela do CRM. */
+const paginaDeApresentacao = (): Plugin => {
+  const usar = (s: { middlewares: { use: (f: (p: { url?: string }, r: unknown, segue: () => void) => void) => void } }) =>
+    void s.middlewares.use((p, _r, segue) => { p.url = p.url?.replace(/^\/conheca\/?(?=\?|$)/, "/conheca.html"); segue(); });
+  return { name: "pagina-de-apresentacao", configureServer: usar, configurePreviewServer: usar };
+};
 
 // https://vitejs.dev/config/
 export default defineConfig(({ mode }) => {
@@ -16,7 +23,7 @@ export default defineConfig(({ mode }) => {
       port: 8080,
       hmr: { overlay: false },
     },
-    plugins: [react()],
+    plugins: [react(), paginaDeApresentacao()],
     define: {
       "import.meta.env.VITE_SUPABASE_URL": JSON.stringify(supabaseUrl),
       "import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY": JSON.stringify(supabasePublishableKey),
@@ -77,6 +84,7 @@ export default defineConfig(({ mode }) => {
     },
     build: {
       rollupOptions: {
+        input: { main: path.resolve(__dirname, "index.html"), conheca: path.resolve(__dirname, "conheca.html") },
         output: {
           // Divide as libs pesadas em chunks próprios (cacheáveis entre deploys)
           // — o chunk principal caía tudo junto e passava de 880KB

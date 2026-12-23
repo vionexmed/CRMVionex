@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Loader2 } from "@/components/icones";
+import { AceiteDosTermos } from "@/components/auth/AceiteDosTermos";
 import { AuthShell, AuthTitulo, CampoSenha } from "@/components/auth/AuthShell";
 import { useToast } from "@/hooks/use-toast";
 import { erroDoLink, mensagemErroAuth } from "@/lib/erro-auth";
@@ -237,6 +238,7 @@ export default function AcceptInvite() {
           {loading ? <><Loader2 aria-hidden="true" className="animate-spin" />Salvando…</> : "Entrar no CRM"}
         </Button>
       </form>
+      <AceiteDosTermos />
     </AuthShell>
   );
 }

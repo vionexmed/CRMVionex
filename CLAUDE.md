@@ -137,6 +137,21 @@ enviar, ligar ou gastar chama `motivoDaTrava(admin, org, recurso)` (`_shared/ace
 continua sendo guardado. Na tela, `useAcesso()`: `SeDesligado` conta o que houve, e o `AppLayout` troca o CRM
 inteiro por `AcessoSuspenso`. `src/test/plataforma/` cobra os dois lados.
 
+### Muitas empresas na mesma fila
+O que roda sozinho (e-mail, automações, atendente, resumo diário) usa `_shared/fila.ts`: `enquantoHouver` busca aos
+poucos, várias empresas por vez, e para no tempo combinado. A escolha de quem vem primeiro é do banco
+(`proximos_eventos`, `caixas_para_sincronizar`): **uma de cada empresa por rodada**, para quem importou 5 mil contatos não
+travar os outros. Gatilho que enfileira evento pergunta antes a `alguem_ouve(org, evento)`: sem automação nem
+webhook, nada entra na fila. Função agendada nova que lê "todas as empresas" num `select` só está errada.
+
+### Do anúncio até a conta
+`/conheca` é `conheca.html` + `src/conheca/`, fora do React, e não pode importar nada além de `lib/medicao` e
+`lib/origem` (o CRM pesa perto de 400 kB; anúncio abre no 4G). As imagens dela são capturas reais, com empresa de mentira.
+`/criar-conta` é o próprio `Login`. A origem (`lib/origem.ts`) fica no aparelho e vai no cadastro; quem entra com o
+Google a manda depois, por `guardar_origem`. **Os códigos da Meta e do Google (`lib/medicao.ts`) só existem antes do
+login e depois do "Aceitar"**: quem os ligou entra no CRM com a página trocada por inteiro (`window.location`), nunca por
+`navigate`. Os números são cadastrados em Plataforma, Anúncios. Mudou `/termos`? Muda `TERMOS_DE` no `Login`.
+
 ### A empresa sempre tem proprietário
 
 É quem criou a conta da empresa. Só ele muda papéis e remove administradores; o administrador remove quem é

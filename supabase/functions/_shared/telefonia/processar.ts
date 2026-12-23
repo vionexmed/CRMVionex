@@ -35,11 +35,5 @@ export async function resumirLigacao(db: Banco, s: Segredos, l: { id: string; cr
   await etapa(db, l.id, { etapa: "pronta", resumo: await resumir(s.anthropic_key, falas, quando) });
 }
 
-/** Responde já e continua trabalhando: o provedor desiste de esperar em 15 segundos e repete. */
-export function depois(trabalho: Promise<unknown>) {
-  // deno-lint-ignore no-explicit-any
-  const er = (globalThis as any).EdgeRuntime;
-  const seguro = trabalho.catch((e) => console.error("ligacao", e));
-  if (er?.waitUntil) { er.waitUntil(seguro); return Promise.resolve(); }
-  return seguro;
-}
+/** O provedor desiste de esperar em 15 segundos e repete. */
+export { emSegundoPlano as depois } from "../fila.ts";

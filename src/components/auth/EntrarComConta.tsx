@@ -3,6 +3,7 @@ import { Loader2 } from "@/components/icones";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { enderecoDoGoogle } from "@/lib/entrar-com-google";
+import { dentroDeAplicativo } from "@/lib/navegador";
 import { contasLigadas, lerContasDoAparelho, type Conta } from "@/lib/api/contas-de-entrada";
 
 /** Os logos oficiais, sem alterar cor nem forma: é o que Google e Microsoft pedem nestes botões. */
@@ -28,7 +29,9 @@ const NOMES: Record<Conta, string> = { google: "Continuar com o Google", azure: 
  * ligar ou desligar lá muda a tela sozinho, e nunca há botão que dá erro.
  */
 export function EntrarComConta({ onErro }: { onErro: (e: unknown) => void }) {
-  const [contas, setContas] = useState(lerContasDoAparelho);
+  const [ligadas, setContas] = useState(lerContasDoAparelho);
+  const [noAplicativo] = useState(() => dentroDeAplicativo());
+  const contas = noAplicativo ? ligadas.filter((c) => c !== "google") : ligadas;
   const [indo, setIndo] = useState<Conta | null>(null);
   useEffect(() => {
     let vale = true;

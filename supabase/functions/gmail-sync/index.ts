@@ -1,7 +1,8 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { resolverCredencialGoogle, renovarAccessToken } from "../_shared/google-credentials.ts";
-import { empresaDaPessoa, motivoDaTrava, travaDaEmpresa } from "../_shared/acesso.ts";
+import { empresaDaPessoa, motivoDaTrava } from "../_shared/acesso.ts";
+import { emParalelo, emSegundoPlano, enquantoHouver } from "../_shared/fila.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -198,118 +199,110 @@ async function syncMessages(opts: {
   return synced;
 }
 
-/**
- * Sincroniza todas as contas Gmail ativas de UMA organização.
- * Extraído para servir os dois chamadores: o usuário na Inbox e o cron.
- */
-async function syncOrg(
+/** Lê UMA caixa. Devolve quantos e-mails entraram, ou o motivo de não ter lido. */
+async function syncConexao(supabaseAdmin: any, conn: any, max: number): Promise<number | string> {
+  const orgId = conn.org_id as string;
+  const { data: tokenRow } = await supabaseAdmin
+    .from("gmail_oauth_tokens")
+    .select("*")
+    .eq("org_id", orgId)
+    .eq("email", conn.email_address)
+    .order("updated_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+  if (!tokenRow) return "token_missing";
+
+  let accessToken = tokenRow.access_token as string;
+  if (new Date(tokenRow.expires_at).getTime() - Date.now() < 60_000) {
+    const cred = await resolverCredencialGoogle(supabaseAdmin, orgId);
+    const renovado = await renovarAccessToken(tokenRow.refresh_token as string, cred);
+    if (!renovado.ok) {
+      await supabaseAdmin
+        .from("email_connections")
+        .update({ invalid_since: new Date().toISOString(), invalid_reason: renovado.motivo })
+        .eq("id", conn.id)
+        .is("invalid_since", null);
+      return `invalida:${renovado.motivo}`;
+    }
+    accessToken = renovado.accessToken;
+    await supabaseAdmin.from("gmail_oauth_tokens").update({
+      access_token: accessToken,
+      expires_at: new Date(Date.now() + renovado.expiraEm * 1000).toISOString(),
+      updated_at: new Date().toISOString(),
+    }).eq("id", tokenRow.id);
+  }
+
+  // Sync incremental: busca a partir do último sync (margem de 1 dia
+  // para cobrir atrasos de entrega); primeira vez = janela padrão do max
+  const query = conn.last_synced_at
+    ? `after:${Math.floor((new Date(conn.last_synced_at).getTime() - 86_400_000) / 1000)}`
+    : undefined;
+
+  const synced = await syncMessages({
+    supabaseAdmin,
+    orgId,
+    fetcher: (path) => oauthFetch(path, accessToken),
+    max,
+    syncedFrom: conn.email_address,
+    connectionId: conn.id,
+    // Conta pessoal: o e-mail pertence a quem é dono da conexão. Caixa
+    // compartilhada: fica sem dono, e a policy libera para a org.
+    ownerId: conn.scope_type === "user" ? conn.user_id : null,
+    query,
+  });
+
+  await supabaseAdmin
+    .from("email_connections")
+    .update({ last_synced_at: new Date().toISOString() })
+    .eq("id", conn.id);
+  return synced;
+}
+
+/** Quem clicou em atualizar: a própria caixa e a da empresa. As dos colegas são do relógio. */
+async function syncDaPessoa(
   supabaseAdmin: any,
   orgId: string,
   max: number,
-  purpose?: string,
-  /** Quem clicou. Sem isto (o cron), passa por todas as caixas da organização. */
-  soDe?: string,
+  purpose: string | undefined,
+  soDe: string,
 ): Promise<{ synced: number; accounts: Record<string, number | string> }> {
-  const { data: cfgRow } = await supabaseAdmin
-    .from("integration_configs")
-    .select("config")
-    .eq("org_id", orgId)
-    .eq("provider", "gmail")
-    .maybeSingle();
-  const cfg: any = cfgRow?.config ?? {};
-
   let connQuery = supabaseAdmin
     .from("email_connections")
     .select("*")
     .eq("org_id", orgId)
     .eq("provider", "gmail")
-    .eq("is_active", true);
+    .eq("is_active", true)
+    .or(`scope_type.eq.org,user_id.eq.${soDe}`);
   if (purpose === "sales" || purpose === "marketing") {
     connQuery = connQuery.eq("purpose", purpose);
   }
-  // Um clique relê a PRÓPRIA caixa e a da empresa. Relia a de todo mundo, e a resposta
-  // ainda devolvia o endereço de cada colega. As outras são do cron.
-  if (soDe) connQuery = connQuery.or(`scope_type.eq.org,user_id.eq.${soDe}`);
   const { data: connections } = await connQuery;
 
-  let totalSynced = 0;
-  const perAccount: Record<string, number | string> = {};
-
-  for (const conn of connections ?? []) {
+  let synced = 0;
+  const accounts: Record<string, number | string> = {};
+  // Uma conta inválida não pode impedir a leitura das outras.
+  await emParalelo(connections ?? [], 4, async (conn: any) => {
     try {
-      const { data: tokenRow } = await supabaseAdmin
-        .from("gmail_oauth_tokens")
-        .select("*")
-        .eq("org_id", orgId)
-        .eq("email", conn.email_address)
-        .order("updated_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-      if (!tokenRow) {
-        perAccount[conn.email_address] = "token_missing";
-        continue;
-      }
-
-      let accessToken = tokenRow.access_token as string;
-      if (new Date(tokenRow.expires_at).getTime() - Date.now() < 60_000) {
-        const cred = await resolverCredencialGoogle(supabaseAdmin, orgId);
-        const renovado = await renovarAccessToken(tokenRow.refresh_token as string, cred);
-        if (!renovado.ok) {
-          // Não interrompe o laço: uma conta inválida não pode impedir a
-          // sincronização das outras. Marca o motivo e segue.
-          await supabaseAdmin
-            .from("email_connections")
-            .update({ invalid_since: new Date().toISOString(), invalid_reason: renovado.motivo })
-            .eq("id", conn.id)
-            .is("invalid_since", null);
-          perAccount[conn.email_address] = `invalida:${renovado.motivo}`;
-          continue;
-        }
-        const refreshed = { access_token: renovado.accessToken, expires_in: renovado.expiraEm };
-        accessToken = refreshed.access_token;
-        await supabaseAdmin.from("gmail_oauth_tokens").update({
-          access_token: accessToken,
-          expires_at: new Date(Date.now() + refreshed.expires_in * 1000).toISOString(),
-          updated_at: new Date().toISOString(),
-        }).eq("id", tokenRow.id);
-      }
-
-      // Sync incremental: busca a partir do último sync (margem de 1 dia
-      // para cobrir atrasos de entrega); primeira vez = janela padrão do max
-      let query: string | undefined;
-      if (conn.last_synced_at) {
-        const afterUnix = Math.floor((new Date(conn.last_synced_at).getTime() - 86_400_000) / 1000);
-        query = `after:${afterUnix}`;
-      }
-
-      const synced = await syncMessages({
-        supabaseAdmin,
-        orgId,
-        fetcher: (path) => oauthFetch(path, accessToken),
-        max,
-        syncedFrom: conn.email_address,
-        connectionId: conn.id,
-        // Conta pessoal: o e-mail pertence a quem é dono da conexão. Caixa
-        // compartilhada: fica sem dono, e a policy libera para a org.
-        ownerId: conn.scope_type === "user" ? conn.user_id : null,
-        query,
-      });
-
-      await supabaseAdmin
-        .from("email_connections")
-        .update({ last_synced_at: new Date().toISOString() })
-        .eq("id", conn.id);
-
-      perAccount[conn.email_address] = synced;
-      totalSynced += synced;
+      const r = await syncConexao(supabaseAdmin, conn, max);
+      accounts[conn.email_address] = r;
+      if (typeof r === "number") synced += r;
     } catch (e) {
-      console.error("account sync fail", conn.email_address, e);
-      perAccount[conn.email_address] = `error: ${(e as Error).message}`;
+      console.error("account sync fail", conn.id, e);
+      accounts[conn.email_address] = `error: ${(e as Error).message}`;
     }
-  }
-
-  return { synced: totalSynced, accounts: perAccount };
+  });
+  return { synced, accounts };
 }
+
+/**
+ * O relógio, de 2 em 2 minutos: as caixas que esperam há mais tempo, várias por vez.
+ * Era uma empresa atrás da outra, sempre na mesma ordem, e as últimas da lista nunca eram lidas.
+ */
+const lerCaixasDaVez = (supabaseAdmin: any, max: number) => enquantoHouver({
+  pegar: async () => (await supabaseAdmin.rpc("caixas_para_sincronizar", { _limite: 24 }).throwOnError()).data ?? [],
+  fazer: (conn: any) => syncConexao(supabaseAdmin, conn, max),
+  quantos: 8, segundos: 90, maximo: 240,
+});
 
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
@@ -329,8 +322,7 @@ serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
 
-    // Modo cron: chamado com a service role key, sincroniza todas as orgs que
-    // têm conta conectada. É o que substitui o botão manual na Inbox.
+    // Modo cron: chamado com a service role key, lê as caixas de todas as empresas.
     const token = authHeader.replace("Bearer ", "");
     const ehServico = token === Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
 
@@ -340,23 +332,8 @@ serve(async (req) => {
           status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
-      const { data: orgs } = await supabaseAdmin
-        .from("email_connections")
-        .select("org_id")
-        .eq("provider", "gmail")
-        .eq("is_active", true);
-
-      const unicas = [...new Set((orgs ?? []).map((o: { org_id: string }) => o.org_id))];
-      const resultado: Record<string, unknown> = {};
-      for (const oid of unicas) {
-        if (await travaDaEmpresa(supabaseAdmin, oid, "email")) continue;
-        try {
-          resultado[oid] = await syncOrg(supabaseAdmin, oid, Number(max) || 25, undefined);
-        } catch (e) {
-          resultado[oid] = `error: ${(e as Error).message}`;
-        }
-      }
-      return new Response(JSON.stringify({ scheduled: true, orgs: resultado }), {
+      await emSegundoPlano(lerCaixasDaVez(supabaseAdmin, Number(max) || 25));
+      return new Response(JSON.stringify({ scheduled: true }), {
         headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
@@ -390,25 +367,7 @@ serve(async (req) => {
       });
     }
 
-    const { data: cfgRow } = await supabaseAdmin
-      .from("integration_configs")
-      .select("config, is_active")
-      .eq("org_id", org_id)
-      .eq("provider", "gmail")
-      .maybeSingle();
-    /*
-      O MODO "connector" SAIU, e com ele a leitura de `cfg.mode`.
-
-      Era o caminho legado: uma caixa de e-mail única do projeto, servida por um
-      gateway de terceiros. Sem a chave dele o ramo já respondia `gmail_not_linked` -- ou seja, quem
-      tivesse `mode: "connector"` gravado não sincronizava de jeito nenhum.
-
-      Removê-lo troca um erro pelo caminho que funciona: o OAuth por conta, que
-      é o padrão e o único que a tela de Integrações configura. Sobra um caminho
-      só, então não há mais o que ramificar.
-    */
-
-    const resultado = await syncOrg(supabaseAdmin, org_id, Number(max) || 25, purpose, userData.user.id);
+    const resultado = await syncDaPessoa(supabaseAdmin, org_id, Number(max) || 25, purpose, userData.user.id);
 
     if (Object.keys(resultado.accounts).length === 0) {
       return new Response(JSON.stringify({

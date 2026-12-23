@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { ChevronRight, Mail, Upload, Users } from "@/components/icones";
 import { PassoDaEmpresa } from "@/components/onboarding/PassoDaEmpresa";
@@ -11,6 +11,7 @@ import { usePipelines } from "@/hooks/queries/usePipelines";
 import { useAcao } from "@/hooks/useAcao";
 import { supabase } from "@/integrations/supabase/client";
 import { gravar } from "@/lib/erro-supabase";
+import { esquecerOrigem, origemGuardada } from "@/lib/origem";
 import { cn } from "@/lib/utils";
 
 const TITULOS = [
@@ -44,6 +45,11 @@ export function OnboardingModal() {
   const [escolhido, setEscolhido] = useState<number | null>(null);
 
   const mostrar = !!user && role === "owner" && !!profile && !(profile.onboarding_completed && !pedido) && (pedido || !fechado);
+  // Quem entrou com o Google não passou pelo formulário, que é quem conta de onde a pessoa veio.
+  useEffect(() => {
+    const origem = mostrar && !pedido ? origemGuardada() : undefined;
+    if (origem) void supabase.rpc("guardar_origem", { _origem: origem }).then(({ error }) => { if (!error) esquecerOrigem(); });
+  }, [mostrar, pedido]);
   const { data: organizacao } = useOrganizacao();
   const { data: funis } = usePipelines();
   if (!mostrar || !organizacao || !funis) return null;

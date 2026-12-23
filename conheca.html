@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CRM para vender pelo WhatsApp</title>
+    <meta name="description" content="WhatsApp, Instagram, funil de vendas e orçamento por link no mesmo lugar, para a equipe inteira.">
+    <meta name="theme-color" content="#ffffff">
+    <link rel="icon" type="image/png" href="/favicon.png?v=3">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2">
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="IA BRAZIL" />
+    <meta property="og:title" content="CRM para vender pelo WhatsApp">
+    <meta property="og:description" content="WhatsApp, Instagram, funil de vendas e orçamento por link no mesmo lugar, para a equipe inteira.">
+    <meta property="og:url" content="https://crmvionex.vercel.app/conheca" />
+    <meta property="og:image" content="https://crmvionex.vercel.app/previa-1.png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:image" content="https://crmvionex.vercel.app/previa-1.png">
+    <link rel="stylesheet" href="/src/conheca/conheca.css">
+  </head>
+  <body>
+    <!--
+      A página para onde o anúncio manda. Fica fora do React de propósito: o CRM pesa perto de 400 kB, e quem
+      clica em um anúncio pelo celular não espera. Aqui são o texto, as imagens e um script pequeno.
+    -->
+    <header class="topo">
+      <a class="marca" href="/conheca">IA BRAZIL</a>
+      <nav aria-label="Conta">
+        <a class="link" href="/">Entrar</a>
+        <a class="botao" href="/criar-conta" data-criar>Criar conta</a>
+      </nav>
+    </header>
+
+    <main>
+      <section class="abertura">
+        <h1>Venda pelo WhatsApp sem perder ninguém no caminho</h1>
+        <p class="apoio">Conversas, funil e orçamentos no mesmo lugar. A equipe inteira atende pelo número da empresa, e cada cliente tem o histórico completo.</p>
+        <p class="acoes">
+          <a class="botao grande" href="/criar-conta" data-criar>Criar conta</a>
+          <a class="botao grande claro" href="mailto:contato@iabrazil.com?subject=Quero%20conhecer%20o%20CRM">Falar com a gente</a>
+        </p>
+        <picture class="tela">
+          <source media="(max-width: 640px)" srcset="/src/conheca/conversas-celular.webp" width="720" height="1403">
+          <img src="/src/conheca/conversas.webp" width="2240" height="1400" fetchpriority="high" alt="Tela de atendimento: as conversas do WhatsApp e do Instagram à esquerda, a conversa aberta no meio e os dados do cliente à direita.">
+        </picture>
+      </section>
+
+      <section class="lado">
+        <div>
+          <h2>Saiba o que está para fechar</h2>
+          <p>Cada negócio aparece na etapa em que está, com o valor, quem cuida dele e o próximo passo. O que ficou parado chama a atenção sozinho.</p>
+          <p>As etapas são suas: mude os nomes, a ordem e quantas forem.</p>
+        </div>
+        <picture class="tela">
+          <source media="(max-width: 640px)" srcset="/src/conheca/funil-celular.webp" width="720" height="1403">
+          <img src="/src/conheca/funil.webp" width="1900" height="1317" loading="lazy" alt="Funil de vendas com os negócios em colunas, uma para cada etapa.">
+        </picture>
+      </section>
+
+      <section class="faixa">
+        <div class="orcamento">
+          <div>
+            <h2>O cliente aprova o orçamento pelo celular</h2>
+            <ol>
+              <li><strong>Você monta</strong> com os produtos do seu catálogo, opções para comparar e extras.</li>
+              <li><strong>Manda o link</strong> pelo WhatsApp e vê quando a pessoa abriu.</li>
+              <li><strong>O cliente escolhe e aprova</strong> na hora, tira dúvidas ali mesmo e já recebe os dados do Pix.</li>
+            </ol>
+          </div>
+          <div class="celulares">
+            <img src="/src/conheca/orcamento-1.webp" width="640" height="1247" loading="lazy" alt="Orçamento aberto no celular, com a mensagem do vendedor e o que está incluído.">
+            <img src="/src/conheca/orcamento-2.webp" width="640" height="1247" loading="lazy" alt="O mesmo orçamento com duas opções de plano, extras para incluir, o total e o botão Aprovar.">
+          </div>
+        </div>
+      </section>
+
+      <section class="centro">
+        <h2>Respostas automáticas que você desenha</h2>
+        <p>Arraste os blocos e ligue um no outro. Quem quer um orçamento segue por um caminho, quem já é cliente segue por outro, e a equipe entra quando precisa.</p>
+        <picture class="tela solta">
+          <source media="(max-width: 640px)" srcset="/src/conheca/fluxo-celular.webp" width="800" height="647">
+          <img src="/src/conheca/fluxo.webp" width="2400" height="697" loading="lazy" alt="Fluxo de mensagens: chega uma mensagem, o sistema pergunta como pode ajudar e segue um caminho para cada resposta.">
+        </picture>
+      </section>
+
+      <section class="lado virado">
+        <div>
+          <h2>Abra o dia sabendo como está o mês</h2>
+          <p>Quanto entrou, quanto falta para a meta e quais negócios merecem a sua atenção hoje. Os números vêm do que a equipe já faz no CRM, sem planilha para preencher.</p>
+        </div>
+        <img class="tela" src="/src/conheca/inicio.webp" width="1800" height="1116" loading="lazy" alt="Tela de início com o valor vendido no mês, a receita dos últimos doze meses e a meta.">
+      </section>
+
+      <section class="perguntas">
+        <h2>Perguntas comuns</h2>
+        <div>
+          <details><summary>Serve para o meu tipo de empresa?</summary><p>Sim. As etapas da venda, os campos do contato e as respostas automáticas são montados por você.</p></details>
+          <details><summary>Preciso trocar o número do WhatsApp?</summary><p>Não. A equipe atende pelo número que a empresa já usa, cada pessoa com o próprio acesso.</p></details>
+          <details><summary>Consigo trazer os contatos que já tenho?</summary><p>Consegue. É só enviar a planilha e conferir as colunas.</p></details>
+          <details><summary>Funciona no celular?</summary><p>Funciona pelo navegador, sem instalar nada.</p></details>
+          <details><summary>Outra empresa consegue ver os meus dados?</summary><p>Não. Cada empresa só enxerga o que é dela, e quem você remove da equipe perde o acesso na hora.</p></details>
+        </div>
+      </section>
+
+      <section class="final">
+        <h2>Comece com a próxima conversa</h2>
+        <p class="acoes">
+          <a class="botao grande" href="/criar-conta" data-criar>Criar conta</a>
+          <a class="botao grande claro" href="mailto:contato@iabrazil.com?subject=Quero%20conhecer%20o%20CRM">Falar com a gente</a>
+        </p>
+      </section>
+    </main>
+
+    <footer class="rodape">
+      <p>IA BRAZIL</p>
+      <nav aria-label="Rodapé">
+        <a href="mailto:contato@iabrazil.com">contato@iabrazil.com</a>
+        <a href="/termos">Termos de uso</a>
+        <a href="/privacidade">Privacidade</a>
+      </nav>
+    </footer>
+
+    <section class="cookies" aria-label="Cookies" hidden>
+      <p>Podemos usar cookies para saber quais anúncios funcionam? <a href="/privacidade#cookies">Saiba mais</a></p>
+      <div><button class="botao" type="button" data-escolha="sim">Aceitar</button><button class="botao claro" type="button" data-escolha="nao">Recusar</button></div>
+    </section>
+    <script type="module" src="/src/conheca/conheca.ts"></script>
+  </body>
+</html>

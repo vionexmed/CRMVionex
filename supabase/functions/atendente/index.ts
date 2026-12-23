@@ -10,6 +10,7 @@ import type { Caminho } from "../_shared/atendente/fluxo.ts";
 import { lerConfig } from "../_shared/atendente/regras.ts";
 import { publicacoesDe, renovarToken } from "../_shared/instagram/api.ts";
 import { cobrarNoInstagram } from "../_shared/instagram/atender.ts";
+import { emSegundoPlano, enquantoHouver } from "../_shared/fila.ts";
 import { contaDoInstagram } from "../_shared/instagram/contato.ts";
 import { banco, cors, entrar, json } from "../_shared/telefonia/resposta.ts";
 
@@ -17,7 +18,7 @@ import { banco, cors, entrar, json } from "../_shared/telefonia/resposta.ts";
 async function renovarInstagram(db: ReturnType<typeof banco>) {
   const dia = 24 * 3_600_000;
   const { data } = await db.from("instagram_secrets").select("connection_id, access_token, instagram_connections!inner(is_active)")
-    .eq("instagram_connections.is_active", true).lt("expires_at", new Date(Date.now() + 20 * dia).toISOString()).lt("updated_at", new Date(Date.now() - dia).toISOString()).limit(200).throwOnError();
+    .eq("instagram_connections.is_active", true).lt("expires_at", new Date(Date.now() + 20 * dia).toISOString()).lt("updated_at", new Date(Date.now() - dia).toISOString()).order("expires_at").limit(200).throwOnError();
   for (const s of (data ?? []) as { connection_id: string; access_token: string }[]) {
     const r = await renovarToken(s.access_token);
     if (r.ok) {
@@ -31,6 +32,7 @@ async function renovarInstagram(db: ReturnType<typeof banco>) {
   return data?.length ?? 0;
 }
 
+type Vencida = { org_id: string; numero: string; contact_id: string | null };
 const texto = (v: unknown, maximo: number) => (typeof v === "string" ? v.trim().slice(0, maximo) : "");
 
 Deno.serve(async (req) => {
@@ -40,14 +42,17 @@ Deno.serve(async (req) => {
     if (req.headers.get("Authorization") === `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`) {
       const db = banco();
       if ((await req.json().catch(() => ({}))).acao === "renovar_instagram") return json({ ok: true, contas: await renovarInstagram(db) });
-      const { data } = await db.rpc("vencidas_do_atendente").throwOnError();
-      const vencidas = (data ?? []) as { org_id: string; numero: string; contact_id: string | null }[];
-      for (const v of vencidas) {
-        if (!v.numero.startsWith("ig:")) { await cobrar(db, { orgId: v.org_id, telefone: v.numero, contactId: v.contact_id }); continue; }
-        const conta = await contaDoInstagram(db, { orgId: v.org_id });
-        if (conta) await cobrarNoInstagram(db, conta, { igsid: v.numero.slice(3), contactId: v.contact_id });
-      }
-      return json({ ok: true, conversas: vencidas.length });
+      // Várias conversas por vez: uma empresa com IA lenta não segura o "não respondeu" das outras.
+      await emSegundoPlano(enquantoHouver({
+        quantos: 8, segundos: 50, maximo: 300,
+        pegar: async () => ((await db.rpc("vencidas_do_atendente").throwOnError()).data ?? []) as Vencida[],
+        fazer: async (v) => {
+          if (!v.numero.startsWith("ig:")) return cobrar(db, { orgId: v.org_id, telefone: v.numero, contactId: v.contact_id });
+          const conta = await contaDoInstagram(db, { orgId: v.org_id });
+          if (conta) await cobrarNoInstagram(db, conta, { igsid: v.numero.slice(3), contactId: v.contact_id });
+        },
+      }));
+      return json({ ok: true });
     }
     const { db, quem } = await entrar(req);
     if (!quem.ok) return json({ error: quem.erro }, quem.status);

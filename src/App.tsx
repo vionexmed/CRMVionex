@@ -31,6 +31,8 @@ const Agente           = lazyChunk(PAGINAS.Agente);
 const Companies        = lazyChunk(PAGINAS.Companies);
 const Produtos         = lazyChunk(PAGINAS.Produtos);
 const Orcamentos       = lazyChunk(PAGINAS.Orcamentos);
+const Termos = lazyChunk(() => import("./pages/Termos"));
+const Privacidade = lazyChunk(() => import("./pages/Privacidade"));
 const OrcamentoPublico = lazyChunk(() => import("./pages/OrcamentoPublico"));
 const Deals            = lazyChunk(PAGINAS.Deals);
 const DealDetail       = lazyChunk(PAGINAS.DealDetail);
@@ -106,6 +108,10 @@ const App = () => (
             <TituloDaAba />
             <Routes>
               <Route path="/" element={<Login />} />
+              {/* É para cá que o anúncio e a página de apresentação mandam. */}
+              <Route path="/criar-conta" element={<Login />} />
+              <Route path="/termos" element={<SuspenseRoute><Termos /></SuspenseRoute>} />
+              <Route path="/privacidade" element={<SuspenseRoute><Privacidade /></SuspenseRoute>} />
               <Route path="/entrar" element={<EntrarComGoogle />} />
               <Route path="/reset-password" element={<ResetPassword />} />
               <Route path="/accept-invite" element={<AcceptInvite />} />

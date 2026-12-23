@@ -20,6 +20,7 @@ const TRECHOS: [RegExp, string][] = [
   [/for security purposes.*after (\d+) seconds?/i, "Aguarde $1 segundos antes de pedir outro e-mail."],
   [/email rate limit exceeded|rate limit/i, "Muitas tentativas seguidas. Aguarde um minuto e tente de novo."],
   [/unable to validate email address|invalid email/i, "Este e-mail não parece válido. Confira o endereço."],
+  [/signups not allowed for otp/i, "Não há conta com este e-mail. Confira o endereço ou crie a sua."],
   [/signups not allowed|signup is disabled/i, "O cadastro aberto está desativado. Peça um convite a quem administra o CRM."],
   [/auth session missing|session.*expired|token.*expired|otp.*expired|link.*(invalid|expired)/i, "O link expirou ou já foi usado. Peça um novo."],
   // Entrar com o Google ou a Microsoft.

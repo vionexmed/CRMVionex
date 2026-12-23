@@ -1,5 +1,5 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { useNavigate } from "react-router-dom";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { ArrowLeft, Loader2 } from "@/components/icones";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -7,9 +7,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/contexts/AuthContext";
 import { aberturaDoAcesso, quemEntrou } from "@/components/auth/abertura";
+import { AceiteDosTermos } from "@/components/auth/AceiteDosTermos";
+import { AvisoDeMedicao } from "@/components/auth/AvisoDeMedicao";
 import { EntrarComConta } from "@/components/auth/EntrarComConta";
 import { AuthErro, AuthShell, AuthTitulo, CampoSenha } from "@/components/auth/AuthShell";
 import { erroDoLink, mensagemErroAuth } from "@/lib/erro-auth";
+import { contarCadastro, medicaoLigada } from "@/lib/medicao";
+import { guardarOrigem, origemGuardada } from "@/lib/origem";
 
 /** Troca o formulário na mesma tela: parece link, mas não muda de endereço. */
 function LinkDeAcao({ onClick, children }: { onClick: () => void; children: ReactNode }) {
@@ -31,6 +35,9 @@ function LinkDeAcao({ onClick, children }: { onClick: () => void; children: Reac
  * caminhos são links que trocam o formulário e sabem voltar.
  */
 type Modo = "entrar" | "cadastrar" | "link" | "recuperar";
+const CADASTRO = "/criar-conta";
+/** Mudou o texto dos termos, muda a data: fica guardado qual deles a pessoa aceitou. */
+const TERMOS_DE = "2026-12-23";
 
 /** O cumprimento acompanha o relógio: uma aba esquecida aberta não dá bom dia à noite. */
 function useAbertura() {
@@ -45,7 +52,10 @@ function useAbertura() {
 
 export default function Login() {
   const abertura = useAbertura();
-  const [modo, setModo] = useState<Modo>("entrar");
+  const { pathname } = useLocation();
+  const [outro, setOutro] = useState<Modo>("entrar");
+  // Criar conta tem endereço próprio: é para ele que o anúncio manda.
+  const modo: Modo = pathname === CADASTRO ? "cadastrar" : outro;
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
@@ -56,9 +66,17 @@ export default function Login() {
   const navigate = useNavigate();
   const { user } = useAuth();
 
+  /** Com a medição ligada, a página troca por inteiro: os códigos de anúncio não entram no CRM. */
+  const abrirCrm = useCallback(() => {
+    if (medicaoLigada()) window.location.replace("/dashboard"); else navigate("/dashboard");
+  }, [navigate]);
+  // A conta que acabou de nascer ainda vai ser contada para o anúncio: quem abre o CRM é o cadastro.
+  const criando = useRef(false);
   useEffect(() => {
-    if (user) navigate("/dashboard");
-  }, [user, navigate]);
+    if (user && !criando.current) abrirCrm();
+  }, [user, abrirCrm]);
+
+  useEffect(() => guardarOrigem(), []);
 
   // Lido uma vez: com o motivo no endereço, recarregar mostraria o erro de novo.
   useEffect(() => {
@@ -66,7 +84,13 @@ export default function Login() {
   }, []);
 
   // Trocar de caminho limpa o erro do anterior; o e-mail digitado fica.
-  const irPara = (m: Modo) => { setModo(m); setErro(null); setEnviado(null); };
+  const irPara = (m: Modo) => {
+    setErro(null);
+    setEnviado(null);
+    if (m === "cadastrar") { navigate(CADASTRO); return; }
+    setOutro(m);
+    if (pathname === CADASTRO) navigate("/");
+  };
 
   const executar = async (acao: () => Promise<void>) => {
     setLoading(true);
@@ -85,24 +109,27 @@ export default function Login() {
     void executar(async () => {
       const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
       if (error) throw error;
-      navigate("/dashboard");
+      abrirCrm();
     });
   };
 
   const handleSignUp = (e: React.FormEvent) => {
     e.preventDefault();
+    criando.current = true;
     void executar(async () => {
       const { data, error } = await supabase.auth.signUp({
         email: email.trim(),
         password,
-        options: { data: { full_name: name.trim() }, emailRedirectTo: window.location.origin },
+        options: { data: { full_name: name.trim(), termos: TERMOS_DE, origem: origemGuardada() }, emailRedirectTo: window.location.origin },
       });
       if (error) throw error;
-      // Com sessão, o useEffect([user]) redireciona assim que o AuthContext
-      // tiver o usuário -- ele tem a própria espera pelo perfil. Sem sessão, o
-      // projeto exige confirmação por e-mail.
-      if (!data.session) setEnviado("cadastro");
-    });
+      // Para o e-mail que já tem conta, o Supabase responde como se tivesse criado, e nenhuma mensagem chega.
+      if (data.user?.identities?.length === 0) throw new Error("User already registered");
+      // Sem sessão, o projeto exige confirmação por e-mail.
+      if (!data.session) { setEnviado("cadastro"); void contarCadastro(); return; }
+      await contarCadastro();
+      abrirCrm();
+    }).finally(() => { criando.current = false; });
   };
 
   const handleMagicLink = (e: React.FormEvent) => {
@@ -110,7 +137,8 @@ export default function Login() {
     void executar(async () => {
       const { error } = await supabase.auth.signInWithOtp({
         email: email.trim(),
-        options: { emailRedirectTo: window.location.origin },
+        // Sem isto, um e-mail digitado errado virava conta nova, com empresa e tudo.
+        options: { emailRedirectTo: window.location.origin, shouldCreateUser: false },
       });
       if (error) throw error;
       setEnviado("link");
@@ -141,7 +169,7 @@ export default function Login() {
         value={email}
         onChange={(e) => setEmail(e.target.value)}
         required
-        autoFocus
+        autoFocus={modo !== "cadastrar"}
       />
     </div>
   );
@@ -163,24 +191,23 @@ export default function Login() {
     const textos = {
       link: { titulo: "Confira seu e-mail", apoio: "Enviamos um link de acesso para", depois: "Abra o link neste navegador para entrar. Ele vale por uma hora." },
       recuperar: { titulo: "Confira seu e-mail", apoio: "Enviamos o link para criar uma nova senha para", depois: "Abra o link e escolha a nova senha. Se não chegar em alguns minutos, olhe a caixa de spam." },
-      cadastro: { titulo: "Confirme seu e-mail", apoio: "Sua conta foi criada. Enviamos a confirmação para", depois: "Depois de confirmar, volte aqui e entre com sua senha." },
+      cadastro: { titulo: "Confirme seu e-mail", apoio: "Sua conta foi criada. Enviamos a confirmação para", depois: "Abra o link para entrar no CRM. Se não chegar em alguns minutos, olhe a caixa de spam." },
     }[enviado];
     return (
       <AuthShell>
         {voltar}
         <AuthTitulo titulo={textos.titulo} apoio={<>{textos.apoio} <strong className="font-semibold text-foreground">{email.trim()}</strong>.</>} />
         <p className="text-sm text-muted-foreground">{textos.depois}</p>
-        {enviado !== "cadastro" && (
-          <Button variant="outline" className="mt-6 h-10 w-full" disabled={loading}
-            onClick={() => void executar(async () => {
-              const { error } = enviado === "link"
-                ? await supabase.auth.signInWithOtp({ email: email.trim(), options: { emailRedirectTo: window.location.origin } })
-                : await supabase.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${window.location.origin}/reset-password` });
-              if (error) throw error;
-            })}>
-            {loading ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}Enviar de novo
-          </Button>
-        )}
+        <Button variant="outline" className="mt-6 h-10 w-full" disabled={loading}
+          onClick={() => void executar(async () => {
+            const para = email.trim(), emailRedirectTo = window.location.origin;
+            const { error } = enviado === "link" ? await supabase.auth.signInWithOtp({ email: para, options: { emailRedirectTo, shouldCreateUser: false } })
+              : enviado === "cadastro" ? await supabase.auth.resend({ type: "signup", email: para, options: { emailRedirectTo } })
+              : await supabase.auth.resetPasswordForEmail(para, { redirectTo: `${window.location.origin}/reset-password` });
+            if (error) throw error;
+          })}>
+          {loading ? <Loader2 aria-hidden="true" className="animate-spin" /> : null}Enviar de novo
+        </Button>
         <div className="mt-4"><AuthErro mensagem={erro} /></div>
       </AuthShell>
     );
@@ -220,7 +247,7 @@ export default function Login() {
             <div className="space-y-1.5">
               <Label htmlFor="signup-name">Nome</Label>
               <Input id="signup-name" autoComplete="name" placeholder="Seu nome completo" className="h-10"
-                value={name} onChange={(e) => setName(e.target.value)} required />
+                value={name} onChange={(e) => setName(e.target.value)} required autoFocus />
             </div>
             {campoEmail("signup-email")}
             <div className="space-y-1.5">
@@ -232,6 +259,8 @@ export default function Login() {
             {botao("Criar conta", "Criando conta…")}
           </form>
           <EntrarComConta onErro={(e) => setErro(mensagemErroAuth(e))} />
+          <AceiteDosTermos />
+          <AvisoDeMedicao />
         </>
       )}
 

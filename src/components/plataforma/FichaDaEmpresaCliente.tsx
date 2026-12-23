@@ -20,6 +20,7 @@ import type { Recurso } from "@/lib/api/acesso";
 import { nomeDaEmpresa, plataformaApi, type DetalheDaEmpresa, type EmpresaCliente } from "@/lib/api/plataforma";
 import { mensagemErro } from "@/lib/erro-supabase";
 import { formatarData, formatarDataHora, formatarNumero, formatarTempoRelativo, pluralizar } from "@/lib/formato";
+import { nomeDaOrigem } from "@/lib/origem";
 import { SituacaoDaEmpresa } from "./SituacaoDaEmpresa";
 
 const RECURSO: { id: Recurso; nome: string; icone: TipoIcone; uso?: [um: string, muitos?: string] }[] = [
@@ -79,6 +80,9 @@ function Ficha({ empresa: e }: { empresa: EmpresaCliente }) {
           ["Proprietário", e.dono_nome],
           ["E-mail", e.dono_email && <a href={`mailto:${e.dono_email}`} className="text-primary hover:underline">{e.dono_email}</a>],
           ["Cliente desde", formatarData(e.criada_em)],
+          ["Veio de", nomeDaOrigem(e.origem)],
+          ["Campanha", e.origem?.utm_campaign],
+          ["Anúncio", e.origem?.utm_content],
           ["Último acesso", e.ultimo_acesso ? formatarDataHora(e.ultimo_acesso) : "Nunca entrou"],
           ["Contatos", !!e.contatos && formatarNumero(e.contatos)],
           ["Negócios", !!e.negocios && formatarNumero(e.negocios)],

@@ -19,6 +19,17 @@ export function useTamanhoDoBanco() {
   return useQuery({ queryKey: chave(user?.id, "banco"), enabled: !!user, retry: false, queryFn: plataformaApi.banco });
 }
 
+export function useMedicaoDaPlataforma(aberto: boolean) {
+  const { user } = useAuth();
+  return useQuery({ queryKey: chave(user?.id, "medicao"), enabled: !!user && aberto, queryFn: plataformaApi.medicao });
+}
+
+export function useSalvarMedicao() {
+  const { user } = useAuth();
+  const cache = useQueryClient();
+  return useMutation({ mutationFn: plataformaApi.medir, onSuccess: () => cache.invalidateQueries({ queryKey: chave(user?.id, "medicao") }) });
+}
+
 /** Grava e já mostra na lista. Se o banco recusar, volta ao que era. */
 export function useMudarEmpresa() {
   const { user } = useAuth();

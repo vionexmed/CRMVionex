@@ -7,6 +7,7 @@ import { Paginacao } from "@/components/layout/Paginacao";
 import { SortHeader } from "@/components/layout/SortHeader";
 import { BarraDeFerramentas, CartaoDeIndicador, GradeDeIndicadores, Pagina } from "@/components/padrao";
 import { FichaDaEmpresaCliente } from "@/components/plataforma/FichaDaEmpresaCliente";
+import { MedicaoDosAnuncios } from "@/components/plataforma/MedicaoDosAnuncios";
 import { SituacaoDaEmpresa } from "@/components/plataforma/SituacaoDaEmpresa";
 import { Button } from "@/components/ui/button";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -15,15 +16,16 @@ import { paginaDaUrl, paginaParaUrl, useBuscaNaUrl, useFichaNaUrl, useOrdenacaoN
 import { DIAS_PARADA, nomeDaEmpresa, situacaoDe, type EmpresaCliente, type Situacao } from "@/lib/api/plataforma";
 import { mensagemErro } from "@/lib/erro-supabase";
 import { formatarNumero, formatarTamanho, formatarTempoRelativo, normalizarBusca, pluralizar } from "@/lib/formato";
+import { nomeDaOrigem } from "@/lib/origem";
 import { cn } from "@/lib/utils";
 
-const COLUNAS = ["nome", "pessoas", "contatos", "mensagens", "ia", "ultimo_acesso", "criada_em"] as const;
+const COLUNAS = ["nome", "origem", "pessoas", "contatos", "mensagens", "ia", "ultimo_acesso", "criada_em"] as const;
 type Coluna = (typeof COLUNAS)[number];
 const VISOES: Record<string, Situacao> = { ativas: "ativa", paradas: "parada", bloqueadas: "bloqueada" };
 const POR_PAGINA = 50;
 
 const valorDe = (e: EmpresaCliente, c: Coluna): string | number =>
-  c === "nome" ? normalizarBusca(nomeDaEmpresa(e)) : c === "ia" ? e.usou_sugestoes + e.usou_agente : e[c] ?? "";
+  c === "nome" ? normalizarBusca(nomeDaEmpresa(e)) : c === "origem" ? nomeDaOrigem(e.origem) + (e.origem?.utm_campaign ?? "") : c === "ia" ? e.usou_sugestoes + e.usou_agente : e[c] ?? "";
 
 /** O que o dono da plataforma vê: cada empresa cliente em números, e o que ela pode usar. */
 export default function Plataforma() {
@@ -51,7 +53,7 @@ export default function Plataforma() {
   const lista = useMemo(() => {
     const termo = normalizarBusca(busca.texto.trim());
     return empresas
-      .filter((e) => (!VISOES[visao] || situacaoDe(e) === VISOES[visao]) && (!termo || normalizarBusca(`${nomeDaEmpresa(e)} ${e.nome} ${e.dono_nome ?? ""} ${e.dono_email ?? ""}`).includes(termo)))
+      .filter((e) => (!VISOES[visao] || situacaoDe(e) === VISOES[visao]) && (!termo || normalizarBusca(`${nomeDaEmpresa(e)} ${e.nome} ${e.dono_nome ?? ""} ${e.dono_email ?? ""} ${nomeDaOrigem(e.origem)} ${e.origem?.utm_campaign ?? ""}`).includes(termo)))
       .sort((a, b) => {
         const x = valorDe(a, sortKey), y = valorDe(b, sortKey);
         const r = typeof x === "number" && typeof y === "number" ? x - y : String(x).localeCompare(String(y));
@@ -66,7 +68,7 @@ export default function Plataforma() {
   const limpar = () => { busca.setTexto(""); mudar({ q: null, ver: null, pagina: null }); };
 
   return (
-    <Pagina preencher titulo="Plataforma" subtitulo={banco ? `O banco de dados ocupa ${formatarTamanho(banco)}` : "As empresas que usam o CRM"}>
+    <Pagina preencher acao={<MedicaoDosAnuncios />} titulo="Plataforma" subtitulo={banco ? `O banco de dados ocupa ${formatarTamanho(banco)}` : "As empresas que usam o CRM"}>
       <GradeDeIndicadores>
         <CartaoDeIndicador rotulo="Empresas" valor={formatarNumero(empresas.length)} subtexto={conta.novas ? `${conta.novas} ${pluralizar(conta.novas, "nova")} neste mês` : "Nenhuma nova neste mês"} selecionado={!visao} onClick={() => ver("")} />
         <CartaoDeIndicador rotulo="Ativas" valor={formatarNumero(conta.ativa)} subtexto={`Alguém entrou em ${DIAS_PARADA} dias`} selecionado={visao === "ativas"} onClick={() => ver("ativas")} />
@@ -74,7 +76,7 @@ export default function Plataforma() {
         <CartaoDeIndicador rotulo="Bloqueadas" valor={formatarNumero(conta.bloqueada)} subtexto="Sem acesso ao CRM" selecionado={visao === "bloqueadas"} onClick={() => ver("bloqueadas")} />
       </GradeDeIndicadores>
 
-      <BarraDeFerramentas busca={{ valor: busca.texto, onChange: busca.setTexto, placeholder: "Empresa ou e-mail", rotulo: "Buscar empresas clientes" }} contador={lista.length} />
+      <BarraDeFerramentas busca={{ valor: busca.texto, onChange: busca.setTexto, placeholder: "Empresa, e-mail ou campanha", rotulo: "Buscar empresas clientes" }} contador={lista.length} />
 
       <div className="flex min-h-0 flex-1 flex-col">
         {isPending ? <LoadingState linhas={8} />
@@ -90,6 +92,7 @@ export default function Plataforma() {
                   <TableRow>
                     <TableHead>{cabecalho("nome", "Empresa")}</TableHead>
                     <TableHead>Situação</TableHead>
+                    <TableHead className="hidden xl:table-cell">{cabecalho("origem", "Veio de")}</TableHead>
                     <TableHead className="hidden sm:table-cell">{cabecalho("ultimo_acesso", "Último acesso")}</TableHead>
                     <TableHead className="hidden md:table-cell">{cabecalho("pessoas", "Pessoas")}</TableHead>
                     <TableHead className="hidden md:table-cell">{cabecalho("contatos", "Contatos")}</TableHead>
@@ -110,6 +113,10 @@ export default function Plataforma() {
                         </div>
                       </TableCell>
                       <TableCell><SituacaoDaEmpresa empresa={e} /></TableCell>
+                      <TableCell className="hidden max-w-[12rem] xl:table-cell">
+                        <p className="truncate">{nomeDaOrigem(e.origem)}</p>
+                        {e.origem?.utm_campaign && <p className="truncate text-xs text-muted-foreground">{e.origem.utm_campaign}</p>}
+                      </TableCell>
                       <TableCell className="hidden whitespace-nowrap text-muted-foreground sm:table-cell">{e.ultimo_acesso ? formatarTempoRelativo(e.ultimo_acesso) : "Nunca entrou"}</TableCell>
                       <TableCell className="hidden tabular-nums md:table-cell">{e.pessoas || ""}</TableCell>
                       <TableCell className="hidden tabular-nums md:table-cell">{e.contatos ? formatarNumero(e.contatos) : ""}</TableCell>
