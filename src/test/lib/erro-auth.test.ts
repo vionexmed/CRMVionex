@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { aberturaDoAcesso, lembrarQuemEntrou, quemEntrou, TODAS_AS_FRASES } from "@/components/auth/abertura";
-import { contasLigadas, lerContasDoAparelho } from "@/components/auth/contas";
+import { contasLigadas, lerContasDoAparelho } from "@/lib/api/contas-de-entrada";
 import { readFileSync, statSync } from "node:fs";
 import { erroDoLink, mensagemErroAuth } from "@/lib/erro-auth";
 

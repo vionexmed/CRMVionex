@@ -207,7 +207,7 @@ não sugere ramo, chega depois do formulário, tem botão de pausa e não é bai
 
 O cumprimento e a frase da entrada saem de `auth/abertura.ts` (hora e dia do aparelho). Antes de entrar não se sabe
 quem é: o aparelho guarda só o primeiro nome de quem entrou por último nele. Os botões do Google e da Microsoft
-aparecem conforme o que está ligado no Supabase (`contas.ts` lê `/auth/v1/settings`), sem nada para mudar aqui.
+aparecem conforme o que está ligado no Supabase (`lib/api/contas-de-entrada.ts` lê `/auth/v1/settings`), sem nada para mudar aqui.
 **Microsoft só com a declaração opcional `xms_edov` no Entra**: sem ela o Supabase aceita como confirmado o e-mail
 que o dono de qualquer diretório escrever, e a pessoa entraria na conta, e na empresa, de outra.
 

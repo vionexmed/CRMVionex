@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Loader2 } from "@/components/icones";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
-import { contasLigadas, lerContasDoAparelho, type Conta } from "./contas";
+import { contasLigadas, lerContasDoAparelho, type Conta } from "@/lib/api/contas-de-entrada";
 
 /** Os logos oficiais, sem alterar cor nem forma: é o que Google e Microsoft pedem nestes botões. */
 const LOGOS: Record<Conta, ReactNode> = {
