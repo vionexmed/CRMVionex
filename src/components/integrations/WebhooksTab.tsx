@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Checkbox } from "@/components/ui/checkbox";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { useAcao } from "@/hooks/useAcao";
 import { supabase } from "@/integrations/supabase/client";
@@ -93,7 +94,7 @@ export function WebhooksTab({ orgId }: { orgId: string | null }) {
         </CardHeader>
         <CardContent>
           {isError ? <ErrorState titulo="Não foi possível carregar os webhooks" onTentarNovamente={() => void refetch()} />
-            : isPending ? null
+            : isPending ? <Skeleton className="h-control w-full" />
             : avisos.length === 0 ? <p className="text-sm text-muted-foreground">Nenhum webhook configurado.</p>
             : (
               <ul className="divide-y divide-border">

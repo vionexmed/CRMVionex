@@ -161,7 +161,7 @@ export function InstagramCard() {
     <>
       <CartaoDeIntegracao
         icone={LogoInstagram} nome="Instagram Direct" estado={ligado ? "ativo" : "disponivel"}
-        descricao={isPending && !!orgId ? "Verificando…" : ligado ? `@${conexao.username ?? "conta conectada"}` : semCredencial ? "Cadastre o app da Meta uma vez para a empresa" : "Receba e responda as mensagens do perfil"}
+        descricao={isPending && !!orgId ? undefined : ligado ? `@${conexao.username ?? "conta conectada"}` : semCredencial ? "Cadastre o app da Meta uma vez para a empresa" : "Receba e responda as mensagens do perfil"}
         nota={vencendo && (
           <BarraDeMensagem tom="atencao">
             {dias <= 0 ? "A autorização venceu" : `A autorização vence em ${dias} ${pluralizar(dias, "dia")} (${formatarData(conexao!.venceEm!)})`}. Reconecte para renovar.

@@ -1,19 +1,15 @@
-import * as React from "react";
+import { useSyncExternalStore } from "react";
 
-const MOBILE_BREAKPOINT = 768;
+const LARGURA_DO_CELULAR = 768;
 
+const assinar = (avisar: () => void) => {
+  const mql = window.matchMedia(`(max-width: ${LARGURA_DO_CELULAR - 1}px)`);
+  mql.addEventListener("change", avisar);
+  return () => mql.removeEventListener("change", avisar);
+};
+const ehCelular = () => window.innerWidth < LARGURA_DO_CELULAR;
+
+/** Certo já na primeira montagem: por efeito, a tela nascia no formato do computador e trocava em seguida. */
 export function useIsMobile() {
-  const [isMobile, setIsMobile] = React.useState<boolean | undefined>(undefined);
-
-  React.useEffect(() => {
-    const mql = window.matchMedia(`(max-width: ${MOBILE_BREAKPOINT - 1}px)`);
-    const onChange = () => {
-      setIsMobile(window.innerWidth < MOBILE_BREAKPOINT);
-    };
-    mql.addEventListener("change", onChange);
-    setIsMobile(window.innerWidth < MOBILE_BREAKPOINT);
-    return () => mql.removeEventListener("change", onChange);
-  }, []);
-
-  return !!isMobile;
+  return useSyncExternalStore(assinar, ehCelular, () => false);
 }

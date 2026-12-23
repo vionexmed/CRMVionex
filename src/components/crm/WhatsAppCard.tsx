@@ -74,8 +74,7 @@ export function WhatsAppCard() {
   const telefone = data?.numero?.display_phone_number ?? (data?.numero ? null : data?.antiga?.display_phone_number);
   const ligado = !!data?.numero || !!data?.antiga;
 
-  const resumo = isPending && !!orgId ? "Verificando…"
-    : ligado ? `${telefone ? formatarTelefone(telefone) : "Número conectado"}, para a equipe toda`
+  const resumo = ligado ? `${telefone ? formatarTelefone(telefone) : "Número conectado"}, para a equipe toda`
     : emUso ? "Falta conectar o número da empresa"
     : "Um número da empresa, a equipe toda atendendo";
   const estado = ligado ? "ativo" as const : "disponivel" as const;
@@ -83,7 +82,7 @@ export function WhatsAppCard() {
   return (
     <>
       <CartaoDeIntegracao
-        icone={LogoWhatsApp} nome="WhatsApp" descricao={resumo} estado={estado}
+        icone={LogoWhatsApp} nome="WhatsApp" descricao={isPending && !!orgId ? undefined : resumo} estado={estado}
         acoes={<Button variant="outline" size="sm" onClick={() => abrir("whatsapp")}><Settings2 />{!isAdmin ? "Ver" : ligado ? "Gerenciar" : "Conectar"}</Button>}
       />
       <PainelDeIntegracao chave="whatsapp" nome="WhatsApp da empresa" icone={LogoWhatsApp} descricao={resumo} estado={estado}>

@@ -212,7 +212,7 @@ export default function MyEmail() {
             <Card>
               <CardHeader className="flex-row items-start justify-between gap-3 space-y-0">
                 <div className="min-w-0 space-y-1">
-                  <CardTitle className="break-words">{conexao.email_address}</CardTitle>
+                  <CardTitle data-traco className="break-words">{conexao.email_address}</CardTitle>
                   <CardDescription>{conexao.last_synced_at ? `Sincronizada em ${formatarDataHora(conexao.last_synced_at)}` : "Ainda não sincronizada"}</CardDescription>
                 </div>
                 <SeloComPonto tom={conexao.invalid_since ? "perigo" : "sucesso"}>{conexao.invalid_since ? "Sem acesso" : "Conectada"}</SeloComPonto>

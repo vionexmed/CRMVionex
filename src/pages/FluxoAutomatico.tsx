@@ -125,10 +125,10 @@ function Construtor({ gravado }: { gravado: ReturnType<typeof useAtendente>["dat
   const existe = escolhido !== null && c.fluxo.blocos.some((b) => b.id === escolhido);
   return (
     <div className="flex min-h-0 flex-1 flex-col">
-      <div role="toolbar" aria-label="Fluxo automático" className="nokey flex min-h-14 shrink-0 items-center gap-2 overflow-x-auto border-b border-border bg-card px-4 py-2 md:px-5">
+      <div role="toolbar" data-fiel aria-label="Fluxo automático" className="nokey flex min-h-14 shrink-0 items-center gap-2 overflow-x-auto border-b border-border bg-card px-4 py-2 md:px-5">
         <Switch aria-labelledby={rotulo} checked={ligado} disabled={salvar.isPending || (!ligado && !!bloqueio)}
           onCheckedChange={(v) => void gravar(v, { ok: `Fluxo automático ${v ? "ligado" : "desligado"}`, erro: "Não foi possível mudar o fluxo automático" })} />
-        <p className="mr-auto shrink-0 whitespace-nowrap text-sm">
+        <p data-traco className="mr-auto shrink-0 whitespace-nowrap text-sm">
           <span id={rotulo} className="font-semibold">{ligado ? "Ligado" : "Desligado"}</span>
           {ligado && !!gravado?.respostas && <span className="ml-2 text-muted-foreground max-[1400px]:hidden">{formatarNumero(gravado.respostas)} {pluralizar(gravado.respostas, "mensagem", "mensagens")}, a última {formatarTempoRelativo(gravado.ultima_em)}</span>}
         </p>
@@ -161,7 +161,7 @@ function Construtor({ gravado }: { gravado: ReturnType<typeof useAtendente>["dat
       )}
 
       <div className="relative flex min-h-0 flex-1">
-        <aside aria-label="Blocos" className="w-52 shrink-0 overflow-y-auto border-r border-border bg-card p-3 max-lg:hidden">
+        <aside data-fiel aria-label="Blocos" className="w-52 shrink-0 overflow-y-auto border-r border-border bg-card p-3 max-lg:hidden">
           <p className="mb-2 px-1 text-xs text-muted-foreground">Arraste para o quadro</p>
           <ul className="space-y-1.5">
             {DA_PALETA.map((t) => {

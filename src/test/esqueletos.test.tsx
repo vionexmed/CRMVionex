@@ -4,6 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "eu" } }) }));
 import { AreaDaPagina } from "@/components/esqueletos/AreaDaPagina";
 import { Skeleton } from "@/components/ui/skeleton";
 import { chaveDaFoto, fotografar, guardarFoto, lerFoto, limparFotos, Tipo } from "@/lib/foto-da-tela";
@@ -41,6 +42,10 @@ describe("a foto da tela", () => {
   it("título que é dado vira barra, e tudo dentro dele também", () => {
     expect(textos("<h1 data-traco>Contrato da Ana</h1>")).toEqual([]);
     expect(textos("<div data-traco><h2>Ana Souza</h2></div>")).toEqual([]);
+    expect(textos("<div data-traco><ul><li>Ana Souza</li></ul></div>")).toEqual([]);
+    // O que está escrito mais perto manda, nos dois sentidos.
+    expect(textos("<div data-traco><div data-fiel><b>Todas as conversas</b></div><p>Ana Souza</p></div>")).toEqual(["Todas as conversas"]);
+    expect(textos("<div data-fiel><b>Etapas</b><p data-traco>Ana Souza</p></div>")).toEqual(["Etapas"]);
   });
 
   it("cada visão tem a sua, e a ficha de um negócio vale para todos", () => {
@@ -74,6 +79,18 @@ describe("a área da página", () => {
     await act(async () => { rerender(tela(<button>Novo contato</button>)); });
     await waitFor(() => expect(main).not.toHaveAttribute("aria-busy"));
     expect(document.querySelector('[aria-hidden="true"].pointer-events-none')).toBeNull();
+  });
+
+  it("foto de uma versão anterior só vale até o ensaio, e a primeira visita não fica sem desenho", async () => {
+    guardarFoto("/contacts?,,", foto("<h2>Coluna antiga</h2>"));
+    const guardada = Object.keys(localStorage).find((k) => k.includes("/contacts"))!;
+    localStorage.setItem(guardada, JSON.stringify({ ...JSON.parse(localStorage.getItem(guardada)!) as object, versao: "outra" }));
+    const pagina = <><h2>Coluna nova</h2><Skeleton /></>;
+    render(<div data-casca>{tela(pagina)}</div>);
+    await waitFor(() => expect(document.querySelector("[data-fora-da-foto]")).toHaveTextContent("Coluna nova"));
+    expect(document.querySelector("[data-fora-da-foto]")).not.toHaveTextContent("Coluna antiga");
+    // Fotografada, a página ensaiada sai: só a de verdade fica montada.
+    expect(document.querySelector(".vx-ensaio")).toBeNull();
   });
 
   it("com os dados já em mãos não mostra espera nenhuma", () => {

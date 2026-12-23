@@ -11,9 +11,11 @@
 export const Tipo = { Superficie: 0, Bloco: 1, Texto: 2, Icone: 3, Imagem: 4 } as const;
 export type Tracado = [viewBox: string, proporcao: string, ...caminhos: [d: string, espessura: number, transform: string][]];
 export type No = [tipo: number, x: number, y: number, largura: number, altura: number, estilo: number, extra?: string | Tracado];
-export type Foto = { estilos: string[]; nos: No[]; quando: number };
+export type Foto = { estilos: string[]; nos: No[]; quando: number; versao?: string };
 
 const PREFIXO = "vx:foto:";
+/** Quantos itens cada consulta trouxe (`quantidades.ts`). */
+export const QUANTIDADES = "vx:quantos";
 const MAX_FOTOS = 60;
 const MAX_NOS = 900;
 
@@ -38,7 +40,8 @@ const recorte = (r: Caixa, corte: Caixa) => {
 
 const LADOS = ["Top", "Right", "Bottom", "Left"] as const;
 
-export function fotografar(raiz: HTMLElement): Foto {
+/** `palco` é a página ensaiada, invisível de propósito: ela entra na foto assim mesmo. */
+export function fotografar(raiz: HTMLElement, palco?: Element): Foto {
   const nos: No[] = [];
   const estilos: string[] = [];
   const indices = new Map<string, number>();
@@ -64,7 +67,9 @@ export function fotografar(raiz: HTMLElement): Foto {
   const fonte = (cs: CSSStyleDeclaration) => `font:${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily};letter-spacing:${cs.letterSpacing};color:${cs.color}`;
 
   const superficie = (cs: CSSStyleDeclaration, r: Caixa, corte: Caixa, fiel: boolean) => {
-    const fundo = cor(cs.backgroundColor).opaca;
+    // Um degradê só aparece onde ele é da tela (o rosto do agente), nunca num gráfico.
+    const degrade = fiel && cs.backgroundImage.includes("gradient") && cs.backgroundImage;
+    const fundo = cor(cs.backgroundColor).opaca || !!degrade;
     // Vermelho de atraso, laranja de meta: é o dado que tinge, e ele ainda não chegou.
     const neutra = (c: string, token: string) => (!fiel && cor(c).tingida ? `hsl(var(${token}))` : c);
     const bordas = LADOS.map((l) => cs[`border${l}Style`] !== "none" && parseFloat(cs[`border${l}Width`]) > 0 && cor(cs[`border${l}Color`]).opaca);
@@ -72,7 +77,7 @@ export function fotografar(raiz: HTMLElement): Foto {
     if (!fundo && !sombra && !bordas.some(Boolean)) return;
     if (!cabe(cruzar(r, corte))) return;
     const css = [
-      fundo && `background:${neutra(cs.backgroundColor, "--card")}`,
+      degrade ? `background:${degrade}` : fundo && `background:${neutra(cs.backgroundColor, "--card")}`,
       sombra && `box-shadow:${cs.boxShadow}`,
       ...LADOS.map((l, i) => bordas[i] && `border-${l.toLowerCase()}:${cs[`border${l}Width`]} ${cs[`border${l}Style`]} ${neutra(cs[`border${l}Color`], "--border")}`),
       cs.borderRadius !== "0px" && `border-radius:${cs.borderRadius}`,
@@ -86,15 +91,33 @@ export function fotografar(raiz: HTMLElement): Foto {
     if (pequeno && !fiel) return guardar(Tipo.Bloco, cruzar(r, corte), "border-radius:5px");
     if (!cabe(cruzar(r, corte))) return;
     const caminhos: [string, number, string][] = [];
-    for (const forma of svg.querySelectorAll<SVGGraphicsElement>("path, rect")) {
+    for (const forma of svg.querySelectorAll<SVGGraphicsElement>("path, rect, circle")) {
       const cs = getComputedStyle(forma);
+      // O pontilhado de um fundo não é uma mancha do tamanho da tela.
+      if (forma.closest("defs, pattern") || cs.fill.startsWith("url(")) continue;
       if (forma instanceof SVGPathElement) {
         const d = forma.getAttribute("d") ?? "";
         const espessura = cs.stroke !== "none" ? parseFloat(cs.strokeWidth) || 0 : 0;
         if (d.length < 3000) caminhos.push([d, espessura, forma.getAttribute("transform") ?? ""]);
+      } else if (forma instanceof SVGCircleElement) {
+        // Cada fatia de uma rosca é um círculo tracejado: sem os dados, é o anel inteiro, uma vez.
+        const [cx, cy, raio] = ["cx", "cy", "r"].map((a) => parseFloat(forma.getAttribute(a) ?? "0"));
+        const d = `M${cx - raio} ${cy}a${raio} ${raio} 0 1 0 ${2 * raio} 0a${raio} ${raio} 0 1 0 ${-2 * raio} 0`;
+        if (raio && !caminhos.some((c) => c[0] === d)) caminhos.push([d, cs.stroke !== "none" ? parseFloat(cs.strokeWidth) || 0 : 0, ""]);
       } else if (cs.fill !== "none") guardar(Tipo.Bloco, cruzar(caixaDe(forma.getBoundingClientRect()), corte), "border-radius:3px");
     }
     if (caminhos.length) guardar(Tipo.Icone, r, `color:${fiel ? getComputedStyle(svg).color : "hsl(var(--esqueleto))"}`, [svg.getAttribute("viewBox") ?? "0 0 20 20", svg.getAttribute("preserveAspectRatio") ?? "", ...caminhos]);
+  };
+
+  /** A luz em volta da caixa do agente. */
+  const brilho = (el: HTMLElement, r: Caixa, corte: Caixa) => {
+    for (const p of ["::before", "::after"]) {
+      const cs = getComputedStyle(el, p);
+      if (cs.content === "none" || cs.position !== "absolute" || !cs.backgroundImage.includes("gradient")) continue;
+      const [topo, direita, base, esquerda] = [cs.top, cs.right, cs.bottom, cs.left].map(parseFloat);
+      const c = { x: r.x + esquerda, y: r.y + topo, dir: r.dir - direita, base: r.base - base };
+      guardar(Tipo.Superficie, c, [`background:${cs.backgroundImage}`, `border-radius:${cs.borderRadius}`, `opacity:${cs.opacity}`, cs.filter !== "none" && `filter:${cs.filter}`, recorte(c, corte)].filter(Boolean).join(";"));
+    }
   };
 
   /** A marca da aba aberta é um pseudo-elemento: não está na árvore, mas está na tela. */
@@ -113,13 +136,14 @@ export function fotografar(raiz: HTMLElement): Foto {
     const temArea = cabe(r);
     if (temArea && !cabe(cruzar(r, corte))) return;
     const cs = getComputedStyle(el);
-    if (cs.display === "none" || cs.visibility === "hidden" || parseFloat(cs.opacity) < 0.05) return;
+    if (cs.display === "none" || cs.visibility === "hidden" || (parseFloat(cs.opacity) < 0.05 && el !== palco) || el.hasAttribute("data-fora-da-foto")) return;
     if (el instanceof SVGSVGElement) return desenho(el, r, corte, herdado === "fiel");
     if (!(el instanceof HTMLElement)) return;
     // `.sr-only`: existe para o leitor de tela, não na tela.
     if (cs.position === "absolute" && r.dir - r.x <= 1 && r.base - r.y <= 1) return;
-    const modo: Modo = herdado === "traco" || el.hasAttribute("data-traco") ? "traco"
-      : herdado || el.hasAttribute("data-fiel") || el.matches("h1, h2, th, dt, label, [role=columnheader], [role=tab]") ? "fiel" : null;
+    // O que está escrito mais perto manda; as etiquetas de sempre só valem fora de um trecho de dados.
+    const modo: Modo = el.hasAttribute("data-traco") ? "traco" : el.hasAttribute("data-fiel") ? "fiel"
+      : herdado ?? (el.matches("h1, h2, th, dt, label, [role=columnheader], [role=tab]") ? "fiel" : null);
     const fiel = modo === "fiel";
 
     if (el.matches("img, canvas, video")) {
@@ -133,7 +157,9 @@ export function fotografar(raiz: HTMLElement): Foto {
       const botao = el.matches("button, a") && (fundo.opaca || cs.borderTopStyle !== "none" && parseFloat(cs.borderTopWidth) > 0);
       // O trilho de uma barra de progresso: quem vira bloco é o preenchimento.
       const trilho = !!el.firstElementChild && !el.textContent && cor(getComputedStyle(el.firstElementChild).backgroundColor).viva;
-      const pequeno = baixo && (botao || (fundo.opaca && r.dir - r.x <= 240));
+      // Selo ou seletor com contorno é o contorno e uma barra dentro, e não uma mancha cinza.
+      const contornado = !fundo.viva && cs.borderTopStyle !== "none" && parseFloat(cs.borderTopWidth) > 0 && cor(cs.borderTopColor).opaca && !!el.textContent;
+      const pequeno = baixo && !contornado && (botao || (fundo.opaca && r.dir - r.x <= 240));
       if ((fundo.viva && (baixo || !el.textContent)) || (pequeno && !trilho)) return guardar(Tipo.Bloco, cruzar(r, corte), `border-radius:${cs.borderRadius}`);
     }
     // O número do sininho muda o tempo todo: sem ele, melhor que com um risco no lugar.
@@ -144,6 +170,7 @@ export function fotografar(raiz: HTMLElement): Foto {
       nos.splice(0, nos.length, ...visiveis);
     }
     if (temArea) superficie(cs, r, corte, fiel);
+    if (fiel && temArea) brilho(el, r, corte);
     if (fiel && el.matches("[aria-selected=true], [aria-current], [data-state=active]")) marca(el, r, corte);
 
     if (el instanceof HTMLInputElement || el instanceof HTMLTextAreaElement) {
@@ -196,6 +223,11 @@ function chaveCompleta(chave: string) {
   return `${PREFIXO}${chave}|${window.innerWidth}|${lateral}|${document.documentElement.classList.contains("dark") ? "d" : "l"}`;
 }
 
+/** O arquivo de entrada leva o resumo do build no nome: mudou, a tela pode ter mudado. */
+const versaoDeAgora = () => document.querySelector<HTMLScriptElement>('script[type="module"][src]')?.src ?? "";
+/** Foto de uma versão anterior só serve até o arquivo da página chegar. */
+export const estaEmDia = (foto: Foto | null) => foto?.versao === versaoDeAgora();
+
 export function lerFoto(chave: string): Foto | null {
   try {
     const f = JSON.parse(localStorage.getItem(chaveCompleta(chave)) ?? "null") as Foto | null;
@@ -213,10 +245,10 @@ export function guardarFoto(chave: string, foto: Foto) {
       const idade = (k: string) => { try { return (JSON.parse(localStorage.getItem(k) ?? "{}") as Partial<Foto>).quando ?? 0; } catch { return 0; } };
       outras.map((k) => [k, idade(k)] as const).sort((a, b) => a[1] - b[1]).slice(0, 10).forEach(([k]) => localStorage.removeItem(k));
     }
-    localStorage.setItem(completa, JSON.stringify(foto));
+    localStorage.setItem(completa, JSON.stringify({ ...foto, versao: versaoDeAgora() }));
   } catch { /* Sem espaço ou sem armazenamento: a próxima espera usa o desenho padrão da rota. */ }
 }
 
 export function limparFotos() {
-  try { fotosGuardadas().forEach((k) => localStorage.removeItem(k)); } catch { /* nada guardado */ }
+  try { [...fotosGuardadas(), QUANTIDADES].forEach((k) => localStorage.removeItem(k)); } catch { /* nada guardado */ }
 }

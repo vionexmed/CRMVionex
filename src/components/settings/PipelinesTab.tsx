@@ -1,5 +1,5 @@
-import { useState, useEffect, useCallback } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import type { Database } from "@/integrations/supabase/types";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -21,6 +21,7 @@ type Funil = Database["public"]["Tables"]["pipelines"]["Row"];
 type Etapa = Database["public"]["Tables"]["pipeline_stages"]["Row"];
 type Motivo = Database["public"]["Tables"]["loss_reasons"]["Row"];
 type MudancaDeEtapa = Partial<{ name: string; win_probability: number }>;
+const VAZIO = { pipelines: [] as Funil[], stages: [] as Etapa[], lossReasons: [] as Motivo[] };
 
 /** O que está para ser apagado, com o que já se sabe que impede. */
 type Exclusao = { tipo: "funil" | "etapa" | "motivo"; id: string; nome: string; impedimento: string | null };
@@ -28,49 +29,41 @@ type Exclusao = { tipo: "funil" | "etapa" | "motivo"; id: string; nome: string; 
 export function PipelinesTab({ orgId }: { orgId: string | null }) {
   const agir = useAcao();
   const cache = useQueryClient();
-  const [pipelines, setPipelines] = useState<Funil[]>([]);
-  const [stages, setStages] = useState<Etapa[]>([]);
-  const [selectedPipeline, setSelectedPipeline] = useState("");
+  const [escolhido, setSelectedPipeline] = useState("");
   const [newPipelineName, setNewPipelineName] = useState("");
   const [newStageName, setNewStageName] = useState("");
   const [newStageProb, setNewStageProb] = useState("");
-  const [lossReasons, setLossReasons] = useState<Motivo[]>([]);
   const [newLossReason, setNewLossReason] = useState("");
   const [excluindo, setExcluindo] = useState<Exclusao | null>(null);
-  const [estado, setEstado] = useState<"carregando" | "falhou" | "pronto">("carregando");
 
   // Edições ainda não gravadas, por id de etapa. Sem isto, cada tecla digitada
   // no nome seria um UPDATE.
   const [rascunho, setRascunho] = useState<Record<string, MudancaDeEtapa>>({});
 
-  const fetchAll = useCallback(async () => {
-    if (!orgId) return;
-    const [fp, fs, fl] = await Promise.all([
-      supabase.from("pipelines").select("*").eq("org_id", orgId).order("created_at"),
-      supabase.from("pipeline_stages").select("*").eq("org_id", orgId).order("order"),
-      supabase.from("loss_reasons").select("*").eq("org_id", orgId).order("label"),
-    ]);
+  const chave = ["pipelines", orgId, "edicao"] as const;
+  const { data, isPending, isError, refetch } = useQuery({
+    queryKey: chave,
+    enabled: !!orgId,
     // Falha de leitura não é "nenhum funil": a tela oferecia criar o primeiro a quem já tinha três.
-    if (fp.error || fs.error || fl.error) { setEstado("falhou"); return; }
-    const p = fp.data;
-    setPipelines(p ?? []);
-    setStages(fs.data ?? []);
-    setLossReasons(fl.data ?? []);
-    setEstado("pronto");
-    setSelectedPipeline((atual) => (p?.some((f) => f.id === atual) ? atual : p?.[0]?.id ?? ""));
-  }, [orgId]);
-
-  useEffect(() => { void fetchAll(); }, [fetchAll]);
+    queryFn: async () => {
+      const [funis, etapas, motivos] = await Promise.all([
+        supabase.from("pipelines").select("*").eq("org_id", orgId!).order("created_at").throwOnError(),
+        supabase.from("pipeline_stages").select("*").eq("org_id", orgId!).order("order").throwOnError(),
+        supabase.from("loss_reasons").select("*").eq("org_id", orgId!).order("label").throwOnError(),
+      ]);
+      return { pipelines: (funis.data ?? []) as Funil[], stages: (etapas.data ?? []) as Etapa[], lossReasons: (motivos.data ?? []) as Motivo[] };
+    },
+  });
+  const { pipelines, stages, lossReasons } = data ?? VAZIO;
+  // O escolhido pode ter sido excluído: vale o primeiro.
+  const selectedPipeline = pipelines.some((f) => f.id === escolhido) ? escolhido : pipelines[0]?.id ?? "";
 
   /**
-   * Relê a tela E derruba o cache das outras. Sem a segunda parte, o Pipeline e o
-   * diálogo de perda continuavam com os funis e motivos de antes até recarregar.
+   * Relê a tela E derruba o cache das outras: sem isso, o Pipeline e o diálogo de perda
+   * continuavam com os funis e motivos de antes até recarregar.
    */
   const atualizar = async () => {
-    for (const chave of ["pipelines", "pipeline_stages", "loss-reasons"]) {
-      void cache.invalidateQueries({ queryKey: [chave] });
-    }
-    await fetchAll();
+    await Promise.all(["pipelines", "pipeline_stages", "loss-reasons"].map((assunto) => cache.invalidateQueries({ queryKey: [assunto] })));
   };
 
   const createPipeline = async () => {
@@ -135,10 +128,10 @@ export function PipelinesTab({ orgId }: { orgId: string | null }) {
     // Regrava pela POSIÇÃO: trocar os dois valores de `order` não fazia nada quando as
     // duas etapas tinham o mesmo número, o que acontece em funil importado.
     const mudaram = nova.map((s, i) => ({ s, i })).filter(({ s, i }) => s.order !== i);
-    setStages((todas) => todas.map((s) => {
+    cache.setQueryData<typeof data>(chave, (d) => d && ({ ...d, stages: d.stages.map((s) => {
       const i = nova.findIndex((n) => n.id === s.id);
       return i < 0 ? s : { ...s, order: i };
-    }));
+    }) }));
     await agir(() => Promise.all(mudaram.map(({ s, i }) =>
       gravar(supabase.from("pipeline_stages").update({ order: i }).eq("id", s.id)))),
     { erro: "Não foi possível mudar a ordem" });
@@ -198,8 +191,8 @@ export function PipelinesTab({ orgId }: { orgId: string | null }) {
     if (e.key === "Enter") { e.preventDefault(); acao(); }
   };
 
-  if (estado === "falhou") return <ErrorState titulo="Não foi possível carregar os funis" onTentarNovamente={() => void fetchAll()} />;
-  if (estado === "carregando") return <LoadingState linhas={5} />;
+  if (isError) return <ErrorState titulo="Não foi possível carregar os funis" onTentarNovamente={() => void refetch()} />;
+  if (isPending) return <LoadingState linhas={5} />;
 
   return (
     <>
@@ -237,7 +230,7 @@ export function PipelinesTab({ orgId }: { orgId: string | null }) {
       {funilAtual && (
         <Card>
           <CardHeader>
-            <CardTitle>Etapas de {funilAtual.name}</CardTitle>
+            <CardTitle data-traco>Etapas de {funilAtual.name}</CardTitle>
             {/* Dizia "Arraste para reordenar" e não havia arraste nenhum. */}
             <CardDescription>Nome e chance de ganho de cada etapa. A cor acompanha a posição; use as setas para reordenar.</CardDescription>
           </CardHeader>

@@ -60,7 +60,7 @@ export function Conversa({ largo = false }: { largo?: boolean }) {
       <div ref={rolagem} onScroll={(e) => { const el = e.currentTarget; setNoFim(el.scrollHeight - el.scrollTop - el.clientHeight < 80); }}
         className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
         {vazia ? (
-          <div className={cn(coluna, "flex min-h-full flex-col items-center justify-center gap-5 py-8 text-center")}>
+          <div data-fiel className={cn(coluna, "flex min-h-full flex-col items-center justify-center gap-5 py-8 text-center")}>
             <Rosto grande />
             <div>
               <h2 className="vx-titulo-painel">{nome ? `Como posso ajudar, ${nome}?` : "Como posso ajudar?"}</h2>
@@ -95,7 +95,7 @@ export function Conversa({ largo = false }: { largo?: boolean }) {
       </div>
       <form className={cn(coluna, "shrink-0 pb-4 pt-2")} onSubmit={(e) => { e.preventDefault(); enviar(texto); }}>
         {erro && <p role="alert" className="mb-3 flex items-start gap-2 text-sm text-destructive"><AlertCircle aria-hidden="true" className="mt-0.5 h-4 w-4 shrink-0" />{erro}</p>}
-        <div className="vx-ia rounded-lg" data-lendo={!!aqui || undefined}>
+        <div data-fiel={!texto || undefined} className="vx-ia rounded-lg" data-lendo={!!aqui || undefined}>
           <div className="vx-ia-miolo flex items-end gap-2 p-1.5 pl-3">
             <textarea ref={campo} rows={1} value={texto} maxLength={TAMANHO_DA_PERGUNTA} aria-label="Pergunte ou peça algo ao agente" placeholder="Pergunte ou peça algo"
               onChange={(e) => escrever(e.target.value)}

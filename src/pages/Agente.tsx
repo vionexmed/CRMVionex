@@ -15,6 +15,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import { agenteApi, type ConversaDoAgente } from "@/lib/api/agente";
 import { cn } from "@/lib/utils";
 
+const SEM_TITULO = "Nova conversa";
+
 /** O agente em tela cheia: as conversas guardadas à esquerda e a conversa aberta no centro. */
 export default function Agente() {
   const ligado = useIaNoPlano();
@@ -37,7 +39,7 @@ export default function Agente() {
 
   const comecar = () => { trocar(null); setParams({}); setVerLista(false); };
   const abrir = (c: string) => { setParams({ conversa: c }); setVerLista(false); };
-  const titulo = conversas.find((c) => c.id === id)?.titulo ?? "Nova conversa";
+  const titulo = conversas.find((c) => c.id === id)?.titulo ?? SEM_TITULO;
   const apagar = async () => {
     const c = apagando;
     if (c && await agir(() => agenteApi.excluir(c.id), { ok: "Conversa excluída", erro: "Não foi possível excluir" })) {
@@ -50,7 +52,7 @@ export default function Agente() {
   return (
     <div className="flex min-h-0 min-w-0 flex-1">
       <aside aria-label="Conversas com o agente" className={cn("w-full shrink-0 flex-col border-border bg-card md:flex md:w-64 md:border-r", celular && verLista ? "flex" : "hidden")}>
-        <div className="shrink-0 p-4 pb-2">
+        <div data-fiel className="shrink-0 p-4 pb-2">
           <h1 className="vx-titulo-tela mb-4">Agente</h1>
           <Button className="w-full" onClick={comecar}><Plus aria-hidden="true" />Nova conversa</Button>
         </div>
@@ -80,7 +82,7 @@ export default function Agente() {
       <section aria-label="Conversa" className={cn("min-h-0 min-w-0 flex-1 flex-col bg-background", celular && verLista ? "hidden" : "flex")}>
         <header className="flex h-14 shrink-0 items-center gap-2 border-b border-border bg-card px-4 md:px-6">
           {celular && <Button variant="ghost" size="icon" className="-ml-2 h-11 w-11 shrink-0" aria-label="Ver as conversas" onClick={() => setVerLista(true)}>{conversas.length ? <ArrowLeft aria-hidden="true" /> : <MessageSquare aria-hidden="true" />}</Button>}
-          <h2 className="vx-titulo-secao min-w-0 truncate">{titulo}</h2>
+          <h2 data-traco={titulo !== SEM_TITULO || undefined} className="vx-titulo-secao min-w-0 truncate">{titulo}</h2>
         </header>
         <Conversa largo />
       </section>

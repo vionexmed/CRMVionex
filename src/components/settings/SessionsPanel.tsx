@@ -83,7 +83,7 @@ export default function SessionsPanel({ isAdmin }: { isAdmin: boolean }) {
             <div className="flex items-center gap-3 border-b border-border px-[var(--respiro)] py-3">
               <Iniciais nome={p.pessoa} destaque={eu} />
               <div className="min-w-0">
-                <h2 className="truncate vx-titulo-item">{p.pessoa}{eu && <span className="font-normal text-muted-foreground"> (você)</span>}</h2>
+                <h2 data-traco className="truncate vx-titulo-item">{p.pessoa}{eu && <span className="font-normal text-muted-foreground"> (você)</span>}</h2>
                 <p className="truncate text-xs text-muted-foreground">{p.email} · {PAPEL[p.papel] ?? "Sem papel"}</p>
               </div>
             </div>

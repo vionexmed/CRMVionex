@@ -6,6 +6,7 @@ import { BlocoDeCodigo, LinhaParaCopiar } from "@/components/integrations/BlocoD
 import { AbasSegmentadas, BarraDeMensagem } from "@/components/padrao";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { supabase } from "@/integrations/supabase/client";
 import { enderecoPublico } from "@/lib/endereco-publico";
@@ -37,7 +38,7 @@ type Exemplo = (typeof EXEMPLOS)[number]["valor"];
 
 export function LeadCaptureTab({ orgId }: { orgId: string | null }) {
   const [exemplo, setExemplo] = useState<Exemplo>("html");
-  const { data: chaves, isSuccess } = useChavesDeApi(orgId);
+  const { data: chaves, isSuccess, isPending } = useChavesDeApi(orgId);
   const { data: funis = [] } = useQuery({
     queryKey: ["pipelines", orgId, "codigos"],
     enabled: !!orgId,
@@ -170,6 +171,7 @@ fetch("${endpoint}", {
 
   return (
     <>
+      {isPending && !!orgId && <Skeleton className="h-control w-full" />}
       {semChave && (
         <BarraDeMensagem tom="atencao" acao={<Button asChild variant="ghost" size="sm"><Link to="/settings/integrations?aba=api">Gerar chave</Link></Button>}>
           O formulário precisa de uma chave do tipo “Formulário do site”, e ainda não há nenhuma ativa.

@@ -83,7 +83,7 @@ export function ListaDeEmails({
   const rotulo = rotuloDaPasta(pasta);
   return (
     <section aria-label="E-mails" className={cn("min-h-0 min-w-0 flex-col bg-card", className)}>
-      <div className="space-y-2 px-4 pb-2 pt-3">
+      <div data-fiel className="space-y-2 px-4 pb-2 pt-3">
         <div className="flex h-8 items-center gap-1">
           {/* Com a coluna de pastas escondida (ou sem espaço para ela), o título vira o menu. */}
           <h2 className={cn("hidden min-w-0 flex-1 truncate text-base font-semibold", pastasVisiveis && "lg:block")}>{rotulo}</h2>

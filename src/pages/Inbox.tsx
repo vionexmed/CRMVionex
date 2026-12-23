@@ -171,7 +171,7 @@ export default function Inbox() {
 
   return (
     <div className="flex min-h-0 min-w-0 flex-1">
-      <nav aria-label="Pastas" className={cn("hidden w-52 shrink-0 overflow-y-auto border-r border-border p-2", pastasVisiveis && !ampla && "lg:block")}>
+      <nav data-fiel aria-label="Pastas" className={cn("hidden w-52 shrink-0 overflow-y-auto border-r border-border p-2", pastasVisiveis && !ampla && "lg:block")}>
         <ul>
           {PASTAS.map((p) => {
             const ativa = p.id === pasta;

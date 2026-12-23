@@ -26,7 +26,7 @@ export function CartaoDeRelatorio({
   const corpo = carregando ? <Skeleton className="h-40" /> : vazio ? <VazioDoBloco>{vazio}</VazioDoBloco> : null;
   return (
     <Card className={cn("min-w-0 overflow-hidden", rente && "vx-rente", className)}>
-      <CardHeader className={cn(rente && "pb-2")}>
+      <CardHeader data-fiel className={cn(rente && "pb-2")}>
         <div className={cn("flex flex-wrap justify-between gap-x-4 gap-y-2", descricao ? "items-start" : "items-center")}>
           <div className="min-w-0">
             <CardTitle>{titulo}</CardTitle>

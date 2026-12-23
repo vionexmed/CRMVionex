@@ -2,38 +2,37 @@ import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useLocation } from "react-router-dom";
 import { temSobreposicao } from "@/components/atalhos/atalhos";
-import { chaveDaFoto, fotografar, guardarFoto, lerFoto, type Foto } from "@/lib/foto-da-tela";
+import { chaveDaFoto, estaEmDia, fotografar, guardarFoto, lerFoto, type Foto } from "@/lib/foto-da-tela";
 import { cn } from "@/lib/utils";
+import { Ensaio, type Lugar } from "./Ensaio";
 import { FotoDaTela } from "./FotoDaTela";
 import { EsqueletoPadrao } from "./padrao";
+import { anotarQuantidades } from "./quantidades";
 
 /** Uma página que não termina de carregar aparece assim mesmo, com a espera de cada parte à vista. */
 const LIMITE_MS = 4000;
 const CALMARIA_MS = 1200;
 const ENTRE_FOTOS_MS = 20_000;
 
-type Espera = { chave: string; foto: Foto | null; x: number; y: number; topo: number; esquerda: number; largura: number; altura: number };
+type Espera = Lugar & { chave: string; foto: Foto | null; ensaiar: boolean; x: number; y: number };
 
 /**
  * O lugar da página. Enquanto há `.vx-esqueleto` dentro dela (o arquivo da rota ou os dados ainda
  * vêm), quem se vê é a foto da última visita, e a página se monta por baixo, transparente: os
  * botões já estão no lugar e já respondem. Quando a última espera some, ela aparece inteira, de
  * uma vez, sem cada cartão chegar numa hora. Depois disso, a tela em repouso é fotografada.
+ * Sem foto que sirva (primeira visita, versão nova, janela de outro tamanho), ela sai do `Ensaio`.
  */
 export function AreaDaPagina({ className, children }: { className?: string; children: ReactNode }) {
   const { pathname, search } = useLocation();
   const chave = chaveDaFoto(pathname, search);
   const consultas = useQueryClient();
   const main = useRef<HTMLElement>(null);
-  const rotaAnterior = useRef<string | null>(null);
   const [espera, setEspera] = useState<Espera | null>(null);
 
   useLayoutEffect(() => {
     const el = main.current;
     if (!el) return;
-    const rota = chave.split("?")[0];
-    const outraRota = rotaAnterior.current !== rota;
-    rotaAnterior.current = rota;
     const inicio = Date.now();
     let esperando = false;
     let quadro = 0;
@@ -50,7 +49,7 @@ export function AreaDaPagina({ className, children }: { className?: string; chil
         if (consultas.isFetching() > 0) return agendarFoto();
         ultimaFoto = Date.now();
         // Uma foto que falha só deixa a próxima espera com o desenho padrão.
-        try { guardarFoto(chave, fotografar(casca)); } catch (e) { console.warn("Foto da tela não tirada", e); }
+        try { guardarFoto(chave, fotografar(casca)); anotarQuantidades(consultas); } catch (e) { console.warn("Foto da tela não tirada", e); }
       }, Math.max(CALMARIA_MS, ultimaFoto + ENTRE_FOTOS_MS - Date.now()));
     };
     const conferir = () => {
@@ -68,12 +67,13 @@ export function AreaDaPagina({ className, children }: { className?: string; chil
     };
     const mudou = () => { if (!quadro) quadro = requestAnimationFrame(conferir); };
 
-    const foto = ocupada() ? lerFoto(chave) : null;
-    // Trocar de aba dentro da página sem foto: a própria aba mostra a espera dela, e o resto fica.
-    if (ocupada() && (foto || outraRota)) {
+    if (ocupada()) {
       esperando = true;
+      const foto = lerFoto(chave);
       const r = el.getBoundingClientRect();
-      setEspera({ chave, foto, x: r.left, y: r.top, topo: el.offsetTop, esquerda: el.offsetLeft, largura: r.width, altura: r.height });
+      // Com `action` a página abre uma janela ao montar, e o ensaio abriria outra.
+      const ensaiar = !estaEmDia(foto) && !new URLSearchParams(window.location.search).has("action");
+      setEspera({ chave, foto, ensaiar, x: r.left, y: r.top, topo: el.offsetTop, esquerda: el.offsetLeft, largura: r.width, altura: r.height });
     } else {
       setEspera(null);
       agendarFoto();
@@ -96,9 +96,12 @@ export function AreaDaPagina({ className, children }: { className?: string; chil
   return (
     <>
       <main ref={main} data-rolagem="pagina" aria-busy={escondida || undefined} className={cn("vx-page min-h-0 min-w-0 flex-1", className, escondida && "vx-montando")}>{children}</main>
+      {escondida && espera.ensaiar && (
+        <Ensaio key={chave} className={className} lugar={espera} aoFotografar={(foto) => setEspera((e) => (e?.chave === chave ? { ...e, ensaiar: false, foto: foto ?? e.foto } : e))}>{children}</Ensaio>
+      )}
       {escondida && (
-        <div aria-hidden="true" className="pointer-events-none absolute overflow-hidden" style={{ top: espera.topo, left: espera.esquerda, width: espera.largura, height: espera.altura }}>
-          {espera.foto ? <FotoDaTela foto={espera.foto} x={espera.x} y={espera.y} /> : <div className={cn("h-full", className, "overflow-hidden")}><EsqueletoPadrao pathname={pathname} busca={search} /></div>}
+        <div aria-hidden="true" data-fora-da-foto className="pointer-events-none absolute overflow-hidden" style={{ top: espera.topo, left: espera.esquerda, width: espera.largura, height: espera.altura }}>
+          {espera.foto ? <FotoDaTela foto={espera.foto} x={espera.x} y={espera.y} /> : <div className={cn("vx-se-demorar h-full", className, "overflow-hidden")}><EsqueletoPadrao pathname={pathname} busca={search} /></div>}
         </div>
       )}
     </>

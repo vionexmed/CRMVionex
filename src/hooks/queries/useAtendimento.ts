@@ -1,3 +1,4 @@
+import { useEnsaiando } from "@/components/esqueletos/ensaiando";
 import { useEffect } from "react";
 import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -107,9 +108,10 @@ function mensagemDaLinha(
 export function useAtendimentoAoVivo() {
   const { orgId } = useOrg();
   const qc = useQueryClient();
+  const ensaiando = useEnsaiando();
 
   useEffect(() => {
-    if (!orgId) return;
+    if (!orgId || ensaiando) return;
 
     const aplicar = (m: MensagemUnificada) => {
       qc.setQueryData<DadosDoAtendimento>(atendimentoKeys.tudo(orgId), (antes) => {
@@ -150,7 +152,7 @@ export function useAtendimentoAoVivo() {
       assinar("instagram", "instagram_messages"),
     ];
     return () => { for (const c of canais) supabase.removeChannel(c); };
-  }, [orgId, qc]);
+  }, [orgId, qc, ensaiando]);
 }
 
 /** Abrir a conversa é ler. A tela muda na hora e o banco vem atrás; em seguida caem os números da lateral. */

@@ -14,6 +14,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { gravar } from "@/lib/erro-supabase";
 import { formatarData, formatarNumero, formatarTempoRelativo, pluralizar } from "@/lib/formato";
 import { enderecoPublico } from "@/lib/endereco-publico";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 
 /** `formulario` só cadastra lead e pode ficar no código do site; `sistema` lê e grava, e não pode. */
@@ -115,7 +116,7 @@ export function ApiKeysTab({ orgId, userId }: { orgId: string | null; userId?: s
           )}
 
           {isError ? <ErrorState titulo="Não foi possível carregar as chaves" onTentarNovamente={() => void refetch()} />
-            : isPending ? null
+            : isPending ? <Skeleton className="h-control w-full" />
             : chaves.length === 0 ? <p className="py-2 text-sm text-muted-foreground">Nenhuma chave gerada ainda.</p>
             : (
               <ul className="divide-y divide-border">

@@ -99,7 +99,7 @@ export function ListaDeConversas({
   const filtrando = !!busca.trim() || filtro !== "todos" || fila !== "todas";
   return (
     <aside aria-label="Conversas" className={cn("min-h-0 min-w-0 flex-col bg-card", className)}>
-      <div className="space-y-3 px-4 pb-3 pt-3">
+      <div data-fiel className="space-y-3 px-4 pb-3 pt-3">
         <div className="relative">
           <Search aria-hidden="true" className="pointer-events-none absolute left-2.5 top-1/2 -mt-2 h-4 w-4 text-muted-foreground" />
           <input

@@ -775,6 +775,12 @@
 .vx-pulsa, .vx-barra { animation: vxPulsa 1600ms ease-in-out infinite; }
 /* A página se montando por baixo do esqueleto: transparente, e não escondida, para o foco e o clique já valerem. */
 .vx-page.vx-montando { opacity: 0; animation: none; }
+/* A página montada com amostra só para a foto. Sem animação: no primeiro quadro, o que entra subindo ainda é invisível. */
+.vx-ensaio { opacity: 0; }
+.vx-ensaio *, .vx-ensaio *::before, .vx-ensaio *::after { animation: none !important; transition: none !important; }
+/* O desenho padrão, só para quando o arquivo da página demora: num piscar, ele seria um esqueleto a mais. */
+.vx-se-demorar { animation: vxAparece 160ms 280ms both; }
+@keyframes vxAparece { from { opacity: 0; } }
 
 /* Stagger de entrada para listas de cards */
 .vx-stagger > * { animation: vxFadeUp 200ms var(--motion-ease) backwards; }

@@ -1,4 +1,5 @@
 import { useEffect, useRef } from "react";
+import { useEnsaiando } from "@/components/esqueletos/ensaiando";
 import { supabase } from "@/integrations/supabase/client";
 
 /** Quanto esperar por mais mudanças antes de reler. */
@@ -17,9 +18,10 @@ export const TETO_MS = 6000;
 export function useAoVivo(tabela: "deals" | "contacts" | "companies", orgId: string | null | undefined, aoMudar: () => void) {
   const chamar = useRef(aoMudar);
   chamar.current = aoMudar;
+  const ensaiando = useEnsaiando();
 
   useEffect(() => {
-    if (!orgId) return;
+    if (!orgId || ensaiando) return;
     let espera: ReturnType<typeof setTimeout> | undefined;
     let desde = 0;
     const reler = () => {
@@ -45,5 +47,5 @@ export function useAoVivo(tabela: "deals" | "contacts" | "companies", orgId: str
       document.removeEventListener("visibilitychange", aoVoltar);
       void supabase.removeChannel(canal);
     };
-  }, [tabela, orgId]);
+  }, [tabela, orgId, ensaiando]);
 }

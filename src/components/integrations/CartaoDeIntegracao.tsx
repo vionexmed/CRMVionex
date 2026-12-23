@@ -1,6 +1,7 @@
 import type { ComponentType, ReactNode } from "react";
 import { SeloComPonto } from "@/components/layout/ListaV1";
 import { Card, CardContent } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 
 export type EstadoIntegracao = "ativo" | "disponivel";
@@ -13,7 +14,8 @@ export function SeloDeIntegracao({ estado }: { estado: EstadoIntegracao }) {
 export function CartaoDeIntegracao({ icone: Icone, nome, descricao, estado, acoes, nota, aoAlternar }: {
   icone: ComponentType<{ className?: string }>;
   nome: string;
-  descricao: string;
+  /** Ausente enquanto ainda não se sabe se está conectada. */
+  descricao?: string;
   estado: EstadoIntegracao;
   acoes: ReactNode;
   /** Aviso que muda o que fazer agora (credencial vencendo). */
@@ -34,7 +36,7 @@ export function CartaoDeIntegracao({ icone: Icone, nome, descricao, estado, acoe
         </div>
         <div className="min-w-0">
           <h2 className="vx-titulo-item">{nome}</h2>
-          <p className="mt-0.5 text-sm text-muted-foreground">{descricao}</p>
+          {descricao === undefined ? <Skeleton className="mt-1.5 h-4 w-4/5" /> : <p className="mt-0.5 text-sm text-muted-foreground">{descricao}</p>}
         </div>
         {nota}
         <div className="mt-auto flex min-h-control flex-wrap items-center gap-2">{acoes}</div>

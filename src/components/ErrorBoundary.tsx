@@ -40,7 +40,7 @@ export class ErrorBoundary extends Component<Props, State> {
       if (this.props.fallback) return this.props.fallback;
 
       return (
-        <div className="flex flex-col items-center justify-center py-16 px-4 text-center" role="alert">
+        <div className="flex flex-col items-center justify-center py-16 px-4 text-center" role="alert" data-erro>
           <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-lg bg-destructive/10">
             <AlertTriangle className="h-8 w-8 text-destructive" />
           </div>

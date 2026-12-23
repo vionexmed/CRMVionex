@@ -182,7 +182,11 @@ Neutros e azul padrão do Fluent (`#0F6CBD`), que a empresa troca pela cor dela.
 - o carregamento de uma página é a FOTO dela (`foto-da-tela.ts`, `AreaDaPagina`): não se desenha
   esqueleto por tela. Tudo que espera usa `Skeleton`/`LoadingState`, porque é `.vx-esqueleto` que
   diz "ainda não"; giro ou `null` no lugar faz a página aparecer vazia. O que é fixo leva `data-fiel`;
-  título que é dado (nome de pessoa, de negócio) leva `data-traco`, para não ir para o aparelho;
+  título que é dado (nome de pessoa, de negócio) leva `data-traco`, para não ir para o aparelho; vale
+  o que estiver mais perto. Sem foto que sirva (primeira visita, versão nova, janela de outro tamanho),
+  o `Ensaio` monta a mesma página escondida com `amostra.ts`, fotografa e desmonta. Por isso: consulta
+  nova pede uma linha em `amostra.ts`, leitura é por `useQuery` (nunca `useEffect` + `useState`), tempo
+  real não se assina com `useEnsaiando()`, e tela ou aba nova entra em `ensaio.test.tsx`;
 - o aviso (`toaster.tsx`) é a pílula no alto: título curto e, no `detalhe`, de quem se trata;
 - janela no centro anima por `vxJanelaEntra`/`vxJanelaSai`, nunca por `animate-in`, que troca o
   transform que a centraliza; componente baixado depois passa por `lazyChunk`, nunca `lazy`;
