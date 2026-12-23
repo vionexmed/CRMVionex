@@ -45,7 +45,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
 import { AuthProvider, useAuth } from "@/contexts/AuthContext";
 const session = (id: string) => ({ user: { id }, access_token: id } as Session);
 const profile = (id: string) => ({ id, org_id: `org-${id}` });
-const wrapper = ({ children }: { children: ReactNode }) => <AuthProvider>{children}</AuthProvider>;
+const wrapper = ({ children }: { children: ReactNode }) => comConsultas(<AuthProvider>{children}</AuthProvider>);
 const emit = (value: Session | null, event = value ? "SIGNED_IN" : "SIGNED_OUT") => act(() => transport.listener!(event, value));
 
 function DraftRoute() {

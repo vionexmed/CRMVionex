@@ -29,6 +29,11 @@ serve(async (req) => {
       return new Response(JSON.stringify({ valid: false, error_code: "no_org" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 
+    const { data: ehAdmin } = await supabaseAdmin.rpc("is_org_admin", { _user_id: userData.user.id, _org_id: callerOrgId });
+    if (ehAdmin !== true) {
+      return new Response(JSON.stringify({ valid: false, error_code: "forbidden" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+    }
+
     const { api_key, from_email, from_name, test_to } = await req.json();
     const org_id = callerOrgId;
 

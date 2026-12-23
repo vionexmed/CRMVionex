@@ -18,6 +18,8 @@ import type { DealWithRelations } from "@/lib/api/deals";
 import type { Database } from "@/integrations/supabase/types";
 import { formatarMoeda, formatarMoedaInteira, pluralizar } from "@/lib/formato";
 import { cn } from "@/lib/utils";
+import { useAosPoucos } from "@/hooks/useAosPoucos";
+import { MenuAoClicar } from "@/components/padrao/MenuAoClicar";
 import { ColunaKanban, NovaColuna } from "@/components/padrao";
 import {
   corDaEtapa, diasSemAvancar, etapasEmOrdem, proximaAtividade, rotuloDaProxima,
@@ -203,17 +205,15 @@ const DealCard = memo(function DealCard({
             />
           </span>
         )}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
+        {/* O menu é portal, mas evento sintético do React sobe pela árvore
+            de COMPONENTES: sem isolar aqui, escolher um item também
+            "clicaria" o card e abriria o negócio. */}
+        <MenuAoClicar align="end" isolar={isolar} botao={
             <button type="button" {...isolar} aria-label={`Ações de ${deal.title}`}
               className="flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
               <MoreHorizontal className="h-4 w-4" />
             </button>
-          </DropdownMenuTrigger>
-          {/* O menu é portal, mas evento sintético do React sobe pela árvore
-              de COMPONENTES: sem isolar aqui, escolher um item também
-              "clicaria" o card e abriria o negócio. */}
-          <DropdownMenuContent align="end" {...isolar}>
+        }>
             <DropdownMenuItem onSelect={() => (onAbrirPagina ?? onDealClick)(deal)}>
               <Eye />Abrir negócio
             </DropdownMenuItem>
@@ -231,8 +231,7 @@ const DealCard = memo(function DealCard({
             <DropdownMenuItem onSelect={() => (onAbrirPagina ?? onDealClick)(deal)}>
               <Calendar />Agendar atividade
             </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        </MenuAoClicar>
       </div>
 
       <div className="mt-2 flex min-w-0 items-center justify-between gap-2">
@@ -281,34 +280,8 @@ const DealCard = memo(function DealCard({
 
 /* ── Stage Column ────────────────────────────────────────── */
 
-/** Quantos cartões a coluna desenha de cada vez. Cobre uma tela alta com folga. */
-export const CARTOES_POR_VEZ = 15;
-
-/**
- * A coluna desenha só o começo e acrescenta mais conforme a pessoa rola.
- *
- * Desenhava todos. Cada cartão tem caixa de seleção, menu e arraste próprios: com 900 negócios
- * abertos eram 19 mil elementos, e o Safari parava por mais de um segundo ao entrar no
- * Pipeline e a cada clique nele. O cabeçalho continua contando e somando a coluna inteira.
- */
-function useCartoesAosPoucos(total: number) {
-  const [quantos, setQuantos] = useState(CARTOES_POR_VEZ);
-  const corpo = useRef<HTMLDivElement | null>(null);
-  const fim = useRef<HTMLDivElement | null>(null);
-  const falta = total > quantos;
-  useEffect(() => {
-    const alvo = fim.current;
-    if (!falta || !alvo) return;
-    // 600px antes do fim: quem rola não vê a coluna acabar e recomeçar.
-    const vigia = new IntersectionObserver((e) => {
-      if (e.some((x) => x.isIntersecting)) setQuantos((n) => n + CARTOES_POR_VEZ);
-    }, { root: corpo.current, rootMargin: "600px 0px" });
-    vigia.observe(alvo);
-    return () => vigia.disconnect();
-    // `quantos` refaz a vigia: numa coluna alta, o fim pode continuar à vista depois de crescer.
-  }, [falta, quantos]);
-  return { quantos, corpo, fim, falta };
-}
+/** Quantos cartões a coluna desenha de cada vez; o cabeçalho conta e soma a coluna inteira. */
+export const CARTOES_POR_VEZ = 8;
 
 function StageColumn({
   stage,
@@ -346,8 +319,7 @@ function StageColumn({
   onAlternarSelecao?: (id: string) => void;
 }) {
   const { setNodeRef, isOver } = useDroppable({ id: stage.id });
-  const { quantos, corpo, fim, falta } = useCartoesAosPoucos(deals.length);
-  const corpoRef = useCallback((el: HTMLDivElement | null) => { corpo.current = el; setNodeRef(el); }, [corpo, setNodeRef]);
+  const { quantos, fim, falta } = useAosPoucos(deals.length, CARTOES_POR_VEZ);
   const total = deals.reduce((s, d) => s + (Number(d.value) || 0), 0);
   const prob = Number(stage.win_probability) || 0;
 
@@ -360,7 +332,7 @@ function StageColumn({
       valor={<span title={prob > 0 ? `Chance de ganho da etapa: ${prob}%` : undefined}>{formatarMoeda(total)}</span>}
       quantidade={deals.length}
       className="h-full w-[312px] shrink-0"
-      corpoRef={corpoRef}
+      corpoRef={setNodeRef}
       // Realce de soltura por COR, nunca por escala/filtro: transform num
       // ancestral do card faz o DragOverlay fugir do cursor (CLAUDE.md).
       corpoClassName={cn("flex flex-col gap-3 pt-1 transition-colors", isOver && "bg-accent")}

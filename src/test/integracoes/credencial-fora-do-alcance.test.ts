@@ -24,7 +24,7 @@ const semComentarios = (s: string) =>
 
 const CARTAO = semComentarios(readFileSync("src/components/integrations/CartaoDoMeta.tsx", "utf8"));
 const SALVAR = readFileSync("supabase/functions/meta-ads-save/index.ts", "utf8");
-const SYNC = readFileSync("supabase/functions/meta-ads-sync/index.ts", "utf8");
+const SYNC = readFileSync("supabase/functions/meta-ads-sync/index.ts", "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
 
 describe("o token do Meta não fica onde o navegador lê", () => {
   /** O TESTE QUE MAIS IMPORTA: o caminho antigo gravava o token direto. */
@@ -79,8 +79,8 @@ describe("o sync lê o token da organização", () => {
     expect(SYNC).toMatch(/\.eq\('org_id', orgId\)/);
   });
 
-  /** O env fica como reserva para não derrubar quem já tinha o secret. */
-  it("o secret do projeto continua valendo como reserva", () => {
-    expect(SYNC).toMatch(/segredo\?\.key_value \|\| Deno\.env\.get\('META_ACCESS_TOKEN'\)/);
+  /** Como reserva, o secret do projeto mostrava a uma empresa os anúncios de outra. */
+  it("não cai no secret do projeto quando a empresa não tem token", () => {
+    expect(SYNC).not.toMatch(/env\.get\(['"]META_ACCESS_TOKEN['"]\)/);
   });
 });

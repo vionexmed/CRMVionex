@@ -13,10 +13,19 @@ import { useAcao } from "@/hooks/useAcao";
 import { supabase } from "@/integrations/supabase/client";
 import { gravar } from "@/lib/erro-supabase";
 import { formatarData, formatarNumero, formatarTempoRelativo, pluralizar } from "@/lib/formato";
+import { enderecoPublico } from "@/lib/endereco-publico";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+
+/** `formulario` só cadastra lead e pode ficar no código do site; `sistema` lê e grava, e não pode. */
+type EscopoDaChave = "formulario" | "sistema";
+const ESCOPOS: { valor: EscopoDaChave; rotulo: string }[] = [
+  { valor: "formulario", rotulo: "Formulário do site" },
+  { valor: "sistema", rotulo: "Outro sistema" },
+];
 
 type Chave = {
   id: string; name: string; key_prefix: string; created_at: string | null;
-  last_used_at: string | null; is_active: boolean | null; request_count: number | null;
+  last_used_at: string | null; is_active: boolean | null; request_count: number | null; escopo: EscopoDaChave;
 };
 
 export const chavesKey = (orgId: string | null) => ["api-keys", orgId] as const;
@@ -27,12 +36,12 @@ export function useChavesDeApi(orgId: string | null) {
     enabled: !!orgId,
     // `key_hash` fica de fora de propósito: a tela não precisa dele, então ele não vem ao navegador.
     queryFn: async () => (await supabase.from("api_keys")
-      .select("id, name, key_prefix, created_at, last_used_at, is_active, request_count")
+      .select("id, name, key_prefix, created_at, last_used_at, is_active, request_count, escopo")
       .eq("org_id", orgId!).order("created_at", { ascending: false }).throwOnError()).data as Chave[],
   });
 }
 
-const API = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/public-api`;
+const API = enderecoPublico("public-api");
 
 /** Chaves de acesso à API. A chave inteira só existe na tela, uma vez: o banco guarda o resumo dela. */
 export function ApiKeysTab({ orgId, userId }: { orgId: string | null; userId?: string }) {
@@ -40,6 +49,7 @@ export function ApiKeysTab({ orgId, userId }: { orgId: string | null; userId?: s
   const cache = useQueryClient();
   const { data: chaves = [], isPending, isError, refetch } = useChavesDeApi(orgId);
   const [nome, setNome] = useState("");
+  const [escopo, setEscopo] = useState<EscopoDaChave>("formulario");
   const [nova, setNova] = useState<string | null>(null);
   const [ocupado, setOcupado] = useState(false);
   const [excluindo, setExcluindo] = useState<Chave | null>(null);
@@ -53,7 +63,7 @@ export function ApiKeysTab({ orgId, userId }: { orgId: string | null; userId?: s
     const ok = await agir(async () => {
       const bytes = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(chave)));
       await gravar(supabase.from("api_keys").insert({
-        org_id: orgId, name: nome.trim(), key_prefix: chave.slice(0, 8), created_by: userId,
+        org_id: orgId, name: nome.trim(), key_prefix: chave.slice(0, 8), created_by: userId, escopo,
         key_hash: Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join(""),
       }));
     }, { erro: "Não foi possível gerar a chave" });
@@ -83,11 +93,15 @@ export function ApiKeysTab({ orgId, userId }: { orgId: string | null; userId?: s
       <Card>
         <CardHeader>
           <CardTitle>Chaves de acesso</CardTitle>
-          <CardDescription>Uma por sistema, para desligar um sem parar os outros. O formulário do site usa uma destas.</CardDescription>
+          <CardDescription>Uma por uso, para desligar um sem parar os outros. A do formulário só cadastra leads; a de outro sistema lê, altera e exclui, e nunca deve ir para o código de um site.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
-          <form onSubmit={gerar} className="flex gap-2">
-            <Input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome, por exemplo: site" aria-label="Nome da chave" className="flex-1" />
+          <form onSubmit={gerar} className="flex flex-wrap gap-2">
+            <Input value={nome} onChange={(e) => setNome(e.target.value)} placeholder="Nome, por exemplo: site" aria-label="Nome da chave" className="min-w-40 flex-1" />
+            <Select value={escopo} onValueChange={(v) => setEscopo(v as EscopoDaChave)}>
+              <SelectTrigger aria-label="Para que é a chave" className="w-48"><SelectValue /></SelectTrigger>
+              <SelectContent>{ESCOPOS.map((e) => <SelectItem key={e.valor} value={e.valor}>{e.rotulo}</SelectItem>)}</SelectContent>
+            </Select>
             <Button type="submit" variant="outline" disabled={!nome.trim() || ocupado}><KeyRound aria-hidden="true" />Gerar chave</Button>
           </form>
 
@@ -110,7 +124,7 @@ export function ApiKeysTab({ orgId, userId }: { orgId: string | null; userId?: s
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-semibold">{c.name}</p>
                       <p className="text-xs text-muted-foreground">
-                        <span className="font-mono">{c.key_prefix}…</span> · criada em {formatarData(c.created_at)}
+                        {ESCOPOS.find((e) => e.valor === c.escopo)?.rotulo} · <span className="font-mono">{c.key_prefix}…</span> · criada em {formatarData(c.created_at)}
                         {c.last_used_at ? ` · usada ${formatarTempoRelativo(c.last_used_at)}` : " · nunca usada"}
                         {c.request_count ? ` · ${formatarNumero(c.request_count)} ${pluralizar(c.request_count, "chamada")}` : ""}
                       </p>

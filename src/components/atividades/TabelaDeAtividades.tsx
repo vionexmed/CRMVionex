@@ -11,6 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import type { Activity } from "@/lib/api/activities";
 import { formatarDataCurta, formatarDataHora, formatarHora, formatarNumero } from "@/lib/formato";
 import { cn } from "@/lib/utils";
+import { useAosPoucos } from "@/hooks/useAosPoucos";
 
 /** A atividade com os nomes já resolvidos: a tabela não procura nada. */
 export type LinhaDeAtividade = { atividade: Activity; contato: string | null; empresa: string | null; negocio: string | null };
@@ -37,6 +38,7 @@ export function TabelaDeAtividades({ linhas, prazo, totais, membros, selecionada
   /** Só "Para fazer" mistura atrasada, hoje e sem prazo: nas outras o título já diz. */
   const agrupar = prazo === "fazer";
 
+  const { quantos, fim, falta } = useAosPoucos<HTMLTableRowElement>(linhas.length, 20);
   return (
     <div data-rolagem="tabela" className="vx-table min-h-0 overflow-auto" data-selecionando={selecionadas.size > 0 || undefined}>
       <Table containerClassName="overflow-visible">
@@ -55,7 +57,7 @@ export function TabelaDeAtividades({ linhas, prazo, totais, membros, selecionada
           </TableRow>
         </TableHeader>
         <TableBody>
-          {linhas.map(({ atividade: a, contato, empresa, negocio }, i) => {
+          {linhas.slice(0, quantos).map(({ atividade: a, contato, empresa, negocio }, i) => {
             const grupo = agrupar ? grupoDoPrazo(a) : null;
             const abreGrupo = grupo && (i === 0 || grupoDoPrazo(linhas[i - 1].atividade) !== grupo);
             const quem = contato ?? empresa;
@@ -146,6 +148,7 @@ export function TabelaDeAtividades({ linhas, prazo, totais, membros, selecionada
               </Fragment>
             );
           })}
+          {falta && <tr ref={fim} aria-hidden="true" />}
         </TableBody>
       </Table>
     </div>

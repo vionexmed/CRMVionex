@@ -3,7 +3,7 @@ import { Trash2 } from "@/components/icones";
 import { RemoverPessoa } from "@/components/equipe/RemoverPessoa";
 import { PAPEIS } from "@/components/equipe/papeis";
 import { Iniciais, SeloComPonto } from "@/components/layout/ListaV1";
-import { ConfirmarExclusao } from "@/components/padrao";
+import { BarraDeMensagem, ConfirmarExclusao } from "@/components/padrao";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Switch } from "@/components/ui/switch";
@@ -67,6 +67,11 @@ export function Pessoas({ orgId, pessoas, convites, euId, isOwner, isAdmin, rele
 
   return (
     <>
+      {isAdmin && !pessoas.some((p) => p.papel === "owner") && (
+        <BarraDeMensagem tom="atencao" className="mb-4">
+          Esta empresa está sem proprietário, e só ele muda papéis e remove pessoas. Peça ao suporte para definir quem é.
+        </BarraDeMensagem>
+      )}
       <div className="vx-table">
         <Table>
           {/* No celular cada pessoa vira um bloco de duas linhas: as quatro colunas não cabem. */}

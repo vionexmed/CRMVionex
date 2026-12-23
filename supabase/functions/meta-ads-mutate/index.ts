@@ -7,9 +7,6 @@ Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
 
   try {
-    const token = Deno.env.get('META_ACCESS_TOKEN');
-    if (!token) return new Response(JSON.stringify({ error: 'META_ACCESS_TOKEN not configured' }), { status: 400, headers: corsHeaders });
-
     const authHeader = req.headers.get('Authorization');
     if (!authHeader) return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401, headers: corsHeaders });
 
@@ -27,8 +24,24 @@ Deno.serve(async (req) => {
     const orgId = profile?.org_id;
     if (!orgId) return new Response(JSON.stringify({ error: 'No org' }), { status: 400, headers: corsHeaders });
 
+    // Mexe em dinheiro: só quem administra, com o token da PRÓPRIA empresa, e só em campanha
+    // que está no CRM dela. O id vem do navegador e o Graph aceita qualquer um que o token veja.
+    const recusar = (error: string, status: number) => new Response(JSON.stringify({ error }), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    const { data: ehAdmin } = await supabase.rpc('is_org_admin', { _user_id: user.id, _org_id: orgId });
+    if (ehAdmin !== true) return recusar('Só administradores alteram campanhas.', 403);
+    const { data: segredo } = await supabase.from('org_secrets').select('key_value')
+      .eq('org_id', orgId).eq('key_name', 'meta_access_token').maybeSingle();
+    const token = segredo?.key_value;
+    if (!token) return recusar('Nenhum token do Meta cadastrado para esta empresa.', 400);
+
     const body = await req.json();
     const { action, campaign_id, status, daily_budget, ad_account_id, name, objective } = body;
+
+    if (action === 'update_status' || action === 'update_budget') {
+      const { data: campanha } = await supabase.from('meta_campaigns').select('id')
+        .eq('org_id', orgId).eq('meta_campaign_id', String(campaign_id ?? '')).limit(1).maybeSingle();
+      if (!campanha) return recusar('Campanha não encontrada nesta empresa.', 404);
+    }
 
     if (action === 'update_status') {
       const r = await fetch(`${GRAPH}/${campaign_id}?access_token=${token}`, {

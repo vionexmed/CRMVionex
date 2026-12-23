@@ -1,3 +1,4 @@
+import { destinoPermitido } from "../_shared/destino.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { captureException } from "../_shared/sentry.ts";
 import { createLogger } from "../_shared/logger.ts";
@@ -394,15 +395,7 @@ async function executeAction(supabase: any, orgId: string, action: any, payload:
     case "call_webhook": {
       if (!cfg.url) throw new Error("No webhook URL");
       // SSRF protection: only allow HTTPS to public hosts
-      let parsed: URL;
-      try { parsed = new URL(cfg.url); } catch { throw new Error("Invalid webhook URL"); }
-      if (parsed.protocol !== "https:") throw new Error("Only HTTPS webhook URLs are allowed");
-      const host = parsed.hostname.toLowerCase();
-      const blockedPrefixes = ["169.254.", "10.", "127.", "192.168.", "172.16.", "172.17.", "172.18.", "172.19.", "172.20.", "172.21.", "172.22.", "172.23.", "172.24.", "172.25.", "172.26.", "172.27.", "172.28.", "172.29.", "172.30.", "172.31.", "0."];
-      const blockedExact = ["localhost", "::1", "metadata.google.internal"];
-      if (blockedExact.includes(host) || blockedPrefixes.some((p) => host.startsWith(p)) || host.endsWith(".internal") || host.endsWith(".local")) {
-        throw new Error("Webhook host not allowed");
-      }
+      if (!destinoPermitido(cfg.url)) throw new Error("Endereço do webhook não permitido: use um endereço https público.");
       const resp = await fetch(cfg.url, {
         method: cfg.method || "POST",
         headers: { "Content-Type": "application/json" },

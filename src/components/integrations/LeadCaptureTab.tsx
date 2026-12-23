@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { supabase } from "@/integrations/supabase/client";
+import { enderecoPublico } from "@/lib/endereco-publico";
 
 /** O que o endereço aceita. Espelha `supabase/functions/lead-capture`. */
 const CAMPOS = [
@@ -43,8 +44,8 @@ export function LeadCaptureTab({ orgId }: { orgId: string | null }) {
     queryFn: async () => (await supabase.from("pipelines").select("id, name").eq("org_id", orgId!).order("created_at").throwOnError()).data ?? [],
   });
 
-  const endpoint = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/lead-capture`;
-  const semChave = isSuccess && !chaves.some((k) => k.is_active);
+  const endpoint = enderecoPublico("lead-capture");
+  const semChave = isSuccess && !chaves.some((k) => k.is_active && k.escopo === "formulario");
   // Só o começo da chave é guardado, então o exemplo nunca sai completo: a pessoa cola a dela.
   const keyPlaceholder = "vx_SUA_CHAVE";
 
@@ -171,7 +172,7 @@ fetch("${endpoint}", {
     <>
       {semChave && (
         <BarraDeMensagem tom="atencao" acao={<Button asChild variant="ghost" size="sm"><Link to="/settings/integrations?aba=api">Gerar chave</Link></Button>}>
-          O formulário precisa de uma chave de acesso, e ainda não há nenhuma ativa.
+          O formulário precisa de uma chave do tipo “Formulário do site”, e ainda não há nenhuma ativa.
         </BarraDeMensagem>
       )}
 
@@ -186,7 +187,7 @@ fetch("${endpoint}", {
       <Card>
         <CardHeader>
           <CardTitle>Código para o site</CardTitle>
-          <CardDescription>Troque <code className="font-mono text-xs">{keyPlaceholder}</code> pela sua chave antes de publicar.</CardDescription>
+          <CardDescription>Troque <code className="font-mono text-xs">{keyPlaceholder}</code> pela sua chave do tipo “Formulário do site”.</CardDescription>
         </CardHeader>
         <CardContent className="space-y-4">
           <div className="overflow-x-auto"><AbasSegmentadas rotulo="Exemplo" valor={exemplo} onChange={(v) => setExemplo(v as Exemplo)} abas={EXEMPLOS.map((e) => ({ ...e }))} /></div>

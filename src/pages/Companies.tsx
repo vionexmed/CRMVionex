@@ -28,6 +28,7 @@ import { vizinhasDe } from "@/components/crm/vizinhas";
 import { CompanyDrawer } from "@/components/crm/CompanyDrawer";
 import { CompanyCreateModal } from "@/components/crm/CompanyCreateModal";
 import { CSVImportModal } from "@/components/crm/CSVImportModal";
+import { useAosPoucos } from "@/hooks/useAosPoucos";
 import { Paginacao } from "@/components/layout/Paginacao";
 import type { Database } from "@/integrations/supabase/types";
 import { useQueryClient } from "@tanstack/react-query";
@@ -157,6 +158,7 @@ export default function Companies() {
   // empresas que ninguém está vendo.
   useEffect(() => { setSelectedCompanies(new Set()); }, [page, search, filters]);
 
+  const { quantos, fim, falta } = useAosPoucos<HTMLTableRowElement>(paginated.length, 20);
   const allSelected = paginated.length > 0 && paginated.every((c) => selectedCompanies.has(c.id));
   const toggleAll = () => {
     if (allSelected) setSelectedCompanies(new Set());
@@ -383,7 +385,7 @@ export default function Companies() {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {paginated.map((c) => (
+              {paginated.slice(0, quantos).map((c) => (
                 <TableRow key={c.id} data-state={selectedCompanies.has(c.id) ? "selected" : undefined} aria-current={c.id === recordId || undefined} className={cn("cursor-pointer", c.id === recordId && "vx-linha-aberta")} onClick={() => ficha.abrir(c.id)}>
                   <TableCell onClick={(e) => e.stopPropagation()}>
                     <CaixaDeSelecao rotulo={`Selecionar ${c.name}`} estado={selectedCompanies.has(c.id)} onChange={() => toggleOne(c.id)} />
@@ -410,6 +412,7 @@ export default function Companies() {
                   </TableCell>
                 </TableRow>
               ))}
+              {falta && <tr ref={fim} aria-hidden="true" />}
             </TableBody>
           </Table>
         </div>

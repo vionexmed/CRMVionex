@@ -49,6 +49,7 @@ Deno.serve(async (req) => {
           .from("email_sequences")
           .select("id, is_active")
           .eq("id", enrollment.sequence_id)
+          .eq("org_id", enrollment.org_id)
           .maybeSingle();
         if (!seq?.is_active) {
           await admin.from("email_sequence_enrollments")
@@ -74,6 +75,7 @@ Deno.serve(async (req) => {
           .from("contacts")
           .select("id, first_name, last_name, email, descadastrado_em")
           .eq("id", enrollment.contact_id)
+          .eq("org_id", enrollment.org_id)
           .maybeSingle();
         if (!contact?.email) {
           await admin.from("email_sequence_enrollments")

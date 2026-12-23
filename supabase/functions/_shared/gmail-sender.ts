@@ -6,6 +6,8 @@
  * refresh com as credenciais BYOK corretas → Gmail API → registro em emails.
  */
 
+import { renovarAccessToken, resolverCredencialGoogle } from "./google-credentials.ts";
+
 function utf8Base64(value: string) {
   const bytes = new TextEncoder().encode(value.normalize("NFC"));
   let binary = "";

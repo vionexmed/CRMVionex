@@ -61,8 +61,8 @@ Deno.serve(async (req) => {
       `integration_configs`, que guardava o token antes, é lido por qualquer
       membro da organização.
 
-      O env continua como reserva para não derrubar quem já tinha o secret
-      configurado antes desta mudança.
+      Não há reserva no ambiente: com ela, uma empresa sem token próprio
+      importava as contas de anúncio de quem era dono do token do servidor.
     */
     const { data: segredo } = await supabase
       .from('org_secrets')
@@ -71,7 +71,7 @@ Deno.serve(async (req) => {
       .eq('key_name', 'meta_access_token')
       .maybeSingle();
 
-    const token = segredo?.key_value || Deno.env.get('META_ACCESS_TOKEN');
+    const token = segredo?.key_value;
     if (!token) {
       return new Response(JSON.stringify({
         error: 'Nenhum token do Meta cadastrado para esta organização. Configure em Integrações → Meta Ads.',

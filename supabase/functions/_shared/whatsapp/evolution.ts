@@ -31,6 +31,7 @@
  * A Evolution roda por cima do WhatsApp Web, o que viola os termos da Meta e
  * pode derrubar o número. É escolha de produto, não de engenharia.
  */
+import { destinoPermitido } from "../destino.ts";
 import type {
   Credencial,
   EventoWebhook,
@@ -42,6 +43,8 @@ import type {
 function base(cred: Credencial): string {
   const u = (cred.serverUrl ?? "").trim().replace(/\/+$/, "");
   if (!u) throw new Error("URL do servidor Evolution não informada.");
+  // `?` ou `#` no fim engoliriam a rota e deixariam escolher o caminho inteiro.
+  if (/[?#]/.test(u) || !destinoPermitido(u, { http: true })) throw new Error("Endereço do servidor inválido. Use o endereço público, como https://whatsapp.suaempresa.com.br.");
   return u;
 }
 
@@ -78,6 +81,7 @@ async function chamar(
   try {
     resp = await fetch(`${base(cred)}${caminho}`, {
       method: init.method ?? "GET",
+      redirect: "error",
       headers: {
         // A Evolution autentica por `apikey`, não por Bearer.
         apikey: cred.token,

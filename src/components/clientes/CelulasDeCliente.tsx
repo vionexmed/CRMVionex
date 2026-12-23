@@ -7,9 +7,8 @@ import { tonsDaEquipe } from "@/components/negocios/sinais";
 import { getContactOrigin, nomeDaCampanha, LIFECYCLE_LABELS, type LifecycleStage } from "@/lib/contact-options";
 import { diasDeAtraso, diaEHoraCurtos, diasSemContato, ultimoContatoTexto } from "@/components/clientes/tempoDeLista";
 import type { ProximaDoContato } from "@/components/clientes/useProximasAtividades";
-import {
-  DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { MenuAoClicar } from "@/components/padrao/MenuAoClicar";
 
 /**
  * Peças de célula compartilhadas por Contatos, Empresas e o kanban.
@@ -140,18 +139,18 @@ export function ResponsavelCelula({ ownerId, membros, onChange, rotuloDe }: {
   // Sem troca disponível (Empresas), "+ Atribuir" seria um botão que não faz nada.
   if (!onChange) return dono ? gatilho : <span className="text-xs text-muted-foreground">—</span>;
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
+    <MenuAoClicar
+      align="start"
+      botao={
         <button type="button" aria-label={rotuloDe} className="vx-control rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
           {gatilho}
         </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start">
+      }
+    >
         {membros.map((m) => (
           <DropdownMenuItem key={m.id} onClick={() => onChange(m.id)}>{m.name || m.email}</DropdownMenuItem>
         ))}
         {ownerId && <DropdownMenuItem onClick={() => onChange(null)}>Remover responsável</DropdownMenuItem>}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    </MenuAoClicar>
   );
 }

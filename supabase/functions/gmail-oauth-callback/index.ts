@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { resolverCredencialGoogle } from "../_shared/google-credentials.ts";
 import { verifyStateDetalhado } from "../_shared/oauth-state.ts";
+import { pessoaQueChama } from "../_shared/quem-chama.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -75,16 +76,22 @@ function redirecionar(destino: string, params: Record<string, string>) {
   return new Response(null, { status: 302, headers: { Location: url.toString() } });
 }
 
-/** Falha: volta ao CRM com o código do motivo. */
-const falhar = (destino: string, motivo: string, detalhe?: string) =>
-  redirecionar(destino, { gmail: "erro", motivo, ...(detalhe ? { detalhe: detalhe.slice(0, 200) } : {}) });
-
+/**
+ * Em DOIS TEMPOS, de propósito.
+ *
+ * GET é a volta do Google, e chega sem login. Antes a conta era gravada aqui mesmo, na empresa
+ * que estava no `state`: bastava mandar o próprio link de autorização para alguém de OUTRA
+ * empresa, e a caixa dela entrava na sua. Agora o GET só devolve o código à tela, e a tela o
+ * manda de volta por POST, já com o login. Quem conclui tem de ser quem começou.
+ */
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
   const url = new URL(req.url);
-  const code = url.searchParams.get("code");
-  const stateParam = url.searchParams.get("state");
+  const concluindo = req.method === "POST";
+  const corpo = concluindo ? await req.json().catch(() => ({})) as { code?: string; state?: string } : {};
+  const code = concluindo ? corpo.code : url.searchParams.get("code");
+  const stateParam = concluindo ? corpo.state : url.searchParams.get("state");
   const errorParam = url.searchParams.get("error");
 
   // O state agora é assinado com HMAC e tem expiração conferida. Antes era
@@ -101,16 +108,26 @@ serve(async (req) => {
     ? sanitizedReturn
     : `${base}${sanitizedReturn}`;
 
-  if (errorParam) return falhar(finalReturn, "google_recusou", errorParam);
+  const responder = (params: Record<string, string>) => concluindo
+    ? new Response(JSON.stringify(params), { headers: { ...corsHeaders, "Content-Type": "application/json" } })
+    : redirecionar(finalReturn, params);
+  const falhar = (motivo: string, detalhe?: string) =>
+    responder({ gmail: "erro", motivo, ...(detalhe ? { detalhe: detalhe.slice(0, 200) } : {}) });
+
+  if (errorParam) return falhar("google_recusou", errorParam);
 
   if (stateParam && !resultadoState.ok) {
     // Vai para o log da função: é o que permite diagnosticar sem pedir print.
     console.error("gmail-oauth-callback: state recusado", { motivo: resultadoState.motivo });
-    return falhar(finalReturn, `state_${resultadoState.motivo}`);
+    return falhar(`state_${resultadoState.motivo}`);
   }
   if (!code || !state.user_id || !state.org_id) {
-    return falhar(finalReturn, "parametros_invalidos");
+    return falhar("parametros_invalidos");
   }
+
+  // Nomes próprios, e não `code`: o cliente do Supabase tentaria usá-lo como login.
+  if (!concluindo) return redirecionar(finalReturn, { gmail: "confirmar", autorizacao: code, estado: stateParam! });
+  if (await pessoaQueChama(req) !== state.user_id) return falhar("outra_pessoa");
 
   try {
     const supabaseAdmin = createClient(
@@ -122,7 +139,7 @@ serve(async (req) => {
     const cred = await resolverCredencialGoogle(supabaseAdmin, state.org_id);
     const clientId = cred.clientId;
     const clientSecret = cred.clientSecret;
-    if (!clientId || !clientSecret) return falhar(finalReturn, "sem_credencial");
+    if (!clientId || !clientSecret) return falhar("sem_credencial");
 
     // `cfg` segue sendo lido adiante para preservar assinatura e demais chaves
     // do integration_configs no upsert final. Não carrega mais credencial: a
@@ -166,7 +183,7 @@ serve(async (req) => {
               ? "credencial_recusada"
               : "troca_de_token";
 
-      return falhar(finalReturn, motivo, codigo || `HTTP ${tokenRes.status}`);
+      return falhar(motivo, codigo || `HTTP ${tokenRes.status}`);
     }
 
     // Fetch user email
@@ -175,7 +192,7 @@ serve(async (req) => {
     });
     const prof = await profRes.json();
     const email = prof.email;
-    if (!email) return falhar(finalReturn, "sem_email");
+    if (!email) return falhar("sem_email");
 
     // ---------- Google Ads: guarda o refresh token e sai ----------
     //
@@ -190,7 +207,7 @@ serve(async (req) => {
       if (!tok.refresh_token) {
         // Acontece quando o Google já concedeu antes e não repete o refresh.
         // `prompt=consent` deveria evitar, mas vale dizer o que fazer.
-        return falhar(finalReturn, "sem_refresh_token");
+        return falhar("sem_refresh_token");
       }
       const { error: erroAds } = await supabaseAdmin
         .from("google_oauth_secrets")
@@ -201,9 +218,9 @@ serve(async (req) => {
         .eq("org_id", state.org_id);
       if (erroAds) {
         console.error("google ads refresh token:", erroAds);
-        return falhar(finalReturn, "falha_ao_salvar");
+        return falhar("falha_ao_salvar");
       }
-      return redirecionar(finalReturn, { google_ads: "ok" });
+      return responder({ google_ads: "ok" });
     }
 
     const expiresAt = new Date(Date.now() + (tok.expires_in ?? 3600) * 1000).toISOString();
@@ -225,7 +242,7 @@ serve(async (req) => {
 
     if (upErr) {
       console.error("upsert tokens error:", upErr);
-      return falhar(finalReturn, "falha_ao_salvar");
+      return falhar("falha_ao_salvar");
     }
 
     const purpose = state.purpose || "sales";
@@ -287,9 +304,9 @@ serve(async (req) => {
       });
     }
 
-    return redirecionar(finalReturn, { gmail: "conectado", conta: email });
+    return responder({ gmail: "conectado", conta: email });
   } catch (err) {
     console.error("callback error:", err);
-    return falhar(finalReturn, "erro_inesperado", (err as Error).message);
+    return falhar("erro_inesperado", (err as Error).message);
   }
 });

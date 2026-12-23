@@ -66,7 +66,7 @@ describe("retorno do callback OAuth", () => {
     const tela = readFileSync("src/pages/MyEmail.tsx", "utf8");
 
     // Os literais.
-    const literais = [...semComentarios.matchAll(/falhar\([^,]+,\s*["']([a-z_]+)["']/g)]
+    const literais = [...semComentarios.matchAll(/falhar\(\s*["']([a-z_]+)["']/g)]
       .map((m) => m[1]);
     expect(literais.length).toBeGreaterThan(4);
 

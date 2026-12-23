@@ -103,6 +103,7 @@ export function proximaAtividade(
   };
 }
 
+const mesCurto = new Intl.DateTimeFormat("pt-BR", { month: "short" });
 const diaDaSemanaEHora = new Intl.DateTimeFormat("pt-BR", { weekday: "short", hour: "2-digit", minute: "2-digit" });
 const diaDaSemanaDataHora = new Intl.DateTimeFormat("pt-BR", {
   weekday: "short", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit",
@@ -132,7 +133,7 @@ export function quandoCompleto(iso: string): string {
 export function dataCurta(data: string, agora: number = Date.now()): string {
   const [a, m, d] = data.slice(0, 10).split("-").map(Number);
   if (!a || !m || !d) return "—";
-  const mes = new Intl.DateTimeFormat("pt-BR", { month: "short" }).format(new Date(a, m - 1, d)).replace(/\./g, "");
+  const mes = mesCurto.format(new Date(a, m - 1, d)).replace(/\./g, "");
   return a === new Date(agora).getFullYear() ? `${d} ${mes}` : `${d} ${mes} ${a}`;
 }
 

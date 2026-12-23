@@ -109,6 +109,32 @@ equipe de qualquer empresa. Toda função dessas precisa das duas coisas: confer
 gatilho `vinculo_da_mesma_empresa` cobre toda tabela com `org_id` e algum de `contact_id`,
 `deal_id` e `company_id`. Tabela nova com esses vínculos precisa dele também.
 
+### Política de RLS usa `minha_empresa()`, e não `user_belongs_to_org(..., org_id)`
+
+A segunda roda uma vez POR LINHA lida: com 100 empresas usando, as telas levavam segundos. Escreva
+`org_id = (SELECT public.minha_empresa())`, ou `(SELECT public.empresa_que_administro())` para o que é
+de administrador, sempre com o `SELECT` em volta e `TO authenticated`.
+
+### Função de borda: quem chama, para onde vai e de quem é
+
+- Chave de API tem finalidade (`api_keys.escopo`): a do formulário fica à vista no site e só cadastra
+  lead; a de sistema lê e grava. Confira por `empresaDaChave` (`_shared/chave-de-api.ts`).
+- Endereço digitado pela empresa passa por `destinoPermitido` (`_shared/destino.ts`).
+- Volta de OAuth não grava nada no GET: a tela conclui por POST (`lib/api/autorizacao.ts`), e a função
+  confere que quem conclui é quem começou.
+- Índice único PARCIAL não serve de alvo para `upsert`: procure a linha e atualize ou insira.
+- Segredo do projeto nunca é reserva de credencial de empresa.
+
+### A empresa sempre tem proprietário
+
+Só ele muda papéis e remove pessoas. O gatilho `empresa_tem_dono` recusa rebaixar o último, e convite não
+troca o papel de quem já é da empresa nem tira ninguém da própria sem confirmar.
+
+### Endereço que o cliente copia sai de `enderecoPublico`
+
+`/api/<função>` no domínio do CRM, repassado pelo `vercel.json`. Trocar de projeto no Supabase exige trocar
+o endereço ali também.
+
 ## WhatsApp e Gmail por empresa
 
 - O WhatsApp é UM número da organização (`whatsapp_connections` com `scope_type = 'org'` e
@@ -192,6 +218,15 @@ dois: 400 e 600 (`medium` e `bold` também valem 600).
 `{...filters}` passando para uma API: renomear a chave de um lado só faz o filtro
 **parar de filtrar em silêncio**, sem erro de tipo. Já aconteceu com
 `ContactFilters.status` → `lifecycleStage`.
+
+### Lista longa se desenha aos poucos, e linha é barata
+
+- `useAosPoucos` mostra o começo e completa ao rolar; menu que se repete por linha é `MenuAoClicar`,
+  que só monta no clique.
+- `new Intl.*` e `toLocaleString` nunca dentro de componente ou função chamada por linha: o formatador
+  é uma constante do arquivo. Refeito a cada vez, era metade do tempo de abrir Contatos.
+- A busca da lista mostra a letra na hora e atualiza a lista em `startTransition`.
+- `AuthContext` esvazia o cache do react-query ao sair ou trocar de conta.
 
 ### Listas sem paginação truncam em 1000 linhas, sem avisar
 

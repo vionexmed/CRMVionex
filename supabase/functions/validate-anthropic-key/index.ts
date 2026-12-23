@@ -34,7 +34,8 @@ serve(async (req) => {
     // Verify caller belongs to the requested org
     const adminCheck = createClient(supabaseUrl, supabaseKey);
     const { data: profile } = await adminCheck.from("profiles").select("org_id").eq("id", user.id).maybeSingle();
-    if (profile?.org_id !== org_id) {
+    const { data: ehAdmin } = await adminCheck.rpc("is_org_admin", { _user_id: user.id, _org_id: org_id });
+    if (profile?.org_id !== org_id || ehAdmin !== true) {
       return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
 

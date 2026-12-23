@@ -19,6 +19,8 @@ import { supabase } from "@/integrations/supabase/client";
 import { chamarFuncao } from "@/lib/api/funcoes";
 import { gravar } from "@/lib/erro-supabase";
 import { formatarData, pluralizar } from "@/lib/formato";
+import { enderecoPublico } from "@/lib/endereco-publico";
+import { concluirAutorizacao } from "@/lib/api/autorizacao";
 
 /** Os códigos que o callback da Meta devolve na URL. */
 const MOTIVOS: Record<string, string> = {
@@ -31,10 +33,12 @@ const MOTIVOS: Record<string, string> = {
   gravar_segredo: "A conta foi autorizada, mas não foi possível salvar a credencial.",
   webhook_nao_assinado: "Dá para enviar, mas não para receber mensagens. Reconecte para tentar de novo.",
   instagram_recusou: "O Instagram recusou a autorização.",
+  outra_pessoa: "A autorização foi iniciada por outra pessoa. Clique em Conectar com a sua conta do CRM.",
+  conta_de_outra_empresa: "Esta conta já está conectada em outra empresa do CRM. Desconecte lá primeiro.",
   erro_inesperado: "Algo falhou no meio do caminho.",
 };
 
-const WEBHOOK = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/instagram-webhook`;
+const WEBHOOK = enderecoPublico("instagram-webhook");
 const CALLBACK = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/instagram-oauth-callback`;
 
 function useInstagram() {
@@ -87,6 +91,10 @@ export function InstagramCard() {
   useEffect(() => {
     const resultado = params.get("instagram");
     if (!resultado) return;
+    if (resultado === "confirmar") {
+      void concluirAutorizacao("instagram-oauth-callback", params).then((r) => { if (r) setParams(r, { replace: true }); });
+      return;
+    }
     const conta = params.get("conta");
     const motivo = MOTIVOS[params.get("motivo") ?? ""] ?? params.get("detalhe");
     if (resultado === "ok") toast({ title: "Instagram conectado", description: conta ? `@${conta} já recebe e responde mensagens pelo CRM.` : undefined });

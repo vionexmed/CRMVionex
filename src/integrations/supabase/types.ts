@@ -95,6 +95,7 @@ export type Database = {
         Row: {
           created_at: string | null
           created_by: string | null
+          escopo: string
           id: string
           is_active: boolean | null
           key_hash: string
@@ -107,6 +108,7 @@ export type Database = {
         Insert: {
           created_at?: string | null
           created_by?: string | null
+          escopo?: string
           id?: string
           is_active?: boolean | null
           key_hash: string
@@ -119,6 +121,7 @@ export type Database = {
         Update: {
           created_at?: string | null
           created_by?: string | null
+          escopo?: string
           id?: string
           is_active?: boolean | null
           key_hash?: string
@@ -3861,7 +3864,7 @@ export type Database = {
         }[]
       }
       claim_pending_invitation: {
-        Args: Record<PropertyKey, never>
+        Args: { _mudar_de_empresa?: boolean }
         Returns: Json
       }
       cleanup_automation_events: {

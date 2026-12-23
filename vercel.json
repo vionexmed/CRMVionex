@@ -1,5 +1,14 @@
 {
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
-  "rewrites": [{ "source": "/((?!assets/).*)", "destination": "/index.html" }]
+  "rewrites": [
+    {
+      "source": "/api/:funcao(lead-capture|public-api|tracking|whatsapp-webhook|instagram-webhook)/:resto*",
+      "destination": "https://kschuwekbrrwmhzinsrv.supabase.co/functions/v1/:funcao/:resto*"
+    },
+    {
+      "source": "/((?!assets/).*)",
+      "destination": "/index.html"
+    }
+  ]
 }

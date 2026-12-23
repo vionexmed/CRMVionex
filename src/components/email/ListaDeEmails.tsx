@@ -10,6 +10,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { Email } from "@/lib/api/emails";
 import { formatarDataHoraCurta, formatarNumero, pluralizar } from "@/lib/formato";
 import { cn } from "@/lib/utils";
+import { useAosPoucos } from "@/hooks/useAosPoucos";
 import { BotaoComDica } from "./BotoesDeAcao";
 import { adiado, PASTAS, quandoFoi, rotuloDaPasta, type Pasta } from "./caixa";
 
@@ -78,6 +79,7 @@ export function ListaDeEmails({
   className?: string;
 }) {
   const selecionando = marcados.size > 0;
+  const { quantos, fim, falta } = useAosPoucos<HTMLLIElement>(emails.length, 25);
   const rotulo = rotuloDaPasta(pasta);
   return (
     <section aria-label="E-mails" className={cn("min-h-0 min-w-0 flex-col bg-card", className)}>
@@ -127,7 +129,7 @@ export function ListaDeEmails({
       </div>
 
       {/* `relative` prende os textos `sr-only`, que são absolutos, a esta rolagem. */}
-      <div className="relative min-h-0 flex-1 overflow-y-auto border-t border-border px-1.5 py-1.5">
+      <div data-rolagem="emails" className="relative min-h-0 flex-1 overflow-y-auto border-t border-border px-1.5 py-1.5">
         {carregando ? (
           <div role="status" aria-label="Carregando e-mails" className="space-y-1">
             {Array.from({ length: 8 }, (_, i) => (
@@ -149,10 +151,11 @@ export function ListaDeEmails({
         ) : (
           <>
             <ul>
-              {emails.map((e) => (
+              {emails.slice(0, quantos).map((e) => (
                 <Linha key={e.id} e={e} nome={nomeDe(e)} previa={previas[e.id]} ativa={aberta === e.id} marcada={marcados.has(e.id)} selecionando={selecionando}
                   onAbrir={() => onAbrir(e.id)} onMarcar={() => onMarcar(e.id)} onEstrela={() => onEstrela(e)} />
               ))}
+              {falta && <li ref={fim} aria-hidden="true" className="h-px" />}
             </ul>
             {total > emails.length && <Button variant="ghost" className="mx-auto my-2 flex" onClick={onMostrarMais}>Mostrar mais</Button>}
           </>

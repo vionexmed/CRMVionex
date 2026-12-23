@@ -16,10 +16,11 @@ const Checkbox = React.forwardRef<
     )}
     {...props}
   >
-    <CheckboxPrimitive.Indicator className={cn("group flex h-full w-full items-center justify-center text-current")}>
+    {/* Desmarcada não monta o indicador: ele lê o estilo calculado ao entrar, e uma lista tem cinquenta. */}
+    {props.checked !== false && <CheckboxPrimitive.Indicator className={cn("group flex h-full w-full items-center justify-center text-current")}>
       <Check className="h-3 w-3 group-data-[state=indeterminate]:hidden" />
       <span aria-hidden="true" className="hidden h-2 w-2 rounded-[1px] bg-current group-data-[state=indeterminate]:block" />
-    </CheckboxPrimitive.Indicator>
+    </CheckboxPrimitive.Indicator>}
   </CheckboxPrimitive.Root>
 ));
 Checkbox.displayName = CheckboxPrimitive.Root.displayName;

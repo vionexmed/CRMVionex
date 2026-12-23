@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { fireWebhooks } from "../_shared/fire-webhooks.ts";
+import { empresaDaChave } from "../_shared/chave-de-api.ts";
 import { captureException } from "../_shared/sentry.ts";
 
 const corsHeaders = {
@@ -8,30 +9,6 @@ const corsHeaders = {
   "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type, x-api-key",
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
-
-async function verifyApiKey(sb: ReturnType<typeof createClient>, apiKey: string) {
-  const encoder = new TextEncoder();
-  const hashBuffer = await crypto.subtle.digest("SHA-256", encoder.encode(apiKey));
-  const hashHex = Array.from(new Uint8Array(hashBuffer))
-    .map((b) => b.toString(16).padStart(2, "0"))
-    .join("");
-
-  const { data: keyRecord, error } = await sb
-    .from("api_keys")
-    .select("id, org_id, is_active, request_count")
-    .eq("key_hash", hashHex)
-    .eq("is_active", true)
-    .single();
-
-  if (error || !keyRecord) return null;
-
-  await sb
-    .from("api_keys")
-    .update({ last_used_at: new Date().toISOString(), request_count: (keyRecord.request_count ?? 0) + 1 })
-    .eq("id", keyRecord.id);
-
-  return keyRecord.org_id as string;
-}
 
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
@@ -58,13 +35,15 @@ serve(async (req) => {
     });
   }
 
-  const orgId = await verifyApiKey(sb, apiKeyHeader);
-  if (!orgId) {
-    return new Response(JSON.stringify({ error: "Invalid or revoked API key" }), {
+  const acesso = await empresaDaChave(sb, apiKeyHeader, "formulario");
+  if ("erro" in acesso) {
+    return new Response(JSON.stringify({ error: acesso.erro }), {
       status: 401,
       headers: { ...corsHeaders, "Content-Type": "application/json" },
     });
   }
+
+  const { orgId } = acesso;
 
   let body: Record<string, unknown>;
   try {

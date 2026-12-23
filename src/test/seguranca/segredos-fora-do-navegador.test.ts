@@ -49,23 +49,10 @@ const tabelasDeSegredo = Array.from(
 ).sort();
 
 /**
- * O QUE ESTÁ ABERTO HOJE, e é dívida, não decisão.
- *
- * `org_secrets` guarda `anthropic_api_key`, `resend_api_key` e
- * `slack_webhook_url`. Ela NASCEU fechada, em 20260316014430, com RLS e nenhuma
- * policy -- e a migração 20260527212948 acrescentou
- * `"Owners admins read org_secrets" FOR SELECT`. Desde então o navegador de
- * qualquer owner ou admin lê as três chaves.
- *
- * Dois comentários no código ainda afirmam o contrário ("RLS e nenhuma política
- * — inalcançável pelo cliente"): em `IntegrationsTab.saveConfig` e no cabeçalho
- * de `validate-slack-webhook`. Eles descrevem o estado de março.
- *
- * NENHUM código do navegador lê essa tabela -- só edge functions escrevem nela.
- * Então derrubar a policy de SELECT não quebra nada, e é o que tira este nome
- * daqui. Está nesta lista para ficar VISÍVEL, não para ficar aceito.
+ * `org_secrets` ganhou leitura para administradores em 20260527212948, e perdeu em
+ * 20261223180000, que derruba TODAS as políticas dela. As anteriores não contam mais.
  */
-const CONHECIDO_ABERTO = new Set(["org_secrets"]);
+const FECHADAS_DEPOIS = new Map([["org_secrets", "20261223180000_empresas_blindadas.sql"]]);
 
 describe("tabela de segredo é inalcançável pelo navegador", () => {
   it("achou as tabelas de segredo", () => {
@@ -87,8 +74,15 @@ describe("tabela de segredo é inalcançável pelo navegador", () => {
      * `USING (false)` -- a policy que existe justamente para NEGAR, e que conta
      * como fechada.
      */
+    const fechou = FECHADAS_DEPOIS.get(tabela);
+    if (fechou) {
+      const sql = semComentarios(migracoes.find((m) => m.arquivo === fechou)!.sql);
+      expect(sql).toContain(`REVOKE ALL ON public.${tabela} FROM anon, authenticated`);
+      expect(sql).toMatch(new RegExp(`tablename = '${tabela}'[\\s\\S]*?DROP POLICY %I ON public\\.${tabela}`));
+    }
+    const valendo = migracoes.filter((m) => !fechou || m.arquivo > fechou).map((m) => semComentarios(m.sql)).join("\n");
     const policies = Array.from(
-      todoSql.matchAll(
+      valendo.matchAll(
         new RegExp(`CREATE POLICY[^;]*?ON\\s+(?:public\\.)?${tabela}\\b([^;]*);`, "g"),
       ),
       (m) => m[1],
@@ -102,12 +96,6 @@ describe("tabela de segredo é inalcançável pelo navegador", () => {
       const nega = /using\s*\(\s*false\s*\)/.test(c);
       return leitura && !nega;
     });
-
-    if (CONHECIDO_ABERTO.has(tabela)) {
-      // Trava a dívida no tamanho que ela tem. Se alguém abrir MAIS, quebra.
-      expect(abertas.length, `${tabela}: ver CONHECIDO_ABERTO`).toBeLessThanOrEqual(2);
-      return;
-    }
 
     expect(
       abertas.length,

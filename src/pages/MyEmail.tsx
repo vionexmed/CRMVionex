@@ -22,6 +22,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { chamarFuncao } from "@/lib/api/funcoes";
 import { mensagemErro } from "@/lib/erro-supabase";
 import { formatarDataHora } from "@/lib/formato";
+import { concluirAutorizacao } from "@/lib/api/autorizacao";
 
 type MinhaConexao = {
   id: string;
@@ -74,6 +75,7 @@ const MOTIVO_CALLBACK: Record<string, string> = {
     "O link de autorização não confere. Isso costuma ser link reaproveitado de uma tentativa antiga. Comece de novo.",
   state_formato: "O link de autorização veio incompleto. Comece de novo.",
   state_erro: "Não foi possível ler o link de autorização. Comece de novo.",
+  outra_pessoa: "A autorização foi iniciada por outra pessoa. Clique em Conectar com a sua conta do CRM.",
   google_recusou: "O Google recusou a autorização.",
   parametros_invalidos: "O retorno do Google veio incompleto. Tente de novo.",
   sem_credencial:
@@ -135,6 +137,15 @@ export default function MyEmail() {
     const resultado = searchParams.get("gmail");
     if (!resultado) return;
 
+    if (resultado === "confirmar") {
+      void concluirAutorizacao("gmail-oauth-callback", searchParams).then((r) => {
+        if (!r) return;
+        setSearchParams(r, { replace: true });
+        if (orgId) void cache.invalidateQueries({ queryKey: emailsKeys.connections(orgId) });
+      });
+      return;
+    }
+
     if (resultado === "conectado") {
       toast({
         title: "Gmail conectado",
@@ -157,7 +168,7 @@ export default function MyEmail() {
     searchParams.delete("conta");
     searchParams.delete("detalhe");
     setSearchParams(searchParams, { replace: true });
-  }, [searchParams, setSearchParams, toast]);
+  }, [searchParams, setSearchParams, toast, cache, orgId]);
 
   async function conectar() {
     setConectando(true);

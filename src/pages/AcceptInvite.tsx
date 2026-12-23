@@ -29,6 +29,8 @@ export default function AcceptInvite() {
 
   const [erro, setErro] = useState<string | null>(null);
   const [email, setEmail] = useState<string | null>(null);
+  /** Empresa que convidou, quando aceitar significa sair da que a pessoa acabou de criar. */
+  const [mudarPara, setMudarPara] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelado = false;
@@ -94,8 +96,13 @@ export default function AcceptInvite() {
       let motivo: string | null = null;
       try {
         const r = await supabase.rpc("claim_pending_invitation");
-        const d = r.data as { claimed?: boolean; reason?: string } | null;
+        const d = r.data as { claimed?: boolean; reason?: string; empresa?: string } | null;
         if (d && d.claimed === false) motivo = d.reason ?? null;
+        if (motivo === "precisa_confirmar") {
+          setMudarPara(d?.empresa || "outra empresa");
+          setChecking(false);
+          return;
+        }
       } catch {
         // Função ausente no banco: segue, porque quem não tinha conta já foi
         // colocado na organização pelo trigger.
@@ -164,6 +171,30 @@ export default function AcceptInvite() {
         <Button variant="outline" className="h-10 w-full" onClick={() => navigate("/")}>
           Ir para a tela de entrada
         </Button>
+      </AuthShell>
+    );
+  }
+
+  const mudarDeEmpresa = async () => {
+    setLoading(true);
+    const { error } = await supabase.rpc("claim_pending_invitation", { _mudar_de_empresa: true });
+    if (error) {
+      toast({ title: "Não foi possível entrar na empresa", description: mensagemErro(error), variant: "destructive" });
+      setLoading(false);
+      return;
+    }
+    // Recarrega: empresa e papel mudaram, e tudo o que está em memória é da anterior.
+    window.location.assign("/dashboard");
+  };
+
+  if (mudarPara) {
+    return (
+      <AuthShell>
+        <AuthTitulo titulo={`Entrar em ${mudarPara}?`} apoio="A empresa que você criou ainda está vazia e será excluída. Não dá para desfazer." />
+        <div className="space-y-2">
+          <Button className="h-10 w-full" disabled={loading} onClick={() => void mudarDeEmpresa()}>{loading ? "Entrando…" : `Entrar em ${mudarPara}`}</Button>
+          <Button variant="outline" className="h-10 w-full" disabled={loading} onClick={() => navigate("/dashboard")}>Ficar na minha empresa</Button>
+        </div>
       </AuthShell>
     );
   }

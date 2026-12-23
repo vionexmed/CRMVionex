@@ -9,6 +9,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { ROTULO_CANAL, type CanalAtendimento } from "@/lib/api/atendimento";
 import { formatarNumero, pluralizar } from "@/lib/formato";
 import { cn } from "@/lib/utils";
+import { useAosPoucos } from "@/hooks/useAosPoucos";
 import { prefixoDaUltima, quandoNaLista, rotuloDaConversa, textoDaMensagem, type Conversa, type Fila, type Filtro } from "./conversas";
 
 export const ICONE_CANAL: Record<CanalAtendimento, TipoIcone> = { whatsapp: MessageSquare, instagram: Instagram };
@@ -94,6 +95,7 @@ export function ListaDeConversas({
   aviso: ReactNode;
   className?: string;
 }) {
+  const { quantos, fim, falta } = useAosPoucos<HTMLLIElement>(conversas.length, 30);
   const filtrando = !!busca.trim() || filtro !== "todos" || fila !== "todas";
   return (
     <aside aria-label="Conversas" className={cn("min-h-0 min-w-0 flex-col bg-card", className)}>
@@ -137,7 +139,7 @@ export function ListaDeConversas({
       {/* `relative` não é enfeite: os textos `sr-only` são absolutos, e sem um pai
           posicionado eles escapavam desta rolagem e davam altura à página. Qualquer
           foco programado (abrir um diálogo) rolava a tela inteira para cima. */}
-      <div className="relative min-h-0 flex-1 overflow-y-auto border-t border-border px-1.5 py-1.5">
+      <div data-rolagem="conversas" className="relative min-h-0 flex-1 overflow-y-auto border-t border-border px-1.5 py-1.5">
         {/* Ordem obrigatória: erro ANTES de vazio. Consulta que falhou volta vazia, e
             dizer "nenhuma conversa" aí é afirmar um fato que a tela não conhece. */}
         {carregando ? (
@@ -166,11 +168,12 @@ export function ListaDeConversas({
           </div>
         ) : (
           <ul className="space-y-px">
-            {conversas.map((c) => (
+            {conversas.slice(0, quantos).map((c) => (
               <li key={c.key}>
                 <LinhaDaConversa c={c} ativa={c.key === selecionada} eu={eu} nomes={nomes} onAbrir={() => onAbrir(c.key)} />
               </li>
             ))}
+            {falta && <li ref={fim} aria-hidden="true" className="h-px" />}
           </ul>
         )}
       </div>

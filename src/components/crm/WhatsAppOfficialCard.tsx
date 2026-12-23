@@ -18,13 +18,14 @@ import { chamarFuncao } from "@/lib/api/funcoes";
 import { formatarTelefone } from "@/lib/contato-formato";
 import { mensagemErro } from "@/lib/erro-supabase";
 import { pluralizar } from "@/lib/formato";
+import { enderecoPublico } from "@/lib/endereco-publico";
 
 type NumeroDaMeta = { id: string; telefone: string | null; nome: string | null; qualidade: string | null };
 type Saida = "numero" | "conta";
 
 const QUALIDADE: Record<string, string> = { GREEN: "qualidade alta", YELLOW: "qualidade média", RED: "qualidade baixa" };
 const enderecoDoWebhook = (contaId: string) =>
-  `${(import.meta.env.VITE_SUPABASE_URL as string) || ""}/functions/v1/whatsapp-webhook?conta=${contaId}`;
+  `${enderecoPublico("whatsapp-webhook")}?conta=${contaId}`;
 
 /**
  * A API oficial da Meta, dentro da gaveta do WhatsApp. Só quem administra chega aqui.

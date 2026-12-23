@@ -46,13 +46,18 @@ Deno.serve(async (req) => {
   }
 
   if (type === "click") {
-    // Redireciona apenas para http(s) — nada de javascript:/data:
-    let dest = "https://vionex.med.br";
-    try {
-      const parsed = new URL(target ?? "");
-      if (parsed.protocol === "http:" || parsed.protocol === "https:") dest = parsed.toString();
-    } catch { /* usa fallback */ }
-    return new Response(null, { status: 302, headers: { Location: dest, "Cache-Control": "no-store" } });
+    /*
+     * Só para um endereço que ESTAVA naquele e-mail. Antes ia para qualquer um: um link com o
+     * endereço do CRM levava a uma página falsa, com a confiança de quem o enviou.
+     */
+    let permitido = false;
+    if (validId && target && /^https?:\/\//i.test(target)) {
+      const { data } = await admin.from("emails").select("body_html").eq("id", emailId).maybeSingle();
+      permitido = !!data?.body_html?.includes(`href="${target}"`);
+    }
+    if (!permitido) return new Response("Este link não vale mais.", { status: 404, headers: { "Content-Type": "text/plain; charset=utf-8", "Cache-Control": "no-store" } });
+    // O corpo guarda o endereço como estava no HTML, com `&amp;`.
+    return new Response(null, { status: 302, headers: { Location: target!.replaceAll("&amp;", "&"), "Cache-Control": "no-store" } });
   }
 
   return pixelResponse();

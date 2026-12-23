@@ -1,12 +1,8 @@
 import * as React from "react";
 import { MoreHorizontal } from "@/components/icones";
 
-import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu";
+import { MenuAoClicar } from "@/components/padrao/MenuAoClicar";
 import { iniciais } from "@/components/layout/ListaV1";
 import { cn } from "@/lib/utils";
 
@@ -98,12 +94,12 @@ export interface MenuDeLinhaProps {
 /** Botão "…" que abre as ações da linha; não propaga o clique para a linha. */
 export function MenuDeLinha({ acoes, rotulo = "Mais ações", className }: MenuDeLinhaProps) {
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
+    <MenuAoClicar
+      align="end"
+      botao={
         <button
           type="button"
           aria-label={rotulo}
-          onClick={(e) => e.stopPropagation()}
           className={cn(
             "flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground outline-none hover:bg-secondary hover:text-primary data-[state=open]:bg-secondary data-[state=open]:text-primary focus-visible:ring-2 focus-visible:ring-ring",
             className,
@@ -111,8 +107,8 @@ export function MenuDeLinha({ acoes, rotulo = "Mais ações", className }: MenuD
         >
           <MoreHorizontal className="h-4 w-4" aria-hidden="true" />
         </button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
+      }
+    >
         {acoes.map((a) => (
           <DropdownMenuItem
             key={a.rotulo}
@@ -123,7 +119,6 @@ export function MenuDeLinha({ acoes, rotulo = "Mais ações", className }: MenuD
             {a.rotulo}
           </DropdownMenuItem>
         ))}
-      </DropdownMenuContent>
-    </DropdownMenu>
+    </MenuAoClicar>
   );
 }

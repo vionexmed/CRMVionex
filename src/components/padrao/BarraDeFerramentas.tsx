@@ -28,6 +28,27 @@ export interface BarraDeFerramentasProps {
 }
 
 /**
+ * O que se digita aparece na hora, e a lista vem atrás (`startTransition`): redesenhar a tabela
+ * inteira a cada tecla atrasava a letra seguinte.
+ */
+function CampoDaBusca({ valor, onChange, placeholder = "Pesquisar…", rotulo = "Pesquisar" }: NonNullable<BarraDeFerramentasProps["busca"]>) {
+  const [texto, setTexto] = React.useState(valor);
+  const [atualizando, seguir] = React.useTransition();
+  // Com a lista em dia, valor diferente veio de fora: "Limpar filtros", voltar, um link.
+  React.useEffect(() => { if (!atualizando) setTexto(valor); }, [valor, atualizando]);
+  return (
+    <input
+      type="search"
+      value={texto}
+      onChange={(e) => { const v = e.target.value; setTexto(v); seguir(() => onChange(v)); }}
+      placeholder={placeholder}
+      aria-label={rotulo}
+      className="vx-campo h-control w-full rounded-md bg-card pl-8 pr-2.5 text-sm text-foreground max-md:h-11 max-md:text-base placeholder:text-muted-foreground"
+    />
+  );
+}
+
+/**
  * Linha de ferramentas da lista: busca + contador à esquerda, controles à direita.
  *
  * No celular tudo cabe em UMA linha: a busca encolhe e os controles ficam só no ícone
@@ -43,14 +64,7 @@ export function BarraDeFerramentas({ inicio, busca, contador, children, classNam
             className="pointer-events-none absolute left-2.5 top-1/2 h-4 w-4 -mt-2 text-muted-foreground"
             aria-hidden="true"
           />
-          <input
-            type="search"
-            value={busca.valor}
-            onChange={(e) => busca.onChange(e.target.value)}
-            placeholder={busca.placeholder ?? "Pesquisar…"}
-            aria-label={busca.rotulo ?? "Pesquisar"}
-            className="vx-campo h-control w-full rounded-md bg-card pl-8 pr-2.5 text-sm text-foreground max-md:h-11 max-md:text-base placeholder:text-muted-foreground"
-          />
+          <CampoDaBusca {...busca} />
         </div>
       )}
       {contador !== undefined && (

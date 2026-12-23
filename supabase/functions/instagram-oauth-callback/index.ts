@@ -18,6 +18,7 @@
  */
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { verifyStateDetalhado } from "../_shared/oauth-state.ts";
+import { pessoaQueChama } from "../_shared/quem-chama.ts";
 import { assinarWebhook, perfilDe, trocarCodigoPorToken } from "../_shared/instagram/api.ts";
 import { resolverCredencialApp } from "../_shared/instagram/credencial.ts";
 
@@ -62,28 +63,40 @@ function redirecionar(params: Record<string, string>) {
   return new Response(null, { status: 302, headers: { Location: url.toString() } });
 }
 
-const falhar = (motivo: string, detalhe?: string) =>
-  redirecionar({
-    instagram: "erro",
-    motivo,
-    ...(detalhe ? { detalhe: detalhe.slice(0, 200) } : {}),
-  });
+const cors = {
+  "Access-Control-Allow-Origin": "*",
+  "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type",
+};
 
+/**
+ * Em dois tempos, como no `gmail-oauth-callback`: o GET é a volta do Instagram, sem login, e só
+ * devolve o código à tela; a tela conclui por POST, e tem de ser a pessoa que começou. Sem isso,
+ * o link de autorização mandado a alguém de outra empresa conectava a conta dela aqui.
+ */
 Deno.serve(async (req) => {
+  if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  const concluindo = req.method === "POST";
+  const responder = (params: Record<string, string>) => concluindo
+    ? new Response(JSON.stringify(params), { headers: { ...cors, "Content-Type": "application/json" } })
+    : redirecionar(params);
+  const falhar = (motivo: string, detalhe?: string) =>
+    responder({ instagram: "erro", motivo, ...(detalhe ? { detalhe: detalhe.slice(0, 200) } : {}) });
+
   try {
     const url = new URL(req.url);
+    const corpo = concluindo ? await req.json().catch(() => ({})) as { code?: string; state?: string } : {};
 
     // A pessoa cancelou na tela do Instagram. Não é erro: é uma decisão.
     const erroDoInstagram = url.searchParams.get("error");
     if (erroDoInstagram) {
       const descricao = url.searchParams.get("error_description") ?? erroDoInstagram;
       return erroDoInstagram === "access_denied"
-        ? redirecionar({ instagram: "cancelado" })
+        ? responder({ instagram: "cancelado" })
         : falhar("instagram_recusou", descricao);
     }
 
-    const codigo = url.searchParams.get("code");
-    const state = url.searchParams.get("state");
+    const codigo = concluindo ? corpo.code : url.searchParams.get("code");
+    const state = concluindo ? corpo.state : url.searchParams.get("state");
     if (!codigo || !state) return falhar("faltou_codigo");
 
     // ---------- 1. o state ----------
@@ -99,6 +112,8 @@ Deno.serve(async (req) => {
       return falhar(conferido.motivo === "expirado" ? "state_expirou" : "state_invalido");
     }
     const { u: userId, o: orgId } = conferido.payload;
+    if (!concluindo) return redirecionar({ instagram: "confirmar", autorizacao: codigo, estado: state });
+    if (await pessoaQueChama(req) !== userId) return falhar("outra_pessoa");
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const admin = createClient(supabaseUrl, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
@@ -130,29 +145,30 @@ Deno.serve(async (req) => {
 
     // ---------- 4a. a conexão ----------
     /*
-     * `onConflict: ig_user_id` porque reconectar a MESMA conta tem de atualizar,
-     * não estourar no índice único. Acontece: token vencido, escopo novo,
-     * qualquer motivo de refazer o fluxo.
+     * Procurar e gravar, e não `upsert`: o único de `ig_user_id` é PARCIAL (só entre as ativas),
+     * e o Postgres recusa um índice parcial como alvo de conflito. Reconectar a mesma conta
+     * atualiza a linha; a conta ativa em outra empresa é recusada, em vez de trocar de dono.
      *
-     * O `webhook_verify_token` NÃO entra no upsert. Ele tem DEFAULT no banco, e
-     * incluí-lo aqui geraria um valor novo a cada reconexão -- invalidando o que
-     * já está salvo no painel da Meta e derrubando o handshake. O segredo se
-     * mantém de propósito.
+     * O `webhook_verify_token` fica de fora: tem DEFAULT no banco, e um valor novo derrubaria o
+     * que já está salvo no painel da Meta.
      */
-    const { data: conexao, error: erroConexao } = await admin
-      .from("instagram_connections")
-      .upsert({
-        org_id: orgId,
-        user_id: userId,
-        ig_user_id: troca.igUserId,
-        username: perfil?.username ?? null,
-        display_name: perfil?.nome ?? null,
-        profile_pic_url: perfil?.foto ?? null,
-        is_active: true,
-        connected_at: new Date().toISOString(),
-      }, { onConflict: "ig_user_id" })
-      .select("id")
-      .single();
+    const { data: jaExistem } = await admin.from("instagram_connections")
+      .select("id, org_id, is_active").eq("ig_user_id", troca.igUserId).order("connected_at", { ascending: false });
+    if (jaExistem?.some((c) => c.is_active && c.org_id !== orgId)) return falhar("conta_de_outra_empresa");
+    const minha = jaExistem?.find((c) => c.org_id === orgId);
+    const dados = {
+      org_id: orgId,
+      user_id: userId,
+      ig_user_id: troca.igUserId,
+      username: perfil?.username ?? null,
+      display_name: perfil?.nome ?? null,
+      profile_pic_url: perfil?.foto ?? null,
+      is_active: true,
+      connected_at: new Date().toISOString(),
+    };
+    const { data: conexao, error: erroConexao } = await (minha
+      ? admin.from("instagram_connections").update(dados).eq("id", minha.id)
+      : admin.from("instagram_connections").insert(dados)).select("id").single();
 
     if (erroConexao || !conexao) {
       console.error("instagram-oauth-callback: falhou gravar conexão", erroConexao);
@@ -188,14 +204,14 @@ Deno.serve(async (req) => {
     const assinatura = await assinarWebhook(cred);
     if (!assinatura.ok) {
       console.error("instagram-oauth-callback: assinatura do webhook falhou —", assinatura.erro);
-      return redirecionar({
+      return responder({
         instagram: "parcial",
         motivo: "webhook_nao_assinado",
         ...(assinatura.erro ? { detalhe: assinatura.erro.slice(0, 200) } : {}),
       });
     }
 
-    return redirecionar({
+    return responder({
       instagram: "ok",
       ...(perfil?.username ? { conta: perfil.username } : {}),
     });

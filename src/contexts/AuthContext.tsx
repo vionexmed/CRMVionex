@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, ReactNode } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { User, Session } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
@@ -44,6 +45,7 @@ const AuthContext = createContext<AuthContextType>({
 export const useAuth = () => useContext(AuthContext);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
+  const cache = useQueryClient();
   const [user, setUser] = useState<User | null>(null);
   const [session, setSession] = useState<Session | null>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
@@ -56,6 +58,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const currentUser = useRef<string | null>(null);
   const loadedProfileUser = useRef<string | null>(null);
   const invalidateProfile = useCallback(() => { ++generation.current; }, []);
+
+  const esquecerTudo = useCallback(() => {
+    limparRascunhos();
+    limparFotos();
+    cache.clear();
+  }, [cache]);
 
   const startProfile = useCallback(() => {
     const next = ++generation.current;
@@ -125,7 +133,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const initialGeneration = generation.current;
     const applySession = (nextSession: Session | null, defer: boolean) => {
       if (!active) return;
-      currentUser.current = nextSession?.user.id ?? null;
+      const proximo = nextSession?.user.id ?? null;
+      // Saiu ou entrou com outra conta, até por outra aba: nada do que a anterior carregou fica.
+      if (currentUser.current && currentUser.current !== proximo) esquecerTudo();
+      currentUser.current = proximo;
       setSession(nextSession);
       setUser(nextSession?.user ?? null);
       if (nextSession?.user) {
@@ -158,7 +169,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       invalidateProfile();
       subscription.unsubscribe();
     };
-  }, [loadProfile, startProfile, invalidateProfile]);
+  }, [loadProfile, startProfile, invalidateProfile, esquecerTudo]);
 
   const refreshProfile = useCallback(async () => {
     const userId = currentUser.current;
@@ -178,8 +189,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     currentUser.current = null;
     loadedProfileUser.current = null;
-    limparRascunhos();
-    limparFotos();
+    esquecerTudo();
     setUser(null);
     setSession(null);
     setProfile(null);

@@ -107,16 +107,23 @@ Deno.serve(async (req) => {
     await admin.from("google_ads_accounts")
       .update({ is_active: false }).eq("org_id", orgId).eq("is_active", true).neq("customer_id", conta);
 
-    const { data: gravada, error: erroConta } = await admin.from("google_ads_accounts")
-      .upsert({
-        org_id: orgId,
-        customer_id: conta,
-        login_customer_id: soDigitos(login_customer_id) || null,
-        is_active: true,
-        updated_at: new Date().toISOString(),
-      }, { onConflict: "customer_id" })
-      .select("id, customer_id, login_customer_id")
-      .single();
+    // O único de `customer_id` é parcial (só entre as ativas) e não serve de alvo para `upsert`.
+    // Conta ativa em outra empresa é recusada: o número é público, e digitá-lo não a transfere.
+    const { data: jaExistem } = await admin.from("google_ads_accounts").select("id, org_id, is_active").eq("customer_id", conta);
+    if (jaExistem?.some((c) => c.is_active && c.org_id !== orgId)) {
+      return json({ ok: false, error: "Esta conta de anúncio já está conectada em outra empresa do CRM." }, 409);
+    }
+    const minha = jaExistem?.find((c) => c.org_id === orgId);
+    const dados = {
+      org_id: orgId,
+      customer_id: conta,
+      login_customer_id: soDigitos(login_customer_id) || null,
+      is_active: true,
+      updated_at: new Date().toISOString(),
+    };
+    const { data: gravada, error: erroConta } = await (minha
+      ? admin.from("google_ads_accounts").update(dados).eq("id", minha.id)
+      : admin.from("google_ads_accounts").insert(dados)).select("id, customer_id, login_customer_id").single();
     if (erroConta) throw erroConta;
 
     return json({

@@ -16,6 +16,7 @@
  * que ainda não ligou o Slack não deve gerar erro no log toda noite.
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { ehOServidor } from "../_shared/quem-chama.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -220,6 +221,10 @@ async function montarMensagem(
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
+  // Escreve no Slack de todas as empresas: só o agendador do banco chama.
+  if (!ehOServidor(req)) {
+    return new Response(JSON.stringify({ error: "Não autorizado" }), { status: 401, headers: { ...cors, "Content-Type": "application/json" } });
+  }
 
   const sb = createClient(
     Deno.env.get("SUPABASE_URL")!,
@@ -256,7 +261,7 @@ Deno.serve(async (req) => {
         .maybeSingle();
 
       const webhook = segredo?.key_value;
-      if (!webhook) {
+      if (!webhook?.startsWith("https://hooks.slack.com/")) {
         // Ninguém configurou. Não é falha.
         resultado[org.id] = "sem webhook";
         continue;
@@ -280,6 +285,7 @@ Deno.serve(async (req) => {
       const { blocks, texto } = await montarMensagem(rpc, org.id, org.name, dias);
 
       const r = await fetch(webhook, {
+        redirect: "error",
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text: texto, blocks }),

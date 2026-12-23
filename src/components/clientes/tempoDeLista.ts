@@ -7,10 +7,13 @@
  */
 const FUSO = "America/Sao_Paulo";
 
-/** Chave AAAA-MM-DD do dia no fuso da clínica, para comparar dias de calendário. */
-function diaDe(d: Date): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: FUSO, year: "numeric", month: "2-digit", day: "2-digit" }).format(d);
-}
+// Criar um formatador custa cem vezes mais que usá-lo, e estes rodam em cada linha: refeitos a
+// cada vez, eram metade do tempo de desenhar Contatos.
+const diaNoFuso = new Intl.DateTimeFormat("en-CA", { timeZone: FUSO, year: "numeric", month: "2-digit", day: "2-digit" });
+const diaEHora = new Intl.DateTimeFormat("pt-BR", { timeZone: FUSO, weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false });
+
+/** Chave AAAA-MM-DD do dia no fuso do Brasil, para comparar dias de calendário. */
+const diaDe = (d: Date) => diaNoFuso.format(d);
 
 /** Dias de calendário entre `d` e `agora` (positivo = no passado). */
 function diasDeCalendario(d: Date, agora: Date): number {
@@ -38,11 +41,9 @@ export function diasSemContato(d: Date, agora: Date = new Date()): number {
   return Math.max(0, diasDeCalendario(d, agora));
 }
 
-/** "seg 09:00" -- dia da semana curto e hora, no fuso da clínica. */
+/** "seg 09:00" -- dia da semana curto e hora, no fuso do Brasil. */
 export function diaEHoraCurtos(d: Date): string {
-  const partes = new Intl.DateTimeFormat("pt-BR", {
-    timeZone: FUSO, weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false,
-  }).formatToParts(d);
+  const partes = diaEHora.formatToParts(d);
   const pega = (t: string) => partes.find((p) => p.type === t)?.value ?? "";
   const dia = pega("weekday").replace(".", "");
   return `${dia} ${pega("hour")}:${pega("minute")}`;

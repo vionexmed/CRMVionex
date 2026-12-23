@@ -53,6 +53,7 @@ import {
 import { ContactsKanbanByOwner } from "@/components/crm/ContactsKanbanByOwner";
 import { useToast } from "@/hooks/use-toast";
 import { useAcao } from "@/hooks/useAcao";
+import { useAosPoucos } from "@/hooks/useAosPoucos";
 import { paginaDaUrl, paginaParaUrl, useBuscaNaUrl, useFichaNaUrl, useOrdenacaoNaUrl, useParametrosDaUrl, useVoltarAPrimeira } from "@/hooks/useParametrosDaUrl";
 import { filtrosDaUrl, filtrosParaUrl, SEM_FILTRO, type FiltrosDeContatos } from "@/components/clientes/filtrosDeContatos";
 import { vizinhasDe } from "@/components/crm/vizinhas";
@@ -198,6 +199,7 @@ export default function Contacts() {
   } = useContacts(queryParams);
   const contacts = result?.data ?? [];
   const { data: lastActivityMap = new Map() } = useLastActivities(contacts.length > 0 && contacts[0].ultimo_contato === undefined);
+  const { quantos, fim, falta } = useAosPoucos(contacts.length, 20);
   const totalCount = result?.count ?? 0;
   const totalPages = Math.ceil(totalCount / PAGE_SIZE);
   /** Sem nenhuma pontuação na página a coluna seria uma fileira de traços. */
@@ -786,7 +788,7 @@ export default function Contacts() {
       {viewMode === "table" && (
         <TabelaDeCartoes preencher selecionando={algumaSelecionada} colunas={colunasDaGrade} larguraMinima={celular || estreita ? 0 : colunasDaTabela.length * 130 + 520} rotulo="Contatos">
           <TabelaDeCartoes.Cabecalho rotulos={rotulosDoCabecalho} />
-          {contacts.map((c: ContactRow) => {
+          {contacts.slice(0, quantos).map((c: ContactRow) => {
             const comp = empresaPorId.get((c as Record<string, unknown>).company_id as string);
             const meta = (c as Record<string, unknown>).metadata as Record<string, string> | null;
             const nomeEmpresa = comp?.name || meta?.empresa_manual || "";
@@ -846,6 +848,7 @@ export default function Contacts() {
               </TabelaDeCartoes.Linha>
             );
           })}
+          {falta && <div ref={fim} aria-hidden="true" className="h-px" />}
           {contacts.length === 0 && vazioOuErro}
         </TabelaDeCartoes>
       )}

@@ -1,8 +1,9 @@
 import { BlocoDeCodigo } from "@/components/integrations/BlocoDeCodigo";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { enderecoPublico } from "@/lib/endereco-publico";
 
 export function TrackingTab({ orgId }: { orgId: string | null }) {
-  const endereco = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/tracking`;
+  const endereco = enderecoPublico("tracking");
   const codigo = `<!-- Vionex: rastreamento do site -->
 <script>
 (function() {
