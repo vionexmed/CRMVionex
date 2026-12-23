@@ -1,3 +1,4 @@
+import { useTituloDaAba } from "@/lib/titulo-da-aba";
 import { useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
@@ -67,6 +68,7 @@ export default function DealDetail() {
   const rotuloDeVoltar = getActiveNavItem(voltarPara)?.label ?? "Pipeline";
 
   const { data: deal, isLoading, isError, refetch } = useDeal(id);
+  useTituloDaAba(deal?.title);
   const { data: atividades = [], isLoading: carregandoAtividades } = useDealActivities(id);
   const { data: todasAsEtapas = [] } = usePipelineStages();
   const { data: funis = [] } = usePipelines();

@@ -10,6 +10,7 @@ import { ThemeProvider } from "@/contexts/ThemeContext";
 import { AppLayout } from "@/components/layout/AppLayout";
 import { ConfiguracoesLayout } from "@/components/settings/ConfiguracoesLayout";
 import { CommunicationLayout, LegacyChannelRedirect } from "@/components/layout/CommunicationLayout";
+import { TituloDaAba } from "@/components/layout/TituloDaAba";
 import { RequireAdmin } from "@/components/layout/RequireAdmin";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { OfflineDetector } from "@/components/OfflineDetector";
@@ -96,6 +97,7 @@ const App = () => (
         <OfflineDetector />
         <BrowserRouter>
           <AuthProvider>
+            <TituloDaAba />
             <Routes>
               <Route path="/" element={<Login />} />
               <Route path="/reset-password" element={<ResetPassword />} />

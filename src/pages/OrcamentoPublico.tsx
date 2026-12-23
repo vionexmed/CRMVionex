@@ -1,3 +1,4 @@
+import { useTituloDaAba } from "@/lib/titulo-da-aba";
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
 import { CheckCircle2, XCircle, Clock, Loader2, FileText } from "@/components/icones";
@@ -61,6 +62,8 @@ export default function OrcamentoPublico() {
 
   const [dados, setDados] = useState<OrcamentoPublicoDados | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  // Quem abre é o cliente: na aba vai o nome de quem mandou, e não o do CRM.
+  useTituloDaAba(dados && `Orçamento ${dados.numero}`, dados?.empresa ?? undefined);
   const [carregando, setCarregando] = useState(true);
 
   const [nome, setNome] = useState("");

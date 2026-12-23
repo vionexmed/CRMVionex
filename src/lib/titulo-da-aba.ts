@@ -1,0 +1,34 @@
+import { useEffect } from "react";
+import { getActiveNavItem } from "@/components/layout/navegacao";
+import { secaoAberta } from "@/components/settings/secoes";
+
+/** O nome da página primeiro: com várias abas abertas, é só o começo que aparece. */
+export const comMarca = (texto?: string | null, marca = "Vionex") => (texto?.trim() ? `${texto.trim()} · ${marca}` : marca);
+
+const FORA_DO_MENU: Record<string, string> = {
+  "/": "Entrar",
+  "/reset-password": "Nova senha",
+  "/accept-invite": "Convite",
+  "/inbox": "Caixa de e-mail",
+  "/atendimento/fluxo": "Fluxo automático",
+};
+
+/** O que a aba do navegador mostra em cada endereço. Usa os mesmos nomes do menu e das Configurações. */
+export function nomeDaPagina(pathname: string, busca: string, isAdmin: boolean): string {
+  const rota = pathname.replace(/\/+$/, "") || "/";
+  if (FORA_DO_MENU[rota]) return FORA_DO_MENU[rota];
+  if (rota.startsWith("/o/")) return "Orçamento";
+  if (rota.startsWith("/deals/")) return "Negócio";
+  if (rota === "/team" || rota === "/settings" || rota.startsWith("/settings/")) return secaoAberta(rota, new URLSearchParams(busca).get("aba"), isAdmin).rotulo;
+  return getActiveNavItem(rota)?.label ?? "Página não encontrada";
+}
+
+/** Para a página cujo nome é um dado (o negócio, o orçamento). Ao sair, volta o nome do endereço. */
+export function useTituloDaAba(texto: string | null | undefined, marca?: string) {
+  useEffect(() => {
+    if (!texto) return;
+    const antes = document.title;
+    document.title = comMarca(texto, marca);
+    return () => { document.title = antes; };
+  }, [texto, marca]);
+}

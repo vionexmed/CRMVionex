@@ -245,6 +245,11 @@ e traduz os códigos que merecem frase própria.
 **O que isso causou:** uma violação de chave estrangeira perfeitamente
 diagnosticável apareceu como `[object Object]`, em 12 lugares de 6 telas.
 
+### O título da aba do navegador tem um dono só
+
+`TituloDaAba` escreve "Página · Vionex" a partir do menu e de `secoes.ts`. Página cujo nome é um
+dado usa `useTituloDaAba`. Rota nova fora do menu entra em `FORA_DO_MENU` (`lib/titulo-da-aba.ts`).
+
 ---
 
 ## Onde cada coisa mora
