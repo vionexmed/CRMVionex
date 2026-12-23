@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { User, Session } from "@supabase/supabase-js";
+import { lembrarQuemEntrou } from "@/components/auth/abertura";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 
@@ -117,6 +118,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       if (!isCurrent()) return;
       loadedProfileUser.current = userId;
+      lembrarQuemEntrou(result.name);
       setProfile(result);
       setRole(userRole);
       setProfileStatus("ready");

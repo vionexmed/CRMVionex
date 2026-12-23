@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { aberturaDoAcesso, lembrarQuemEntrou, quemEntrou, TODAS_AS_FRASES } from "@/components/auth/abertura";
+import { contasLigadas, lerContasDoAparelho } from "@/components/auth/contas";
 import { readFileSync, statSync } from "node:fs";
 import { erroDoLink, mensagemErroAuth } from "@/lib/erro-auth";
 
@@ -57,6 +59,69 @@ describe("as telas de acesso não mostram o erro cru", () => {
     // Pesa pouco o bastante para não atrapalhar quem está numa rede ruim.
     expect(statSync("src/assets/acesso.mp4").size).toBeLessThan(8e6);
     expect(statSync("src/assets/acesso.webp").size).toBeLessThan(2e5);
+  });
+});
+
+describe("o cumprimento da entrada", () => {
+  const em = (d: string, nome?: string | null) => aberturaDoAcesso(new Date(d), nome);
+  it("acompanha a hora de quem abre, e só tem nome em aparelho onde a pessoa já entrou", () => {
+    expect(em("2026-12-23T08:00").titulo).toBe("Bom dia");
+    expect(em("2026-12-23T12:00", "Lia").titulo).toBe("Boa tarde, Lia");
+    expect(em("2026-12-23T18:00").titulo).toBe("Boa noite");
+    expect(em("2026-12-23T02:00").titulo).toBe("Boa noite");
+  });
+
+  it("a frase muda a cada dia e a cada turno, e a madrugada ainda é a noite de ontem", () => {
+    const terca = em("2026-12-22T09:00").frase, quarta = em("2026-12-23T09:00").frase;
+    expect(terca).not.toBe(quarta);
+    expect(em("2026-12-23T14:00").frase).not.toBe(quarta);
+    expect(em("2026-12-24T01:00").frase).toBe(em("2026-12-23T22:00").frase);
+  });
+
+  it("datas especiais têm a frase delas", () => {
+    expect(em("2026-12-31T10:00").frase).toContain("Último dia do mês");
+    expect(em("2027-02-28T10:00").frase).toContain("Último dia do mês");
+    expect(em("2027-01-01T10:00").frase).toContain("Mês novo");
+    expect(em("2026-12-19T10:00").frase).toContain("Fim de semana");
+    expect(em("2026-12-21T09:00").frase).toContain("Boa semana");
+    expect(em("2026-12-18T15:00").frase).toContain("Sextou");
+  });
+
+  it("cabe em duas linhas e serve a qualquer ramo", () => {
+    for (const f of TODAS_AS_FRASES) { expect(f.length, f).toBeLessThan(60); expect(f).not.toMatch(/clínic|médic|paciente|loja|imóve/i); }
+  });
+
+  it("guarda só o primeiro nome, nunca o e-mail", () => {
+    const guardado = new Map<string, string>();
+    vi.stubGlobal("localStorage", { getItem: (k: string) => guardado.get(k) ?? null, setItem: (k: string, v: string) => guardado.set(k, v), removeItem: (k: string) => guardado.delete(k) });
+    lembrarQuemEntrou("Lia Campos"); expect(quemEntrou()).toBe("Lia");
+    lembrarQuemEntrou("lia@exemplo.com"); expect(quemEntrou()).toBeNull();
+    vi.unstubAllGlobals();
+  });
+});
+
+describe("entrar com Google ou Microsoft", () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+  const responde = (corpo: unknown, ok = true) => vi.stubGlobal("fetch", vi.fn(async () => ({ ok, json: async () => corpo })));
+
+  it("só existe o botão do que está ligado no Supabase", async () => {
+    responde({ external: { email: true, azure: true, google: true, facebook: true } });
+    expect(await contasLigadas()).toEqual(["google", "azure"]);
+    responde({ external: { google: true, azure: false } });
+    expect(await contasLigadas()).toEqual(["google"]);
+  });
+
+  it("sem resposta do servidor, nenhum botão nasce e a tela não quebra", async () => {
+    responde({}, false);
+    expect(await contasLigadas()).toBeNull();
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new TypeError("Failed to fetch"); }));
+    expect(await contasLigadas()).toBeNull();
+    expect(lerContasDoAparelho()).toEqual([]);
+  });
+
+  it("desistir na tela do Google volta com o motivo em português", () => {
+    expect(erroDoLink({ hash: "", search: "?error=access_denied&error_code=access_denied" })).toContain("foi cancelada");
+    expect(mensagemErroAuth({ message: "Unsupported provider: provider is not enabled" })).toContain("não está disponível");
   });
 });
 

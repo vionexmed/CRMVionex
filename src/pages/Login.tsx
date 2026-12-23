@@ -6,6 +6,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/contexts/AuthContext";
+import { aberturaDoAcesso, quemEntrou } from "@/components/auth/abertura";
+import { EntrarComConta } from "@/components/auth/EntrarComConta";
 import { AuthErro, AuthShell, AuthTitulo, CampoSenha } from "@/components/auth/AuthShell";
 import { erroDoLink, mensagemErroAuth } from "@/lib/erro-auth";
 
@@ -30,7 +32,19 @@ function LinkDeAcao({ onClick, children }: { onClick: () => void; children: Reac
  */
 type Modo = "entrar" | "cadastrar" | "link" | "recuperar";
 
+/** O cumprimento acompanha o relógio: uma aba esquecida aberta não dá bom dia à noite. */
+function useAbertura() {
+  const [agora, setAgora] = useState(() => new Date());
+  const [nome] = useState(quemEntrou);
+  useEffect(() => {
+    const relogio = window.setInterval(() => setAgora(new Date()), 60_000);
+    return () => window.clearInterval(relogio);
+  }, []);
+  return aberturaDoAcesso(agora, nome);
+}
+
 export default function Login() {
+  const abertura = useAbertura();
   const [modo, setModo] = useState<Modo>("entrar");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -176,18 +190,19 @@ export default function Login() {
     <AuthShell>
       {modo === "entrar" && (
         <>
-          <AuthTitulo titulo="Bom te ver de novo" apoio="Entre para continuar de onde parou." />
+          <AuthTitulo titulo={abertura.titulo} apoio={abertura.frase} />
           <form onSubmit={handleLogin} className="space-y-4">
             {campoEmail("login-email")}
             <div className="space-y-1.5">
               <Label htmlFor="login-password">Senha</Label>
-              <CampoSenha id="login-password" autoComplete="current-password" value={password} onChange={setPassword} invalido={!!erro} />
+              <CampoSenha id="login-password" autoComplete="current-password" value={password} onChange={setPassword} invalido={!!erro && !!password} />
               <LinkDeAcao onClick={() => irPara("recuperar")}>Esqueceu a senha?</LinkDeAcao>
             </div>
             <AuthErro mensagem={erro} />
             {botao("Entrar", "Entrando…")}
           </form>
 
+          <EntrarComConta onErro={(e) => setErro(mensagemErroAuth(e))} />
           <Button type="button" variant="outline" className="mt-3 h-10 w-full" onClick={() => irPara("link")}>
             Entrar com link por e-mail
           </Button>
@@ -216,6 +231,7 @@ export default function Login() {
             <AuthErro mensagem={erro} />
             {botao("Criar conta", "Criando conta…")}
           </form>
+          <EntrarComConta onErro={(e) => setErro(mensagemErroAuth(e))} />
         </>
       )}
 

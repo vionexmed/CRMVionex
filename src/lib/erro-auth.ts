@@ -22,6 +22,10 @@ const TRECHOS: [RegExp, string][] = [
   [/unable to validate email address|invalid email/i, "Este e-mail não parece válido. Confira o endereço."],
   [/signups not allowed|signup is disabled/i, "O cadastro aberto está desativado. Peça um convite a quem administra o CRM."],
   [/auth session missing|session.*expired|token.*expired|otp.*expired|link.*(invalid|expired)/i, "O link expirou ou já foi usado. Peça um novo."],
+  // Entrar com o Google ou a Microsoft.
+  [/access_denied|user denied|consent_required|cancel/i, "A entrada foi cancelada. Tente de novo ou use o e-mail e a senha."],
+  [/getting user email|no email|email.*not.*verified/i, "Essa conta não informou um e-mail confirmado. Entre com o e-mail e a senha."],
+  [/provider is not enabled|unsupported provider|exchange external code|external provider/i, "Esta forma de entrar não está disponível agora. Use o e-mail e a senha."],
   [/failed to fetch|network/i, "Sem conexão com o servidor. Verifique a internet e tente de novo."],
 ];
 

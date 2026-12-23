@@ -205,6 +205,12 @@ O login é sempre claro (`.vx-claro` no `AuthShell`), seja qual for o tema salvo
 esquerda e um filme na lateral direita (`FilmeDoAcesso`), com o mesmo fundo branco. Ele mostra telas do CRM com dados inventados:
 não sugere ramo, chega depois do formulário, tem botão de pausa e não é baixado no celular.
 
+O cumprimento e a frase da entrada saem de `auth/abertura.ts` (hora e dia do aparelho). Antes de entrar não se sabe
+quem é: o aparelho guarda só o primeiro nome de quem entrou por último nele. Os botões do Google e da Microsoft
+aparecem conforme o que está ligado no Supabase (`contas.ts` lê `/auth/v1/settings`), sem nada para mudar aqui.
+**Microsoft só com a declaração opcional `xms_edov` no Entra**: sem ela o Supabase aceita como confirmado o e-mail
+que o dono de qualquer diretório escrever, e a pessoa entraria na conta, e na empresa, de outra.
+
 ### A marca da empresa veste o CRM
 
 `organizations.settings.marca` guarda logo e cor; `marcaDeSettings` (`_shared/marca.ts`) é o único leitor,

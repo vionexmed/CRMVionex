@@ -1,4 +1,4 @@
-function saudacao(hora: number): string {
+export function saudacao(hora: number): "Bom dia" | "Boa tarde" | "Boa noite" {
   if (hora < 5) return "Boa noite";
   if (hora < 12) return "Bom dia";
   return hora < 18 ? "Boa tarde" : "Boa noite";
