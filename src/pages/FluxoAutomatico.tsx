@@ -13,7 +13,7 @@ import { Switch } from "@/components/ui/switch";
 import { EditorDaIa, EditorDaEquipe, EditorDoHorario } from "@/components/atendente/ajustes";
 import { ARRASTADO, CATALOGO, DA_PALETA } from "@/components/atendente/catalogo";
 import { EditorDoBloco } from "@/components/atendente/EditorDoBloco";
-import { acrescentar, novoId, saidaLivre } from "@/components/atendente/operacoes";
+import { acrescentar, aoLado, duplicar, lugarVago, novoId, saidaLivre } from "@/components/atendente/operacoes";
 import { Quadro } from "@/components/atendente/Quadro";
 import { Simulador } from "@/components/atendente/Simulador";
 import { useHistorico } from "@/components/atendente/useHistorico";
@@ -103,9 +103,7 @@ function Construtor({ gravado }: { gravado: ReturnType<typeof useAtendente>["dat
     const saida = de ? saidaLivre(c.fluxo, de.id) : null;
     const { x, y, zoom } = getViewport(), r = area.current?.getBoundingClientRect();
     const meio = { x: ((r?.width ?? 600) / 2 - x) / zoom - LARGURA / 2, y: ((r?.height ?? 400) / 2 - y) / zoom - 60 };
-    let em = de ? { x: de.x + LARGURA + 96, y: de.y } : meio;
-    const ocupado = (p: { x: number; y: number }) => c.fluxo.blocos.some((b) => Math.abs(b.x - p.x) < LARGURA && p.y < b.y + alturaDe(b) + 24 && b.y < p.y + 200);
-    while (ocupado(em)) em = { ...em, y: em.y + 60 };
+    const em = de ? aoLado(c.fluxo, de.id) : lugarVago(c.fluxo, meio);
     mudar((f) => acrescentar(f, tipo, id, em, de && saida ? { bloco: de.id, saida } : undefined));
     setTestando(false); setEscolhido(id);
     if (de) requestAnimationFrame(() => void setCenter(em.x + LARGURA / 2, em.y + 80, { zoom, duration: 250 }));
@@ -113,13 +111,16 @@ function Construtor({ gravado }: { gravado: ReturnType<typeof useAtendente>["dat
 
   useEffect(() => {
     const tecla = (e: KeyboardEvent) => {
-      if (!(e.metaKey || e.ctrlKey) || e.key.toLowerCase() !== "z" || (e.target as HTMLElement).closest("input, textarea, [contenteditable]")) return;
+      const letra = e.key.toLowerCase();
+      if (!(e.metaKey || e.ctrlKey) || (letra !== "z" && letra !== "d") || (e.target as HTMLElement).closest("input, textarea, [contenteditable]")) return;
+      if (letra === "d" && (!escolhido || escolhido === "inicio")) return;
       e.preventDefault();
+      if (letra === "d") { const novo = novoId(); mudar((f) => duplicar(f, escolhido!, novo)); setEscolhido(novo); return; }
       if (e.shiftKey) refazer(); else desfazer();
     };
     window.addEventListener("keydown", tecla);
     return () => window.removeEventListener("keydown", tecla);
-  }, [desfazer, refazer]);
+  }, [desfazer, refazer, mudar, escolhido]);
 
   const existe = escolhido !== null && c.fluxo.blocos.some((b) => b.id === escolhido);
   return (
@@ -186,7 +187,7 @@ function Construtor({ gravado }: { gravado: ReturnType<typeof useAtendente>["dat
           </DropdownMenu>
         </div>
         {(testando || existe) && (
-          <div className="nokey flex w-80 shrink-0 flex-col border-l border-border bg-card max-xl:absolute max-xl:inset-y-0 max-xl:right-0 max-xl:z-10 max-xl:shadow-pop max-sm:w-full max-sm:border-l-0">
+          <div className="nokey flex w-[22rem] shrink-0 flex-col border-l border-border bg-card max-xl:absolute max-xl:inset-y-0 max-xl:right-0 max-xl:z-10 max-xl:shadow-pop max-sm:w-full max-sm:border-l-0">
             {testando
               ? <Simulador config={c} pessoas={pessoas} aoAndar={aoAndar} fechar={() => setTestando(false)} />
               : <EditorDoBloco key={escolhido} config={c} id={escolhido!} mudar={mudar} mudarConfig={mudarConfig} fechar={() => setEscolhido(null)} escolher={setEscolhido} abrirAjustes={setAjuste} />}

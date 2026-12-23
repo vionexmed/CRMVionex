@@ -223,6 +223,9 @@ export const nomeDoModelo = (nome: string) => nome.charAt(0).toUpperCase() + nom
 export function textoDaMensagem(m: MensagemUnificada): { texto: string; apagado: boolean } {
   const modelo = m.texto?.match(/^\[template:(.+)\]$/)?.[1];
   if (modelo) return { texto: `Modelo enviado: ${nomeDoModelo(modelo)}`, apagado: true };
+  // `[image]` é como o WhatsApp registra foto sem legenda.
+  const anexo = m.texto?.match(/^\[(image|video|audio|document|sticker|location|contacts)\]$/)?.[1];
+  if (anexo) return { texto: descricaoDeAnexo(anexo), apagado: true };
   return m.texto ? { texto: m.texto, apagado: false } : { texto: descricaoDeAnexo(m.message_type), apagado: true };
 }
 

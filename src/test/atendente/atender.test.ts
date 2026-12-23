@@ -1,9 +1,9 @@
-import { novoBloco, type Bloco } from "@/lib/atendente";
+import { novaParte, novoBloco, type Bloco } from "@/lib/atendente";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
-const { enviarTexto, conversar } = vi.hoisted(() => ({ enviarTexto: vi.fn(), conversar: vi.fn() }));
+const { enviarTexto, enviarOpcoes, enviarArquivo, conversar } = vi.hoisted(() => ({ enviarTexto: vi.fn(), enviarOpcoes: vi.fn(), enviarArquivo: vi.fn(), conversar: vi.fn() }));
 vi.mock("../../../supabase/functions/_shared/whatsapp/index.ts", () => ({
-  LIMITE_ATINGIDO: "limite", origemDa: () => "origem", reservarEnvio: async () => true, resolverProvedor: () => ({ enviarTexto }),
+  LIMITE_ATINGIDO: "limite", origemDa: () => "origem", reservarEnvio: async () => true, resolverProvedor: () => ({ enviarTexto, enviarOpcoes, enviarArquivo }),
   conexaoParaEnviar: async () => ({ id: "cx", display_phone_number: "551130" }), carregarCredencial: async () => ({ ok: true, cred: { provider: "evolution" } }),
 }));
 vi.mock("../../../supabase/functions/_shared/atendente/ia.ts", () => ({ conversarComIa: conversar, escolherCaminho: vi.fn(), motivoDaIa: (e: Error) => e.message }));
@@ -36,7 +36,8 @@ function banco(p: { mensagens: Linha[]; ligado?: boolean; config?: object; estad
     for (const k of ["select", "eq", "or", "order", "limit"]) q[k] = () => q;
     return q;
   };
-  return { db: { from, rpc }, rpc, gravadas, estados };
+  const storage = { from: () => ({ createSignedUrl: async (c: string) => ({ data: { signedUrl: `https://x/${c}` }, error: null as null }) }) };
+  return { db: { from, rpc, storage }, rpc, gravadas, estados };
 }
 const rodar = async (b: ReturnType<typeof banco>) => {
   const fim = atender(b.db, { orgId: "a", mensagemId: "m1", telefone: "5511", contactId: "c" });
@@ -101,6 +102,24 @@ describe("responder no WhatsApp", () => {
     await rodar(b);
     expect(b.gravadas).toHaveLength(1); expect(b.gravadas[0]).toMatchObject({ status: "failed", error_message: "Número inválido" });
     expect(b.rpc).toHaveBeenCalledWith("anotar_atendente", { _org: "a", _erro: "Número inválido" });
+  });
+
+  describe("arquivos e botões", () => {
+    const com = (caminho: string) => ({ fluxo: fluxo([novoBloco("mensagem", "m", { partes: [novaParte("imagem", "i", { caminho, nome: "a.png" })] }), novoBloco("pergunta", "p", { texto: "Quer?", opcoes: true, caminhos: [{ id: "s", nome: "Sim", quando: "" }] })], "inicio seguir m", "m seguir p") });
+    beforeEach(() => { for (const f of [enviarOpcoes, enviarArquivo]) f.mockReset().mockResolvedValue({ ok: true, idMensagem: "w", bruto: {} }); });
+    it("manda o arquivo por um endereço que vence, e a pergunta como botões", async () => {
+      const b = banco({ mensagens: [msg("m1")], config: com("a/1.png") });
+      await rodar(b);
+      expect(enviarArquivo.mock.calls[0][2]).toEqual({ tipo: "imagem", url: "https://x/a/1.png", legenda: "", nome: "a.png" });
+      expect(enviarOpcoes.mock.calls[0][2]).toEqual({ texto: "Quer?", nomes: ["Sim"], numerado: "Quer?\n\n1. Sim" });
+      expect(b.gravadas.map((m) => [m.body, m.message_type])).toEqual([["[image]", "image"], ["Quer?\n\n1. Sim", "text"]]);
+    });
+    it.each(["outra/1.png", "a/../outra/1.png"])("arquivo de outra empresa (%s) nunca sai", async (caminho) => {
+      const b = banco({ mensagens: [msg("m1")], config: com(caminho) });
+      await rodar(b);
+      expect(enviarArquivo).not.toHaveBeenCalled();
+      expect(b.rpc).toHaveBeenCalledWith("anotar_atendente", { _org: "a", _erro: "Um arquivo do fluxo não é desta empresa." });
+    });
   });
 
   describe("prazo de “Não respondeu”", () => {

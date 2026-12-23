@@ -447,6 +447,12 @@ motivo. Teste que grita sem motivo é teste que alguém desliga.
 - O que cada bloco faz está em `andar`, em `supabase/functions/_shared/atendente/fluxo.ts`. O
   servidor e o "Testar" da tela usam a MESMA função (a tela importa por `src/lib/atendente.ts`).
   Bloco novo entra ali, em `saidasDe`, `problemas` e no `catalogo.ts`, sem Deno, banco ou relógio.
+- Mensagem é uma lista de `partes` (texto, imagem, vídeo, áudio, arquivo, pausa); a pergunta tem `texto`
+  e, em `partes`, o que vai antes dela. Publicar a tela antes das funções faria o servidor antigo ignorá-las.
+- Pergunta com `opcoes` sai por `enviarOpcoes`: botões ou lista na API oficial, numerada no QR code. O
+  WhatsApp corta o nome (20 letras com até 3, 24 na lista), e `caminhoPorTexto` entende o nome cortado.
+- Arquivo do fluxo fica no bucket privado `fluxo`, em `<org_id>/`. O endereço é assinado na hora do envio,
+  e `atender.ts` recusa caminho de outra pasta.
 - `base.ts` não importa nada em tempo de execução: `regras.ts` usa `MODELOS` ao carregar, e um
   import circular ali quebra só em produção, conforme a ordem dos arquivos.
 - `whatsapp_messages.automatica` diz quem escreveu: nulo é pessoa, `sequencia` é o motor antigo, o

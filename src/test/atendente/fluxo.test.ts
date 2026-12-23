@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import {
-  andar, CONFIG_PADRAO, ESPERA_MAXIMA, ESTADO_NOVO, lerConfig, lerFluxo, LARGURA, MAXIMO_POR_DIA, MODELOS, novoBloco, organizar, problemas, saidasDe,
+  andar, CONFIG_PADRAO, PAUSA_MAXIMA, novaParte, ESPERA_MAXIMA, ESTADO_NOVO, lerConfig, lerFluxo, LARGURA, MAXIMO_POR_DIA, MODELOS, novoBloco, organizar, problemas, saidasDe,
   type Andamento, type Bloco, type Config, type Entrada, type Estado, type Fluxo, type Ia, type Situacao,
 } from "@/lib/atendente";
 import { acrescentar, duplicar, ligar, mudarBloco, remover, saidaLivre } from "@/components/atendente/operacoes";
@@ -89,6 +89,31 @@ describe("blocos", () => {
     const c = cfg(fluxo([novoBloco("pergunta", "p", { texto: "E-mail?", guardar: "email" }), novoBloco("equipe", "e")], "inicio seguir p", "p outra e"));
     expect((await andar(c, s(), naPergunta, msg("não tenho aqui"), null)).estado).toMatchObject({ bloco: "p", erros: 1 });
     expect((await andar(c, s(), naPergunta, msg("é ana@x.com.br, tá?"), null)).passos[0]).toEqual({ bloco: "p", tipo: "email", valor: "ana@x.com.br" });
+  });
+});
+
+describe("partes e botões", () => {
+  it("manda tudo na ordem, com legenda, e pula o que está vazio", async () => {
+    const partes = [novaParte("texto", "1", { texto: "Oi, {nome}" }), novaParte("espera", "2", { segundos: 3 }), novaParte("imagem", "3", { caminho: "o/a.png", nome: "a.png", texto: "Para {nome}" }), novaParte("video", "4"), novaParte("texto", "5")];
+    const r = await andar(cfg(fluxo([novoBloco("mensagem", "m", { partes })], "inicio seguir m")), s(), ESTADO_NOVO, msg("oi"), null);
+    expect(r.passos.map((p) => [p.tipo, p.valor])).toEqual([["texto", "Oi, Ana"], ["espera", "3"], ["arquivo", "Para Ana"]]);
+    expect(r.passos[2].arquivo).toEqual({ tipo: "imagem", caminho: "o/a.png", nome: "a.png" });
+  });
+  it("o botão leva o nome cortado, e o toque nele é entendido sem IA", async () => {
+    const longo = [{ id: "x", nome: "Quero um orçamento completo", quando: "" }, caminhos[1]], x = ia();
+    const c = cfg(ligar(quiz({ caminhos: longo }), "p", "x", "a"));
+    expect((await andar(c, s(), ESTADO_NOVO, msg("oi"), null)).passos[0].botoes).toEqual({ texto: "Quer um orçamento?", nomes: ["Quero um orçamento completo", "Não"] });
+    expect(textos(await andar(c, s(), naPergunta, msg("Quero um orçamento c"), x))).toEqual(["Ótimo!"]);
+    expect(x.escolher).not.toHaveBeenCalled();
+  });
+  it("fluxo salvo antes das partes continua mandando o mesmo texto", () => {
+    const b = lerFluxo({ blocos: [{ id: "a", tipo: "mensagem", texto: "Olá" }] }).blocos.find((k) => k.id === "a")!;
+    expect(b.partes).toEqual([novaParte("texto", "t", { texto: "Olá" })]); expect(lerFluxo({ blocos: [b] }).blocos.find((k) => k.id === "a")).toEqual(b);
+  });
+  it("pausa tem teto, e arquivo por enviar é avisado", () => {
+    const f = lerFluxo({ blocos: [{ id: "a", tipo: "mensagem", partes: [{ id: "1", tipo: "espera", segundos: 900 }, { id: "2", tipo: "texto", texto: "oi" }, { id: "3", tipo: "audio" }] }], ligacoes: [{ de: "inicio", saida: "seguir", para: "a" }] });
+    expect(f.blocos.find((b) => b.id === "a")!.partes[0].segundos).toBe(PAUSA_MAXIMA);
+    expect(problemas(cfg(f), true).map((p) => p.texto)).toEqual(["Falta enviar um arquivo."]);
   });
 });
 

@@ -4,10 +4,11 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { useMembers } from "@/hooks/queries/useMembers";
-import { duracao, LIMITES, saidasDe, type Bloco, type Config, type Fluxo } from "@/lib/atendente";
+import { duracao, letrasDoBotao, LIMITES, saidasDe, type Bloco, type Config, type Fluxo } from "@/lib/atendente";
 import { CampoDeTexto } from "./CampoDeTexto";
 import { CATALOGO, rotuloDoBloco } from "./catalogo";
 import { Escolher } from "./campos";
+import { PartesDoBloco } from "./PartesDoBloco";
 import { duplicar, ligar, mudarBloco, novoId, remover } from "./operacoes";
 
 const ESPERAS = [0, 15, 30, 60, 180, 360, 720, 1380];
@@ -23,6 +24,8 @@ export function EditorDoBloco({ config, id, mudar, mudarConfig, fechar, escolher
   if (!b) return null;
   const { nome, descricao, icone: Icone } = CATALOGO[b.tipo];
   const por = (m: Partial<Bloco>, campo = "") => mudar((f) => mudarBloco(f, id, m), campo && `${id}:${campo}`);
+  /** A partir da lista ATUAL: o arquivo termina de subir depois, e não pode apagar o que se escreveu enquanto isso. */
+  const partes = (fn: (p: Bloco["partes"]) => Bloco["partes"], campo?: string) => mudar((f) => { const x = f.blocos.find((k) => k.id === id); return x ? mudarBloco(f, id, { partes: fn(x.partes) }) : f; }, campo && `${id}:${campo}`);
   const guardados = [...new Set(blocos.map((x) => x.guardar.trim()).filter((g) => g && g !== "nome" && g !== "email"))];
   const texto = (rotulo: string, extra: { placeholder?: string; ajuda?: string; variaveis?: boolean } = {}) =>
     <CampoDeTexto rotulo={rotulo} valor={b.texto} guardados={guardados} mudar={(v) => por({ texto: v }, "texto")} {...extra} />;
@@ -31,7 +34,8 @@ export function EditorDoBloco({ config, id, mudar, mudarConfig, fechar, escolher
     <section aria-label={`Editar ${nome}`} className="flex min-h-0 flex-1 flex-col">
       <header className="flex items-center gap-1 border-b border-border py-2 pl-4 pr-2">
         <Icone aria-hidden="true" className="mr-1.5 h-5 w-5 shrink-0 text-muted-foreground" />
-        <h2 className="vx-titulo-item min-w-0 flex-1 truncate">{nome}</h2>
+        {b.tipo === "inicio" ? <h2 className="vx-titulo-item min-w-0 flex-1 truncate">{nome}</h2>
+          : <Input aria-label="Nome do bloco" value={b.titulo} placeholder={nome} maxLength={40} onChange={(e) => por({ titulo: e.target.value }, "titulo")} className="min-w-0 flex-1 border-transparent bg-transparent px-2 font-semibold placeholder:text-foreground hover:border-border" />}
         {b.tipo !== "inicio" && <>
           <BotaoDeIcone aria-label="Duplicar o bloco" icone={<Copy aria-hidden="true" />} onClick={() => { const novo = novoId(); mudar((f) => duplicar(f, id, novo)); escolher(novo); }} />
           <BotaoDeIcone aria-label="Apagar o bloco" icone={<Trash2 aria-hidden="true" />} onClick={() => { mudar((f) => remover(f, [id])); fechar(); }} />
@@ -46,8 +50,11 @@ export function EditorDoBloco({ config, id, mudar, mudarConfig, fechar, escolher
           <Escolher rotulo="Depois que o fluxo termina" ajuda="Até lá, quem escrever espera a equipe." valor={String(config.recomecar_horas)} mudar={(h) => mudarConfig({ recomecar_horas: Number(h) })}
             opcoes={RECOMECOS.map(([h, r]) => [String(h), `Recomeça após ${r}`] as const)} />
         </>}
-        {b.tipo === "mensagem" && texto("Mensagem")}
-        {b.tipo === "pergunta" && texto("Pergunta")}
+        {b.tipo === "mensagem" && <PartesDoBloco partes={b.partes} mudar={partes} guardados={guardados} minimo={1} />}
+        {b.tipo === "pergunta" && <>
+          {texto("Pergunta")}
+          <PartesDoBloco partes={b.partes} mudar={partes} guardados={guardados} minimo={0} compacto />
+        </>}
         {b.tipo === "ia" && <>
           {texto("O que a IA deve fazer aqui", { variaveis: false, placeholder: "Ex.: tire dúvidas e descubra o tamanho, o prazo e a cidade." })}
           <Button type="button" variant="outline" size="sm" onClick={() => abrirAjustes("ia")}>O que ela sabe da empresa</Button>
@@ -90,23 +97,24 @@ export function EditorDoBloco({ config, id, mudar, mudarConfig, fechar, escolher
 type Parte = { b: Bloco; por: (m: Partial<Bloco>, campo?: string) => void };
 
 function Caminhos({ b, por }: Parte) {
-  const pergunta = b.tipo === "pergunta";
+  const pergunta = b.tipo === "pergunta", botoes = pergunta && b.opcoes, letras = letrasDoBotao(b.caminhos.length);
   const trocar = (id: string, m: { nome?: string; quando?: string }, campo: string) => por({ caminhos: b.caminhos.map((c) => (c.id === id ? { ...c, ...m } : c)) }, `${id}:${campo}`);
   return (
     <fieldset className="space-y-3">
-      <legend className="mb-1 text-sm font-semibold">{pergunta ? "Conforme a resposta" : "Sai da conversa quando"}</legend>
+      <legend className="mb-1 text-sm font-semibold">{botoes ? "Botões" : pergunta ? "Conforme a resposta" : "Sai da conversa quando"}</legend>
+      {pergunta && <label className="flex items-center gap-2 text-sm"><Switch checked={b.opcoes} onCheckedChange={(opcoes) => por({ opcoes })} />Mostrar como botões</label>}
       {b.caminhos.map((c, i) => (
         <div key={c.id} className="space-y-2 rounded-lg border border-border p-3">
           <div className="flex items-center gap-1">
-            <Input aria-label={`Caminho ${i + 1}`} value={c.nome} maxLength={60} placeholder={pergunta ? "Ex.: Quer comprar" : "Ex.: Quer fechar"} onChange={(e) => trocar(c.id, { nome: e.target.value }, "nome")} />
-            <BotaoDeIcone aria-label={`Tirar o caminho ${i + 1}`} icone={<Trash2 aria-hidden="true" />} onClick={() => por({ caminhos: b.caminhos.filter((x) => x.id !== c.id) })} />
+            <Input aria-label={botoes ? `Botão ${i + 1}` : `Caminho ${i + 1}`} value={c.nome} maxLength={60} placeholder={pergunta ? "Ex.: Quer comprar" : "Ex.: Quer fechar"} onChange={(e) => trocar(c.id, { nome: e.target.value }, "nome")} />
+            <BotaoDeIcone aria-label={`Tirar ${botoes ? "o botão" : "o caminho"} ${i + 1}`} icone={<Trash2 aria-hidden="true" />} onClick={() => por({ caminhos: b.caminhos.filter((x) => x.id !== c.id) })} />
           </div>
-          <Input aria-label={`Quando seguir pelo caminho ${i + 1}`} value={c.quando} maxLength={300} placeholder="Quando: pergunta preço, quer comprar" onChange={(e) => trocar(c.id, { quando: e.target.value }, "quando")} />
+          {botoes && c.nome.trim().length > letras && <p className="text-xs text-warning">No botão aparece “{c.nome.trim().slice(0, letras).trim()}”: cabem {letras} letras.</p>}
+          <Input aria-label={`Quando seguir pelo caminho ${i + 1}`} value={c.quando} maxLength={300} placeholder={botoes ? "Também vale se escrever: preço, valor" : "Quando: pergunta preço, quer comprar"} onChange={(e) => trocar(c.id, { quando: e.target.value }, "quando")} />
         </div>
       ))}
-      {b.caminhos.length < LIMITES.caminhos && <Button type="button" variant="outline" size="sm" onClick={() => por({ caminhos: [...b.caminhos, { id: novoId(), nome: "", quando: "" }] })}><Plus aria-hidden="true" />Caminho</Button>}
-      <p className="text-xs text-muted-foreground">{pergunta && !b.caminhos.length ? "Sem caminhos, qualquer resposta segue." : pergunta ? "A IA entende a resposta e escolhe o caminho. Sem a chave da IA, valem as palavras escritas em “Quando”, separadas por vírgula." : "A IA percebe a hora de sair pelo que está escrito aqui."}</p>
-      {pergunta && b.caminhos.length > 0 && <label className="flex items-center gap-2 text-sm"><Switch checked={b.opcoes} onCheckedChange={(opcoes) => por({ opcoes })} />Mostrar como opções numeradas</label>}
+      {b.caminhos.length < LIMITES.caminhos && <Button type="button" variant="outline" size="sm" onClick={() => por({ caminhos: [...b.caminhos, { id: novoId(), nome: "", quando: "" }] })}><Plus aria-hidden="true" />{botoes ? "Botão" : "Caminho"}</Button>}
+      <p className="text-xs text-muted-foreground">{pergunta && !b.caminhos.length ? "Sem nenhum, qualquer resposta segue." : botoes ? "No WhatsApp oficial, até 3 viram botões e mais que isso vira uma lista. No número conectado por QR code, saem numerados. Quem preferir escrever também é entendido." : pergunta ? "A IA entende a resposta e escolhe o caminho. Sem a chave da IA, valem as palavras escritas em “Quando”, separadas por vírgula." : "A IA percebe a hora de sair pelo que está escrito aqui."}</p>
     </fieldset>
   );
 }

@@ -171,6 +171,7 @@ import { TargetRegular, TargetFilled } from "@fluentui/react-icons/headless/svg/
 import { LayoutColumnThreeRegular, LayoutColumnThreeFilled } from "@fluentui/react-icons/headless/svg/layout-column-three";
 import { TextBulletListLtrRegular, TextBulletListLtrFilled } from "@fluentui/react-icons/headless/svg/text-bullet-list-ltr";
 import { TimerRegular, TimerFilled } from "@fluentui/react-icons/headless/svg/timer";
+import { VideoRegular, VideoFilled } from "@fluentui/react-icons/headless/svg/video";
 import { TrophyRegular, TrophyFilled } from "@fluentui/react-icons/headless/svg/trophy";
 import { WarningRegular, WarningFilled } from "@fluentui/react-icons/headless/svg/warning";
 import { WeatherMoonRegular, WeatherMoonFilled } from "@fluentui/react-icons/headless/svg/weather-moon";
@@ -372,6 +373,7 @@ export const TriangleAlert = icone("TriangleAlert", WarningRegular, WarningFille
 export const Trophy = icone("Trophy", TrophyRegular, TrophyFilled);
 export const Unplug = icone("Unplug", PlugDisconnectedRegular, PlugDisconnectedFilled);
 export const Upload = icone("Upload", ArrowUploadRegular, ArrowUploadFilled);
+export const Video = icone("Video", VideoRegular, VideoFilled);
 export const User = icone("User", PersonRegular, PersonFilled);
 export const UserCheck = icone("UserCheck", PersonAvailableRegular, PersonAvailableFilled);
 export const UserPlus = icone("UserPlus", PersonAddRegular, PersonAddFilled);

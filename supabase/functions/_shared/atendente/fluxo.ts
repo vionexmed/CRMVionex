@@ -10,11 +10,20 @@ export const TIPOS = ["inicio", "mensagem", "pergunta", "ia", "condicao", "acao"
 export type TipoDeBloco = (typeof TIPOS)[number];
 /** Uma saída que a empresa cria. `quando` explica à IA (ou lista palavras) que resposta cai aqui. */
 export type Caminho = { id: string; nome: string; quando: string };
+export const PARTES = ["texto", "imagem", "video", "audio", "arquivo", "espera"] as const;
+export type TipoDeParte = (typeof PARTES)[number];
+/** Uma coisa que o bloco manda, na ordem. `caminho` é onde o arquivo está guardado; `texto` é a legenda dele. */
+export type Parte = { id: string; tipo: TipoDeParte; texto: string; caminho: string; nome: string; segundos: number };
 export type Condicao = "aberto" | "lead" | "primeira";
 export type Acao = "tag" | "responsavel" | "tarefa";
 export type Bloco = {
-  id: string; tipo: TipoDeBloco; x: number; y: number; texto: string; caminhos: Caminho[];
-  /** Pergunta: mostra os caminhos numerados, para a pessoa responder com o número. */
+  id: string; tipo: TipoDeBloco; x: number; y: number;
+  /** O nome que a empresa deu ao bloco. Só ela vê. */
+  titulo: string;
+  /** Mensagem: tudo o que ela manda. Pergunta: o que vai antes de perguntar. */
+  partes: Parte[];
+  texto: string; caminhos: Caminho[];
+  /** Pergunta: os caminhos viram botões, onde o WhatsApp deixa, ou uma lista numerada. */
   opcoes: boolean;
   /** Pergunta: com que nome a resposta fica guardada. `nome` e `email` vão para o contato. */
   guardar: string;
@@ -25,19 +34,36 @@ export type Bloco = {
 export type Ligacao = { de: string; saida: string; para: string };
 export type Fluxo = { blocos: Bloco[]; ligacoes: Ligacao[] };
 
-export const LIMITES = { blocos: 80, caminhos: 8 } as const;
+export const LIMITES = { blocos: 80, caminhos: 8, partes: 10 } as const;
+/** Segundos: mais que isso num bloco, e quem espera acha que ninguém vai responder. */
+export const PAUSA_MAXIMA = 10;
 /** Até 23 h: depois de 24 h sem a pessoa escrever, a Meta não deixa mandar texto livre. */
 export const ESPERA_MAXIMA = 23 * 60;
 
-const VAZIO: Bloco = { id: "", tipo: "mensagem", x: 0, y: 0, texto: "", caminhos: [], opcoes: false, guardar: "", espera: 0, condicao: "aberto", acao: "tag", valor: "" };
-export const novoBloco = (tipo: TipoDeBloco, id: string, m: Partial<Bloco> = {}): Bloco => ({ ...VAZIO, id, tipo, ...m });
+const VAZIO: Bloco = { id: "", tipo: "mensagem", x: 0, y: 0, titulo: "", partes: [], texto: "", caminhos: [], opcoes: false, guardar: "", espera: 0, condicao: "aberto", acao: "tag", valor: "" };
+export const novoBloco = (tipo: TipoDeBloco, id: string, m: Partial<Bloco> = {}): Bloco => emPartes({ ...VAZIO, id, tipo, ...m });
+const PARTE: Parte = { id: "", tipo: "texto", texto: "", caminho: "", nome: "", segundos: 2 };
+export const novaParte = (tipo: TipoDeParte, id: string, m: Partial<Parte> = {}): Parte => ({ ...PARTE, id, tipo, ...m });
+/** Mensagem gravada quando o bloco era um texto só: o texto vira a primeira parte. */
+function emPartes(b: Bloco): Bloco {
+  if (b.tipo !== "mensagem" || (!b.texto && b.partes.length)) return b;
+  return { ...b, texto: "", partes: b.partes.length ? b.partes : [novaParte("texto", "t", { texto: b.texto })] };
+}
+/** O que a parte manda de verdade. Texto em branco e arquivo por enviar não mandam nada. */
+export const temConteudo = (p: Parte) => (p.tipo === "texto" ? !!p.texto.trim() : p.tipo === "espera" || !!p.caminho);
+const partesDe = (gravadas: unknown): Parte[] => {
+  const vistas = new Set<string>();
+  return lista(PARTE, gravadas, LIMITES.partes).map((p): Parte => ({ ...p, tipo: um(p.tipo, PARTES), segundos: Math.min(PAUSA_MAXIMA, Math.max(1, Math.round(p.segundos))) }))
+    .filter((p) => p.id && !vistas.has(p.id) && vistas.add(p.id));
+};
 
 export function lerFluxo(gravado: unknown): Fluxo {
   const g = objeto(gravado);
   const vistos = new Set<string>();
-  const blocos = lista(VAZIO, g.blocos, LIMITES.blocos).map((b): Bloco => ({
+  const blocos = lista(VAZIO, g.blocos, LIMITES.blocos).map((b): Bloco => emPartes({
     ...b, tipo: um(b.tipo, ["mensagem", ...TIPOS]), condicao: um(b.condicao, ["aberto", "lead", "primeira"]), acao: um(b.acao, ["tag", "responsavel", "tarefa"]),
     espera: Math.min(ESPERA_MAXIMA, Math.max(0, Math.round(b.espera))),
+    partes: partesDe(b.partes),
     caminhos: lista({ id: "", nome: "", quando: "" }, b.caminhos, LIMITES.caminhos).filter((c) => c.id),
   })).filter((b) => b.id && !vistos.has(b.id) && vistos.add(b.id) && (b.tipo !== "inicio" || b.id === "inicio"));
   if (!vistos.has("inicio")) blocos.unshift(novoBloco("inicio", "inicio"));
@@ -81,7 +107,14 @@ export type Situacao = {
 export type Estado = { bloco: string | null; erros: number; dados: Record<string, string>; terminouEm: Date | null };
 export const ESTADO_NOVO: Estado = { bloco: null, erros: 0, dados: {}, terminouEm: null };
 export type Entrada = { tipo: "mensagem"; texto: string } | { tipo: "prazo" };
-export type Passo = { bloco: string; tipo: "texto" | Acao | "nome" | "email"; valor: string };
+export type Passo = {
+  bloco: string; tipo: "texto" | "arquivo" | "espera" | Acao | "nome" | "email";
+  /** Texto: já com as opções numeradas. Arquivo: a legenda. Espera: os segundos. */
+  valor: string;
+  /** Pergunta com botões: o texto sem a lista e o nome de cada um. */
+  botoes?: { texto: string; nomes: string[] };
+  arquivo?: { tipo: "imagem" | "video" | "audio" | "arquivo"; caminho: string; nome: string };
+};
 /** O que a IA faz por um bloco. O servidor chama a Anthropic; a tela chama o servidor. */
 export type Ia = {
   escolher: (p: { pergunta: string; resposta: string; caminhos: Caminho[] }) => Promise<string | null>;
@@ -101,6 +134,9 @@ export type Andamento = {
 
 const EMAIL = /[^\s@<>(),;]+@[^\s@<>(),;]+\.[a-z]{2,}/i;
 const soNome = (t: string) => t.trim().replace(/^(oi|ol[aá])[,!.\s]+/i, "").replace(/^(o\s+)?(meu nome [eé]|me chamo|pode me chamar de|aqui [eé]( [oa])?|(eu )?sou( [oa])?)\s+/i, "").replace(/[.!]+$/, "").trim().slice(0, 80);
+/** O WhatsApp corta o nome: até 3 opções são botões, de 20 letras; mais que isso é uma lista, de 24. */
+export const letrasDoBotao = (quantos: number) => (quantos <= 3 ? 20 : 24);
+export const nomeDoBotao = (nome: string, quantos: number) => nome.trim().slice(0, letrasDoBotao(quantos)).trim();
 const comOpcoes = (b: Bloco) => {
   const nomes = b.caminhos.map((c) => c.nome.trim()).filter(Boolean);
   return b.opcoes && nomes.length ? `${b.texto.trim()}\n\n${b.caminhos.map((c, i) => `${i + 1}. ${c.nome.trim()}`).join("\n")}` : b.texto;
@@ -112,7 +148,9 @@ function caminhoPorTexto(b: Bloco, texto: string, palavras: boolean): Caminho | 
   const numero = /^(?:opcao |numero |a |o )?(\d)$/.exec(t)?.[1];
   if (numero && b.opcoes) return b.caminhos[Number(numero) - 1] ?? null;
   const exato = b.caminhos.find((c) => t && normalizar(c.nome).trim() === t);
-  return exato ?? (palavras ? b.caminhos.find((c) => contemPalavra(texto, `${c.nome},${c.quando}`)) ?? null : null);
+  // O toque no botão volta com o nome cortado.
+  const tocado = exato ?? (b.opcoes ? b.caminhos.find((c) => t && normalizar(nomeDoBotao(c.nome, b.caminhos.length)).trim() === t) : undefined);
+  return tocado ?? (palavras ? b.caminhos.find((c) => contemPalavra(texto, `${c.nome},${c.quando}`)) ?? null : null);
 }
 
 export async function andar(c: Config, s: Situacao, antes: Estado, entrada: Entrada, ia: Ia | null): Promise<Andamento> {
@@ -120,6 +158,19 @@ export async function andar(c: Config, s: Situacao, antes: Estado, entrada: Entr
   const e = r.estado, f = c.fluxo;
   const texto = entrada.tipo === "mensagem" ? entrada.texto.trim() : "";
   const dizer = (bloco: string, t: string) => { const x = preencher(t, { ...s, fuso: c.fuso, dados: e.dados }); if (x) r.passos.push({ bloco, tipo: "texto", valor: x }); };
+  const trocar = (t: string) => preencher(t, { ...s, fuso: c.fuso, dados: e.dados });
+  const mandar = (b: Bloco) => {
+    for (const p of b.partes.filter(temConteudo)) {
+      if (p.tipo === "texto") dizer(b.id, p.texto);
+      else if (p.tipo === "espera") r.passos.push({ bloco: b.id, tipo: "espera", valor: String(p.segundos) });
+      else r.passos.push({ bloco: b.id, tipo: "arquivo", valor: p.tipo === "audio" ? "" : trocar(p.texto), arquivo: { tipo: p.tipo, caminho: p.caminho, nome: p.nome } });
+    }
+  };
+  const perguntar = (b: Bloco, antes = "") => {
+    dizer(b.id, `${antes}${comOpcoes(b)}`);
+    const nomes = b.opcoes ? b.caminhos.map((k) => trocar(k.nome)).filter(Boolean) : [], ultimo = r.passos.at(-1);
+    if (nomes.length && ultimo?.tipo === "texto") ultimo.botoes = { texto: trocar(`${antes}${b.texto}`), nomes };
+  };
   const calar = (motivo: string) => { r.calado = motivo; return r; };
   const terminar = () => {
     // O lembrete de "não respondeu" acabou: a pergunta segue de pé, e a pessoa ainda pode responder a ela.
@@ -195,7 +246,7 @@ export async function andar(c: Config, s: Situacao, antes: Estado, entrada: Entr
       if (!entendeu && !(parado.caminhos.length && destino(f, parado.id, "outra"))) {
         if (e.erros >= 1) return passar("Não entendi a resposta a uma pergunta do fluxo.", parado.id);
         e.erros += 1;
-        dizer(parado.id, `Não entendi. ${comOpcoes(parado)}`);
+        perguntar(parado, "Não entendi. ");
         r.esperaMin = parado.espera;
         return r;
       }
@@ -219,13 +270,14 @@ export async function andar(c: Config, s: Situacao, antes: Estado, entrada: Entr
     r.trilha.push(b.id);
     if (b.tipo === "equipe") return passar("O fluxo chamou a equipe.", b.id, b.texto);
     if (b.tipo === "pergunta") {
-      dizer(b.id, comOpcoes(b));
+      mandar(b);
+      perguntar(b);
       Object.assign(e, { bloco: b.id, erros: 0 });
       r.esperaMin = b.espera;
       return r;
     }
     let saida = "seguir";
-    if (b.tipo === "mensagem") dizer(b.id, b.texto);
+    if (b.tipo === "mensagem") mandar(b);
     else if (b.tipo === "acao") { const valor = b.acao === "responsavel" ? b.valor : preencher(b.valor, { ...s, fuso: c.fuso, dados: e.dados }); if (valor) r.passos.push({ bloco: b.id, tipo: b.acao, valor }); }
     else if (b.tipo === "condicao") saida = (b.condicao === "aberto" ? estaAberto(c, s.agora) : b.condicao === "lead" ? s.lead : s.primeira) ? "sim" : "nao";
     else {
@@ -249,9 +301,15 @@ export function problemas(c: Config, temChave: boolean): { bloco: string; texto:
     const diz = (texto: string, bloqueia?: boolean) => lista.push({ bloco: b.id, texto, bloqueia });
     if (b.tipo === "inicio") { if (!destino(c.fluxo, "inicio", "seguir")) diz("Ligue o início ao primeiro bloco.", true); continue; }
     if (!alcancados.has(b.id)) { diz("Nenhuma seta chega aqui."); continue; }
-    if ((b.tipo === "mensagem" || b.tipo === "pergunta") && !b.texto.trim()) diz(b.tipo === "pergunta" ? "Escreva a pergunta." : "Escreva a mensagem.");
+    if (b.tipo === "pergunta" ? !b.texto.trim() : b.tipo === "mensagem" && !b.partes.some((p) => p.tipo !== "espera" && temConteudo(p))) diz(b.tipo === "pergunta" ? "Escreva a pergunta." : "Escreva a mensagem.");
+    else if (b.partes.some((p) => p.tipo !== "texto" && !temConteudo(p))) diz("Falta enviar um arquivo.");
     if (b.tipo === "acao" && !b.valor.trim()) diz(b.acao === "tag" ? "Escreva o nome da tag." : b.acao === "tarefa" ? "Escreva a tarefa." : "Escolha a pessoa.");
-    if (b.caminhos.some((k) => !k.nome.trim())) diz("Há um caminho sem nome.");
+    if (b.caminhos.some((k) => !k.nome.trim())) diz(b.opcoes ? "Há um botão sem nome." : "Há um caminho sem nome.");
+    if (b.tipo === "pergunta" && b.opcoes) {
+      const nomes = b.caminhos.map((k) => normalizar(nomeDoBotao(k.nome, b.caminhos.length))).filter((n) => n.trim());
+      if (new Set(nomes).size < nomes.length) diz("Dois botões começam com o mesmo nome.");
+    }
+    if (b.tipo === "condicao" && !saidasDe(b).some((x) => destino(c.fluxo, b.id, x.id))) diz("Nenhum dos dois lados leva a outro bloco.");
     if (b.tipo === "ia" && !temChave) diz("Falta a chave da IA, em Ajustes.");
     else if (b.tipo === "ia" && !c.ia.sobre.trim()) diz("Conte à IA sobre a empresa, em Ajustes.");
     for (const s of saidasDe(b)) if ((b.caminhos.some((k) => k.id === s.id) || (b.tipo === "pergunta" && !b.caminhos.length && s.id === "outra")) && !destino(c.fluxo, b.id, s.id)) diz(`“${s.nome}” não leva a lugar nenhum.`);
@@ -262,9 +320,10 @@ export function problemas(c: Config, temChave: boolean): { bloco: string; texto:
 // ---------- posição ----------
 export const LARGURA = 272;
 export function alturaDe(b: Bloco): number {
-  const linhas = b.texto.trim() ? Math.min(3, b.texto.split("\n").reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 34)), 0)) : b.tipo === "inicio" ? 2 : 1;
+  const linhas = (t: string, maximo: number) => Math.min(maximo, t.split("\n").reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 32)), 0));
+  const partes = b.partes.reduce((n, p) => n + (p.tipo === "texto" ? linhas(p.texto, 4) * 20 + 16 : p.tipo === "imagem" && p.caminho ? 112 + (p.texto ? 36 : 0) : 36) + 6, 0);
   const saidas = saidasDe(b);
-  return 52 + linhas * 20 + 12 + (saidas.length === 1 && !saidas[0].nome ? 0 : saidas.length * 32 + 8);
+  return 52 + partes + (b.tipo === "mensagem" ? 0 : linhas(b.texto.trim(), 4) * 20 + 16) + 12 + (saidas.length === 1 && !saidas[0].nome ? 0 : saidas.length * 32 + 8);
 }
 /** Da esquerda para a direita, cada bloco depois de todos os que chegam nele. O que está solto vai embaixo. */
 export function organizar(f: Fluxo): Fluxo {

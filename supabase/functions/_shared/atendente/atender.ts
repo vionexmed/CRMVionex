@@ -7,7 +7,7 @@
 import { carregarCredencial, conexaoParaEnviar, LIMITE_ATINGIDO, origemDa, reservarEnvio, resolverProvedor } from "../whatsapp/index.ts";
 import { conversarComIa, escolherCaminho, motivoDaIa, type FalaDaConversa } from "./ia.ts";
 import { objeto, primeiroNome } from "./base.ts";
-import { andar, type Entrada, type Estado, type Ia } from "./fluxo.ts";
+import { andar, type Entrada, type Estado, type Ia, type Passo } from "./fluxo.ts";
 import { estaComEquipe, lerConfig } from "./regras.ts";
 
 // deno-lint-ignore no-explicit-any
@@ -18,6 +18,7 @@ type Linha = { telefone: string; pausado_ate: string | null; liberado_em: string
 
 /** Quem escreve "oi", "tudo bem?" e "queria saber o preço" em três mensagens recebe UMA resposta. */
 const ESPERA = 6_000;
+const PAUSAS = 30_000;
 const HORA = 3_600_000;
 const COLUNAS = "telefone, pausado_ate, liberado_em, bloco, erros, dados, terminou_em";
 
@@ -119,14 +120,22 @@ async function responder(db: Banco, p: Conversa, gravado: unknown, mensagemId: s
 
   const tipoDo = new Map(config.fluxo.blocos.map((b) => [b.id, b.tipo]));
   const textos = r.passos.filter((x) => x.tipo === "texto");
+  let pausas = 0;
   for (const passo of r.passos) {
-    if (passo.tipo !== "texto") {
+    if (passo.tipo === "espera") {
+      // A função tem hora para acabar: somadas, as pausas não passam disto.
+      const ms = Math.min(Number(passo.valor) * 1000 || 0, PAUSAS - pausas);
+      pausas += ms;
+      if (ms > 0) await new Promise((ok) => setTimeout(ok, ms));
+      continue;
+    }
+    if (passo.tipo !== "texto" && passo.tipo !== "arquivo") {
       const { error } = await db.rpc("acao_do_atendente", { _org: p.orgId, _contato: p.contactId, _tipo: passo.tipo, _valor: passo.valor });
       if (error) throw new Error(error.message);
       continue;
     }
     const daPassagem = !!r.passar && passo === textos.at(-1);
-    await enviar(db, p, passo.valor, daPassagem ? "equipe" : tipoDo.get(passo.bloco) ?? "mensagem");
+    await enviar(db, p, passo, daPassagem ? "equipe" : tipoDo.get(passo.bloco) ?? "mensagem");
   }
   if (r.passar) {
     const { error } = await db.rpc("passar_para_equipe", { _org: p.orgId, _telefone: p.telefone, _contato: p.contactId, _resumo: [r.passar, r.resumo].filter(Boolean).join("\n\n") });
@@ -134,18 +143,36 @@ async function responder(db: Banco, p: Conversa, gravado: unknown, mensagemId: s
   }
 }
 
-async function enviar(db: Banco, p: Conversa, texto: string, automatica: string) {
+/** Como o próprio WhatsApp nomeia cada tipo: é assim que o eco do envio volta. */
+const NO_WHATSAPP = { imagem: "image", video: "video", audio: "audio", arquivo: "document" } as const;
+
+/** O endereço vale uma hora, o bastante para o WhatsApp baixar. A pasta é a da empresa: caminho de outra não abre. */
+async function enderecoDoArquivo(db: Banco, orgId: string, caminho: string): Promise<string> {
+  if (!caminho.startsWith(`${orgId}/`) || caminho.includes("..")) throw new Error("Um arquivo do fluxo não é desta empresa.");
+  const { data, error } = await db.storage.from("fluxo").createSignedUrl(caminho, 3600);
+  if (error || !data?.signedUrl) throw new Error("Um arquivo do fluxo não foi encontrado. Envie de novo.");
+  return data.signedUrl;
+}
+
+async function enviar(db: Banco, p: Conversa, passo: Passo, automatica: string) {
+  const { arquivo, botoes } = passo;
+  const tipo = arquivo ? NO_WHATSAPP[arquivo.tipo] : "text";
+  const texto = arquivo ? passo.valor || (arquivo.tipo === "arquivo" && arquivo.nome) || `[${tipo}]` : passo.valor;
   const conexao = await conexaoParaEnviar(db, { orgId: p.orgId, userId: null, contactId: p.contactId, para: p.telefone });
   const credencial = conexao ? await carregarCredencial(db, p.orgId) : null;
   if (!conexao || !credencial?.ok) throw new Error("O WhatsApp da empresa não está conectado.");
+  const url = arquivo ? await enderecoDoArquivo(db, p.orgId, arquivo.caminho) : "";
   if (!(await reservarEnvio(db, conexao.id))) throw new Error(LIMITE_ATINGIDO);
 
   // Antes de enviar: é por isto que o banco reconhece o eco da própria mensagem.
   await db.rpc("anotar_envio_do_atendente", { _org: p.orgId, _telefone: p.telefone, _texto: texto, _modulo: automatica });
-  const r = await resolverProvedor(credencial.cred.provider).enviarTexto(credencial.cred, { origem: origemDa(conexao), para: p.telefone }, texto);
+  const provedor = resolverProvedor(credencial.cred.provider), rota = { origem: origemDa(conexao), para: p.telefone };
+  const r = arquivo ? await provedor.enviarArquivo(credencial.cred, rota, { tipo: arquivo.tipo, url, legenda: passo.valor, nome: arquivo.nome })
+    : botoes ? await provedor.enviarOpcoes(credencial.cred, rota, { ...botoes, numerado: texto })
+    : await provedor.enviarTexto(credencial.cred, rota, texto);
   const { error } = await db.from("whatsapp_messages").upsert({
     org_id: p.orgId, contact_id: p.contactId, connection_id: conexao.id, user_id: null, direction: "outbound",
-    from_number: conexao.display_phone_number ?? "", to_number: p.telefone, body: texto, message_type: "text", automatica,
+    from_number: conexao.display_phone_number ?? "", to_number: p.telefone, body: texto, message_type: tipo, automatica,
     wa_message_id: r.idMensagem, status: r.ok ? "sent" : "failed", error_message: r.ok ? null : (r.erro ?? "").slice(0, 500), raw: r.bruto,
   }, { onConflict: "org_id,wa_message_id" });
   if (error) console.error("atendente: mensagem não gravada", error.message);

@@ -37,6 +37,8 @@ import type {
   EventoWebhook,
   NumeroDisponivel,
   ProvedorWhatsApp,
+  ResultadoEnvio,
+  Rota,
 } from "./types.ts";
 
 /** Sem barra no fim: `${base}/rota` com barra dupla dá 404 em alguns proxies. */
@@ -180,29 +182,28 @@ async function explicarFalhaDeEnvio(
   return falha.erro ?? "Falha no envio.";
 }
 
+async function postar(cred: Credencial, rota: Rota, metodo: string, corpo: Record<string, unknown>): Promise<ResultadoEnvio> {
+  const r = await chamar(cred, `/message/${metodo}/${encodeURIComponent(rota.origem)}`, { method: "POST", body: { number: rota.para, ...corpo } });
+  if (!r.ok) return { ok: false, idMensagem: null, bruto: r.json, erro: await explicarFalhaDeEnvio(cred, rota.origem, r) };
+  return { ok: true, idMensagem: (r.json as { key?: { id?: string } })?.key?.id ?? null, bruto: r.json, erro: null };
+}
+
 export const provedorEvolution: ProvedorWhatsApp = {
   nome: "evolution",
   formaDePareamento: "qrcode",
 
-  async enviarTexto(cred, rota, texto) {
-    const r = await chamar(cred, `/message/sendText/${encodeURIComponent(rota.origem)}`, {
-      method: "POST",
-      // `text` no topo é v2; `textMessage.text` é v1. Mandar os dois é aceito
-      // pelas duas, porque cada uma ignora o campo que não conhece.
-      body: { number: rota.para, text: texto, textMessage: { text: texto } },
-    });
+  // `text` no topo é v2; `textMessage.text` é v1. Mandar os dois é aceito
+  // pelas duas, porque cada uma ignora o campo que não conhece.
+  enviarTexto: (cred, rota, texto) => postar(cred, rota, "sendText", { text: texto, textMessage: { text: texto } }),
 
-    if (!r.ok) {
-      return {
-        ok: false,
-        idMensagem: null,
-        bruto: r.json,
-        erro: await explicarFalhaDeEnvio(cred, rota.origem, r),
-      };
-    }
+  /** Botão por QR code o WhatsApp entrega a uns e esconde de outros: a lista numerada chega a todos. */
+  enviarOpcoes: (cred, rota, { numerado }) => provedorEvolution.enviarTexto(cred, rota, numerado),
 
-    const id = (r.json as { key?: { id?: string } })?.key?.id ?? null;
-    return { ok: true, idMensagem: id, bruto: r.json, erro: null };
+  enviarArquivo(cred, rota, { tipo, url, legenda, nome }) {
+    if (tipo === "audio") return postar(cred, rota, "sendWhatsAppAudio", { audio: url, audioMessage: { audio: url } });
+    const mediatype = tipo === "imagem" ? "image" : tipo === "video" ? "video" : "document";
+    const m = { mediatype, media: url, fileName: nome || undefined, caption: legenda || undefined };
+    return postar(cred, rota, "sendMedia", { ...m, mediaMessage: m });
   },
 
   /**
@@ -472,6 +473,9 @@ const STATUS: Record<string, string> = {
  */
 function textoDaMensagem(msg: Record<string, unknown> | undefined): string | null {
   if (!msg) return null;
+  // Documento com legenda vem embrulhado em outra mensagem.
+  const embrulho = (msg.documentWithCaptionMessage as { message?: Record<string, unknown> } | undefined)?.message;
+  if (embrulho) return textoDaMensagem(embrulho);
   const m = msg as {
     conversation?: string;
     extendedTextMessage?: { text?: string };
@@ -488,10 +492,7 @@ function textoDaMensagem(msg: Record<string, unknown> | undefined): string | nul
     ?? m.buttonsResponseMessage?.selectedDisplayText
     ?? m.listResponseMessage?.title
     ?? m.templateButtonReplyMessage?.selectedDisplayText
-    ?? m.imageMessage?.caption
-    ?? m.videoMessage?.caption
-    ?? m.documentMessage?.caption
-    ?? m.documentMessage?.fileName;
+    ?? (m.imageMessage?.caption || m.videoMessage?.caption || m.documentMessage?.caption || m.documentMessage?.fileName);
 
   if (direto) return direto;
   // Mídia sem legenda: dizer o tipo é melhor que bolha vazia. Mesma escolha do

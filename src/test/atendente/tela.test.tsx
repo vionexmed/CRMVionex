@@ -55,14 +55,15 @@ describe("montar o fluxo automático", () => {
   });
   it("bloco da paleta entra ligado no escolhido, e desfazer tira os dois", async () => {
     await abrir();
-    const antes = screen.getAllByRole("listitem", { hidden: true }).length;
+    const noQuadro = () => within(screen.getByRole("list", { name: "Quadro" })).getAllByRole("listitem").length;
+    const antes = noQuadro();
     fireEvent.click(botao("lembrete"));
     fireEvent.click(within(screen.getByRole("complementary", { name: "Blocos" })).getByText("Chamar a equipe"));
     expect(screen.getByRole("region", { name: "Editar Chamar a equipe" })).toBeTruthy();
     fireEvent.click(botao("lembrete"));
     expect(screen.getByRole("combobox", { name: "Depois" }).textContent).toContain("Chamar a equipe");
     fireEvent.click(botao("Desfazer"));
-    expect(screen.getAllByRole("listitem", { hidden: true }).length).toBe(antes);
+    expect(noQuadro()).toBe(antes);
     expect(salvar().disabled).toBe(true);
   });
   it("o teste anda pelo que está no quadro, antes de salvar, e acende o caminho", async () => {
@@ -74,6 +75,26 @@ describe("montar o fluxo automático", () => {
     expect(await screen.findByText("Que bom! O que você está procurando?")).toBeTruthy();
     expect(screen.getByRole("list", { name: "Quadro" }).dataset.trilha).toBe("motivo,produto");
     expect(chamar).not.toHaveBeenCalled(); expect(gravar).not.toHaveBeenCalled();
+  });
+  it("a mensagem se monta por partes, na ordem escolhida", async () => {
+    await abrir();
+    fireEvent.click(botao("lembrete"));
+    fireEvent.change(screen.getByLabelText("Nome do bloco"), { target: { value: "Lembrete" } });
+    fireEvent.click(botao("Pausa")); fireEvent.click(botao("Texto"));
+    fireEvent.change(screen.getAllByLabelText("Mensagem")[1], { target: { value: "Fim" } });
+    fireEvent.click(botao("Subir Texto, parte 3"));
+    fireEvent.click(salvar());
+    await waitFor(() => expect(gravar).toHaveBeenCalled());
+    const b = gravar.mock.calls[0][0].config.fluxo.blocos.find((x: { id: string }) => x.id === "lembrete");
+    expect(b.titulo).toBe("Lembrete"); expect(b.partes.map((p: { tipo: string; texto: string }) => p.tipo + p.texto.slice(0, 5))).toEqual(["textoAinda", "textoFim", "espera"]);
+  });
+  it("no teste, o botão da pergunta responde por ela, e só o da última", async () => {
+    await abrir();
+    fireEvent.click(botao("Testar"));
+    dizer("Oi");
+    fireEvent.click(await screen.findByRole("button", { name: "Quero um orçamento" }));
+    expect(await screen.findByText("Que bom! O que você está procurando?")).toBeTruthy();
+    expect((botao("Quero um orçamento") as HTMLButtonElement).disabled).toBe(true);
   });
   it("com a chave, é a IA quem escolhe o caminho no teste", async () => {
     estado.chave = "propria"; chamar.mockResolvedValue({ caminho: "comprar" });
@@ -104,6 +125,12 @@ describe("banco do atendente", () => {
   it("toda tabela tem RLS, e a chave da IA não chega ao navegador", () => {
     for (const t of ["atendentes", "atendente_secrets", "atendente_conversas"]) expect(sql).toMatch(new RegExp(`ALTER TABLE public\\.${t} ENABLE ROW LEVEL SECURITY`));
     expect(sql).toMatch(/REVOKE ALL ON [^;]*atendente_secrets[^;]*FROM[^;]*authenticated/);
+  });
+  it("arquivo do fluxo fica fechado na pasta da empresa, e só quem administra mexe", () => {
+    const bucket = readFileSync("supabase/migrations/20261223200000_arquivos_do_fluxo.sql", "utf8");
+    expect(bucket).toMatch(/'fluxo', 'fluxo', false/);
+    expect(bucket.match(/CREATE POLICY/g)).toHaveLength(2);
+    expect(bucket.match(/foldername\(name\)\)\[1\] = \(SELECT public\.empresa_que_administro\(\)\)::text/g)).toHaveLength(2);
   });
   it("robô não conta como primeira resposta de pessoa nas métricas", () => {
     expect(sql).toContain("whatsapp_das_pessoas");

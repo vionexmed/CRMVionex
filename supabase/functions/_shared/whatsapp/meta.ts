@@ -131,6 +131,31 @@ export const provedorMeta: ProvedorWhatsApp = {
     return postMensagem(cred, rota, { type: "text", text: { body: texto } });
   },
 
+  /** Até 3 opções, botões; de 4 a 10, uma lista. A Meta recusa nome repetido e texto acima de 1024 letras. */
+  enviarOpcoes(cred, rota, { texto, nomes, numerado }) {
+    const emBotoes = nomes.length <= 3;
+    const titulos = nomes.map((n) => n.trim().slice(0, emBotoes ? 20 : 24).trim());
+    if (!texto || texto.length > 1024 || !nomes.length || nomes.length > 10 || new Set(titulos).size < titulos.length || titulos.includes("")) {
+      return provedorMeta.enviarTexto(cred, rota, numerado);
+    }
+    return postMensagem(cred, rota, {
+      type: "interactive",
+      interactive: emBotoes
+        ? { type: "button", body: { text: texto }, action: { buttons: titulos.map((title, i) => ({ type: "reply", reply: { id: String(i + 1), title } })) } }
+        : { type: "list", body: { text: texto }, action: { button: "Ver opções", sections: [{ title: "Opções", rows: titulos.map((title, i) => ({ id: String(i + 1), title })) }] } },
+    });
+  },
+
+  enviarArquivo(cred, rota, { tipo, url, legenda, nome }) {
+    const comLegenda = legenda ? { link: url, caption: legenda.slice(0, 1024) } : { link: url };
+    switch (tipo) {
+      case "imagem": return postMensagem(cred, rota, { type: "image", image: comLegenda });
+      case "video": return postMensagem(cred, rota, { type: "video", video: comLegenda });
+      case "audio": return postMensagem(cred, rota, { type: "audio", audio: { link: url } });
+      default: return postMensagem(cred, rota, { type: "document", document: { ...comLegenda, filename: nome || "arquivo" } });
+    }
+  },
+
   enviarTemplate(cred, rota, template) {
     return postMensagem(cred, rota, {
       type: "template",

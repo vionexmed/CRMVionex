@@ -53,6 +53,11 @@ export type Template = {
   components?: unknown[];
 };
 
+/** Pergunta com botões. `numerado` é o mesmo em texto, para onde botão não existe ou não cabe. */
+export type Opcoes = { texto: string; nomes: string[]; numerado: string };
+/** `url` precisa abrir sem login: quem baixa é o provedor. */
+export type Arquivo = { tipo: "imagem" | "video" | "audio" | "arquivo"; url: string; legenda: string; nome: string };
+
 export type ResultadoEnvio = {
   ok: boolean;
   /** Id da mensagem no provedor. Vira whatsapp_messages.wa_message_id. */
@@ -134,6 +139,8 @@ export type Pareamento = {
 export interface ProvedorWhatsApp {
   readonly nome: string;
   enviarTexto(cred: Credencial, rota: Rota, texto: string): Promise<ResultadoEnvio>;
+  enviarOpcoes(cred: Credencial, rota: Rota, opcoes: Opcoes): Promise<ResultadoEnvio>;
+  enviarArquivo(cred: Credencial, rota: Rota, arquivo: Arquivo): Promise<ResultadoEnvio>;
   enviarTemplate(cred: Credencial, rota: Rota, template: Template): Promise<ResultadoEnvio>;
   /** Valida a credencial sem enviar mensagem. Usado no cadastro do WABA. */
   verificarCredencial(cred: Credencial): Promise<{ ok: boolean; erro: string | null }>;
