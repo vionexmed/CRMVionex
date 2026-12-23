@@ -22,14 +22,14 @@ describe("título da aba do navegador", () => {
   it("o nome do negócio entra quando chega e sai com a página", () => {
     document.title = comMarca("Negócio");
     const { rerender, unmount } = render(<Pagina />);
-    expect(document.title).toBe("Negócio · Vionex");
-    rerender(<Pagina nome="Reforma" />); expect(document.title).toBe("Reforma · Vionex");
+    expect(document.title).toBe("Negócio · IA BRAZIL");
+    rerender(<Pagina nome="Reforma" />); expect(document.title).toBe("Reforma · IA BRAZIL");
     rerender(<Pagina nome="Orçamento 7" marca="Loja" />); expect(document.title).toBe("Orçamento 7 · Loja");
-    unmount(); expect(document.title).toBe("Negócio · Vionex");
+    unmount(); expect(document.title).toBe("Negócio · IA BRAZIL");
   });
   it("a página que sai atrasada não apaga o título da seguinte", () => {
     const { unmount } = render(<Pagina nome="Reforma" />);
-    document.title = "Contatos · Vionex";
-    unmount(); expect(document.title).toBe("Contatos · Vionex");
+    document.title = "Contatos · IA BRAZIL";
+    unmount(); expect(document.title).toBe("Contatos · IA BRAZIL");
   });
 });

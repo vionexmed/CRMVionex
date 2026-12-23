@@ -1,6 +1,7 @@
 import { Component, ReactNode } from "react";
 import { AlertTriangle, RefreshCw, Bug } from "@/components/icones";
 import { Button } from "@/components/ui/button";
+import { EMAIL_DE_SUPORTE } from "@/lib/plataforma";
 
 interface Props {
   children: ReactNode;
@@ -62,7 +63,7 @@ export class ErrorBoundary extends Component<Props, State> {
             <Button variant="outline" size="sm" onClick={() => {
               const subject = encodeURIComponent(`Bug Report: ${this.state.errorId}`);
               const body = encodeURIComponent(`Erro: ${this.state.error?.message}\n\nID: ${this.state.errorId}\nURL: ${window.location.href}`);
-              window.open(`mailto:suporte@vionex.com?subject=${subject}&body=${body}`);
+              window.open(`mailto:${EMAIL_DE_SUPORTE}?subject=${subject}&body=${body}`);
             }}>
               <Bug />Reportar
             </Button>

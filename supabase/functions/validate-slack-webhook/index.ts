@@ -79,7 +79,7 @@ Deno.serve(async (req) => {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
-        text: ":white_check_mark: VIONEX conectado. O resumo do dia chega aqui às 20h.",
+        text: ":white_check_mark: CRM conectado. O resumo do dia chega aqui às 20h.",
       }),
     });
 

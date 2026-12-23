@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { resolverCredencialGoogle, renovarAccessToken } from "../_shared/google-credentials.ts";
+import { marcaDeSettings } from "../_shared/marca.ts";
 import { montarAssinaturaHtml } from "../_shared/email-signature.ts";
 import { captureException } from "../_shared/sentry.ts";
 
@@ -273,6 +274,9 @@ serve(async (req) => {
       .maybeSingle();
     const fallbackSignatureHtml: string = sigRow?.html ?? "";
 
+    // A cor da empresa, para a assinatura que a tela mostrou.
+    const { data: org } = await supabaseAdmin.from("organizations").select("settings").eq("id", org_id).maybeSingle();
+
     const buildSignatureHtml = (): string => {
       // 1º: a assinatura DA PESSOA, montada na tela e guardada pronta.
       if (connection?.signature_html) return `<br/><br/>${connection.signature_html}`;
@@ -290,7 +294,7 @@ serve(async (req) => {
         site: cfg.signature_website as string | undefined,
         fotoUrl: cfg.signature_logo_url as string | undefined,
         extra: cfg.signature_extra as string | undefined,
-      });
+      }, marcaDeSettings(org?.settings).cor);
       if (daOrg) return `<br/><br/>${daOrg}`;
 
       // 3º e 4º: formatos antigos, mantidos para quem ainda os tem gravados.

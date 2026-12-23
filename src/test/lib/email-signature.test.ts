@@ -154,18 +154,15 @@ describe("montarAssinaturaHtml() — estrutura para cliente de e-mail", () => {
   });
 
   it("um único ponto de cor: a empresa e o site", () => {
-    // Assinatura minimalista tem UM acento. Nome e cargo em neutro; o teal
+    // Assinatura minimalista tem UM acento. Nome e cargo em neutro; a cor
     // marca a empresa e o link, que é o que se quer que a pessoa clique.
     const html = montarAssinaturaHtml({ nome: "Ana", cargo: "Consultora", empresa: "Vionex" });
-    expect(html.match(/#007B8A/g)?.length).toBe(1);
+    expect(html.match(/#0F6CBD/g)?.length).toBe(1);
   });
 
-  it("usa o teal da marca, não um azul genérico", () => {
-    // Assinatura é onde a identidade importa: ela sai da empresa. O template
-    // nasceu com #2563eb, azul padrão de framework sem relação com a Vionex.
-    const html = montarAssinaturaHtml({ empresa: "Vionex" });
-    expect(html).toContain("#007B8A");
-    expect(html).not.toContain("#2563eb");
+  it("usa a cor da empresa, e ignora o que não é cor", () => {
+    expect(montarAssinaturaHtml({ empresa: "Padaria" }, "#a1341f")).toContain("color:#a1341f");
+    expect(montarAssinaturaHtml({ empresa: "Padaria" }, 'red;background:url("x")')).toContain("color:#0F6CBD");
   });
 
   it("quebra de linha do texto adicional vira <br/>", () => {

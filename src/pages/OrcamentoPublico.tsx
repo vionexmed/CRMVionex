@@ -1,3 +1,4 @@
+import { marcaDeSettings } from "@/lib/marca-da-empresa";
 import { useTituloDaAba } from "@/lib/titulo-da-aba";
 import { useEffect, useState } from "react";
 import { useParams } from "react-router-dom";
@@ -21,6 +22,8 @@ type OrcamentoPublicoDados = {
   empresa: string | null;
   /** "Hospital São Lucas · Dr. Henrique Prado": para quem é a proposta. */
   para?: string | null;
+  /** `{ marca }` tem o mesmo formato de `settings`: passa pelo mesmo leitor. */
+  marca?: unknown;
   /** Quem emite: só os dados que a empresa escolheu pôr nos documentos. */
   emitente?: { razao_social?: string; cnpj?: string; endereco?: string; telefone?: string; email?: string; site?: string } | null;
   /** Empresa e pessoa do cliente, SEM e-mail nem telefone: o link pode ser encaminhado. */
@@ -153,7 +156,8 @@ export default function OrcamentoPublico() {
             emitidoEm: dados.emitido_em ?? null,
             validoAte: dados.valido_ate,
             moeda: dados.moeda,
-            emitente: { ...(dados.emitente ?? {}), nome: dados.empresa ?? "Vionex" },
+            emitente: { ...(dados.emitente ?? {}), nome: dados.empresa ?? "" },
+            marca: marcaDeSettings(dados),
             destinatario: {
               cliente: dados.cliente || dados.para || dados.titulo || `Orçamento #${dados.numero}`,
               contato: dados.contato,

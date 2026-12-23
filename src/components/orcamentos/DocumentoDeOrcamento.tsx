@@ -1,12 +1,16 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { Download } from "@/components/icones";
-import vionexLogo from "@/assets/vionex-logo-sidebar.png";
+import { LogoDaEmpresa } from "@/components/layout/Marca";
 import { Button } from "@/components/ui/button";
 import { formatarData, formatarDataHora, formatarMoeda } from "@/lib/formato";
 import { codigoDoOrcamento } from "@/lib/orcamento-resumo";
 import { numeroPorExtenso } from "@/lib/numero-por-extenso";
+import { cn } from "@/lib/utils";
 import { formatarCnpj } from "@/lib/cnpj";
 import type { DadosDaEmpresa } from "@/lib/empresa-documento";
+import { rampaDaCor } from "@/lib/cores-de-destaque";
+import type { Marca } from "@/lib/marca-da-empresa";
+import { PLATAFORMA } from "@/lib/plataforma";
 
 export type ItemDoDocumento = {
   nome: string; descricao: string | null; unidade: string;
@@ -24,6 +28,8 @@ export type DadosDoDocumento = {
   validoAte: string | null;
   moeda: string;
   emitente: Partial<DadosDaEmpresa> & { nome: string };
+  /** A logo e a cor de quem emite. */
+  marca?: Marca;
   destinatario: { cliente: string; contato?: string | null; email?: string | null; telefone?: string | null };
   responsavel?: string | null;
   itens: ItemDoDocumento[];
@@ -133,12 +139,13 @@ export function DocumentoDeOrcamento({
         <article
           aria-label={`Orçamento ${codigo}`}
           className="vx-documento mx-auto w-[794px] shrink-0 p-8 shadow-md"
-          style={zoom < 1 ? { zoom } : undefined}
+          style={{ ...(zoom < 1 ? { zoom } : {}), ...(dados.marca?.cor ? { "--doc-destaque": `hsl(${rampaDaCor(dados.marca.cor)[70]})` } : {}) } as CSSProperties}
         >
           {/* 1. Cabeçalho */}
           <header className="vx-doc-bloco flex items-stretch justify-between gap-4">
             <div className="flex flex-col justify-center">
-              <img src={vionexLogo} alt="Vionex" className="h-14 w-auto self-start" />
+              {dados.marca?.logo ? <LogoDaEmpresa marca={dados.marca} nome={dados.emitente.nome} className={cn("h-14 max-w-[300px] self-start shadow-none", dados.marca.clara && "p-2")} />
+                : <p className="text-2xl font-semibold vx-doc-destaque">{dados.emitente.nome}</p>}
             </div>
             <div className="vx-doc-caixa w-[300px] shrink-0 p-3">
               <div className="flex items-start justify-between gap-3">
@@ -269,7 +276,7 @@ export function DocumentoDeOrcamento({
           {/* 9. Rodapé */}
           <footer className="vx-doc-bloco mt-4 border-t border-[hsl(var(--doc-linha))] pt-2 text-xs vx-doc-suave">
             <p className="font-semibold">Orçamento comercial · sem valor fiscal</p>
-            <p>Documento gerado pelo Vionex CRM em {formatarDataHora(geradoEm)}</p>
+            <p>Documento gerado por {PLATAFORMA} em {formatarDataHora(geradoEm)}</p>
             <p>Código de verificação: <span className="font-mono">{dados.token.slice(0, 8)}</span></p>
           </footer>
         </article>

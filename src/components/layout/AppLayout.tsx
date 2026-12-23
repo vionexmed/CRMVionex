@@ -9,6 +9,7 @@ import { adiantarPaginasDoDia, JANELAS } from "@/paginas";
 import { Outlet, useNavigate, useLocation } from "react-router-dom";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { AreaDaPagina, EsperaDaSessao } from "@/components/esqueletos/AreaDaPagina";
+import { VestirDaEmpresa } from "./Marca";
 import { AppSidebar } from "./AppSidebar";
 import { AppHeader } from "./AppHeader";
 import { MobileBottomNav } from "./MobileBottomNav";
@@ -125,6 +126,8 @@ export function AppLayout() {
   }
 
   return (
+    <>
+    <VestirDaEmpresa />
     <SidebarProvider data-casca open={sidebarOpen} onOpenChange={onSidebarOpenChange}>
     <ProvedorDoTelefone>
     <ProvedorDeCriar>
@@ -165,5 +168,6 @@ export function AppLayout() {
     </ProvedorDeCriar>
     </ProvedorDoTelefone>
     </SidebarProvider>
+    </>
   );
 }

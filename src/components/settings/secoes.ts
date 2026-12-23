@@ -21,11 +21,11 @@ export type Secao = {
 export const GRUPOS_DE_SECOES: { rotulo: string; secoes: Secao[] }[] = [
   { rotulo: "Você", secoes: [
     { rotulo: "Perfil", descricao: "Seu nome, cargo e foto, como a equipe vê", rota: "/settings", aba: "profile", icone: User },
-    { rotulo: "Aparência", descricao: "Tema, cor de destaque e espaçamento. Vale só para você", rota: "/settings", aba: "appearance", icone: Palette },
+    { rotulo: "Aparência", descricao: "Tema e espaçamento. Vale só para você", rota: "/settings", aba: "appearance", icone: Palette },
     { rotulo: "Meu e-mail", descricao: "A conta de onde saem e chegam os seus e-mails", rota: "/settings/email", icone: Mail },
   ] },
   { rotulo: "Empresa", secoes: [
-    { rotulo: "Geral", descricao: "Nome, moeda, segmentos e os dados que saem nos orçamentos", rota: "/settings", aba: "general", icone: SlidersHorizontal, admin: true },
+    { rotulo: "Geral", descricao: "Nome, logo e cor, moeda, segmentos e os dados que saem nos orçamentos", rota: "/settings", aba: "general", icone: SlidersHorizontal, admin: true },
     { rotulo: "Equipe", descricao: "Convide, mude o papel e remova quem usa o CRM", rota: "/team", icone: UsersRound },
     { rotulo: "Funis e etapas", descricao: "Por onde um negócio passa até fechar", rota: "/settings", aba: "pipelines", icone: GitBranch, admin: true },
     { rotulo: "Automações", descricao: "O que o CRM faz sozinho quando algo acontece", rota: "/settings", aba: "automacoes", icone: Zap, admin: true },

@@ -14,6 +14,7 @@
  * domínio compartilhado), então uma página HTML devolvida daqui apareceria como
  * código-fonte. JSON passa; é o que esta função devolve.
  */
+import { marcaDeSettings } from "../_shared/marca.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 const cors = {
@@ -134,6 +135,9 @@ Deno.serve(async (req) => {
       if (typeof v === "string" && v.trim()) emitente[k] = v.trim();
     }
 
+    // Campo a campo, pelo mesmo motivo do emitente.
+    const { logo, cor, larga, clara } = marcaDeSettings(org?.settings);
+
     // Nome (só o nome) de quem é responsável: falha aqui não derruba a página.
     const { data: dono } = orc.owner_id
       ? await admin.from("profiles").select("name").eq("id", orc.owner_id).maybeSingle()
@@ -169,6 +173,7 @@ Deno.serve(async (req) => {
       empresa: org?.name ?? null,
       para,
       emitente,
+      marca: { logo, cor, larga, clara },
       // Empresa e pessoa SEPARADAS e sem e-mail/telefone: o link pode ser
       // encaminhado, e contato de terceiros não deve ir junto.
       cliente: empresaDoCliente?.name ?? (nomeDaPessoa || null),

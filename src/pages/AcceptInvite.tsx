@@ -212,7 +212,7 @@ export default function AcceptInvite() {
   return (
     <AuthShell>
       <AuthTitulo
-        titulo="Bem-vindo(a) ao Vionex"
+        titulo="Boas-vindas ao CRM"
         apoio={<>Defina seu nome e uma senha para concluir o acesso{email && <> como <strong className="font-semibold text-foreground">{email}</strong></>}.</>}
       />
       <form onSubmit={handleSubmit} className="space-y-4">

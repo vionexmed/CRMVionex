@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { ThemeProvider, useTheme } from "@/contexts/ThemeContext";
-import { CORES_DE_DESTAQUE } from "@/lib/cores-de-destaque";
+import { CORES_DE_DESTAQUE, rampaDaCor } from "@/lib/cores-de-destaque";
 import { lerTokens, resolver } from "./tokens";
 
 const { claro, escuro } = lerTokens(readFileSync("src/index.css", "utf8"));
@@ -22,13 +22,15 @@ function contrast(a: string, b: string) {
   const first = luminance(a), second = luminance(b);
   return (Math.max(first, second) + 0.05) / (Math.min(first, second) + 0.05);
 }
-const CORES = CORES_DE_DESTAQUE.map((c) => c.value);
+/** De empresa: vivas, claras, quase pretas, cinza e o amarelo, que é o pior caso. */
+const DE_EMPRESA = ["#ff6600", "#ffd400", "#c4ff00", "#00e5ff", "#ff0033", "#0a1e3d", "#7a7a7a", "#ffffff", "#000000", "#6b2fb3"];
+const CORES = [...CORES_DE_DESTAQUE.map((c) => c.value), ...DE_EMPRESA];
 function Controls() {
-  const { setTheme, setAccentColor } = useTheme();
+  const { setTheme, setAccentColor, setCorDaEmpresa } = useTheme();
   return <>
     <button onClick={() => setTheme("dark")}>Escuro</button>
     {CORES.map((color) =>
-      <button key={color} onClick={() => setAccentColor(color)}>{color}</button>)}
+      <button key={color} onClick={() => (color.startsWith("#") ? setCorDaEmpresa(color) : setAccentColor(color))}>{color}</button>)}
   </>;
 }
 afterEach(() => { cleanup(); localStorage.clear(); document.documentElement.removeAttribute("style"); });
@@ -43,7 +45,7 @@ describe("contraste de cada cor personalizada", () => {
       const raiz = document.documentElement.style;
       const vivos = { ...(theme === "dark" ? escuro : claro), ...Object.fromEntries(Array.from(raiz, (n) => [n, raiz.getPropertyValue(n)])) };
       const token = (nome: string) => resolver(nome, vivos)!;
-      expect(token("--primary"), "a cor escolhida chegou ao tema").toBe(CORES_DE_DESTAQUE.find((c) => c.value === color)!.rampa[theme === "dark" ? 100 : 80]);
+      expect(token("--primary"), "a cor escolhida chegou ao tema").toBe((color.startsWith("#") ? rampaDaCor(color) : CORES_DE_DESTAQUE.find((c) => c.value === color)!.rampa)[theme === "dark" ? 100 : 80]);
       for (const fundo of ["--primary-fill", "--primary-hover", "--primary-active"]) {
         expect(contrast(token(fundo), token("--primary-foreground")), `${theme}/${color} ${fundo}`).toBeGreaterThanOrEqual(4.5);
       }

@@ -10,7 +10,7 @@ import { cnpjValido, formatarCnpj } from "@/lib/cnpj";
 import { CAMPOS_DA_EMPRESA, empresaVazia, type DadosDaEmpresa } from "@/lib/empresa-documento";
 
 const CAMPOS: { chave: keyof DadosDaEmpresa; rotulo: string; placeholder: string; largo?: boolean }[] = [
-  { chave: "razao_social", rotulo: "Razão social", placeholder: "Vionex Serviços Ltda." },
+  { chave: "razao_social", rotulo: "Razão social", placeholder: "Sua Empresa Ltda." },
   { chave: "cnpj", rotulo: "CNPJ", placeholder: "00.000.000/0000-00" },
   { chave: "endereco", rotulo: "Endereço", placeholder: "Rua, número, bairro, cidade/UF, CEP", largo: true },
   { chave: "telefone", rotulo: "Telefone", placeholder: "(11) 0000-0000" },

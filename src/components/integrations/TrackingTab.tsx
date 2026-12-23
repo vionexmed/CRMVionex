@@ -4,14 +4,14 @@ import { enderecoPublico } from "@/lib/endereco-publico";
 
 export function TrackingTab({ orgId }: { orgId: string | null }) {
   const endereco = enderecoPublico("tracking");
-  const codigo = `<!-- Vionex: rastreamento do site -->
+  const codigo = `<!-- Rastreamento do site -->
 <script>
 (function() {
   var ORG_ID = "${orgId || "SEU_ORG_ID"}";
   var ENDPOINT = "${endereco}";
-  var vid = localStorage.getItem("vionex_vid") || localStorage.getItem("fc_vid") || (function() {
+  var vid = localStorage.getItem("crm_vid") || localStorage.getItem("vionex_vid") || localStorage.getItem("fc_vid") || (function() {
     var id = "v_" + Math.random().toString(36).substr(2, 12) + Date.now().toString(36);
-    localStorage.setItem("vionex_vid", id);
+    localStorage.setItem("crm_vid", id);
     return id;
   })();
 
@@ -37,11 +37,11 @@ export function TrackingTab({ orgId }: { orgId: string | null }) {
     setTimeout(function() { track("pageview"); }, 100);
   };
 
-  window.VIONEX = {
+  window.CRM = {
     track: track,
     identify: function(email) {
       vid = email;
-      localStorage.setItem("vionex_vid", email);
+      localStorage.setItem("crm_vid", email);
       track("identify", { email: email });
     }
   };
@@ -67,8 +67,8 @@ export function TrackingTab({ orgId }: { orgId: string | null }) {
           <dl className="divide-y divide-border">
             {[
               { nome: "Página vista", como: "Automático, em cada página", pontos: 1 },
-              { nome: "Identificação", como: 'VIONEX.identify("email@exemplo.com"), depois de um formulário', pontos: 5 },
-              { nome: "Evento próprio", como: 'VIONEX.track("pediu_demonstracao")', pontos: 10 },
+              { nome: "Identificação", como: 'CRM.identify("email@exemplo.com"), depois de um formulário', pontos: 5 },
+              { nome: "Evento próprio", como: 'CRM.track("pediu_demonstracao")', pontos: 10 },
             ].map((e) => (
               <div key={e.nome} className="flex items-center gap-4 py-3 first:pt-0 last:pb-0">
                 <div className="min-w-0 flex-1">

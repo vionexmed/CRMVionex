@@ -25,12 +25,8 @@ export type DadosAssinatura = {
   extra?: string;
 };
 
-/**
- * Teal da Vionex, o mesmo --vx-teal do tema. Era #2563eb, um azul genérico de
- * framework que não tem relação com a marca — e assinatura é justamente onde a
- * identidade importa, porque ela sai da empresa.
- */
-const ACCENT = "#007B8A";
+/** O azul do sistema, para a empresa que ainda não escolheu a cor dela. */
+const ACCENT = "#0F6CBD";
 const TEXTO_FORTE = "#0F1923";
 const TEXTO_MEDIO = "#4A5568";
 const TEXTO_FRACO = "#9AA3B0";
@@ -57,7 +53,8 @@ export function temAssinatura(d: DadosAssinatura): boolean {
  * envia — gmail-send já o adiciona ao usar signature_html. Guardar as quebras
  * aqui produziria espaço dobrado.
  */
-export function montarAssinaturaHtml(d: DadosAssinatura): string {
+export function montarAssinaturaHtml(d: DadosAssinatura, cor = ""): string {
+  const destaque = /^#[0-9a-f]{6}$/i.test(cor) ? cor : ACCENT;
   if (!temAssinatura(d)) return "";
 
   const nome = limpo(d.nome);
@@ -85,7 +82,7 @@ export function montarAssinaturaHtml(d: DadosAssinatura): string {
     const c = cargo ? escapar(cargo) : "";
     const sep = cargo && empresa ? `<span style="color:${TEXTO_FRACO};padding:0 6px">·</span>` : "";
     const e = empresa
-      ? `<span style="color:${ACCENT};font-weight:600">${escapar(empresa)}</span>`
+      ? `<span style="color:${destaque};font-weight:600">${escapar(empresa)}</span>`
       : "";
     linhas.push(
       `<div style="font-family:${FONTE};font-size:14px;color:${TEXTO_MEDIO};line-height:1.45;margin-top:3px">${c}${sep}${e}</div>`,
@@ -119,7 +116,7 @@ export function montarAssinaturaHtml(d: DadosAssinatura): string {
     const url = site.startsWith("http") ? site : `https://${site}`;
     const visivel = site.replace(/^https?:\/\//, "").replace(/\/$/, "");
     contatos.push(
-      `<div style="${contato}"><a href="${escapar(url)}" style="color:${ACCENT};text-decoration:none">${escapar(visivel)}</a></div>`,
+      `<div style="${contato}"><a href="${escapar(url)}" style="color:${destaque};text-decoration:none">${escapar(visivel)}</a></div>`,
     );
   }
 

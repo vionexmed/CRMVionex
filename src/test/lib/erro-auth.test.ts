@@ -42,12 +42,13 @@ describe("as telas de acesso não mostram o erro cru", () => {
     },
   );
 
-  it("a casca é sempre clara, sem cor cravada, e a foto tem crédito", () => {
+  it("a casca é sempre clara, sem cor cravada, e a cena é só desenho", () => {
     const src = semComentarios(readFileSync("src/components/auth/AuthShell.tsx", "utf8"));
     expect(src).toContain("vx-claro");
-    // Decorativa: não vira ruído no leitor de tela. E a licença CC BY exige o crédito.
-    expect(src).toMatch(/<img[^>]*alt=""/);
-    expect(src).toContain("CC BY 2.0");
+    // Não vira ruído no leitor de tela, e para quem pediu menos movimento fica parada.
+    expect(src).toMatch(/aria-hidden="true" className="vx-cena/);
+    const css = readFileSync("src/index.css", "utf8");
+    expect(css.indexOf("animation: vxCenaSai")).toBeGreaterThan(css.indexOf("@media (prefers-reduced-motion: no-preference) {\n  .vx-palco"));
     expect(src).not.toMatch(/#[0-9a-fA-F]{6}/);
   });
 });

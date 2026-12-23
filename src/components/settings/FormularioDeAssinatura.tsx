@@ -4,12 +4,13 @@ import { Campo } from "@/components/padrao";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { useMarca } from "@/hooks/useMarca";
 import { montarAssinaturaHtml, temAssinatura, type DadosAssinatura } from "@/lib/email-signature";
 
 const CAMPOS: { chave: keyof DadosAssinatura; rotulo: string; exemplo: string }[] = [
   { chave: "nome", rotulo: "Nome", exemplo: "Ana Prado" },
   { chave: "cargo", rotulo: "Cargo", exemplo: "Consultoria comercial" },
-  { chave: "empresa", rotulo: "Empresa", exemplo: "Vionex" },
+  { chave: "empresa", rotulo: "Empresa", exemplo: "Sua Empresa" },
   { chave: "telefone", rotulo: "Telefone", exemplo: "+55 11 99999-9999" },
   { chave: "email", rotulo: "E-mail", exemplo: "ana@empresa.com.br" },
   { chave: "site", rotulo: "Site", exemplo: "www.empresa.com.br" },
@@ -33,7 +34,8 @@ export function FormularioDeAssinatura({ dados, onChange, onSalvar, salvando, im
   /** Campos que só uma das telas tem. */
   antes?: ReactNode;
 }) {
-  const html = montarAssinaturaHtml(dados);
+  const { marca } = useMarca();
+  const html = montarAssinaturaHtml(dados, marca.cor);
   const enviar = (e: FormEvent) => { e.preventDefault(); if (!salvando) onSalvar(); };
   return (
     <form onSubmit={enviar} className="space-y-5">

@@ -24,11 +24,12 @@ const opcao = (ativa: boolean) =>
   );
 
 export function AppearanceTab() {
-  const { theme, setTheme, density, setDensity, accentColor, setAccentColor } = useTheme();
+  const { theme, setTheme, density, setDensity, accentColor, setAccentColor, corDaEmpresa } = useTheme();
 
   return (
     <>
-      <Card>
+      {/* Com a cor da empresa em uso, a de cada um não teria efeito. */}
+      {!corDaEmpresa && <Card>
         <CardHeader>
           <CardTitle>Cor de destaque</CardTitle>
           <CardDescription>Botões, links e o que está selecionado</CardDescription>
@@ -56,7 +57,7 @@ export function AppearanceTab() {
             })}
           </div>
         </CardContent>
-      </Card>
+      </Card>}
 
       <Card>
         <CardHeader>

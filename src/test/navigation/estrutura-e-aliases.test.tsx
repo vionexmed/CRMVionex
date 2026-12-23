@@ -113,7 +113,7 @@ describe("sidebar primária: lista plana, sem subpáginas", () => {
 
   it("a barra do celular abre a busca compartilhada", () => {
     const open = vi.fn();
-    render(<MemoryRouter initialEntries={["/dashboard"]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><SidebarProvider><AppHeader onOpenSearch={open} /></SidebarProvider></MemoryRouter>);
+    render(comConsultas(<MemoryRouter initialEntries={["/dashboard"]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><SidebarProvider><AppHeader onOpenSearch={open} /></SidebarProvider></MemoryRouter>));
     fireEvent.click(screen.getAllByRole("button", { name: /Buscar no CRM/ })[0]);
     expect(open).toHaveBeenCalledTimes(1);
   });
@@ -257,7 +257,7 @@ describe("casca, preferência e busca compartilhada", () => {
 
   it("no celular a barra abre o diálogo compartilhado", async () => {
     const abrir = vi.fn();
-    render(<MemoryRouter initialEntries={["/dashboard"]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><SidebarProvider><AppHeader onOpenSearch={abrir} /></SidebarProvider></MemoryRouter>);
+    render(comConsultas(<MemoryRouter initialEntries={["/dashboard"]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><SidebarProvider><AppHeader onOpenSearch={abrir} /></SidebarProvider></MemoryRouter>));
     fireEvent.click(screen.getAllByRole("button", { name: /Buscar no CRM/ })[0]);
     expect(abrir).toHaveBeenCalledTimes(1);
   });

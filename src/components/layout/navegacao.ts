@@ -1,4 +1,5 @@
 import type { ElementType } from "react";
+import { EMAIL_DE_SUPORTE } from "@/lib/plataforma";
 import { cn } from "@/lib/utils";
 import {
   BarChart3, Briefcase, Building2, CheckSquare, Home,
@@ -113,7 +114,7 @@ export function gruposDoMenuMais(isAdmin: boolean): GrupoNav[] {
     .filter((group) => group.items.length > 0);
 }
 /** O mesmo e-mail de suporte que a tela de erro usa. */
-export const LINK_DE_AJUDA = "mailto:suporte@vionex.com?subject=Ajuda%20com%20o%20Vionex%20CRM";
+export const LINK_DE_AJUDA = `mailto:${EMAIL_DE_SUPORTE}?subject=Ajuda%20com%20o%20CRM`;
 
 /** Botão de ícone da barra do celular: 36px, sem fundo em repouso. */
 export const CLASSE_DO_BOTAO_DA_BARRA = "relative flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring data-[state=open]:bg-sidebar-ativo";

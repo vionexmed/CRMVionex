@@ -1,46 +1,58 @@
 import { useState, type ReactNode } from "react";
-import { AlertCircle, Eye, EyeOff } from "@/components/icones";
-import vionexLogo from "@/assets/vionex-logo-sidebar.png";
-import fundo from "@/assets/acesso.webp";
+import { AlertCircle, Check, Eye, EyeOff, MessageSquare } from "@/components/icones";
+import { MarcaDaPlataforma } from "@/components/layout/Marca";
 import { Input } from "@/components/ui/input";
 
-/** Autoria da foto do fundo: a licença (CC BY 2.0) pede o crédito à vista. */
-const FOTO = {
-  autor: "daveynin",
-  origem: "https://www.flickr.com/photos/daveynin/7417096292",
-  licenca: "https://creativecommons.org/licenses/by/2.0/deed.pt-br",
-};
+const ETAPAS = ["Novo", "Conversa", "Proposta", "Ganho"];
+
+/**
+ * O que o CRM faz, contado por ele mesmo: a mensagem chega, alguém responde, vira negócio e anda até
+ * fechar. É desenho (`aria-hidden`), só com CSS (`.vx-cena`, no index.css). Quem pediu menos movimento
+ * vê o quadro final parado.
+ */
+function CenaDoCrm() {
+  return (
+    <div aria-hidden="true" className="vx-cena w-full max-w-[440px] select-none space-y-4 text-sm">
+      <div data-passo="1" className="flex items-end gap-2.5">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white/10"><MessageSquare filled className="h-4 w-4 text-[hsl(var(--marca-120))]" /></span>
+        <p className="rounded-2xl rounded-bl-sm bg-white/10 px-4 py-2.5">Oi! Vocês conseguem me mandar um orçamento hoje?</p>
+      </div>
+      <p data-passo="2" className="ml-auto w-fit rounded-2xl rounded-br-sm bg-[hsl(var(--marca-80))] px-4 py-2.5">Claro, Marina! Já estou enviando.</p>
+      <div data-passo="3" className="rounded-xl border border-white/10 bg-white/[0.06] p-5 shadow-janela">
+        <div className="flex items-center gap-3">
+          <span className="flex h-10 w-10 items-center justify-center rounded-full bg-white/10 font-semibold">ML</span>
+          <span className="min-w-0 flex-1"><span className="block font-semibold">Marina Lopes</span><span className="block text-xs text-white/60">Pelo WhatsApp</span></span>
+          <span className="text-lg font-semibold tabular-nums">R$ 4.800</span>
+        </div>
+        <div className="relative mt-5 h-1.5 overflow-hidden rounded-full bg-white/10"><span data-barra className="absolute inset-0 origin-left rounded-full" /></div>
+        <ol className="mt-3 grid grid-cols-4 text-xs text-white/60">
+          {ETAPAS.map((e, i) => <li key={e} data-etapa={i + 1} className="flex items-center gap-1 last:justify-end [&:not(:first-child):not(:last-child)]:justify-center">{i === 3 && <Check className="h-3.5 w-3.5" />}{e}</li>)}
+        </ol>
+      </div>
+    </div>
+  );
+}
 
 /**
  * A casca das telas de ACESSO: entrar, criar conta, nova senha e aceite de convite.
  *
- * Um cartão branco no centro, sobre a foto de uma sala de exame. A foto é só
- * cenário (`alt` vazio): se não carregar, fica o fundo neutro e nada se perde.
- * Sempre no tema claro (`vx-claro`): o cartão é branco também para quem usa o
- * CRM no escuro.
+ * O formulário de um lado, o CRM trabalhando do outro. No celular fica só o formulário.
+ * Sempre no tema claro (`vx-claro`), também para quem usa o CRM no escuro.
  */
 export function AuthShell({ children }: { children: ReactNode }) {
   return (
-    <div className="vx-claro relative isolate flex min-h-dvh flex-col bg-secondary text-foreground">
-      <div aria-hidden="true" className="fixed inset-0 -z-10 overflow-hidden">
-        <img src={fundo} alt="" className="h-full w-full object-cover object-[30%_50%]" />
-        <div className="absolute inset-0 bg-foreground/10" />
-      </div>
-
-      <main className="flex flex-1 items-center justify-center px-4 py-10">
-        <div className="w-full max-w-[440px] rounded-lg bg-card p-7 shadow-janela sm:p-11">
-          <img src={vionexLogo} alt="Vionex" width={100} height={36} className="mb-7 h-9 w-auto" />
-          {children}
-        </div>
+    <div className="vx-claro flex min-h-dvh bg-card text-foreground">
+      <main className="flex min-w-0 flex-1 flex-col px-6 py-8 sm:px-10">
+        <MarcaDaPlataforma />
+        <div className="flex flex-1 items-center justify-center py-10"><div className="w-full max-w-[380px]">{children}</div></div>
       </main>
-
-      <footer className="flex flex-wrap items-center justify-center gap-x-1 px-4 pb-4 text-xs text-white sm:justify-end sm:px-6">
-        <span className="rounded bg-black/55 px-2 py-0.5">
-          Foto: <a href={FOTO.origem} target="_blank" rel="noopener noreferrer" className="hover:underline">{FOTO.autor}</a>
-          {" · "}
-          <a href={FOTO.licenca} target="_blank" rel="noopener noreferrer license" className="hover:underline">CC BY 2.0</a>
-        </span>
-      </footer>
+      <aside className="vx-palco relative hidden w-[54%] flex-col justify-between overflow-hidden p-12 text-white lg:flex xl:p-16">
+        <div className="flex flex-1 items-center justify-center"><CenaDoCrm /></div>
+        <div className="max-w-[560px]">
+          <p className="text-balance text-4xl font-semibold leading-tight tracking-tight xl:text-5xl">Da primeira mensagem ao negócio fechado.</p>
+          <p className="mt-4 text-balance text-base text-white/65">WhatsApp, Instagram, e-mail, ligações e vendas da sua equipe num lugar só.</p>
+        </div>
+      </aside>
     </div>
   );
 }
@@ -49,8 +61,8 @@ export function AuthShell({ children }: { children: ReactNode }) {
 export function AuthTitulo({ titulo, apoio }: { titulo: string; apoio?: ReactNode }) {
   return (
     <div className="mb-6">
-      <h1 className="vx-titulo-tela md:!text-2xl">{titulo}</h1>
-      {apoio && <p className="mt-1.5 text-sm text-muted-foreground">{apoio}</p>}
+      <h1 className="vx-titulo-tela !text-3xl !leading-tight tracking-tight">{titulo}</h1>
+      {apoio && <p className="mt-2 text-sm text-muted-foreground">{apoio}</p>}
     </div>
   );
 }

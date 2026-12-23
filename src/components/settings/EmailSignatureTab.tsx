@@ -64,7 +64,7 @@ export function EmailSignatureTab({ orgId }: { orgId: string | null }) {
           vazia="Preencha um campo para ver a prévia."
           antes={(
             <Campo rotulo="Nome do remetente" className="sm:col-span-2" ajuda="O nome que aparece para quem recebe, ao lado do endereço.">
-              <Input value={remetente} onChange={(e) => setRemetente(e.target.value)} placeholder="Ana, da Vionex" />
+              <Input value={remetente} onChange={(e) => setRemetente(e.target.value)} placeholder="Ana, da Sua Empresa" />
             </Campo>
           )} />
       </CardContent>

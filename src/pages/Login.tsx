@@ -176,7 +176,7 @@ export default function Login() {
     <AuthShell>
       {modo === "entrar" && (
         <>
-          <AuthTitulo titulo="Entrar" />
+          <AuthTitulo titulo="Bom te ver de novo" apoio="Entre para continuar de onde parou." />
           <form onSubmit={handleLogin} className="space-y-4">
             {campoEmail("login-email")}
             <div className="space-y-1.5">
@@ -200,7 +200,7 @@ export default function Login() {
       {modo === "cadastrar" && (
         <>
           {voltar}
-          <AuthTitulo titulo="Criar conta" apoio="Para quem vai montar o CRM da empresa. Se alguém da sua equipe já usa o Vionex, peça um convite." />
+          <AuthTitulo titulo="Criar conta" apoio="Para quem vai montar o CRM da empresa. Se alguém da sua equipe já usa o CRM, peça um convite." />
           <form onSubmit={handleSignUp} className="space-y-4">
             <div className="space-y-1.5">
               <Label htmlFor="signup-name">Nome</Label>

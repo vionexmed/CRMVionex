@@ -89,7 +89,7 @@ const Sidebar = React.forwardRef<HTMLDivElement, React.ComponentProps<"div">>(({
       <Sheet open={openMobile} onOpenChange={setOpenMobile}>
         <SheetContent side="left" data-sidebar="sidebar" data-mobile="true" className="vx-gaveta-do-menu w-72 bg-sidebar p-0 text-sidebar-foreground sm:p-0">
           <SheetTitle className="sr-only">Menu</SheetTitle>
-          <SheetDescription className="sr-only">Páginas do Vionex CRM</SheetDescription>
+          <SheetDescription className="sr-only">Páginas do CRM</SheetDescription>
           <div className="flex min-h-0 flex-1 flex-col">{children}</div>
         </SheetContent>
       </Sheet>

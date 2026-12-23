@@ -50,7 +50,7 @@ describe("selos da lateral", () => {
     banco.respostas = {
       activities: { count: 5, error: null },
       whatsapp_messages: { count: 12, error: null },
-      organizations: { data: { name: "Vionex", plan: "pro", settings: { segment: "Clínicas" } }, error: null },
+      organizations: { data: { name: "Padaria Sol", plan: "pro", settings: { segment: "Clínicas" } }, error: null },
     };
     lateral();
     await waitFor(() => expect(screen.getByRole("link", { name: "Atividades" })).toHaveAccessibleDescription("5 atrasadas"));
@@ -122,6 +122,6 @@ describe("o que é da pessoa e da empresa", () => {
     montar(<AppHeader onOpenSearch={vi.fn()} />);
     expect(screen.getByRole("button", { name: "Alternar navegação lateral" })).toHaveClass("min-h-11");
     expect(screen.getByRole("button", { name: "Buscar no CRM" })).toHaveClass("h-11");
-    expect(screen.getByRole("img", { name: "Vionex" })).toBeVisible();
+    expect(screen.getByRole("link", { name: "Ir para o Início" })).toBeVisible();
   });
 });

@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, ReactNode } from "react";
+import { createContext, useContext, useEffect, useLayoutEffect, useState, ReactNode } from "react";
 import { COR_PADRAO, corDeDestaque, tokensDaCor } from "@/lib/cores-de-destaque";
 
 type Theme = "light" | "dark" | "system";
@@ -12,6 +12,9 @@ interface ThemeContextType {
   setDensity: (d: Density) => void;
   accentColor: string;
   setAccentColor: (c: string) => void;
+  /** `#rrggbb` da empresa. Quando há, vale para a equipe toda, no lugar da escolha de cada um. */
+  corDaEmpresa: string | null;
+  setCorDaEmpresa: (c: string | null) => void;
   font: Fonte;
   setFont: (f: Fonte) => void;
 }
@@ -23,6 +26,8 @@ const ThemeContext = createContext<ThemeContextType>({
   setDensity: () => {},
   accentColor: COR_PADRAO,
   setAccentColor: () => {},
+  corDaEmpresa: null,
+  setCorDaEmpresa: () => {},
   font: "fluent",
   setFont: () => {},
 });
@@ -32,7 +37,7 @@ export const useTheme = () => useContext(ThemeContext);
 /** Pilhas de fonte. A do Fluent é a mesma do index.css (o padrão). */
 export const FONTES: Record<Fonte, { nome: string; pilha: string; titulo?: string }> = {
   fluent: {
-    nome: "Vionex",
+    nome: "Padrão",
     pilha: "-apple-system, BlinkMacSystemFont, 'Segoe UI Variable Text', 'Segoe UI Variable', 'Segoe UI', Selawik, Roboto, 'Helvetica Neue', sans-serif",
     titulo: "-apple-system, BlinkMacSystemFont, 'Segoe UI Variable Display', 'Segoe UI Variable', 'Segoe UI', Selawik, Roboto, 'Helvetica Neue', sans-serif",
   },
@@ -95,6 +100,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     }
   });
 
+  const [corDaEmpresa, setCorDaEmpresa] = useState<string | null>(null);
+
   const [font, setFontState] = useState<Fonte>(() => {
     // `vionex-font` só é gravado quando alguém escolhe, então o que está lá é escolha.
     try {
@@ -144,7 +151,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   };
 
   useEffect(() => { applyTheme(theme); }, [theme]);
-  useEffect(() => { applyAccent(accentColor); }, [accentColor]);
+  useLayoutEffect(() => { applyAccent(corDaEmpresa ?? accentColor); }, [corDaEmpresa, accentColor]);
 
   useEffect(() => { applyDensity(density); }, [density]);
 
@@ -182,7 +189,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const setFont = (f: Fonte) => { setFontState(f); try { localStorage.setItem("vionex-font", f); } catch { /* sem armazenamento */ } };
 
   return (
-    <ThemeContext.Provider value={{ theme, setTheme, density, setDensity, accentColor, setAccentColor, font, setFont }}>
+    <ThemeContext.Provider value={{ theme, setTheme, density, setDensity, accentColor, setAccentColor, corDaEmpresa, setCorDaEmpresa, font, setFont }}>
       {children}
     </ThemeContext.Provider>
   );

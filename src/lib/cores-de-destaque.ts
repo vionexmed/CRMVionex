@@ -35,8 +35,43 @@ export function corDeDestaque(valor: string | null | undefined) {
   return CORES_DE_DESTAQUE.find((c) => c.value === valor) ?? CORES_DE_DESTAQUE[0];
 }
 
-/** `{ "--marca-80": "207.9 85.3% 40%", … }`: o que muda na raiz ao trocar de cor. */
+/** `{ "--marca-80": "207.9 85.3% 40%", … }`: o que muda na raiz ao trocar de cor. Aceita o nome ou `#rrggbb`. */
 export function tokensDaCor(valor: string): Record<string, string> {
-  const { rampa } = corDeDestaque(valor);
+  const rampa = valor.startsWith("#") ? rampaDaCor(valor) : corDeDestaque(valor).rampa;
   return Object.fromEntries(DEGRAUS_DA_MARCA.map((d) => [`--marca-${d}`, rampa[d]]));
+}
+
+/** Matiz, saturação e luminosidade (0–360, 0–100, 0–100) de um RGB de 0 a 255. */
+export function hslDeRgb(r: number, g: number, b: number): [number, number, number] {
+  const [x, y, z] = [r / 255, g / 255, b / 255], max = Math.max(x, y, z), min = Math.min(x, y, z), d = max - min, l = (max + min) / 2;
+  if (!d) return [0, 0, l * 100];
+  const h = max === x ? ((y - z) / d + 6) % 6 : max === y ? (z - x) / d + 2 : (x - y) / d + 4;
+  return [h * 60, (d / (1 - Math.abs(2 * l - 1))) * 100, l * 100];
+}
+
+/** Quanto a cor clareia a tela, de 0 a 1. É o que decide o contraste. */
+function luminancia(h: number, s: number, l: number): number {
+  const a = (s / 100) * Math.min(l / 100, 1 - l / 100);
+  const canal = (n: number) => {
+    const k = (n + h / 30) % 12, c = l / 100 - a * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+    return c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
+  };
+  return 0.2126 * canal(0) + 0.7152 * canal(8) + 0.0722 * canal(4);
+}
+
+/**
+ * A rampa a partir da cor da empresa. Cada degrau fica com o matiz dela e a MESMA luminância do degrau
+ * azul: qualquer cor, até amarelo ou cinza, sai com o contraste já conferido, nos dois temas.
+ */
+export function rampaDaCor(hex: string): Rampa {
+  const n = parseInt(hex.slice(1), 16), [h, sat] = hslDeRgb(n >> 16, (n >> 8) & 255, n & 255);
+  const azul = CORES_DE_DESTAQUE[0].rampa;
+  return Object.fromEntries(DEGRAUS_DA_MARCA.map((d) => {
+    const [ah, as, al] = azul[d].match(/[\d.]+/g)!.map(Number), alvo = luminancia(ah, as, al);
+    // Amarelo escurecido vira oliva; puxado para o laranja, vira âmbar.
+    const matiz = h > 38 && h < 70 && d <= 90 ? Math.max(34, h - 14) : h, s = Math.min(100, (as * sat) / 85);
+    let baixo = 0, alto = 100;
+    for (let i = 0; i < 20; i++) { const meio = (baixo + alto) / 2; if (luminancia(matiz, s, meio) < alvo) baixo = meio; else alto = meio; }
+    return [d, `${matiz.toFixed(1)} ${s.toFixed(1)}% ${baixo.toFixed(1)}%`];
+  })) as Rampa;
 }

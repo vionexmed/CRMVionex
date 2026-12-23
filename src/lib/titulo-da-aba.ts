@@ -1,9 +1,10 @@
 import { useEffect } from "react";
 import { getActiveNavItem } from "@/components/layout/navegacao";
 import { secaoAberta } from "@/components/settings/secoes";
+import { PLATAFORMA } from "@/lib/plataforma";
 
 /** O nome da página primeiro: com várias abas abertas, é só o começo que aparece. */
-export const comMarca = (texto?: string | null, marca = "Vionex") => (texto?.trim() ? `${texto.trim()} · ${marca}` : marca);
+export const comMarca = (texto?: string | null, marca = PLATAFORMA) => (texto?.trim() ? `${texto.trim()} · ${marca}` : marca);
 
 const FORA_DO_MENU: Record<string, string> = {
   "/": "Entrar",

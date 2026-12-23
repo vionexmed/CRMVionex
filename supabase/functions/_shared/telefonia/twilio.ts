@@ -1,3 +1,4 @@
+import { PLATAFORMA } from "../plataforma.ts";
 /**
  * Tudo que é da Twilio mora aqui. Trocar de operadora é escrever outro arquivo com as mesmas
  * funções: o resto do CRM só conhece ligação, número e gravação.
@@ -47,12 +48,12 @@ export async function listarNumeros(c: Conta): Promise<{ numero: string; nome: s
 
 /** A chave que assina o acesso do navegador. O Auth Token não serve para isso. */
 export async function criarChave(c: Conta): Promise<{ sid: string; segredo: string }> {
-  const r = await pedir<{ sid: string; secret: string }>(c, "POST", "Keys.json", { FriendlyName: "Vionex CRM" });
+  const r = await pedir<{ sid: string; secret: string }>(c, "POST", "Keys.json", { FriendlyName: PLATAFORMA });
   return { sid: r.sid, segredo: r.secret };
 }
 
 export async function criarAplicativo(c: Conta, endereco: string): Promise<string> {
-  const r = await pedir<{ sid: string }>(c, "POST", "Applications.json", { FriendlyName: "Vionex CRM", VoiceUrl: endereco, VoiceMethod: "POST" });
+  const r = await pedir<{ sid: string }>(c, "POST", "Applications.json", { FriendlyName: PLATAFORMA, VoiceUrl: endereco, VoiceMethod: "POST" });
   return r.sid;
 }
 

@@ -11,6 +11,7 @@ import {
 } from "@/components/ui/dialog";
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/AuthContext";
+import { useMarca } from "@/hooks/useMarca";
 import { useEmpresaDoDocumento } from "@/hooks/queries/useEmpresaDoDocumento";
 import { useMembers } from "@/hooks/queries/useMembers";
 import {
@@ -214,6 +215,7 @@ function VerDocumento({ orcamento, aoFechar, nomeDoResponsavel }: {
 }) {
   const o = useEnquantoAberto(!!orcamento, orcamento);
   const { data: empresa } = useEmpresaDoDocumento();
+  const { marca } = useMarca();
   // Cargo ("Diretor") mora no mesmo campo que o tratamento, e só este cabe antes do nome.
   const tratamento = o?.contact?.title?.trim() ?? "";
   const pessoa = o?.contact
@@ -226,7 +228,8 @@ function VerDocumento({ orcamento, aoFechar, nomeDoResponsavel }: {
         {o && (
           <DocumentoDeOrcamento dados={{
             numero: o.numero, titulo: o.titulo, situacao: situacaoDe(o), emitidoEm: o.created_at, validoAte: o.valido_ate, moeda: o.moeda,
-            emitente: { ...(empresa?.empresa ?? {}), nome: empresa?.nome || "Vionex" },
+            emitente: { ...(empresa?.empresa ?? {}), nome: empresa?.nome ?? "" },
+            marca,
             destinatario: { cliente: clienteDoOrcamento(o).nome, contato: pessoa, email: o.contact?.email, telefone: o.contact?.phone },
             responsavel: nomeDoResponsavel(o.owner_id),
             itens: conteudoDe(o).itens.map((i) => ({ ...i, total: totalDoItem(i) })),

@@ -1,4 +1,4 @@
-# Vionex CRM — o que já morde
+# IA BRAZIL · CRM — o que já morde
 
 Não é visão geral do projeto: é a lista de armadilhas que **já custaram tempo**.
 Cada item corresponde a um bug real, com o arquivo onde ele mora. Leia antes de
@@ -173,8 +173,7 @@ em wrapper de kanban. `scale-105` num realce de drop zone basta para o bug volta
 
 ### O visual é Fluent 2, e a cor não é a da marca
 
-Neutros e azul padrão do Fluent (`#0F6CBD`); a cor da Vionex aparece só no logo, no
-orçamento e na assinatura de e-mail. Tudo sai de tokens em `src/index.css`:
+Neutros e azul padrão do Fluent (`#0F6CBD`), que a empresa troca pela cor dela. Tudo sai de tokens em `src/index.css`:
 
 - rampa `--marca-20 … --marca-160`; `--primary` é texto, ícone e traço, `--primary-fill` é
   fundo de botão e selo (no escuro são passos diferentes);
@@ -202,9 +201,18 @@ Peças prontas ficam em `src/components/padrao`. Antes de criar outra, procure l
 `ThemeContext` troca a rampa `--marca-N` conforme a escolha da pessoa
 (`src/lib/cores-de-destaque.ts`). Nunca fixe um azul: use `hsl(var(--primary))`.
 
-O login é sempre claro (`.vx-claro` no `AuthShell`), seja qual for o tema salvo. A foto
-de fundo é `src/assets/acesso.webp`, sob CC BY 2.0: **o crédito no rodapé é
-obrigatório**, e trocar a foto exige trocar o crédito no mesmo arquivo.
+O login é sempre claro (`.vx-claro` no `AuthShell`), seja qual for o tema salvo. A cena ao lado é só CSS
+(`.vx-cena`); quem pediu menos movimento vê o quadro final parado.
+
+### A marca da empresa veste o CRM
+
+`organizations.settings.marca` guarda logo e cor; `marcaDeSettings` (`_shared/marca.ts`) é o único leitor,
+na tela, no orçamento público e no e-mail. `VestirDaEmpresa` aplica dentro do `AppLayout` e desfaz ao sair:
+o login nunca mostra a empresa de alguém. `rampaDaCor` guarda o matiz e copia a luminância do azul, então
+qualquer cor passa no contraste. Havendo cor da empresa, a escolha pessoal em Aparência some.
+
+O nome do produto vem de `PLATAFORMA` (`_shared/plataforma.ts`). "vionex" só sobra em chave técnica
+(`vionex-theme`, instância do WhatsApp): trocá-la apagaria o que já está gravado.
 
 ### A escala de texto é a do Fluent, não a do Tailwind
 
@@ -283,7 +291,7 @@ diagnosticável apareceu como `[object Object]`, em 12 lugares de 6 telas.
 
 ### O título da aba do navegador tem um dono só
 
-`TituloDaAba` escreve "Página · Vionex" a partir do menu e de `secoes.ts`. Página cujo nome é um
+`TituloDaAba` escreve "Página · IA BRAZIL" (ou o nome da empresa que pôs a marca) a partir do menu e de `secoes.ts`. Página cujo nome é um
 dado usa `useTituloDaAba`. Rota nova fora do menu entra em `FORA_DO_MENU` (`lib/titulo-da-aba.ts`).
 
 ---

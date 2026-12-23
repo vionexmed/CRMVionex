@@ -12,6 +12,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { useAcao } from "@/hooks/useAcao";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
+import { useMarca } from "@/hooks/useMarca";
 import { montarAssinaturaHtml, temAssinatura, type DadosAssinatura } from "@/lib/email-signature";
 import { gravar } from "@/lib/erro-supabase";
 
@@ -21,6 +22,7 @@ export function MinhaAssinatura({ connectionId, emailDaConta }: {
   emailDaConta: string;
 }) {
   const agir = useAcao();
+  const { marca } = useMarca();
   const [dados, setDados] = useState<DadosAssinatura>({});
   const [salvando, setSalvando] = useState(false);
   const { data, isError, refetch } = useQuery({
@@ -34,7 +36,7 @@ export function MinhaAssinatura({ connectionId, emailDaConta }: {
   useEffect(() => { if (data) setDados(temAssinatura(data) ? data : { email: emailDaConta }); }, [data, emailDaConta]);
 
   const salvar = async () => {
-    const html = montarAssinaturaHtml(dados);
+    const html = montarAssinaturaHtml(dados, marca.cor);
     setSalvando(true);
     await agir(() => gravar(supabase.from("email_connections").update({
       signature_fields: dados as Json,
