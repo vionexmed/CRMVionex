@@ -99,13 +99,13 @@ function ChaveDaIa() {
   const agir = useAcao();
   const [chave, setChave] = useState<string | null>(null);
   const salvar = async () => {
-    if (await agir(() => gravar.mutateAsync(chave!.trim()), { ok: "Chave da IA cadastrada", erro: "Não foi possível cadastrar a chave" })) setChave(null);
+    if (await agir(() => gravar.mutateAsync(chave!.trim()), { ok: "Chave da IA cadastrada", erro: "Não deu para cadastrar a chave" })) setChave(null);
   };
   if (data?.chave && chave === null) {
     return (
       <BarraDeMensagem tom="sucesso" acao={<>
         <Button type="button" variant="ghost" size="sm" onClick={() => setChave("")}>Trocar</Button>
-        {data.chave === "propria" && <Button type="button" variant="ghost" size="sm" disabled={gravar.isPending} onClick={() => void agir(() => gravar.mutateAsync(null), { ok: "Chave da IA removida", erro: "Não foi possível remover a chave" })}>Remover</Button>}
+        {data.chave === "propria" && <Button type="button" variant="ghost" size="sm" disabled={gravar.isPending} onClick={() => void agir(() => gravar.mutateAsync(null), { ok: "Chave da IA removida", erro: "Não deu para remover a chave" })}>Remover</Button>}
       </>}>
         {data.chave === "propria" ? "Chave da IA cadastrada." : "Usando a chave da IA cadastrada no Telefone."}
       </BarraDeMensagem>

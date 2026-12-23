@@ -50,7 +50,7 @@ export default function SessionsPanel({ isAdmin }: { isAdmin: boolean }) {
   const encerrar = async (s: Sessao) => {
     setEncerrando(s.session_id);
     const ok = await agir(() => chamar("revoke_session", { _session_id: s.session_id }), {
-      ok: s.atual ? undefined : "Sessão encerrada", detalhe: "O aparelho perde o acesso em até uma hora.", erro: "Não foi possível encerrar a sessão",
+      ok: s.atual ? undefined : "Sessão encerrada", detalhe: "O aparelho perde o acesso em até uma hora.", erro: "Não deu para encerrar a sessão",
     });
     setEncerrando(null);
     if (!ok) return;
@@ -61,12 +61,12 @@ export default function SessionsPanel({ isAdmin }: { isAdmin: boolean }) {
 
   const sairDeTudo = async () => {
     const ok = await agir(async () => { const { error: e } = await supabase.auth.signOut({ scope: "global" }); if (e) throw e; },
-      { erro: "Não foi possível sair dos outros aparelhos" });
+      { erro: "Não deu para sair dos outros aparelhos" });
     if (ok) window.location.href = "/"; else setSaindoDeTudo(false);
   };
 
   if (isPending) return <LoadingState linhas={4} />;
-  if (isError) return <ErrorState titulo="Não foi possível carregar as sessões" descricao={mensagemErro(error)} onTentarNovamente={() => void refetch()} />;
+  if (isError) return <ErrorState titulo="Não deu para carregar as sessões" descricao={mensagemErro(error)} onTentarNovamente={() => void refetch()} />;
   if (sessoes.length === 0) return <EmptyState icone={Monitor} titulo="Nenhuma sessão registrada" />;
 
   // Por pessoa: o que importa é "quem está dentro", não uma lista solta de aparelhos.
@@ -84,7 +84,7 @@ export default function SessionsPanel({ isAdmin }: { isAdmin: boolean }) {
               <Iniciais nome={p.pessoa} destaque={eu} />
               <div className="min-w-0">
                 <h2 data-traco className="truncate vx-titulo-item">{p.pessoa}{eu && <span className="font-normal text-muted-foreground"> (você)</span>}</h2>
-                <p className="truncate text-xs text-muted-foreground">{p.email} · {PAPEL[p.papel] ?? "Sem papel"}</p>
+                <p className="truncate text-xs text-muted-foreground">{p.email}, {PAPEL[p.papel] ?? "Sem papel"}</p>
               </div>
             </div>
             <ul className="divide-y divide-border">
@@ -99,7 +99,7 @@ export default function SessionsPanel({ isAdmin }: { isAdmin: boolean }) {
                         {aparelho.rotulo}{s.atual && <SeloComPonto tom="sucesso">Este aparelho</SeloComPonto>}
                       </p>
                       <p className="text-xs tabular-nums text-muted-foreground">
-                        {[`Ativa ${tempoRelativo(s.ultima_atividade)}`, `entrou ${tempoRelativo(s.criada_em)}`, s.ip].filter(Boolean).join(" · ")}
+                        {[`Ativa ${tempoRelativo(s.ultima_atividade)}`, `entrou ${tempoRelativo(s.criada_em)}`, s.ip].filter(Boolean).join(", ")}
                       </p>
                     </div>
                     {(eu || isAdmin) && (

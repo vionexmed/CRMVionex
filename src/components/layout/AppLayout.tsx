@@ -118,11 +118,11 @@ export function AppLayout() {
     return (
       <div className="flex h-screen items-center justify-center bg-background p-6">
         <div ref={profileErrorRef} tabIndex={-1} role="alert" className="max-w-sm space-y-2 text-center outline-none">
-          <p className="font-heading text-base font-semibold">Não foi possível carregar seu perfil</p>
+          <p className="font-heading text-base font-semibold">Não deu para carregar seu perfil</p>
           <p className="text-sm text-muted-foreground">
             {profileStatus === "missing"
-              ? "Seu perfil ainda não foi encontrado. Tente novamente. Se o problema continuar, peça a um administrador para conferir seu cadastro ou convite."
-              : profileError || "A consulta do perfil falhou. Tente novamente para continuar."}
+              ? "Não achamos o seu cadastro. Tente de novo e, se continuar assim, fale com quem convidou você."
+              : profileError || "Confira a internet e tente de novo."}
           </p>
           <Button onClick={() => void refreshProfile()}>Tentar novamente</Button>
         </div>

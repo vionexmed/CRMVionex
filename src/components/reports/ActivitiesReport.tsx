@@ -44,7 +44,7 @@ export function ActivitiesReport({ activities, periodo, members }: {
   }, [concluidas, periodo]);
 
   const porPessoa = useMemo<Linha[]>(() => {
-    const nomes = new Map(members.map((m) => [m.id, m.name || m.email || "—"]));
+    const nomes = new Map(members.map((m) => [m.id, m.name || m.email || "Sem nome"]));
     const mapa = new Map<string, Linha>();
     for (const a of concluidas) {
       // Atividade de quem não está mais na equipe fica numa linha própria, para a

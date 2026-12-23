@@ -29,7 +29,7 @@ export function MetricLeadsSheet({ metric, period, total, onClose }: {
         <SheetHeader>
           <SheetTitle>{COPY[atual].titulo}</SheetTitle>
           <SheetDescription>
-            {[SDR_PERIOD_LABELS[period], consulta.data && (truncado ? `${formatarNumero(COMPLETO)} mais recentes` : formatarNumero(visivel)), COPY[atual].nota].filter(Boolean).join(" · ")}
+            {[SDR_PERIOD_LABELS[period], consulta.data && (truncado ? `${formatarNumero(COMPLETO)} mais recentes` : formatarNumero(visivel)), COPY[atual].nota].filter(Boolean).join(", ")}
           </SheetDescription>
         </SheetHeader>
         {/* Antes da lista: quem conta as linhas precisa saber que falta alguma. */}

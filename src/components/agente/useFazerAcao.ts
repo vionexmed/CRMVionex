@@ -76,7 +76,7 @@ export function useFazerAcao(conversa: string) {
         throw e;
       }
       marcar(id, "feita");
-    }, { erro: "Não foi possível fazer isto" });
+    }, { erro: "Não deu para fazer isto" });
     if (!feito) return;
     const { ok, desfazer, depois } = feito as Awaited<ReturnType<typeof executar>>;
     if (depois) depois();
@@ -93,7 +93,7 @@ export function useFazerAcao(conversa: string) {
   const cancelar = (id: string) => agir(async () => {
     if (await agenteApi.decidir(id, "cancelada")) marcar(id, "cancelada");
     else void cache.invalidateQueries({ queryKey: chaveDaConversa(conversa) });
-  }, { erro: "Não foi possível cancelar" });
+  }, { erro: "Não deu para cancelar" });
 
   return { fazer, cancelar };
 }

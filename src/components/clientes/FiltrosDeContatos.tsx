@@ -55,7 +55,7 @@ export function ChipDeResponsavel({ membros, valor, onChange }: {
   onChange: (id: string | undefined) => void;
 }) {
   const escolhido = membros.find((m) => m.id === valor);
-  const nome = escolhido?.name || escolhido?.email || "—";
+  const nome = escolhido?.name || escolhido?.email || "Sem nome";
   const corpo = (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>

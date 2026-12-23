@@ -59,6 +59,6 @@ Deno.serve(async (req) => {
     return json({ ok: true });
   } catch (e) {
     console.error("telefonia-conectar", e instanceof Error ? e.message : e);
-    return json({ error: e instanceof Error ? e.message : "Não foi possível conectar o telefone." }, 400);
+    return json({ error: e instanceof Error ? e.message : "Não deu para conectar o telefone." }, 400);
   }
 });

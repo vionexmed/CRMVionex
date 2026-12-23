@@ -93,7 +93,7 @@ function Formulario({ produto, categorias, aoFechar, aoExcluir, fechamento }:
     setSalvando(true);
     const ok = await agir(
       () => (produto ? atualizar({ id: produto.id, patch }) : criar(patch)),
-      { ok: produto ? "Produto atualizado" : "Produto cadastrado", erro: "Não foi possível salvar o produto" },
+      { ok: produto ? "Produto atualizado" : "Produto cadastrado", erro: "Não deu para salvar o produto" },
     );
     setSalvando(false);
     if (ok) aoFechar();

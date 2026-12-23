@@ -44,7 +44,7 @@ export function ProvedorDoTelefone({ children }: { children: ReactNode }) {
       vozes.current = { eu: 0, outro: 0 };
       // Destruir já na saída cortava o próprio "desligar" que ainda ia para a operadora.
       window.setTimeout(() => esta.device?.destroy(), 1000);
-      if (erro) toast({ title: "Não foi possível ligar", description: motivoDaFalha(erro), variant: "destructive" });
+      if (erro) toast({ title: "Não deu para ligar", description: motivoDaFalha(erro), variant: "destructive" });
       else if (atendeu) avisar({ titulo: "Ligação encerrada", detalhe: `${relogio((Date.now() - atendeu) / 1000)} com ${nome}` });
       else if (!esta.encerrada) avisar({ titulo: "A ligação não foi atendida", detalhe: nome });
       // O registro chega pela operadora, segundos depois de desligar.

@@ -44,7 +44,7 @@ export function ProfileTab({ userId, profile }: { userId?: string; profile: Prof
       const { error } = await supabase.auth.updateUser({ data: { phone: form.phone } });
       if (error) throw error;
       await refreshProfile();
-    }, { ok: "Perfil atualizado", erro: "Não foi possível salvar o perfil" });
+    }, { ok: "Perfil atualizado", erro: "Não deu para salvar o perfil" });
     setSalvando(false);
   };
 

@@ -69,7 +69,7 @@ Deno.serve(async (req) => {
     if (!contato.instagram_igsid) {
       return json({
         error: `${contato.first_name} não tem Instagram vinculado. ` +
-          "O vínculo nasce quando a pessoa manda a primeira mensagem — " +
+          "O vínculo nasce quando a pessoa manda a primeira mensagem: " +
           "não é possível iniciar uma conversa no Direct.",
       }, 400);
     }
@@ -86,7 +86,7 @@ Deno.serve(async (req) => {
     if (!janela?.ultima_entrada) {
       return json({
         error: "Esta pessoa nunca escreveu pelo Direct. " +
-          "O Instagram não permite iniciar conversa — só responder.",
+          "O Instagram não deixa começar conversa, só responder.",
       }, 400);
     }
     if (!janela.pode_responder) {

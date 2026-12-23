@@ -57,17 +57,17 @@ export function CartaoDoTelefone() {
     if (!r.numeros.length) throw { message: "Esta conta ainda não tem número com voz." };
     setNumeros(r.numeros);
     campo({ numero: r.numeros.some((n) => n.numero === form.numero) ? form.numero : r.numeros[0].numero });
-  }, { erro: "Não foi possível buscar os números" });
+  }, { erro: "Não deu para buscar os números" });
 
   const pronto = !!form.numero && (numeros.length > 0 || (!!conta && !novaConta));
   const salvar = async (e: FormEvent) => {
     e.preventDefault();
     if (ocupado) return;
     if (!pronto) { void buscar(); return; }
-    if (await fazer(() => chamarFuncao("telefonia-conectar", { acao: "salvar", ...form }), { ok: conta ? "Telefone atualizado" : "Telefone conectado", detalhe: conta ? undefined : "O botão Ligar já aparece nas fichas.", erro: "Não foi possível salvar" })) fechar();
+    if (await fazer(() => chamarFuncao("telefonia-conectar", { acao: "salvar", ...form }), { ok: conta ? "Telefone atualizado" : "Telefone conectado", detalhe: conta ? undefined : "O botão Ligar já aparece nas fichas.", erro: "Não deu para salvar" })) fechar();
   };
   const alternar = (ligada: boolean) => {
-    void fazer(() => chamarFuncao("telefonia-conectar", { acao: "alternar", ligada }), { erro: "Não foi possível mudar o telefone" });
+    void fazer(() => chamarFuncao("telefonia-conectar", { acao: "alternar", ligada }), { erro: "Não deu para mudar o telefone" });
   };
 
   const estado = conta?.ligada ? "ativo" : "disponivel";

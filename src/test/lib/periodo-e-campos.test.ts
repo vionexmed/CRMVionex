@@ -20,12 +20,12 @@ describe("período", () => {
 
   it("datas livres entram as duas; faltando uma, não há recorte", () => {
     const r = getPeriodRange("custom", AGORA, { de: "2026-12-01", ate: "2026-12-10" });
-    expect(rotuloDoIntervalo(r, AGORA)).toBe("1–10 dez");
+    expect(rotuloDoIntervalo(r, AGORA)).toBe("1 a 10 dez");
     expect(getPeriodRange("custom", AGORA, { de: "", ate: "2026-12-10" })).toEqual({ start: null, end: null });
   });
 
   it("o mês corrente diz até hoje, e toda opção tem intervalo", () => {
-    expect(rotuloDoIntervalo(getPeriodRange("this_month", AGORA), AGORA)).toBe("1–22 dez");
+    expect(rotuloDoIntervalo(getPeriodRange("this_month", AGORA), AGORA)).toBe("1 a 22 dez");
     for (const p of PERIODOS) if (p.valor !== "all") expect(getPeriodRange(p.valor, AGORA).start, p.rotulo).toBeInstanceOf(Date);
   });
 });

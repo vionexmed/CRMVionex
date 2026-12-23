@@ -46,7 +46,7 @@ export class ErrorBoundary extends Component<Props, State> {
           </div>
           <h2 className="vx-titulo-painel">Algo deu errado</h2>
           <p className="mt-1 max-w-md text-sm text-muted-foreground">
-            Um erro inesperado ocorreu neste componente. Tente recarregar a página.
+            Esta parte da tela travou. Recarregue a página; o que estava salvo continua salvo.
           </p>
           <p className="mt-2 font-mono text-xs text-muted-foreground">
             ID: {this.state.errorId}

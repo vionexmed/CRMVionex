@@ -57,7 +57,7 @@ export function WhatsAppOfficialCard({ dados, reler }: { dados: DadosDoWhatsapp;
   const desconectar = async () => {
     const ok = await agir(
       () => saindo === "numero" ? chamarFuncao("whatsapp-disconnect", { connection_id: numero!.id }) : chamarFuncao("whatsapp-waba-setup", { remover: true }),
-      { ok: "WhatsApp desconectado", erro: "Não foi possível desconectar" },
+      { ok: "WhatsApp desconectado", erro: "Não deu para desconectar" },
     );
     if (!ok) return;
     setSaindo(null);
@@ -197,7 +197,7 @@ function EscolherNumero({ reler }: { reler: () => Promise<unknown> }) {
 
   const usar = async () => {
     setSalvando(true);
-    const ok = await agir(() => chamarFuncao("whatsapp-claim", { phone_number_id: numero }), { ok: "WhatsApp da empresa conectado", detalhe: "A equipe já atende por ele.", erro: "Não foi possível conectar" });
+    const ok = await agir(() => chamarFuncao("whatsapp-claim", { phone_number_id: numero }), { ok: "WhatsApp da empresa conectado", detalhe: "A equipe já atende por ele.", erro: "Não deu para conectar" });
     setSalvando(false);
     if (ok) void reler();
   };

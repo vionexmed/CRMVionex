@@ -547,7 +547,7 @@ export function CSVImportModal({ open, onOpenChange, onImported, entityType }: C
           empresasVinculadas > 0
             ? `${empresasVinculadas} ${empresasVinculadas === 1 ? "empresa vinculada" : "empresas vinculadas"}`
             : null,
-        ].filter(Boolean).join(" · ") || undefined,
+        ].filter(Boolean).join(", ") || undefined,
       });
       onOpenChange(false);
       onImported();
@@ -653,7 +653,7 @@ export function CSVImportModal({ open, onOpenChange, onImported, entityType }: C
               <TableBody>
                 {csvRows.slice(0, 5).map((row, ri) => (
                   <TableRow key={ri}>
-                    {usadas.map(([i]) => <TableCell key={i} className="max-w-56 truncate">{row[Number(i)] || <span className="text-muted-foreground">—</span>}</TableCell>)}
+                    {usadas.map(([i]) => <TableCell key={i} className="max-w-56 truncate">{row[Number(i)]}</TableCell>)}
                   </TableRow>
                 ))}
               </TableBody>

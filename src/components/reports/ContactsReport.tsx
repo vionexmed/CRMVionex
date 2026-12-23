@@ -57,7 +57,7 @@ export function ContactsReport({ contacts, periodo, members }: {
     return (Object.keys(LIFECYCLE_LABELS) as LifecycleStage[]).map((e) => ({ nome: LIFECYCLE_LABELS[e], valor: conta.get(e) ?? 0 }));
   }, [contacts]);
 
-  const nomes = useMemo(() => new Map(members.map((m) => [m.id, m.name || m.email || "—"])), [members]);
+  const nomes = useMemo(() => new Map(members.map((m) => [m.id, m.name || m.email || "Sem nome"])), [members]);
   const porPessoa = useMemo(() => {
     const conta = new Map<string, number>();
     for (const c of contacts) {

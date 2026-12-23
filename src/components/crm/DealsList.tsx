@@ -165,11 +165,11 @@ export function DealsList({
                           <span aria-hidden="true" className={cn("h-2 w-2 shrink-0 rounded-full", etapa.classe)} />
                           {etapa.nome}
                         </span>
-                      ) : <span className="text-muted-foreground">—</span>;
+                      ) : null;
                     })()}
                   </TableCell>
                   <TableCell className="hidden tabular-nums text-muted-foreground lg:table-cell" title={chance > 0 && !Number(deal.probability) ? "Chance da etapa" : undefined}>
-                    {chance > 0 ? `${chance}%` : "—"}
+                    {chance > 0 ? `${chance}%` : ""}
                   </TableCell>
                   <TableCell className="hidden sm:table-cell">
                     {deal.close_date ? (
@@ -179,7 +179,7 @@ export function DealsList({
                       >
                         {formatarData(deal.close_date)}
                       </span>
-                    ) : <span className="text-muted-foreground">—</span>}
+                    ) : null}
                   </TableCell>
                   <TableCell className="hidden sm:table-cell">
                     {/* Aberto é o estado PADRÃO e fica neutro: cor só para Ganho e Perdido. */}
@@ -193,7 +193,7 @@ export function DealsList({
                         <Iniciais nome={deal.owner.name} tamanho="sm" destaque />
                         <span className="truncate">{deal.owner.name}</span>
                       </div>
-                    ) : <span className="text-muted-foreground">—</span>}
+                    ) : null}
                   </TableCell>
                 </TableRow>
               );

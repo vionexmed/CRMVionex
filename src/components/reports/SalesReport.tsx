@@ -39,7 +39,7 @@ export function SalesReport({ deals, todos, stages, members, companies }: {
   const porId = useMemo(() => ({
     etapa: indexarPorId(stages), pessoa: indexarPorId(members), empresa: indexarPorId(companies), motivo: indexarPorId(catalogoMotivos),
   }), [stages, members, companies, catalogoMotivos]);
-  const nomeDaPessoa = (id: string | null) => { const m = id ? porId.pessoa.get(id) : undefined; return m ? m.name || m.email || "—" : null; };
+  const nomeDaPessoa = (id: string | null) => { const m = id ? porId.pessoa.get(id) : undefined; return m ? m.name || m.email || "Sem nome" : null; };
   /** O rótulo do catálogo e, nos negócios perdidos antes dele existir, o texto livre de então. */
   const motivoDe = (d: Deal) => (d.loss_reason_id && porId.motivo.get(d.loss_reason_id)?.label) || d.loss_reason?.trim() || "Não informado";
 
@@ -162,8 +162,8 @@ export function SalesReport({ deals, todos, stages, members, companies }: {
         <CartaoDeIndicador rotulo="Receita ganha" valor={fmt(receita)} subtexto={`${ganhos.length} ${pluralizar(ganhos.length, "negócio ganho", "negócios ganhos")}`} />
         <CartaoDeIndicador rotulo="Taxa de ganho" valor={taxa(ganhos.length, fechados)} subtexto={`${ganhos.length} de ${fechados} ${pluralizar(fechados, "fechado")}`} />
         <CartaoDeIndicador rotulo="Perdidos" valor={formatarNumero(perdidos.length)} subtexto={fmt(soma(perdidos))} />
-        <CartaoDeIndicador rotulo="Ticket médio" valor={ganhos.length ? fmt(receita / ganhos.length) : "—"} subtexto="Por negócio ganho" />
-        <CartaoDeIndicador rotulo="Ciclo médio" valor={ciclo === null ? "—" : dias(ciclo)} subtexto="Da criação ao ganho" />
+        <CartaoDeIndicador rotulo="Ticket médio" valor={ganhos.length ? fmt(receita / ganhos.length) : "Sem dados"} subtexto="Por negócio ganho" />
+        <CartaoDeIndicador rotulo="Ciclo médio" valor={ciclo === null ? "Sem dados" : dias(ciclo)} subtexto="Da criação ao ganho" />
       </GradeDeIndicadores>
 
       <GradeDeRelatorio>
@@ -222,7 +222,7 @@ export function SalesReport({ deals, todos, stages, members, companies }: {
                       </div>
                     </TableCell>
                     <CelulaDeNumero valor={e.valor} formatar={fmt} forte />
-                    <TableCell className="hidden whitespace-nowrap text-right text-muted-foreground sm:table-cell">{e.dias === null ? "—" : e.dias === 0 ? "Hoje" : dias(e.dias)}</TableCell>
+                    <TableCell className="hidden whitespace-nowrap text-right text-muted-foreground sm:table-cell">{e.dias === null ? "" : e.dias === 0 ? "Hoje" : dias(e.dias)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

@@ -99,6 +99,6 @@ Deno.serve(async (req) => {
     }
   } catch (e) {
     console.error("atendente", e instanceof Error ? e.message : e);
-    return json({ error: "Não foi possível concluir. Tente de novo." }, 500);
+    return json({ error: "Não deu para concluir. Tente de novo." }, 500);
   }
 });

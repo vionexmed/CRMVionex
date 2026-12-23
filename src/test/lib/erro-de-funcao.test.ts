@@ -55,12 +55,12 @@ describe("erroDaFuncao", () => {
       error: { message: "Edge Function returned a non-2xx status code",
                context: { json: () => Promise.reject(new Error("not json")) } },
     });
-    expect(msg).toBe("Edge Function returned a non-2xx status code");
+    expect(msg).toBe("O servidor não respondeu. Tente de novo em instantes.");
   });
 
   it("erro sem context nenhum não estoura", async () => {
     expect(await erroDaFuncao({ data: null, error: { message: "Failed to fetch" } }))
-      .toBe("Failed to fetch");
+      .toMatch(/Sem conexão/);
   });
 
   it("nunca devolve [object Object]", async () => {
@@ -71,7 +71,7 @@ describe("erroDaFuncao", () => {
       error: erroHttp({ error: { message: "violates foreign key", code: "23503" } }),
     });
     expect(msg).not.toBe("[object Object]");
-    expect(msg).toContain("violates foreign key");
+    expect(msg).toContain("ligadas a este item");
   });
 });
 

@@ -10,7 +10,7 @@ export function HorariosDeMensagem({ period }: { period: SdrPeriod }) {
   return (
     <CartaoDeRelatorio
       titulo="Horários" descricao="Mensagens recebidas por hora" carregando={isLoading}
-      vazio={isError ? "Não foi possível carregar." : !(data ?? []).some((d) => d.total > 0) && "Nenhuma mensagem recebida no período."}
+      vazio={isError ? "Não deu para carregar." : !(data ?? []).some((d) => d.total > 0) && "Nenhuma mensagem recebida no período."}
     >
       <BarrasPorHora dados={data ?? []} />
     </CartaoDeRelatorio>

@@ -145,7 +145,7 @@ export default function Activities() {
     () => atualizar({ id: a.id, activity: { completed_at: a.completed_at ? null : new Date().toISOString() } }),
     {
       ok: a.completed_at ? "Atividade reaberta" : "Atividade concluída", detalhe: a.title,
-      erro: "Não foi possível atualizar a atividade",
+      erro: "Não deu para atualizar a atividade",
       desfazer: () => atualizar(comoEstavam([a])[0]),
     },
   );
@@ -166,7 +166,7 @@ export default function Activities() {
         aoClicar: () => void agir(async () => {
           const naoVoltaram = await atualizarVarias(comoEstavam(alvo));
           if (naoVoltaram.length > 0) throw naoVoltaram[0].erro;
-        }, { ok: "Desfeito", erro: "Não foi possível desfazer" }),
+        }, { ok: "Desfeito", erro: "Não deu para desfazer" }),
       },
     });
   };
@@ -175,7 +175,7 @@ export default function Activities() {
     if (!exclusao) return;
     const deuCerto = await agir(() => excluir(exclusao.map((a) => a.id)), {
       ok: exclusao.length === 1 ? "Atividade excluída" : `${exclusao.length} atividades excluídas`,
-      erro: "Não foi possível excluir",
+      erro: "Não deu para excluir",
     });
     if (!deuCerto) return;
     setExclusao(null);
@@ -184,7 +184,7 @@ export default function Activities() {
   };
 
   const limparTudo = () => { busca.setTexto(""); mudarUrl({ q: null, prazo: "todas", tipo: null, responsavel: null }); };
-  const nomeDoMembro = (id: string) => { const m = membros.find((x) => x.id === id); return m?.name || m?.email || "—"; };
+  const nomeDoMembro = (id: string) => { const m = membros.find((x) => x.id === id); return m?.name || m?.email || "Sem nome"; };
   const abrir = (atividade: Activity) => ficha.abrir(atividade.id);
   const nova = () => setCriando({});
 
@@ -260,7 +260,7 @@ export default function Activities() {
             seria afirmar o que a tela não sabe. */}
         {carregando ? <LoadingState linhas={8} />
           : falhou ? (
-            <ErrorState descricao="As atividades não puderam ser carregadas. Nenhum dado foi alterado." onTentarNovamente={() => void refetch()} />
+            <ErrorState descricao="Seus dados estão salvos. Tente de novo em instantes." onTentarNovamente={() => void refetch()} />
           ) : noCalendario ? (
             <CalendarioDeAtividades atividades={recorte} onAbrir={abrir} onCriar={(dia) => setCriando({ dia })} />
           ) : lista.length > 0 ? (
@@ -275,7 +275,7 @@ export default function Activities() {
               onConcluir={(a) => void concluir(a)}
               onAbrir={abrir}
               onAdiar={(a) => void agir(() => atualizar({ id: a.id, activity: paraAmanha(a) }), {
-                ok: "Adiada para amanhã", detalhe: a.title, erro: "Não foi possível adiar", desfazer: () => atualizar(comoEstavam([a])[0]),
+                ok: "Adiada para amanhã", detalhe: a.title, erro: "Não deu para adiar", desfazer: () => atualizar(comoEstavam([a])[0]),
               })}
               onExcluir={(a) => setExclusao([a])}
             />

@@ -49,7 +49,7 @@ export function ConfirmarExclusao(props: ConfirmarExclusaoProps) {
       >
         <DialogHeader>
           <DialogTitle>{titulo}</DialogTitle>
-          <DialogDescription>{impedimento ?? children ?? "Esta ação não pode ser desfeita."}</DialogDescription>
+          <DialogDescription>{impedimento ?? children ?? "Não dá para desfazer."}</DialogDescription>
         </DialogHeader>
         <DialogFooter>
           <Button ref={cancelar} variant="outline" onClick={onFechar} disabled={ocupado}>

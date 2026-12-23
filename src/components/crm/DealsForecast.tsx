@@ -52,7 +52,7 @@ export function DealsForecast({ deals, stages }: {
   }
 
   const trocarChance = (d: DealWithRelations, chance: number) =>
-    agir(() => atualizar({ id: d.id, deal: { probability: chance } }), { ok: "Chance atualizada", erro: "Não foi possível atualizar a chance" });
+    agir(() => atualizar({ id: d.id, deal: { probability: chance } }), { ok: "Chance atualizada", erro: "Não deu para atualizar a chance" });
 
   return (
     <div className="space-y-4">
@@ -77,7 +77,7 @@ export function DealsForecast({ deals, stages }: {
           <CardHeader className="flex-row flex-wrap items-baseline justify-between gap-x-4 gap-y-1 space-y-0">
             <CardTitle>{maiuscula(mes.rotulo)}</CardTitle>
             <p className="text-sm text-muted-foreground">
-              {mes.negocios.length} {pluralizar(mes.negocios.length, "negócio")} ·{" "}
+              {mes.negocios.length} {pluralizar(mes.negocios.length, "negócio")},{" "}
               <span className="font-semibold tabular-nums text-foreground">{formatarMoedaInteira(mes.pipeline)}</span>
             </p>
           </CardHeader>
@@ -201,7 +201,7 @@ function SeletorDeChance({ titulo, propria, daEtapa, onTrocar }: {
     <Select value={String(valor)} onValueChange={async (v) => { setEscolhida(Number(v)); if (!(await onTrocar(Number(v)))) setEscolhida(null); }}>
       <SelectTrigger aria-label={`Chance de ganho de ${titulo}`} title={valor === 0 && daEtapa > 0 ? "Chance da etapa" : undefined}
         className={cn("w-[5.5rem]", valor === 0 && "text-muted-foreground")}>
-        <SelectValue>{valor > 0 ? `${valor}%` : daEtapa > 0 ? `${daEtapa}%` : "—"}</SelectValue>
+        <SelectValue>{valor > 0 ? `${valor}%` : daEtapa > 0 ? `${daEtapa}%` : "Definir"}</SelectValue>
       </SelectTrigger>
       <SelectContent>
         <SelectItem value="0">{daEtapa > 0 ? `${daEtapa}%, da etapa` : "Não definida"}</SelectItem>

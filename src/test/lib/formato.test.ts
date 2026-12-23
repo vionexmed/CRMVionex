@@ -86,7 +86,7 @@ describe("data", () => {
   it("nunca imprime Invalid Date", () => {
     for (const v of [null, undefined, "", "não é data"]) {
       for (const f of [formatarData, formatarDataCurta, formatarDataHora]) {
-        expect(f(v as string | null)).toBe("—");
+        expect(f(v as string | null)).toBe("");
       }
     }
   });
@@ -117,7 +117,7 @@ describe("tempo relativo", () => {
   });
 
   it("data ausente não quebra", () => {
-    expect(formatarTempoRelativo(null)).toBe("—");
+    expect(formatarTempoRelativo(null)).toBe("");
   });
 });
 
@@ -175,8 +175,8 @@ describe("data com hora, sem ano", () => {
 
   it("nunca imprime Invalid Date", () => {
     for (const v of [null, undefined, "", "não é data"]) {
-      expect(formatarDataHoraCurta(v as string | null)).toBe("—");
-      expect(formatarMesAno(v as string | null)).toBe("—");
+      expect(formatarDataHoraCurta(v as string | null)).toBe("");
+      expect(formatarMesAno(v as string | null)).toBe("");
     }
   });
 });

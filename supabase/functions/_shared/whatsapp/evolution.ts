@@ -99,7 +99,7 @@ async function chamar(
       ok: false,
       json: null,
       status: 0,
-      erro: `Não foi possível falar com o servidor Evolution em ${cred.serverUrl}: ${
+      erro: `Não deu para falar com o servidor Evolution em ${cred.serverUrl}: ${
         e instanceof Error ? e.message : String(e)
       }`,
     };

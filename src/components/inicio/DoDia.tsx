@@ -26,7 +26,7 @@ function Tarefa({ a, atrasada }: { a: AtividadeDoDia; atrasada: boolean }) {
   const agir = useAcao();
   const { mutateAsync: atualizar } = useUpdateActivity();
   const concluir = () => agir(() => atualizar({ id: a.id, activity: { completed_at: new Date().toISOString() } }), {
-    ok: "Atividade concluída", detalhe: a.title, erro: "Não foi possível concluir a atividade",
+    ok: "Atividade concluída", detalhe: a.title, erro: "Não deu para concluir a atividade",
     desfazer: () => atualizar({ id: a.id, activity: { completed_at: null } }),
   });
   const sobre = a.contact ? nomeDoContato(a.contact.first_name, a.contact.last_name) : a.company?.name ?? a.deal?.title;
@@ -35,7 +35,7 @@ function Tarefa({ a, atrasada }: { a: AtividadeDoDia; atrasada: boolean }) {
       <Checkbox aria-label={`Concluir ${a.title}`} title="Concluir" checked={false} onCheckedChange={() => void concluir()} className="relative shrink-0 rounded-full after:absolute after:-inset-3" />
       <span className="min-w-0 flex-1">
         <Link to={`/activities?id=${a.id}`} className="block truncate rounded text-sm font-semibold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{a.title}</Link>
-        <span className="block truncate text-xs text-muted-foreground">{[ATIVIDADE_ROTULO[a.type] ?? "Atividade", sobre].filter(Boolean).join(" · ")}</span>
+        <span className="block truncate text-xs text-muted-foreground">{[ATIVIDADE_ROTULO[a.type] ?? "Atividade", sobre].filter(Boolean).join(", ")}</span>
       </span>
       <span className={cn("shrink-0 text-xs tabular-nums", atrasada ? "text-destructive" : "text-muted-foreground")}>{atrasada ? textoDeAtraso(a.due_date!) : formatarHora(a.due_date)}</span>
     </li>
@@ -114,7 +114,7 @@ export function Ranking({ pessoas, className }: { pessoas: ReturnType<typeof ran
               <span className="min-w-0 flex-1">
                 <span className="flex items-baseline justify-between gap-2 text-sm">
                   <span className="truncate font-semibold">{p.nome}</span>
-                  <span className="shrink-0 tabular-nums">{formatarMoedaInteira(p.total)}<span className="text-xs text-muted-foreground"> · {formatarNumero(p.quantidade)} {pluralizar(p.quantidade, "venda")}</span></span>
+                  <span className="shrink-0 tabular-nums">{formatarMoedaInteira(p.total)}<span className="text-xs text-muted-foreground">, {formatarNumero(p.quantidade)} {pluralizar(p.quantidade, "venda")}</span></span>
                 </span>
                 <span className="mt-1.5 block h-1.5 overflow-hidden rounded-full bg-secondary"><span className="block h-full rounded-full bg-primary-fill" style={{ width: `${(p.total / maior) * 100}%` }} /></span>
               </span>

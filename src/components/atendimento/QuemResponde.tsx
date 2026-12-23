@@ -29,7 +29,7 @@ export function QuemResponde({ conversa }: { conversa: Conversa }) {
       <Icone aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />
       <p role="status" className="min-w-0 flex-1 truncate">{comEquipe ? "Com a equipe" : "Atendente automático respondendo"}</p>
       <Button variant="ghost" size="sm" disabled={passar.isPending}
-        onClick={() => void agir(() => passar.mutateAsync({ telefone, equipe: !comEquipe }), { erro: "Não foi possível trocar quem responde" })}>
+        onClick={() => void agir(() => passar.mutateAsync({ telefone, equipe: !comEquipe }), { erro: "Não deu para trocar quem responde" })}>
         {comEquipe ? "Devolver ao automático" : "Assumir"}
       </Button>
     </div>

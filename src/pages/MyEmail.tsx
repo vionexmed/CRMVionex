@@ -43,20 +43,18 @@ type MinhaConexao = {
  */
 const MOTIVO: Record<string, { titulo: string; explicacao: string }> = {
   credenciais_trocadas: {
-    titulo: "Sua conexão precisa ser renovada",
+    titulo: "Conecte seu e-mail de novo",
     explicacao:
-      "A credencial do Google da empresa foi trocada. Por segurança, o Google invalida os acessos "
-      + "emitidos com a credencial anterior — nada de errado aconteceu com a sua conta.",
+      "A empresa trocou a chave do Google, e por segurança todo mundo precisa entrar outra vez.",
   },
   token_revogado: {
-    titulo: "O acesso da sua conta foi revogado",
+    titulo: "O Google tirou o acesso do CRM",
     explicacao:
-      "Isso acontece quando a permissão é retirada na conta Google, a senha muda, ou o acesso "
-      + "fica muito tempo sem uso.",
+      "Acontece quando a senha muda, quando alguém retira a permissão ou depois de muito tempo sem usar.",
   },
   refresh_invalido: {
-    titulo: "Não conseguimos renovar o acesso",
-    explicacao: "O Google recusou a renovação por um motivo que não soubemos classificar.",
+    titulo: "Conecte seu e-mail de novo",
+    explicacao: "O Google não renovou o acesso.",
   },
 };
 
@@ -70,25 +68,25 @@ const MOTIVO: Record<string, { titulo: string; explicacao: string }> = {
  */
 const MOTIVO_CALLBACK: Record<string, string> = {
   state_expirado:
-    "A autorização demorou mais que a janela permitida. Clique em Conectar de novo — você tem 30 minutos.",
+    "Passou do tempo. Clique em Conectar de novo e termine em até 30 minutos.",
   state_assinatura:
-    "O link de autorização não confere. Isso costuma ser link reaproveitado de uma tentativa antiga. Comece de novo.",
-  state_formato: "O link de autorização veio incompleto. Comece de novo.",
-  state_erro: "Não foi possível ler o link de autorização. Comece de novo.",
-  outra_pessoa: "A autorização foi iniciada por outra pessoa. Clique em Conectar com a sua conta do CRM.",
-  google_recusou: "O Google recusou a autorização.",
-  parametros_invalidos: "O retorno do Google veio incompleto. Tente de novo.",
+    "Este link é de uma tentativa antiga. Clique em Conectar de novo.",
+  state_formato: "O link veio incompleto. Clique em Conectar de novo.",
+  state_erro: "O link não abriu direito. Clique em Conectar de novo.",
+  outra_pessoa: "Outra pessoa começou esta conexão. Clique em Conectar com a sua conta do CRM.",
+  google_recusou: "O Google não autorizou.",
+  parametros_invalidos: "A resposta do Google veio incompleta. Tente de novo.",
   sem_credencial:
-    "A credencial do Google da empresa não está cadastrada. Peça a um administrador.",
+    "Falta cadastrar a chave do Google da empresa. Peça a quem administra o CRM.",
   codigo_usado_ou_expirado:
-    "O Google recusou o código de autorização (invalid_grant). Quase sempre é código já usado — acontece ao recarregar a página de retorno, voltar no navegador ou reaproveitar um link antigo. Comece de novo pelo botão Conectar, numa aba só.",
+    "Esta autorização já foi usada. Clique em Conectar de novo e não recarregue a página no meio.",
   uri_divergente:
-    "O endereço de retorno cadastrado no Google Cloud não é o mesmo que o CRM usa. Um administrador precisa conferir a URI de redirecionamento autorizada.",
+    "O endereço de retorno no Google Cloud está diferente do endereço do CRM. Peça a quem administra o CRM para conferir.",
   credencial_recusada:
-    "O Google não reconheceu a credencial da empresa. Um administrador precisa recadastrá-la em Integrações.",
+    "O Google não aceitou a chave da empresa. Peça a quem administra o CRM para cadastrar outra.",
   troca_de_token:
-    "O Google recusou a troca do código de autorização. Se persistir, a credencial da empresa pode estar desatualizada.",
-  sem_email: "Não foi possível ler o endereço da conta Google autorizada.",
+    "O Google não concluiu a conexão. Se acontecer de novo, a chave da empresa pode estar vencida.",
+  sem_email: "O Google não informou qual é o seu e-mail. Tente de novo.",
   /**
    * Só acontece no fluxo do Google Ads, e a saída é específica: o Google só
    * devolve refresh token na PRIMEIRA autorização de um escopo. Reautorizar sem
@@ -96,17 +94,16 @@ const MOTIVO_CALLBACK: Record<string, string> = {
    * para sincronizar depois.
    */
   sem_refresh_token:
-    "O Google não devolveu a autorização de longo prazo. Isso acontece quando o acesso "
-    + "já havia sido concedido antes: remova o CRM em myaccount.google.com/permissions e "
-    + "autorize de novo.",
-  falha_ao_salvar: "A autorização funcionou, mas não conseguimos guardar o acesso. Tente de novo.",
-  erro_inesperado: "Algo deu errado ao concluir a conexão.",
+    "O CRM já tinha acesso a esta conta. Remova em myaccount.google.com/permissions e "
+    + "conecte de novo.",
+  falha_ao_salvar: "O Google autorizou, mas o acesso não foi salvo. Tente de novo.",
+  erro_inesperado: "A conexão não terminou. Tente de novo.",
 };
 
 const motivoDe = (codigo: string | null) =>
   (codigo && MOTIVO[codigo]) || {
-    titulo: "Sua conexão precisa ser renovada",
-    explicacao: "O acesso ao Gmail deixou de funcionar.",
+    titulo: "Conecte seu e-mail de novo",
+    explicacao: "O acesso ao Gmail parou de funcionar.",
   };
 
 export default function MyEmail() {
@@ -155,7 +152,7 @@ export default function MyEmail() {
       const codigo = searchParams.get("motivo") ?? "";
       const detalhe = searchParams.get("detalhe");
       toast({
-        title: "Não foi possível conectar",
+        title: "Não deu para conectar",
         description:
           (MOTIVO_CALLBACK[codigo] ?? "A conexão com o Gmail não foi concluída.")
           + (detalhe ? ` (${detalhe})` : ""),
@@ -179,7 +176,7 @@ export default function MyEmail() {
       if (!data?.url) throw new Error("O servidor não devolveu o endereço de autorização.");
       window.location.href = data.url;
     } catch (e) {
-      toast({ title: "Não foi possível iniciar a conexão", description: mensagemErro(e), variant: "destructive" });
+      toast({ title: "Não deu para iniciar a conexão", description: mensagemErro(e), variant: "destructive" });
       setConectando(false);
     }
   }
@@ -192,7 +189,7 @@ export default function MyEmail() {
       toast({ title: "Conta desconectada" });
       await cache.invalidateQueries({ queryKey: emailsKeys.connections(orgId!) });
     } catch (e) {
-      toast({ title: "Não foi possível desconectar", description: mensagemErro(e), variant: "destructive" });
+      toast({ title: "Não deu para desconectar", description: mensagemErro(e), variant: "destructive" });
     } finally {
       setDesconectando(false);
     }
@@ -205,7 +202,7 @@ export default function MyEmail() {
 
   return (
     <TelaDaSecao>
-      {isError ? <ErrorState titulo="Não foi possível carregar a sua conta" descricao={mensagemErro(error)} onTentarNovamente={() => void refetch()} />
+      {isError ? <ErrorState titulo="Não deu para carregar a sua conta" descricao={mensagemErro(error)} onTentarNovamente={() => void refetch()} />
         : isPending ? <LoadingState linhas={3} />
         : conexao ? (
           <>
@@ -241,7 +238,7 @@ export default function MyEmail() {
           </>
         ) : (
           <EmptyState icone={Mail} titulo="Nenhuma conta conectada"
-            descricao="Com a sua conta ligada, você envia pelo CRM com o próprio endereço, e a conversa com cada contato fica na ficha dele. Sem ela, nada sai em seu nome."
+            descricao="Você manda e-mail pelo CRM com o seu próprio endereço, e a conversa fica na ficha de cada contato."
             acao={<Button onClick={() => void conectar()} disabled={conectando}>{icone}Conectar meu Gmail</Button>} />
         )}
 

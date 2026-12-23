@@ -23,7 +23,7 @@ export function ListaDaMetrica({ consulta, metric, limite, aoAbrir }: {
   if (isError) {
     return (
       <div className="flex flex-col items-center gap-3 py-8 text-sm text-muted-foreground">
-        Não foi possível carregar a lista.
+        Não deu para carregar a lista.
         <Button variant="outline" size="sm" onClick={() => void refetch()}>Tentar de novo</Button>
       </div>
     );
@@ -53,7 +53,7 @@ export function ListaDaMetrica({ consulta, metric, limite, aoAbrir }: {
                 {[
                   l.canal && (CANAL[l.canal] ?? l.canal), l.conteudo, l.autor && `por ${l.autor}`, l.subtitulo,
                   l.detalhe && ((LIFECYCLE_LABELS as Record<string, string>)[l.detalhe] ?? l.detalhe),
-                ].filter(Boolean).join(" · ")}
+                ].filter(Boolean).join(", ")}
               </span>
             </span>
             <span className="shrink-0 text-right text-xs tabular-nums text-muted-foreground">

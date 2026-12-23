@@ -1,7 +1,7 @@
 /**
  * O painel do Visual 01: o que a tela nova afirma tem de vir de onde ela diz.
  *
- * A tela ganhou rótulos de período ("1–21 out", "vs. setembro"), variação em
+ * A tela ganhou rótulos de período ("1 a 21 out", "vs. setembro"), variação em
  * pontos para taxa, a linha tracejada do período anterior, "maior perda" no
  * funil e um cartão de pendências. Cada um desses é um número ou um texto que
  * alguém lê e em que confia -- e cada um quebra EM SILÊNCIO se a fonte mudar.
@@ -31,10 +31,10 @@ describe("o rótulo do período é o mesmo intervalo da consulta", () => {
 
   it("este mês vai do dia 1 até hoje e compara com o mês anterior", () => {
     const r = rotulosDoPeriodo("this_month");
-    expect(r.intervalo).toBe("1–21 out");
+    expect(r.intervalo).toBe("1 a 21 out");
     expect(r.intervaloPorExtenso).toBe("1 a 21 de outubro");
     // O mesmo trecho do mês anterior, e o nome dele na legenda do gráfico.
-    expect(r.comparacao).toBe("1–21 set");
+    expect(r.comparacao).toBe("1 a 21 set");
     expect(r.nomeDaComparacao).toBe("setembro");
     expect(r.legendaAtual).toBe("Outubro");
     expect(r.legendaAnterior).toBe("Setembro");
@@ -45,7 +45,7 @@ describe("o rótulo do período é o mesmo intervalo da consulta", () => {
 
   it("período fechado não está em andamento -- e aí não há projeção", () => {
     const r = rotulosDoPeriodo("last_month");
-    expect(r.intervalo).toBe("1–30 set");
+    expect(r.intervalo).toBe("1 a 30 set");
     expect(r.comparacao).toBe("agosto");
     expect(r.emAndamento).toBe(false);
   });

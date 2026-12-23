@@ -84,13 +84,13 @@ export function PainelDoNegocio({
   // ("Implantação · 3 unidades"). Sem orçamento, empresa e pessoa.
   const { data: orcamentos } = useOrcamentosDoNegocio(deal.id);
   const escopo = orcamentos?.[0]?.titulo?.trim();
-  const subtitulo = escopo || [deal.company?.name !== deal.title ? deal.company?.name : null, id.nomeContato].filter(Boolean).join(" · ");
+  const subtitulo = escopo || [deal.company?.name !== deal.title ? deal.company?.name : null, id.nomeContato].filter(Boolean).join(", ");
   // Probabilidade do NEGÓCIO quando alguém a definiu; senão a da etapa, com a
   // origem no `title` -- o número é o mesmo que a coluna mostra.
   const prob = Number(deal.probability) || 0;
   const probEtapa = Number(etapa?.win_probability) || 0;
   const probabilidade = prob > 0 ? `${prob}%`
-    : probEtapa > 0 ? <span title="Chance da etapa">{probEtapa}%</span> : "—";
+    : probEtapa > 0 ? <span title="Chance da etapa">{probEtapa}%</span> : "Não definida";
 
   return (
     <aside aria-label={`Negócio ${deal.title}`}
@@ -168,8 +168,8 @@ export function PainelDoNegocio({
         <div className="mt-4">
           <FatosDoNegocio fatos={[
             { rotulo: "Responsável", valor: deal.owner?.name || "Sem responsável" },
-            { rotulo: deal.status === "open" || !deal.status ? "Previsão de fechamento" : "Fechado em", valor: deal.close_date ? dataCurta(deal.close_date, agora) : "—" },
-            { rotulo: "Origem", valor: id.origem ?? "—" },
+            { rotulo: deal.status === "open" || !deal.status ? "Previsão de fechamento" : "Fechado em", valor: deal.close_date ? dataCurta(deal.close_date, agora) : "Sem data" },
+            { rotulo: "Origem", valor: id.origem ?? "Não informada" },
             { rotulo: "Chance de ganho", valor: probabilidade },
           ]} />
         </div>

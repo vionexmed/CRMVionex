@@ -282,7 +282,7 @@ function FichaDoContato({ contact: recebido, fechamento, onClose, onUpdate, comp
         // ("Manual"), e uma chave vazia sobrando no JSON confunde quem for depurar.
         source: meta.source || undefined,
       } as Json,
-    }), { ok: "Contato atualizado", erro: "Não foi possível salvar o contato" });
+    }), { ok: "Contato atualizado", erro: "Não deu para salvar o contato" });
     setSaving(false);
     if (ok) sairDaEdicao();
   };
@@ -355,7 +355,7 @@ function FichaDoContato({ contact: recebido, fechamento, onClose, onUpdate, comp
             <Iniciais nome={nome} tamanho="lg" />
             <div className="min-w-0 flex-1">
               <SheetTitle className="break-words">{nome}</SheetTitle>
-              {(contact.title || empresa) && <p className="text-sm text-muted-foreground">{[contact.title, empresa].filter(Boolean).join(" · ")}</p>}
+              {(contact.title || empresa) && <p className="text-sm text-muted-foreground">{[contact.title, empresa].filter(Boolean).join(", ")}</p>}
               <div className="mt-1.5 flex flex-wrap items-center gap-3">
                 <EstagioSelo stage={contact.lifecycle_stage} />
                 <OrigemSelo metadata={contact.metadata} />
@@ -408,7 +408,7 @@ function FichaDoContato({ contact: recebido, fechamento, onClose, onUpdate, comp
             <BarraDeMensagem tom="perigo" Icone={ShieldOff} className="mt-4"
               acao={<Button size="sm" variant="outline" className="mr-1 shrink-0" onClick={() => setConsentimento("voltar")}>Novo consentimento</Button>}>
               <span className="font-semibold">Pediu para não receber contato.</span>{" "}
-              {[formatarDataHora(contact.descadastrado_em), contact.descadastrado_motivo].filter(Boolean).join(" · ")}
+              {[formatarDataHora(contact.descadastrado_em), contact.descadastrado_motivo].filter(Boolean).join(", ")}
             </BarraDeMensagem>
           )}
         </div>
@@ -536,10 +536,10 @@ function FichaDoContato({ contact: recebido, fechamento, onClose, onUpdate, comp
         <ConsentimentoDoContato
           acao={consentimento} nome={nome} onFechar={() => setConsentimento(null)}
           onSair={(motivo) => agir(() => gravarContato({ descadastrado_em: new Date().toISOString(), descadastrado_motivo: motivo }),
-            { ok: "Contato removido da lista", detalhe: "Sequências e automações pararam para esta pessoa.", erro: "Não foi possível registrar" })}
+            { ok: "Contato removido da lista", detalhe: "Sequências e automações pararam para esta pessoa.", erro: "Não deu para registrar" })}
           // O motivo antigo sai junto: ele explicava uma recusa que não vale mais.
           onVoltar={() => agir(() => gravarContato({ descadastrado_em: null, descadastrado_motivo: null }),
-            { ok: "Novo consentimento registrado", erro: "Não foi possível registrar" })}
+            { ok: "Novo consentimento registrado", erro: "Não deu para registrar" })}
         />
     </>
   );

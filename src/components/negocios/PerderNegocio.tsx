@@ -53,7 +53,7 @@ export function PerderNegocio({ quantos, onFechar, onConfirmar }: {
               <p className="text-sm text-muted-foreground">Carregando motivos…</p>
             ) : isError ? (
               <p className="text-sm text-destructive">
-                Não foi possível carregar os motivos.{" "}
+                Não deu para carregar os motivos.{" "}
                 <button type="button" onClick={() => refetch()} className="font-semibold underline underline-offset-2">Tentar novamente</button>
               </p>
             ) : semCatalogo ? (

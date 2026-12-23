@@ -100,7 +100,7 @@ export function ImportarProdutosModal({
       toast({ title: `${novos.length} ${pluralizar(novos.length, "produto importado", "produtos importados")}` });
       fechar();
     } catch (err) {
-      toast({ title: "Não foi possível importar", description: mensagemErro(err), variant: "destructive" });
+      toast({ title: "Não deu para importar", description: mensagemErro(err), variant: "destructive" });
     } finally {
       setGravando(false);
     }
@@ -128,7 +128,7 @@ export function ImportarProdutosModal({
                 [contar("existe"), `já ${pluralizar(contar("existe"), "existe", "existem")}`],
                 [contar("repetido"), pluralizar(contar("repetido"), "repetido")],
                 [contar("invalido"), pluralizar(contar("invalido"), "inválido")],
-              ].filter(([n], i) => i === 0 || Number(n) > 0).map(([n, t]) => `${n} ${t}`).join(" · ")}
+              ].filter(([n], i) => i === 0 || Number(n) > 0).map(([n, t]) => `${n} ${t}`).join(", ")}
             </p>
             <div className="vx-table">
               <Table>
@@ -144,8 +144,8 @@ export function ImportarProdutosModal({
                   {plano.slice(0, 100).map((l) => (
                     <TableRow key={l.linha}>
                       <TableCell className="font-semibold">{l.nomeBruto || <span className="font-normal text-muted-foreground">Linha {l.linha}</span>}</TableCell>
-                      <TableCell className="hidden sm:table-cell">{l.produto?.categoria ?? "—"}</TableCell>
-                      <TableCell className="whitespace-nowrap text-right tabular-nums">{l.produto ? formatarMoeda(l.produto.preco) : "—"}</TableCell>
+                      <TableCell className="hidden sm:table-cell">{l.produto?.categoria ?? ""}</TableCell>
+                      <TableCell className="whitespace-nowrap text-right tabular-nums">{l.produto ? formatarMoeda(l.produto.preco) : ""}</TableCell>
                       <TableCell>
                         <SeloComPonto tom={TOM[l.situacao]}>{ROTULO[l.situacao]}</SeloComPonto>
                         {l.motivo && l.situacao === "invalido" && <p className="text-xs text-muted-foreground">{l.motivo}</p>}

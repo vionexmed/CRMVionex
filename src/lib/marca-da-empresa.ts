@@ -63,7 +63,7 @@ export async function prepararLogo(arquivo: File): Promise<{ imagem: Blob; marca
     saida.width = caixa.largura; saida.height = caixa.altura;
     saida.getContext("2d")!.drawImage(tela, -caixa.x, -caixa.y);
     const imagem = await new Promise<Blob | null>((ok) => saida.toBlob(ok, "image/png"));
-    if (!imagem) throw { message: "Não foi possível ler a imagem." };
+    if (!imagem) throw { message: "Não deu para ler a imagem." };
     return { imagem, marca: { cor: cores[0] ?? "", cores, larga, clara } };
   } finally { URL.revokeObjectURL(origem); }
 }

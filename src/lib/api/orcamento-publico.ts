@@ -46,7 +46,7 @@ async function chamar(token: string, busca = "", corpo?: object) {
   } catch {
     throw new ErroDaProposta("Sem conexão. Confira a internet e tente de novo.");
   }
-  if (!r.ok) throw new ErroDaProposta(typeof j.error === "string" ? j.error : "Não foi possível abrir o orçamento.", j.numero ? (j as unknown as Proposta) : null);
+  if (!r.ok) throw new ErroDaProposta(typeof j.error === "string" ? j.error : "Não deu para abrir o orçamento.", j.numero ? (j as unknown as Proposta) : null);
   return j;
 }
 

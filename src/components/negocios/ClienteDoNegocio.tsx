@@ -49,7 +49,7 @@ export function ClienteDoNegocio({ deal, acoes, onAbrirContato, onAbrirEmpresa, 
         {company && (
           <div className="border-t border-border pt-3">
             <Ficha onClick={onAbrirEmpresa} nome={company.name} forma="empresa">
-              {[company.industry, company.domain].filter(Boolean).join(" · ") || "Empresa"}
+              {[company.industry, company.domain].filter(Boolean).join(", ") || "Empresa"}
             </Ficha>
           </div>
         )}

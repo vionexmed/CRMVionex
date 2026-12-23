@@ -137,7 +137,7 @@ export function NotificationBell({ naLateral = false, recolhida = false }: { naL
 
   const concluir = async (id: string) => {
     await agir(() => gravar(supabase.from("activities").update({ completed_at: new Date().toISOString() }).eq("id", id)),
-      { ok: "Atividade concluída", erro: "Não foi possível concluir a atividade" });
+      { ok: "Atividade concluída", erro: "Não deu para concluir a atividade" });
     void buscar();
   };
 
@@ -230,7 +230,7 @@ export function NotificationBell({ naLateral = false, recolhida = false }: { naL
               <div className="min-w-0 flex-1">
                 <p className="truncate text-sm font-semibold">{l.nome}</p>
                 <p className="text-xs text-muted-foreground">
-                  Novo lead · {formatarTempoRelativo(l.created_at)}
+                  Novo lead, {formatarTempoRelativo(l.created_at)}
                 </p>
               </div>
               {/* Lead só some ao marcar como visto: enquanto está na lista é não lido. */}
@@ -255,7 +255,7 @@ export function NotificationBell({ naLateral = false, recolhida = false }: { naL
                   <p className={cn("text-xs", venceu ? "font-medium text-destructive" : "text-muted-foreground")}>
                     <Clock className="mr-0.5 inline h-2.5 w-2.5" />
                     {a.due_date ? formatarDataHoraCurta(a.due_date) : "Sem data"}
-                    {venceu && " · Atrasada"}
+                    {venceu && ", atrasada"}
                   </p>
                 </div>
                 {!lida && <span aria-label="Não lida" className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary" />}

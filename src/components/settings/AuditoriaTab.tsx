@@ -84,7 +84,7 @@ export function AuditoriaTab() {
       </div>
 
       {isPending ? <LoadingState linhas={6} />
-        : isError ? <ErrorState titulo="Não foi possível carregar o registro" onTentarNovamente={() => void refetch()} />
+        : isError ? <ErrorState titulo="Não deu para carregar o registro" onTentarNovamente={() => void refetch()} />
         : linhas.length === 0 ? <EmptyState icone={ScrollText} titulo="Nada por aqui" descricao={data.length ? "Nenhum registro com essa busca." : "Criações, alterações e exclusões aparecem aqui."} />
         : (
           <>
@@ -111,7 +111,7 @@ export function AuditoriaTab() {
                         </TableCell>
                         <TableCell>{a?.tom ? <SeloComPonto tom={a.tom}>{a.feito}</SeloComPonto> : a?.feito ?? l.action}</TableCell>
                         <TableCell title={l.entity_id ?? undefined}>{nomeDoRegistro(l.entity_type)}</TableCell>
-                        <TableCell className="hidden text-muted-foreground md:table-cell">{l.ip_address ? String(l.ip_address) : "—"}</TableCell>
+                        <TableCell className="hidden text-muted-foreground md:table-cell">{l.ip_address ? String(l.ip_address) : ""}</TableCell>
                         <TableCell className="whitespace-nowrap text-right text-muted-foreground">{formatarDataHora(l.created_at)}</TableCell>
                       </TableRow>
                     );

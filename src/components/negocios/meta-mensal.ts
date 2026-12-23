@@ -66,7 +66,7 @@ export function useSalvarMetaMensal() {
         .select("id");
       if (error) throw error;
       if (!data || data.length === 0) {
-        throw { message: "Só o dono da organização pode alterar a meta." };
+        throw { message: "Só o proprietário da conta muda a meta." };
       }
     },
     onSuccess: () => qc.invalidateQueries({ queryKey: metaMensalKey(orgId ?? "") }),

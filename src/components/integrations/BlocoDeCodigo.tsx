@@ -16,7 +16,7 @@ export function BotaoCopiar({ texto, oQue }: { texto: string; oQue: string }) {
       window.clearTimeout(relogio.current);
       relogio.current = window.setTimeout(() => setCopiado(false), 2000);
     } catch {
-      toast({ title: "Não foi possível copiar", description: "Selecione o texto e copie pelo teclado.", variant: "destructive" });
+      toast({ title: "Não deu para copiar", description: "Selecione o texto e copie pelo teclado.", variant: "destructive" });
     }
   };
   return (

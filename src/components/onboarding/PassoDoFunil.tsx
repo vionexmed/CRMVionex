@@ -42,7 +42,7 @@ export function PassoDoFunil({ onVoltar, onSeguir }: { onVoltar: () => void; onS
         await supabase.from("pipelines").delete().eq("id", funil.id);
         throw e;
       }
-    }, { erro: "Não foi possível criar o funil" });
+    }, { erro: "Não deu para criar o funil" });
     setOcupado(false);
     for (const chave of ["pipelines", "pipeline_stages"]) void cache.invalidateQueries({ queryKey: [chave] });
     if (ok) onSeguir();

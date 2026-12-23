@@ -83,7 +83,7 @@ export function nomeDoContato(
  */
 export function formatarTelefone(valor: string | null | undefined): string {
   const bruto = String(valor ?? "").trim();
-  if (!bruto) return "—";
+  if (!bruto) return "";
 
   // `+` é DECLARAÇÃO DE PAÍS, e um país que não é o Brasil sai intacto.
   //
@@ -119,7 +119,7 @@ export function formatarTelefone(valor: string | null | undefined): string {
  */
 export function formatarEmail(valor: string | null | undefined): string {
   const e = String(valor ?? "").trim();
-  return e ? e.toLowerCase() : "—";
+  return e ? e.toLowerCase() : "";
 }
 
 /**

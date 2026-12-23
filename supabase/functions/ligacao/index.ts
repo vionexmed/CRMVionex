@@ -45,6 +45,6 @@ Deno.serve(async (req) => {
     return json({ ligacao: ligacao!.id, acesso, gravando: conta.gravar, ao_vivo });
   } catch (e) {
     console.error("ligacao", e instanceof Error ? e.message : e);
-    return json({ error: "Não foi possível começar a ligação." }, 500);
+    return json({ error: "Não deu para começar a ligação." }, 500);
   }
 });

@@ -39,7 +39,7 @@ export function LogoUploadField({
       if (error) throw error;
       onChange(supabase.storage.from(bucket).getPublicUrl(caminho).data.publicUrl);
     } catch (e: unknown) {
-      toast({ title: `Não foi possível enviar a ${rotulo === "logo" ? "imagem" : rotulo}`, description: mensagemErro(e), variant: "destructive" });
+      toast({ title: `Não deu para enviar a ${rotulo === "logo" ? "imagem" : rotulo}`, description: mensagemErro(e), variant: "destructive" });
     } finally {
       setEnviando(false);
     }

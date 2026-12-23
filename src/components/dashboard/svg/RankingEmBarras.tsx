@@ -28,7 +28,7 @@ export function RankingEmBarras({ itens, unidade, cores, parte = false, formatar
             rotulo={i.nome}
             max={max}
             formatar={formatar}
-            apoio={[unidade && (i.valor === 1 ? unidade[0] : unidade[1]), parte && total > 0 && `· ${Math.round((i.valor / total) * 100)}%`].filter(Boolean).join(" ")}
+            apoio={[unidade && (i.valor === 1 ? unidade[0] : unidade[1]), parte && total > 0 && `${Math.round((i.valor / total) * 100)}%`].filter(Boolean).join(", ")}
             valores={[{ nome: i.nome, valor: i.valor, cor: cores?.[Math.min(n, cores.length - 1)] ?? "hsl(var(--primary))" }]}
           />
         </li>

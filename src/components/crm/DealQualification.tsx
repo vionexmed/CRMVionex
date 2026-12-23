@@ -51,7 +51,7 @@ export function DealQualification({ dealId, qualification, onUpdate }: {
     const mudanca: Database["public"]["Tables"]["deals"]["Update"] = {
       qualification: novas as unknown as Json, qualification_score: pontuacao(novas),
     };
-    const ok = await agir(() => gravar(supabase.from("deals").update(mudanca).eq("id", dealId)), { erro: "Não foi possível salvar a qualificação" });
+    const ok = await agir(() => gravar(supabase.from("deals").update(mudanca).eq("id", dealId)), { erro: "Não deu para salvar a qualificação" });
     if (ok) onUpdate(); else setRespostas(antes);
   };
 

@@ -17,7 +17,7 @@ export function PassoDaEmpresa({ nome: nomeSalvo, moeda: moedaSalva, onSeguir }:
   const seguir = async (e: FormEvent) => {
     e.preventDefault();
     if (!nome.trim() || salvar.isPending) return;
-    if (await agir(() => salvar.mutateAsync({ nome: nome.trim(), settings: { currency: moeda } }), { erro: "Não foi possível salvar a empresa" })) onSeguir();
+    if (await agir(() => salvar.mutateAsync({ nome: nome.trim(), settings: { currency: moeda } }), { erro: "Não deu para salvar a empresa" })) onSeguir();
   };
 
   return (

@@ -1,0 +1,208 @@
+
+ RUN  v3.2.4 /home/user/crmvionex
+
+ ✓ src/test/seguranca/segredos-fora-do-navegador.test.ts (30 tests) 281ms
+ ✓ src/test/navegacao.test.ts (38 tests) 11ms
+ ✓ src/test/css-padronizado.test.ts (14 tests) 226ms
+ ✓ src/test/uma-marca-so.test.ts (2 tests) 154ms
+ ✓ src/test/escala-tipografica.test.ts (9 tests) 62ms
+ ✓ src/test/lib/formato.test.ts (27 tests) 97ms
+ ✓ src/test/orcamentos/orcamento-por-link.test.ts (16 tests) 95ms
+ ✓ src/test/contacts/mapear-colunas.test.ts (53 tests) 27ms
+ ✓ src/test/linguagem-visual.test.ts (8 tests) 21ms
+ ✓ src/test/abas-de-pagina.test.ts (8 tests) 43ms
+ ✓ src/test/agente/servidor.test.ts (14 tests) 16ms
+ ✓ src/test/lib/api/contacts-cidade.test.ts (8 tests) 28ms
+ ✓ src/test/contacts/seletor-com-busca.test.ts (7 tests) 24ms
+ ✓ src/test/whatsapp/evolution-ligada.test.ts (36 tests) 6ms
+ ✓ src/test/atendente/regras.test.ts (7 tests) 30ms
+ ✓ src/test/rotas-existem.test.ts (4 tests) 16ms
+ ✓ src/test/cloudflare.test.ts (6 tests) 13ms
+ ✓ src/test/gmail/acoes-chegam-ao-gmail.test.ts (26 tests) 9ms
+ ✓ src/test/dashboard/motor-das-metricas.test.ts (17 tests) 14ms
+ ❯ src/test/dashboard/painel-v1.test.ts (17 tests | 2 failed) 18ms
+   × o rótulo do período é o mesmo intervalo da consulta > este mês vai do dia 1 até hoje e compara com o mês anterior 10ms
+     → expected '1 a 21 out' to be '1–21 out' // Object.is equality
+   × o rótulo do período é o mesmo intervalo da consulta > período fechado não está em andamento -- e aí não há projeção 2ms
+     → expected '1 a 30 set' to be '1–30 set' // Object.is equality
+   ✓ o rótulo do período é o mesmo intervalo da consulta > todo o período não tem com o que comparar 1ms
+   ✓ o rótulo do período é o mesmo intervalo da consulta > o dia da série é lido como data local 0ms
+   ✓ taxa varia em pontos, contagem em porcentagem > percentual compara por diferença 0ms
+   ✓ taxa varia em pontos, contagem em porcentagem > contagem compara por razão 0ms
+   ✓ taxa varia em pontos, contagem em porcentagem > sem base não inventa variação 0ms
+   ✓ a maior perda do funil é relativa > aponta a etapa que perde a maior PROPORÇÃO 0ms
+   ✓ a maior perda do funil é relativa > funil sem queda não tem destaque 0ms
+   ✓ o Início segue o critério da tela de destino > atividade atrasada é sem conclusão e com prazo no passado 0ms
+   ✓ o Início segue o critério da tela de destino > negócio parado é o de 14 dias sem avançar de etapa, como no Pipeline 0ms
+   ✓ o Início segue o critério da tela de destino > as chaves ficam onde as gravações já invalidam 1ms
+   ✓ o gráfico diário conta o que o card conta > só leads e abordagens têm série diária 0ms
+   ✓ o gráfico diário conta o que o card conta > dia futuro não entra no gráfico 0ms
+   ✓ o gráfico diário conta o que o card conta > a comparação vem da mesma função SQL da linha cheia 0ms
+   ✓ as cores do painel seguem o tema > a paleta de série é só token 0ms
+   ✓ as cores do painel seguem o tema > o gráfico diário não crava cor 0ms
+ ✓ src/test/consultas-limitadas.test.ts (11 tests) 19ms
+ ✓ src/test/lib/utils.test.ts (17 tests) 10ms
+ ✓ src/test/assistente/pedido.test.ts (8 tests) 14ms
+ ✓ src/test/contacts/separador-csv.test.ts (19 tests) 7ms
+ ❯ src/test/dashboard/atendimento-agora.test.ts (12 tests | 1 failed) 18ms
+   ✓ contatos novos sem atendimento seguem o critério de aguardando_humano > lead ou contatado, sem atividade, e-mail enviado ou WhatsApp enviado 3ms
+   ✓ contatos novos sem atendimento seguem o critério de aguardando_humano > planilha importada não é gente que acabou de chegar 0ms
+   ✓ contatos novos sem atendimento seguem o critério de aguardando_humano > as chaves moram sob sdr-metrics 0ms
+   ✓ meta de resposta > só inteiro positivo conta; o resto é 'sem meta' 0ms
+   ✓ movimento por hora > mostra o expediente mesmo sem mensagem nas pontas 0ms
+   ✓ movimento por hora > alarga para hora com movimento de verdade, não para mensagem solta 0ms
+   ✓ projeção usa a média que a tela mostra > média 13 em 31 dias é ≈ 400, não 406 0ms
+   ✓ a maior perda dita em português > 63% dos contatados não entraram em negociação 0ms
+   ✓ a maior perda dita em português > etapa desconhecida cai na forma neutra 0ms
+   × a comparação escolhida é a que a consulta usa > ano anterior: o mesmo mês, um ano antes 11ms
+     → expected '1 a 11 out 2025' to be '1–11 out 2025' // Object.is equality
+   ✓ a comparação escolhida é a que a consulta usa > sem comparação não busca nada e não rotula nada 1ms
+   ✓ a comparação escolhida é a que a consulta usa > 'este ano' contra o ano anterior já é o período anterior 1ms
+ ✓ src/test/lib/previsao.test.ts (17 tests) 6ms
+ ✓ src/test/estados-de-lista.test.ts (14 tests) 8ms
+ ✓ src/test/lib/api/contacts-localizacao.test.ts (3 tests) 9ms
+ ✓ src/test/orcamentos/resumo-e-url.test.ts (9 tests) 8ms
+ ✓ src/test/casca-de-pagina.test.ts (52 tests) 10ms
+ ✓ src/test/contacts/coluna-legada.test.ts (12 tests) 6ms
+ ✓ src/test/orcamentos/numero-por-extenso.test.ts (24 tests) 5ms
+ ✓ src/test/contacts/kanban-manda-no-ciclo.test.ts (25 tests) 10ms
+ ✓ src/test/integracoes/painel-unico.test.ts (20 tests) 5ms
+ ✓ src/test/lib/api/contacts.test.ts (8 tests) 5ms
+ ✓ src/test/configuracoes-design-system.test.ts (5 tests) 5ms
+ ❯ src/test/lib/periodo-e-campos.test.ts (15 tests | 2 failed) 15ms
+   ✓ período > o último dia entra inteiro, e o seguinte não 2ms
+   ✓ período > 7 dias são sete, contando hoje 1ms
+   × período > datas livres entram as duas; faltando uma, não há recorte 6ms
+     → expected '1 a 10 dez' to be '1–10 dez' // Object.is equality
+   × período > o mês corrente diz até hoje, e toda opção tem intervalo 1ms
+     → expected '1 a 22 dez' to be '1–22 dez' // Object.is equality
+   ✓ eixo dos gráficos > dia que ainda não chegou não vira zero 1ms
+   ✓ eixo dos gráficos > o ano é por mês, e 'todo o período' começa no primeiro dado 1ms
+   ✓ eixo dos gráficos > o teto cobre 0 em passos inteiros 0ms
+   ✓ eixo dos gráficos > o teto cobre 1 em passos inteiros 0ms
+   ✓ eixo dos gráficos > o teto cobre 3 em passos inteiros 0ms
+   ✓ eixo dos gráficos > o teto cobre 21 em passos inteiros 0ms
+   ✓ eixo dos gráficos > o teto cobre 340 em passos inteiros 0ms
+   ✓ eixo dos gráficos > o teto cobre 99999 em passos inteiros 0ms
+   ✓ campos personalizados > o código não tem acento, e não toma a chave de um campo da ficha 0ms
+   ✓ campos personalizados > obrigatório: vazio falta, zero e 'não' são respostas 0ms
+   ✓ campos personalizados > lê o valor como se fala, e dado torto não quebra a ficha 0ms
+ ✓ src/test/orcamentos/faixa-e-prazo.test.ts (6 tests) 7ms
+ ✓ src/test/crm/tela-de-atividades.test.ts (21 tests) 8ms
+ ✓ src/test/instagram/webhook.test.ts (24 tests) 10ms
+ ✓ src/test/crm/negocio-cria-contato.test.ts (6 tests) 6ms
+ ✓ src/test/cabecalho-de-pagina.test.ts (27 tests) 5ms
+ ✓ src/test/varredura-quadratica.test.ts (12 tests) 6ms
+ ✓ src/test/dashboard/abordagem-precisa-de-lead.test.ts (17 tests) 8ms
+ ✓ src/test/contacts/importar-planilha.test.ts (23 tests) 6ms
+ ✓ src/test/lib/data-sem-hora.test.ts (13 tests) 5ms
+ ✓ src/test/sem-organizacao.test.ts (10 tests) 14ms
+ ✓ src/test/gmail/oauth-retorno.test.ts (5 tests) 6ms
+ ✓ src/test/bucket-existe.test.ts (7 tests) 4ms
+ ✓ src/test/whatsapp/numero-da-empresa.test.ts (4 tests) 2ms
+ ✓ src/test/contacts/visoes-de-contatos.test.ts (10 tests) 4ms
+ ✓ src/test/dashboard/funil-congelado.test.ts (14 tests) 5ms
+ ✓ src/test/crm/titulo-do-negocio.test.ts (14 tests) 9ms
+ ✓ src/test/paginacao.test.ts (6 tests) 7ms
+ ✓ src/test/contacts/fila-anda.test.ts (16 tests) 5ms
+ ✓ src/test/orcamentos/documento-de-orcamento.test.ts (3 tests) 3ms
+ ✓ src/test/contacts/nome-da-campanha.test.ts (4 tests) 2ms
+ ✓ src/test/contacts/origem-nao-vaza.test.ts (3 tests) 3ms
+ ✓ src/test/navigation/casca.test.tsx (8 tests) 968ms
+   ✓ selos da lateral > mostra atrasadas e não lidas com nome acessível  345ms
+ ✓ src/test/instagram/tela.test.tsx (15 tests) 2045ms
+   ✓ um fluxo no quadro > escolher palavra, publicação e resposta pública grava no gatilho, e nada do WhatsApp  682ms
+   ✓ um fluxo no quadro > mexer no horário por aqui não troca nem liga o fluxo do WhatsApp  466ms
+   ✓ um fluxo no quadro > no teste, quem comentou recebe uma mensagem só, e o resto depois de responder  464ms
+ ✓ src/test/agente/tela.test.tsx (11 tests) 852ms
+ ✓ src/test/dashboard/marketing.test.tsx (16 tests) 463ms
+ ✓ src/test/padrao/componentes.test.tsx (10 tests) 465ms
+ ✓ src/test/assistente/tela.test.tsx (5 tests) 496ms
+ ✓ src/test/inicio.test.tsx (11 tests) 333ms
+ ❯ src/test/dashboard/visual-do-painel.test.tsx (15 tests | 1 failed) 268ms
+   × o indicador > zero é zero, e o que não se sabe é um traço 65ms
+     → Unable to find an element with the text: —. This could be because the text is broken up by multiple elements. In this case, you can provide a function for your text matcher to make your matcher more flexible.
+
+Ignored nodes: comments, script, style
+[36m<body>[39m
+  [36m<div>[39m
+    [36m<button[39m
+      [33maria-pressed[39m=[32m"false"[39m
+      [33mclass[39m=[32m"vx-respiro flex min-w-0 flex-col gap-1 rounded-lg bg-card text-left shadow-card max-sm:p-4 cursor-pointer outline-none transition-shadow hover:shadow-card-hover focus-visible:ring-2 focus-visible:ring-ring"[39m
+      [33mtype[39m=[32m"button"[39m
+    [36m>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"flex items-center gap-1.5 text-sm text-muted-foreground"[39m
+      [36m>[39m
+        [36m<span[39m
+          [33mclass[39m=[32m"vx-indicador-texto truncate"[39m
+          [33mdata-fiel[39m=[32m"true"[39m
+        [36m>[39m
+          [0mTaxa de resposta[0m
+        [36m</span>[39m
+        [36m<span[39m
+          [33maria-label[39m=[32m"De quem foi abordado por WhatsApp no período, quantos responderam no período."[39m
+          [33mclass[39m=[32m"flex text-muted-foreground"[39m
+          [33mdata-state[39m=[32m"closed"[39m
+          [33mrole[39m=[32m"img"[39m
+          [33mtabindex[39m=[32m"0"[39m
+        [36m>[39m
+          [36m<svg[39m
+            [33maria-hidden[39m=[32m"true"[39m
+            [33mclass[39m=[32m"fui-Icon h-3.5 w-3.5"[39m
+            [33mdata-fui-icon[39m=[32m""[39m
+            [33mfill[39m=[32m"currentColor"[39m
+            [33mheight[39m=[32m"1em"[39m
+            [33mviewBox[39m=[32m"0 0 20 20"[39m
+            [33mwidth[39m=[32m"1em"[39m
+            [33mxmlns[39m=[32m"http://www.w3.org/2000/svg"[39m
+          [36m>[39m
+            [36m<path[39m
+              [33md[39m=[32m"M10.5 8.91a.5.5 0 0 0-1 .09v4.6a.5.5 0 0 0 1-.1V8.91m.3-2.16a.75.75 0 1 0-1.5 0 .75.75 0 0 0 1.5 0M18 10a8 8 0 1 0-16 0 8 8 0 0 0 16 0M3 10a7 7 0 1 1 14 0 7 7 0 0 1-14 0"[39m
+              [33mfill[39m=[32m"currentColor"[39m
+            [36m/>[39m
+          [36m</svg>[39m
+        [36m</span>[39m
+      [36m</div>[39m
+      [36m<div[39m
+        [33mclass[39m=[32m"truncate text-xl font-semibold tabular-nums sm:text-2xl text-foreground"[39m
+      [36m>[39m
+        [0mSem dados[0m
+      [36m</div>[39m
+      [36m<p[39m
+        [33mclass[39m=[32m"vx-indicador-texto text-xs text-muted-foreground sm:truncate"[39m
+      [36m>[39m
+        [0mno período[0m
+      [36m</p>[39m
+    [36m</button>[39m
+  [36m</div>[39m
+[36m</body>[39m
+   ✓ o indicador > a variação diz contra que dias, em pontos percentuais quando é taxa 11ms
+   ✓ o indicador > a fila do momento não se compara com período nenhum 6ms
+   ✓ o indicador > clicar abre quem está por trás do número 70ms
+   ✓ o indicador > número sem destino não vira botão 7ms
+   ✓ o que o painel oferece > só métrica que o banco mede, uma vez cada 2ms
+   ✓ o que o painel oferece > toda métrica explica como é contada 0ms
+   ✓ o que o painel oferece > os indicadores ficam numa superfície só, e o escolhido está marcado 0ms
+   ✓ falhar não é estar vazio > funil: sem resposta diz que falhou; resposta vazia diz que não houve 6ms
+   ✓ falhar não é estar vazio > canais: sem resposta diz que falhou; resposta vazia diz que não houve 6ms
+   ✓ falhar não é estar vazio > pessoas: sem resposta diz que falhou; resposta vazia diz que não houve 4ms
+   ✓ falhar não é estar vazio > carregando não afirma nada 2ms
+   ✓ por pessoa > quem mais vendeu vem primeiro, quem não teve movimento não aparece, e nome repetido são duas linhas 80ms
+   ✓ gráficos > a etapa usa a escala de etapa, não a paleta por posição 0ms
+   ✓ gráficos > um dia só não desenha linha: diz quando o gráfico aparece 6ms
+ ✓ src/test/ux/listas-na-url.test.tsx (11 tests) 198ms
+ ✓ src/test/atendimento/conversas.test.ts (23 tests) 42ms
+ ✓ src/test/padrao/campos.test.tsx (11 tests) 256ms
+ ✓ src/test/chunk-reload.test.ts (5 tests) 15ms
+ ✓ src/test/navigation/titulo-da-aba.test.tsx (18 tests) 26ms
+ ✓ src/test/hooks/useDebounce.test.ts (6 tests) 31ms
+ ✓ src/test/hooks/ao-vivo.test.ts (3 tests) 26ms
+ ✓ src/test/peso-inicial.test.ts (40 tests) 26ms
+ ✓ src/test/lib/csv.test.ts (15 tests) 21ms
+
+ Test Files  4 failed | 71 passed (75)
+      Tests  6 failed | 1080 passed (1086)
+   Start at  17:22:36
+   Duration  25.76s (transform 3.27s, setup 3.91s, collect 14.40s, tests 8.00s, environment 6.09s, prepare 6.38s)
+

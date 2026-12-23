@@ -102,7 +102,7 @@ export default function DealDetail() {
     return (
       <div className="space-y-4">
         <LinkVoltar para={voltarPara} rotulo={rotuloDeVoltar} />
-        <ErrorState titulo="Não foi possível carregar o negócio" descricao="A consulta falhou. O negócio não foi alterado." onTentarNovamente={() => refetch()} />
+        <ErrorState titulo="Não deu para carregar o negócio" descricao="Seus dados estão salvos. Tente de novo em instantes." onTentarNovamente={() => refetch()} />
       </div>
     );
   }
@@ -131,35 +131,35 @@ export default function DealDetail() {
   const chance = Number(deal.probability) || 0;
   const chanceDaEtapa = Number(etapaAtual?.win_probability) || 0;
   const responsavel = membros.find((m) => m.id === deal.owner_id)?.name;
-  const cliente = [deal.company?.name !== deal.title ? deal.company?.name : null, identidade.nomeContato].filter(Boolean).join(" · ");
+  const cliente = [deal.company?.name !== deal.title ? deal.company?.name : null, identidade.nomeContato].filter(Boolean).join(", ");
   const recarregarNegocio = () => qc.invalidateQueries({ queryKey: dealsKeys.detail(deal.id) });
 
   /** O negócio como está agora: é para ele que "Desfazer" volta. */
   const desfazer = () => voltarNegocios([deal]);
   const marcarGanho = () => {
-    void agir(() => mudarSituacao({ id: deal.id, status: "won" }), { ok: "Negócio marcado como ganho", erro: "Não foi possível atualizar o negócio", desfazer });
+    void agir(() => mudarSituacao({ id: deal.id, status: "won" }), { ok: "Negócio marcado como ganho", erro: "Não deu para atualizar o negócio", desfazer });
   };
   const reabrir = () => {
-    void agir(() => mudarSituacao({ id: deal.id, status: "open" }), { ok: "Negócio reaberto", erro: "Não foi possível reabrir o negócio", desfazer });
+    void agir(() => mudarSituacao({ id: deal.id, status: "open" }), { ok: "Negócio reaberto", erro: "Não deu para reabrir o negócio", desfazer });
   };
   const moverPara = (stageId: string) => {
     void agir(() => mudarEtapa({ id: deal.id, stageId }), {
-      ok: `Movido para ${etapas.find((e) => e.id === stageId)?.name ?? "outra etapa"}`, erro: "Não foi possível mudar a etapa", desfazer,
+      ok: `Movido para ${etapas.find((e) => e.id === stageId)?.name ?? "outra etapa"}`, erro: "Não deu para mudar a etapa", desfazer,
     });
   };
   const confirmLoss = async (lossReasonId: string | null, lossReasonNote: string | null) => {
     // `loss_reason_id` leva a categoria, `loss_reason` só a observação (ver dealsApi.updateStatus).
     const ok = await agir(() => mudarSituacao({ id: deal.id, status: "lost", lossReasonId, lossReasonNote }), {
-      ok: "Negócio marcado como perdido", erro: "Não foi possível marcar como perdido", desfazer,
+      ok: "Negócio marcado como perdido", erro: "Não deu para marcar como perdido", desfazer,
     });
     if (ok) setPerdendo(false);
   };
   const pedirExclusao = () => {
-    void agir(async () => setExclusao(await dealsApi.contarVinculos(deal.id)), { erro: "Não foi possível verificar o histórico do negócio" });
+    void agir(async () => setExclusao(await dealsApi.contarVinculos(deal.id)), { erro: "Não deu para verificar o histórico do negócio" });
   };
   const confirmarExclusao = async () => {
     const ok = await agir(() => excluirNegocio({ id: deal.id, comVinculos: exclusao!.atividades > 0 }), {
-      ok: "Negócio excluído", erro: "Não foi possível excluir o negócio",
+      ok: "Negócio excluído", erro: "Não deu para excluir o negócio",
     });
     if (ok) navigate(voltarPara, { replace: true });
   };
@@ -235,12 +235,12 @@ export default function DealDetail() {
             className="vx-fatos sm:grid-cols-3 xl:grid-cols-[minmax(0,1.4fr)_repeat(4,minmax(0,1fr))]"
             fatos={[
               { rotulo: "Valor", valor: <span className="tabular-nums">{formatarMoeda(Number(deal.value) || 0, deal.currency || "BRL")}</span> },
-              { rotulo: aberto ? "Previsão de fechamento" : "Fechado em", valor: deal.close_date ? formatarData(deal.close_date) : "—" },
+              { rotulo: aberto ? "Previsão de fechamento" : "Fechado em", valor: deal.close_date ? formatarData(deal.close_date) : "Sem data" },
               // A do negócio quando alguém a definiu; senão a da etapa, dita como tal.
-              { rotulo: "Chance de ganho", valor: chance > 0 ? `${chance}%` : chanceDaEtapa > 0 ? `${chanceDaEtapa}% (da etapa)` : "—" },
+              { rotulo: "Chance de ganho", valor: chance > 0 ? `${chance}%` : chanceDaEtapa > 0 ? `${chanceDaEtapa}% (da etapa)` : "Não definida" },
               { rotulo: "Responsável", valor: responsavel || "Ninguém" },
               ...(temColunaTemperatura(deal)
-                ? [{ rotulo: "Temperatura", valor: temperatura ? ROTULO_DA_TEMPERATURA[temperatura] : "—" }]
+                ? [{ rotulo: "Temperatura", valor: temperatura ? ROTULO_DA_TEMPERATURA[temperatura] : "Não definida" }]
                 : []),
             ]}
           />
@@ -272,9 +272,9 @@ export default function DealDetail() {
             <CardHeader><CardTitle>Detalhes</CardTitle></CardHeader>
             <CardContent>
               <FatosDoNegocio fatos={[
-                { rotulo: "Criado em", valor: deal.created_at ? formatarData(deal.created_at) : "—" },
-                { rotulo: "Origem", valor: identidade.origem ?? "—" },
-                { rotulo: "Funil", valor: funil?.name ?? "—" },
+                { rotulo: "Criado em", valor: deal.created_at ? formatarData(deal.created_at) : "" },
+                { rotulo: "Origem", valor: identidade.origem ?? "Não informada" },
+                { rotulo: "Funil", valor: funil?.name ?? "Sem funil" },
               ]} />
             </CardContent>
           </Card>
@@ -328,7 +328,7 @@ function motivoDaPerda(
   motivos: { id: string; label: string }[],
 ): string {
   const categoria = deal.loss_reason_id ? motivos.find((m) => m.id === deal.loss_reason_id)?.label : null;
-  return [categoria, deal.loss_reason].filter(Boolean).join(" · ") || "Sem motivo registrado.";
+  return [categoria, deal.loss_reason].filter(Boolean).join(": ") || "Sem motivo registrado.";
 }
 
 function Carregando({ voltarPara, rotulo }: { voltarPara: string; rotulo: string }) {

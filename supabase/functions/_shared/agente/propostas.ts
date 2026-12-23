@@ -72,7 +72,7 @@ export const PROPOSTAS: Proposta[] = [
       });
       return {
         tipo: "tarefas", titulo: dados.length === 1 ? "Criar uma tarefa" : `Criar ${dados.length} tarefas`, dados,
-        linhas: dados.map((d, i) => [d.titulo, negocios.get(d.negocio ?? "")?.title ?? (nome(contatos.get(ids[i].contato ?? "")) || empresas.get(ids[i].empresa ?? "")?.name), `${diaCurto(d.prazo.slice(0, 10))}, ${d.prazo.slice(11, 16)}`, d.responsavel === f.quem ? null : f.nomes.get(d.responsavel)].filter(Boolean).join(" · ")),
+        linhas: dados.map((d, i) => [d.titulo, negocios.get(d.negocio ?? "")?.title ?? (nome(contatos.get(ids[i].contato ?? "")) || empresas.get(ids[i].empresa ?? "")?.name), `${diaCurto(d.prazo.slice(0, 10))}, ${d.prazo.slice(11, 16)}`, d.responsavel === f.quem ? null : f.nomes.get(d.responsavel)].filter(Boolean).join(", ")),
       };
     },
   },
@@ -140,7 +140,7 @@ export const PROPOSTAS: Proposta[] = [
       const total = linhas.reduce((s, i) => s + i.preco_unit * i.quantidade - i.desconto, 0);
       return {
         tipo: "orcamento", titulo: `Criar orçamento${c ? ` para ${nome(c)}` : ""}: ${dinheiro(total, moeda)}`,
-        linhas: [...linhas.map((i) => `${i.quantidade.toLocaleString("pt-BR")} × ${i.nome} · ${dinheiro(i.preco_unit * i.quantidade - i.desconto, moeda)}`), ...(validade ? [`Válido até ${diaCurto(validade)}`] : [])],
+        linhas: [...linhas.map((i) => `${i.quantidade.toLocaleString("pt-BR")} × ${i.nome}, ${dinheiro(i.preco_unit * i.quantidade - i.desconto, moeda)}`), ...(validade ? [`Válido até ${diaCurto(validade)}`] : [])],
         dados: { titulo: comoTexto(e.titulo, 160) || null, contato, empresa: n?.company_id ?? c?.company_id ?? null, negocio, validade, moeda, itens: linhas },
       };
     },

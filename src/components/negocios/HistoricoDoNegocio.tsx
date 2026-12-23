@@ -68,7 +68,7 @@ export function HistoricoDoNegocio({ deal, atividades, carregando, onReagendar }
     void agir(
       () => atualizar({ id: a.id, activity: { completed_at: a.completed_at ? null : new Date().toISOString() } }),
       {
-        ok: a.completed_at ? "Atividade reaberta" : "Atividade concluída", erro: "Não foi possível atualizar a atividade",
+        ok: a.completed_at ? "Atividade reaberta" : "Atividade concluída", erro: "Não deu para atualizar a atividade",
         desfazer: () => atualizar({ id: a.id, activity: { completed_at: a.completed_at } }),
       },
     );
@@ -97,8 +97,8 @@ export function HistoricoDoNegocio({ deal, atividades, carregando, onReagendar }
                   </>
                 }>
                   {ATIVIDADE_ROTULO[a.type]}
-                  {a.due_date ? <> · {quandoCompleto(a.due_date)}</> : " · sem prazo"}
-                  {vencida && <span className="font-semibold text-destructive"> · {textoDeAtraso(a.due_date!)}</span>}
+                  {a.due_date ? <>, {quandoCompleto(a.due_date)}</> : ", sem prazo"}
+                  {vencida && <span className="font-semibold text-destructive">, {textoDeAtraso(a.due_date!)}</span>}
                 </Linha>
               );
             })}
@@ -129,7 +129,7 @@ export function HistoricoDoNegocio({ deal, atividades, carregando, onReagendar }
                     <DropdownMenuItem onSelect={() => setParaExcluir(a)} className="text-destructive"><Trash2 />Excluir</DropdownMenuItem>
                   </MenuDaLinha>
                 }>
-                  {[ATIVIDADE_ROTULO[a.type], formatarDataHoraCurta(a.completed_at ?? a.created_at), autorDe(a)].filter(Boolean).join(" · ")}
+                  {[ATIVIDADE_ROTULO[a.type], formatarDataHoraCurta(a.completed_at ?? a.created_at), autorDe(a)].filter(Boolean).join(", ")}
                 </Linha>
               ))}
             </ul>
@@ -146,7 +146,7 @@ export function HistoricoDoNegocio({ deal, atividades, carregando, onReagendar }
         aberto={!!paraExcluir}
         titulo="Excluir esta atividade?"
         onConfirmar={async () => {
-          if (await agir(() => excluir([paraExcluir!.id]), { ok: "Atividade excluída", erro: "Não foi possível excluir a atividade" })) setParaExcluir(null);
+          if (await agir(() => excluir([paraExcluir!.id]), { ok: "Atividade excluída", erro: "Não deu para excluir a atividade" })) setParaExcluir(null);
         }}
         onFechar={() => setParaExcluir(null)}
       >
@@ -219,7 +219,7 @@ function RegistrarAtividade({ deal }: { deal: DealWithRelations }) {
       // marcada para sexta não pode contar como feita hoje.
       due_date: comPrazo ? new Date(activityForm.quando).toISOString() : null,
       completed_at: !comPrazo && ATIVIDADE_JA_ACONTECEU.includes(activityForm.type) ? new Date().toISOString() : null,
-    }), { ok: comPrazo || activityForm.type === "task" ? "Adicionada em A fazer" : "Registrada no histórico", erro: "Não foi possível registrar a atividade" });
+    }), { ok: comPrazo || activityForm.type === "task" ? "Adicionada em A fazer" : "Registrada no histórico", erro: "Não deu para registrar a atividade" });
     if (ok) setActivityForm((f) => ({ type: f.type, title: "", body: "", quando: "" }));
   };
 

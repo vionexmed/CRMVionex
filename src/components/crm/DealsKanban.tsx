@@ -182,7 +182,7 @@ const DealCard = memo(function DealCard({
               </button>
             ) : (tratamento ? `${tratamento} ${nomeContato}` : nomeContato)
           )}
-          {nomeContato && empresa && " · "}
+          {nomeContato && empresa && ", "}
           {empresa}
         </p>
       )}

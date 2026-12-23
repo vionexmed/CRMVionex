@@ -121,11 +121,11 @@ async function montarMensagem(
   const blocks: unknown[] = [
     {
       type: "header",
-      text: { type: "plain_text", text: `Resumo do dia · ${hoje.rotulo}`, emoji: true },
+      text: { type: "plain_text", text: `Resumo do dia, ${hoje.rotulo}`, emoji: true },
     },
     {
       type: "context",
-      elements: [{ type: "mrkdwn", text: `${nomeOrg} · comparado com ${ontem.rotulo}` }],
+      elements: [{ type: "mrkdwn", text: `${nomeOrg}, comparado com ${ontem.rotulo}` }],
     },
   ];
 
@@ -167,7 +167,7 @@ async function montarMensagem(
       text: {
         type: "mrkdwn",
         text: esperando > 0
-          ? `:hourglass_flowing_sand: *${nf.format(esperando)} ${esperando === 1 ? "lead esperando" : "leads esperando"} atendimento* — ninguém tocou ainda.`
+          ? `:hourglass_flowing_sand: *${nf.format(esperando)} ${esperando === 1 ? "lead esperando" : "leads esperando"} atendimento*, ninguém tocou ainda.`
           : ":white_check_mark: *Nenhum lead esperando atendimento.*",
       },
     });
@@ -185,7 +185,7 @@ async function montarMensagem(
       text: {
         type: "mrkdwn",
         text: "*Por pessoa hoje*\n" + pessoas
-          .map((p) => `• ${p.pessoa} — ${p.leads} leads · ${p.abordagens} abordagens · ${p.reunioes} reuniões · ${p.vendas} vendas`)
+          .map((p) => `• ${p.pessoa}: ${p.leads} leads, ${p.abordagens} abordagens, ${p.reunioes} reuniões, ${p.vendas} vendas`)
           .join("\n"),
       },
     });
@@ -202,7 +202,7 @@ async function montarMensagem(
       text: {
         type: "mrkdwn",
         text: `*Parados há mais de ${dias} dias*\n` + semMovimento
-          .map((d) => `• ${d.titulo} — ${d.contato} · ${moeda(Number(d.valor))} · ${d.dias_parado} dias · ${d.responsavel}`)
+          .map((d) => `• ${d.titulo}: ${d.contato}, ${moeda(Number(d.valor))}, ${d.dias_parado} dias, ${d.responsavel}`)
           .join("\n"),
       },
     });
@@ -212,11 +212,11 @@ async function montarMensagem(
     blocks.push({ type: "divider" });
     blocks.push({
       type: "context",
-      elements: [{ type: "mrkdwn", text: `:warning: Parte do resumo falhou — ${erros.join(" | ")}` }],
+      elements: [{ type: "mrkdwn", text: `:warning: Parte do resumo falhou: ${erros.join(" | ")}` }],
     });
   }
 
-  return { blocks, texto: `Resumo do dia ${hoje.rotulo} — ${nomeOrg}` };
+  return { blocks, texto: `Resumo do dia ${hoje.rotulo}, ${nomeOrg}` };
 }
 
 Deno.serve(async (req) => {

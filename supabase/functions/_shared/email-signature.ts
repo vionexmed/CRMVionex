@@ -80,7 +80,7 @@ export function montarAssinaturaHtml(d: DadosAssinatura, cor = ""): string {
     // palavra em destaque na assinatura inteira — é o que identifica de onde a
     // pessoa fala, e um único ponto de cor pesa mais que vários.
     const c = cargo ? escapar(cargo) : "";
-    const sep = cargo && empresa ? `<span style="color:${TEXTO_FRACO};padding:0 6px">·</span>` : "";
+    const sep = cargo && empresa ? `<span style="color:${TEXTO_FRACO};padding:0 6px">|</span>` : "";
     const e = empresa
       ? `<span style="color:${destaque};font-weight:600">${escapar(empresa)}</span>`
       : "";

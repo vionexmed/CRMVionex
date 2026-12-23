@@ -52,12 +52,12 @@ export function lerUserAgent(ua: string | null | undefined): Dispositivo {
     : /Macintosh|Windows|Linux|CrOS/.test(ua) ? "computador"
     : "desconhecido";
 
-  return { navegador, sistema, tipo, rotulo: `${navegador} · ${sistema}` };
+  return { navegador, sistema, tipo, rotulo: `${navegador} no ${sistema}` };
 }
 
 /** "agora", "há 5 min", "há 3 h", "há 2 dias" — sem biblioteca de data. */
 export function tempoRelativo(iso: string | null | undefined): string {
-  if (!iso) return "—";
+  if (!iso) return "";
   const seg = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
   if (seg < 0) return "agora";
   if (seg < 90) return "agora";

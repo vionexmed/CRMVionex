@@ -122,8 +122,8 @@ Deno.serve(async (req) => {
       return new Response(
         JSON.stringify({
           error:
-            "Não foi possível determinar o endereço de retorno do convite, então " +
-            "nada foi enviado — um convite sem destino cria conta sem senha. " +
+            "Não deu para determinar o endereço de retorno do convite, então " +
+            "nada foi enviado. Um convite sem destino cria conta sem senha. " +
             "Defina SITE_URL nas variáveis das Edge Functions do Supabase.",
         }),
         { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } },

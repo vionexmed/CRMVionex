@@ -23,7 +23,7 @@ export function TagsDaEmpresa() {
     e.preventDefault();
     if (!editando?.name.trim()) return;
     const { id, name, color } = editando;
-    if (await agir(() => mudar.mutateAsync(() => tagsApi.mudar(id, { name: name.trim(), color })), { ok: "Tag atualizada", erro: "Não foi possível salvar a tag" })) setEditando(null);
+    if (await agir(() => mudar.mutateAsync(() => tagsApi.mudar(id, { name: name.trim(), color })), { ok: "Tag atualizada", erro: "Não deu para salvar a tag" })) setEditando(null);
   };
 
   return (
@@ -77,7 +77,7 @@ export function TagsDaEmpresa() {
 
       <ConfirmarExclusao aberto={!!excluindo} titulo={`Excluir a tag “${excluindo?.name ?? ""}”?`} onFechar={() => setExcluindo(null)}
         onConfirmar={async () => {
-          await agir(() => mudar.mutateAsync(() => tagsApi.excluir(excluindo!.id)), { ok: "Tag excluída", erro: "Não foi possível excluir a tag" });
+          await agir(() => mudar.mutateAsync(() => tagsApi.excluir(excluindo!.id)), { ok: "Tag excluída", erro: "Não deu para excluir a tag" });
           setExcluindo(null);
         }}>
         Ela sai de todos os contatos. Os contatos continuam.

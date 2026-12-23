@@ -100,7 +100,7 @@ export function FaixaDoFunil({ resumo, onVerParados, meta, podeEditarMeta = fals
           <p className="mt-1.5"><Valor>{formatarMoedaInteira(ganhosNoMes.total)}</Valor></p>
           <p className="mt-1.5 text-xs text-muted-foreground">
             {ganhosNoMes.quantidade > 0
-              ? `${ganhosNoMes.quantidade} ${pluralizar(ganhosNoMes.quantidade, "negócio")} · ticket ${formatarMoedaInteira(ganhosNoMes.total / ganhosNoMes.quantidade)}`
+              ? `${ganhosNoMes.quantidade} ${pluralizar(ganhosNoMes.quantidade, "negócio")}, ticket ${formatarMoedaInteira(ganhosNoMes.total / ganhosNoMes.quantidade)}`
               : "pela data de fechamento"}
           </p>
         </div>
@@ -192,7 +192,7 @@ export function EditarMeta({ meta, rotulo }: { meta: number | null; /** No lugar
 
   const salvar = (valor: number | null) => mutate(valor, {
     onSuccess: () => { toast({ title: valor === null ? "Meta removida" : "Meta mensal salva" }); setAberto(false); },
-    onError: (e) => toast({ title: "Não foi possível salvar a meta", description: mensagemErro(e), variant: "destructive" }),
+    onError: (e) => toast({ title: "Não deu para salvar a meta", description: mensagemErro(e), variant: "destructive" }),
   });
   const numero = lerNumero(texto) ?? 0;
 
@@ -211,7 +211,7 @@ export function EditarMeta({ meta, rotulo }: { meta: number | null; /** No lugar
           <Input id="meta-mensal" inputMode="decimal" autoFocus value={texto} placeholder="200000"
             onChange={(e) => setTexto(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && numero > 0) salvar(numero); }} />
-          <p className="text-xs text-muted-foreground">Vale para a organização inteira.</p>
+          <p className="text-xs text-muted-foreground">Vale para a empresa toda.</p>
         </div>
         <div className="flex justify-between gap-2">
           {meta !== null

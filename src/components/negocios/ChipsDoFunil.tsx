@@ -36,7 +36,7 @@ export function ChipsDoFunil({
     <>
       {filtros.ownerId && (
         <ChipDeFiltro ativo onClick={onAbrirFiltros} onRemover={sem("ownerId")} rotuloRemover="Remover filtro de responsável">
-          Responsável: {dono?.name || dono?.email || "—"}
+          Responsável: {dono?.name || dono?.email || "Sem nome"}
         </ChipDeFiltro>
       )}
       {filtros.minValue !== undefined && (

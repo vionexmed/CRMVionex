@@ -22,7 +22,7 @@ export function Cartao({ titulo, para, rotuloDoLink = "Ver tudo", acao, classNam
 export function FalhaNoCartao({ tentar }: { tentar: () => void }) {
   return (
     <p className="flex flex-1 flex-wrap items-center justify-center gap-x-2 py-8 text-sm text-muted-foreground">
-      Não foi possível carregar.
+      Não deu para carregar.
       <button type="button" onClick={tentar} className="rounded text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">Tentar de novo</button>
     </p>
   );

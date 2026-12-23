@@ -147,7 +147,7 @@ function Compor({ onFechar, fechamento, onSent, defaultTo, defaultContactId, def
       org_id: orgId!, name: assunto.trim(), subject: assunto.trim(), body_html: paraHtml(corpo), created_by: user?.id,
     }));
     await cache.invalidateQueries({ queryKey: modelosKey });
-  }, { ok: "Modelo salvo", detalhe: "Aparece em Modelos para toda a equipe.", erro: "Não foi possível salvar o modelo" });
+  }, { ok: "Modelo salvo", detalhe: "Aparece em Modelos para toda a equipe.", erro: "Não deu para salvar o modelo" });
 
   const enviar = async (e: FormEvent) => {
     e.preventDefault();
@@ -177,7 +177,7 @@ function Compor({ onFechar, fechamento, onSent, defaultTo, defaultContactId, def
         },
       }));
       if (erro) throw { message: erro };
-    }, { ok: "E-mail enviado", erro: "Não foi possível enviar o e-mail" });
+    }, { ok: "E-mail enviado", erro: "Não deu para enviar o e-mail" });
     setEnviando(false);
     if (!ok) return;
     onFechar();

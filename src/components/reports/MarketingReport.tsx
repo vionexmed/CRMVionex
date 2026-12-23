@@ -26,8 +26,8 @@ const ETAPAS = ["var(--stage-1)", "var(--stage-2)", "var(--stage-3)", "var(--sta
 
 type Fonte = "todas" | Plataforma;
 
-const reais = (v: number | null) => (v === null ? "—" : formatarMoeda(v));
-const porcento = (v: number | null) => (v === null ? "—" : formatarPercentual(v, 2));
+const reais = (v: number | null) => (v === null ? "" : formatarMoeda(v));
+const porcento = (v: number | null) => (v === null ? "" : formatarPercentual(v, 2));
 
 /** O que os anúncios custaram e o que trouxeram. Só administradores chegam aqui (ver Reports). */
 export function MarketingReport({ periodo }: { periodo: PeriodRange }) {
@@ -35,7 +35,7 @@ export function MarketingReport({ periodo }: { periodo: PeriodRange }) {
 
   if (isPending) return <LoadingState linhas={6} />;
   if (isError) return (
-    <ErrorState titulo="Não foi possível carregar o marketing" descricao={mensagemErro(error)} onTentarNovamente={() => void refetch()} />
+    <ErrorState titulo="Não deu para carregar o marketing" descricao={mensagemErro(error)} onTentarNovamente={() => void refetch()} />
   );
   return <Conteudo data={data} atualizando={isFetching} onAtualizar={() => void refetch()} />;
 }
@@ -62,7 +62,7 @@ function Conteudo({ data, atualizando, onAtualizar }: { data: DadosDeMarketing; 
           <CartaoDeIndicador rotulo="Investido" valor={fmt(totais.investido)} subtexto={`${campanhas.length} ${pluralizar(campanhas.length, "campanha")}`} />
           <CartaoDeIndicador rotulo="Leads dos anúncios" valor={formatarNumero(Math.round(totais.leads))} subtexto="Informados pela plataforma" />
           <CartaoDeIndicador rotulo="Custo por lead" valor={reais(m.custoPorLead)} subtexto="Investido por lead" />
-          <CartaoDeIndicador rotulo="Cliques" valor={formatarNumero(totais.cliques)} subtexto={`CTR de ${porcento(m.ctr)} · ${reais(m.custoPorClique)} por clique`} />
+          <CartaoDeIndicador rotulo="Cliques" valor={formatarNumero(totais.cliques)} subtexto={`CTR de ${porcento(m.ctr)}, ${reais(m.custoPorClique)} por clique`} />
           {/* Só o Google mede receita. Sem medida não há cartão: R$ 0 diria que nada vendeu. */}
           {m.retorno !== null
             ? <CartaoDeIndicador rotulo="Receita atribuída" valor={fmt(totais.receita)} subtexto={`${formatarNumero(Math.round(m.retorno * 100) / 100)}× o investido`} />
@@ -128,7 +128,7 @@ function TabelaDeCampanhas({ campanhas, variasPlataformas, atualizando, onAtuali
   const [todas, setTodas] = useState(false);
   const ordenadas = useMemo(() => [...campanhas].sort((a, b) => {
     const [x, y] = [valorDaColuna(a, sortKey), valorDaColuna(b, sortKey)];
-    // Sem medida vai para o fim nos dois sentidos: "—" não é o menor custo por lead.
+    // Sem medida vai para o fim nos dois sentidos: "" não é o menor custo por lead.
     if (x === null || y === null) return x === y ? 0 : x === null ? 1 : -1;
     const ordem = typeof x === "string" ? x.localeCompare(String(y), "pt-BR") : x - Number(y);
     return sortDir === "asc" ? ordem : -ordem;
@@ -178,7 +178,7 @@ function TabelaDeCampanhas({ campanhas, variasPlataformas, atualizando, onAtuali
               <TableBody>
                 {visiveis.map((c) => {
                   const m = medidas(c);
-                  const apoio = [variasPlataformas && NOME_DA_PLATAFORMA[c.plataforma], c.canal].filter(Boolean).join(" · ");
+                  const apoio = [variasPlataformas && NOME_DA_PLATAFORMA[c.plataforma], c.canal].filter(Boolean).join(", ");
                   return (
                     <TableRow key={c.id}>
                       <TableCell className="max-w-0">

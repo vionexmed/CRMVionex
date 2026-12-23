@@ -84,7 +84,7 @@ export function PainelDoContato({ conversa, outrosCanais, onAbrirConversa, onCad
         <div role="status" aria-label="Carregando dados do contato" className="space-y-3 border-t border-border px-5 py-4">{Array.from({ length: 4 }, (_, i) => <Skeleton key={i} className="h-8 w-full" />)}</div>
       ) : isError ? (
         <div role="alert" className="border-t border-border px-5 py-4 text-sm">
-          <p>Não foi possível carregar os dados do contato.</p>
+          <p>Não deu para carregar os dados do contato.</p>
           <Button variant="outline" size="sm" className="mt-2" onClick={() => void refetch()}>Tentar novamente</Button>
         </div>
       ) : <>
@@ -106,7 +106,7 @@ export function PainelDoContato({ conversa, outrosCanais, onAbrirConversa, onCad
               {data.negocios.map((d) => (
                 <li key={d.id}><Link to={`/deals/${d.id}`} state={{ voltar }} className="block rounded-md px-2 py-1.5 transition-colors hover:bg-surface-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
                   <span className="block truncate text-sm font-semibold">{d.title}</span>
-                  <span className="block truncate text-xs tabular-nums text-muted-foreground">{formatarMoeda(d.value, d.currency ?? "BRL")}{d.stage?.name ? ` · ${d.stage.name}` : ""}</span>
+                  <span className="block truncate text-xs tabular-nums text-muted-foreground">{formatarMoeda(d.value, d.currency ?? "BRL")}{d.stage?.name ? `, ${d.stage.name}` : ""}</span>
                 </Link></li>
               ))}
             </ul>

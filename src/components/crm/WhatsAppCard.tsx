@@ -126,7 +126,7 @@ function NumerosPessoais({ numeros, reler }: { numeros: DadosDoWhatsapp["pessoai
   const agir = useAcao();
   const [saindo, setSaindo] = useState<string | null>(null);
   const desconectar = async () => {
-    const ok = await agir(() => chamarFuncao("whatsapp-disconnect", { connection_id: saindo }), { ok: "Número pessoal desconectado", erro: "Não foi possível desconectar" });
+    const ok = await agir(() => chamarFuncao("whatsapp-disconnect", { connection_id: saindo }), { ok: "Número pessoal desconectado", erro: "Não deu para desconectar" });
     if (!ok) return;
     setSaindo(null);
     void reler();

@@ -76,7 +76,7 @@ export function useAcoesDeOrcamento({ dealId, contactId, aoCriar, aoExcluir }: {
    */
   const marcarEnviado = (o: OrcamentoComRelacoes): Promise<boolean> => agir(
     () => atualizar({ id: o.id, patch: { status: "enviado", enviado_em: new Date().toISOString() } }),
-    { ok: `${codigoDoOrcamento(o.numero)} marcado como enviado`, erro: "Não foi possível marcar como enviado" },
+    { ok: `${codigoDoOrcamento(o.numero)} marcado como enviado`, erro: "Não deu para marcar como enviado" },
   );
 
   const copiarLink = async (o: OrcamentoComRelacoes) => {
@@ -85,7 +85,7 @@ export function useAcoesDeOrcamento({ dealId, contactId, aoCriar, aoExcluir }: {
       await navigator.clipboard.writeText(link);
       toast({ title: "Link copiado" });
     } catch {
-      toast({ title: "Não foi possível copiar", description: link, variant: "destructive" });
+      toast({ title: "Não deu para copiar", description: link, variant: "destructive" });
     }
   };
 
@@ -102,7 +102,7 @@ export function useAcoesDeOrcamento({ dealId, contactId, aoCriar, aoExcluir }: {
       ? o.decidido_por?.startsWith(REGISTRADO_POR)
         ? [{
             rotulo: "Desfazer resposta", icone: <RotateCcw aria-hidden="true" />,
-            onSelect: (): void => void agir(() => desfazer(o), { ok: "Resposta desfeita", erro: "Não foi possível desfazer a resposta" }),
+            onSelect: (): void => void agir(() => desfazer(o), { ok: "Resposta desfeita", erro: "Não deu para desfazer a resposta" }),
           }]
         : []
       : [{ rotulo: "Registrar resposta", icone: <Check aria-hidden="true" />, onSelect: () => setRespondendo(o) }]),
@@ -125,7 +125,7 @@ export function useAcoesDeOrcamento({ dealId, contactId, aoCriar, aoExcluir }: {
             orcamento: o, decisao, motivo,
             quem: membros.find((m) => m.id === user?.id)?.name || "a equipe", userId: user?.id ?? null,
           }),
-          { ok: decisao === "aprovado" ? "Aprovação registrada" : "Recusa registrada", erro: "Não foi possível registrar a resposta" },
+          { ok: decisao === "aprovado" ? "Aprovação registrada" : "Recusa registrada", erro: "Não deu para registrar a resposta" },
         )}
       />
       <VerDocumento orcamento={documento} aoFechar={() => setDocumento(null)} nomeDoResponsavel={(id) => membros.find((m) => m.id === id)?.name ?? null} />
@@ -134,7 +134,7 @@ export function useAcoesDeOrcamento({ dealId, contactId, aoCriar, aoExcluir }: {
         onConfirmar={async () => {
           if (!excluindo) return;
           const id = excluindo.id;
-          if (await agir(() => excluir(id), { ok: "Orçamento excluído", erro: "Não foi possível excluir o orçamento" })) { setExcluindo(null); aoExcluir(id); }
+          if (await agir(() => excluir(id), { ok: "Orçamento excluído", erro: "Não deu para excluir o orçamento" })) { setExcluindo(null); aoExcluir(id); }
         }}
       >
         {excluindo && excluindo.status !== "rascunho"

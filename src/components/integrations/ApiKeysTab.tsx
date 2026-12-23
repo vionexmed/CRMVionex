@@ -67,7 +67,7 @@ export function ApiKeysTab({ orgId, userId }: { orgId: string | null; userId?: s
         org_id: orgId, name: nome.trim(), key_prefix: chave.slice(0, 8), created_by: userId, escopo,
         key_hash: Array.from(bytes, (b) => b.toString(16).padStart(2, "0")).join(""),
       }));
-    }, { erro: "Não foi possível gerar a chave" });
+    }, { erro: "Não deu para gerar a chave" });
     setOcupado(false);
     if (!ok) return;
     setNova(chave);
@@ -77,14 +77,14 @@ export function ApiKeysTab({ orgId, userId }: { orgId: string | null; userId?: s
 
   const mudar = async (c: Chave, ativa: boolean) => {
     await agir(() => gravar(supabase.from("api_keys").update({ is_active: ativa }).eq("id", c.id)), ativa
-      ? { ok: "Chave reativada", erro: "Não foi possível reativar a chave" }
-      : { ok: "Chave desativada", detalhe: "Você pode reativá-la quando quiser.", erro: "Não foi possível desativar a chave" });
+      ? { ok: "Chave reativada", erro: "Não deu para reativar a chave" }
+      : { ok: "Chave desativada", detalhe: "Você pode reativá-la quando quiser.", erro: "Não deu para desativar a chave" });
     void reler();
   };
 
   const excluir = async () => {
     if (!excluindo) return;
-    await agir(() => gravar(supabase.from("api_keys").delete().eq("id", excluindo.id)), { ok: "Chave excluída", erro: "Não foi possível excluir a chave" });
+    await agir(() => gravar(supabase.from("api_keys").delete().eq("id", excluindo.id)), { ok: "Chave excluída", erro: "Não deu para excluir a chave" });
     setExcluindo(null);
     void reler();
   };
@@ -115,7 +115,7 @@ export function ApiKeysTab({ orgId, userId }: { orgId: string | null; userId?: s
             </div>
           )}
 
-          {isError ? <ErrorState titulo="Não foi possível carregar as chaves" onTentarNovamente={() => void refetch()} />
+          {isError ? <ErrorState titulo="Não deu para carregar as chaves" onTentarNovamente={() => void refetch()} />
             : isPending ? <Skeleton className="h-control w-full" />
             : chaves.length === 0 ? <p className="py-2 text-sm text-muted-foreground">Nenhuma chave gerada ainda.</p>
             : (
@@ -125,9 +125,9 @@ export function ApiKeysTab({ orgId, userId }: { orgId: string | null; userId?: s
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-semibold">{c.name}</p>
                       <p className="text-xs text-muted-foreground">
-                        {ESCOPOS.find((e) => e.valor === c.escopo)?.rotulo} · <span className="font-mono">{c.key_prefix}…</span> · criada em {formatarData(c.created_at)}
-                        {c.last_used_at ? ` · usada ${formatarTempoRelativo(c.last_used_at)}` : " · nunca usada"}
-                        {c.request_count ? ` · ${formatarNumero(c.request_count)} ${pluralizar(c.request_count, "chamada")}` : ""}
+                        {ESCOPOS.find((e) => e.valor === c.escopo)?.rotulo}, <span className="font-mono">{c.key_prefix}…</span>, criada em {formatarData(c.created_at)}
+                        {c.last_used_at ? `, usada ${formatarTempoRelativo(c.last_used_at)}` : ", nunca usada"}
+                        {c.request_count ? `, ${formatarNumero(c.request_count)} ${pluralizar(c.request_count, "chamada")}` : ""}
                       </p>
                     </div>
                     <SeloComPonto tom={c.is_active ? "sucesso" : "neutro"}>{c.is_active ? "Ativa" : "Desativada"}</SeloComPonto>

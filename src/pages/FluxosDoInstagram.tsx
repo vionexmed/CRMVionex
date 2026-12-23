@@ -34,10 +34,10 @@ export default function FluxosDoInstagram() {
   const [excluindo, setExcluindo] = useState<FluxoDoInstagram | null>(null);
 
   const ajustes = useMemo(() => lerConfig(atendente?.config), [atendente?.config]);
-  const novo = (m: Pick<ModeloDeFluxo, "nome" | "fluxo">) => agir(async () => navegar(enderecoDe(await criar.mutateAsync({ nome: m.nome === "Em branco" ? "Novo fluxo" : m.nome, fluxo: m.fluxo }))), { erro: "Não foi possível criar o fluxo" });
-  const apagar = async () => { if (await agir(() => excluir.mutateAsync(excluindo!.id), { ok: "Fluxo excluído", erro: "Não foi possível excluir o fluxo" })) setExcluindo(null); };
+  const novo = (m: Pick<ModeloDeFluxo, "nome" | "fluxo">) => agir(async () => navegar(enderecoDe(await criar.mutateAsync({ nome: m.nome === "Em branco" ? "Novo fluxo" : m.nome, fluxo: m.fluxo }))), { erro: "Não deu para criar o fluxo" });
+  const apagar = async () => { if (await agir(() => excluir.mutateAsync(excluindo!.id), { ok: "Fluxo excluído", erro: "Não deu para excluir o fluxo" })) setExcluindo(null); };
 
-  if (isError) return <div className="p-4 md:p-6"><ErrorState titulo="Não foi possível carregar os fluxos" onTentarNovamente={() => void refetch()} /></div>;
+  if (isError) return <div className="p-4 md:p-6"><ErrorState titulo="Não deu para carregar os fluxos" onTentarNovamente={() => void refetch()} /></div>;
   if (isPending) return <div className="p-4 md:p-6"><LoadingState linhas={6} /></div>;
 
   const ligados = fluxos.filter((f) => f.ligado);
@@ -80,7 +80,7 @@ export default function FluxosDoInstagram() {
                   )}
                   <div className="relative z-10 flex shrink-0 items-center gap-1 sm:gap-2">
                     <Switch checked={f.ligado} disabled={salvar.isPending || (!f.ligado && !!impede)} aria-label={`${f.ligado ? "Desligar" : "Ligar"} ${f.nome}`}
-                      onCheckedChange={(ligado) => void agir(() => salvar.mutateAsync({ id: f.id, ligado }), { ok: ligado ? "Fluxo ligado" : "Fluxo desligado", erro: "Não foi possível mudar o fluxo" })} />
+                      onCheckedChange={(ligado) => void agir(() => salvar.mutateAsync({ id: f.id, ligado }), { ok: ligado ? "Fluxo ligado" : "Fluxo desligado", erro: "Não deu para mudar o fluxo" })} />
                     <MenuDeLinha rotulo={`Mais ações de ${f.nome}`} acoes={[
                       { rotulo: "Abrir", icone: <Pencil aria-hidden="true" className="h-4 w-4" />, onSelect: () => navegar(enderecoDe(f.id)) },
                       { rotulo: "Duplicar", icone: <Copy aria-hidden="true" className="h-4 w-4" />, onSelect: () => void novo({ nome: `${f.nome.slice(0, 70)} (cópia)`, fluxo: f.fluxo }) },

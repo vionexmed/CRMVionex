@@ -247,7 +247,7 @@ export function GraficoEvolucao({
             <div className="flex gap-1">
               <dt>Melhor dia</dt>
               <dd className="font-semibold text-foreground tabular-nums">
-                {diaCurto(dataDoDia(melhor.dia))} · {formatarNumero(melhor.valor)} {nome(melhor.valor)}
+                {diaCurto(dataDoDia(melhor.dia))}, {formatarNumero(melhor.valor)} {nome(melhor.valor)}
               </dd>
             </div>
           )}

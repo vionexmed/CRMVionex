@@ -37,7 +37,7 @@ export function RecebimentoPorPix({ soLeitura = false }: { soLeitura?: boolean }
     if (erros.chave || erros.nome) { setTentou(true); return; }
     setTentou(false);
     void agir(() => salvar.mutateAsync({ settings: { recebimento: vazio ? null : { tipo: form.tipo, chave: chave!, nome: form.nome.trim() } } }),
-      { ok: vazio ? "Chave Pix removida" : "Chave Pix salva", erro: "Não foi possível salvar a chave" });
+      { ok: vazio ? "Chave Pix removida" : "Chave Pix salva", erro: "Não deu para salvar a chave" });
   };
 
   return (

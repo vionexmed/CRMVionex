@@ -42,7 +42,7 @@ export default function Agente() {
   const titulo = conversas.find((c) => c.id === id)?.titulo ?? SEM_TITULO;
   const apagar = async () => {
     const c = apagando;
-    if (c && await agir(() => agenteApi.excluir(c.id), { ok: "Conversa excluída", erro: "Não foi possível excluir" })) {
+    if (c && await agir(() => agenteApi.excluir(c.id), { ok: "Conversa excluída", erro: "Não deu para excluir" })) {
       if (c.id === id) comecar();
       void cache.invalidateQueries({ queryKey: chaveDasConversas });
       setApagando(null);
@@ -57,7 +57,7 @@ export default function Agente() {
           <Button className="w-full" onClick={comecar}><Plus aria-hidden="true" />Nova conversa</Button>
         </div>
         <nav aria-label="Conversas guardadas" className="min-h-0 flex-1 overflow-y-auto px-2 pb-4">
-          {isError ? <ErrorState titulo="Não foi possível carregar as conversas" onTentarNovamente={() => void refetch()} /> : isPending ? <LoadingState linhas={5} />
+          {isError ? <ErrorState titulo="Não deu para carregar as conversas" onTentarNovamente={() => void refetch()} /> : isPending ? <LoadingState linhas={5} />
             : conversas.length === 0 ? <p className="px-2 py-4 text-sm text-muted-foreground">Suas conversas ficam guardadas aqui. Só você as vê.</p>
             : grupos.map((g) => (
               <section key={g.rotulo} className="mt-3">

@@ -21,13 +21,13 @@ export function AgenteTab({ orgId }: { orgId: string | null }) {
   const { data, isError, refetch } = useQuery({ queryKey: chave, enabled: !!orgId && !!ligada, queryFn: () => agenteApi.quemAltera(orgId!) });
 
   if (ligada === false) return <BarraDeMensagem>O agente de IA não faz parte do plano da sua empresa.</BarraDeMensagem>;
-  if (isError) return <ErrorState titulo="Não foi possível carregar esta configuração" onTentarNovamente={() => void refetch()} />;
+  if (isError) return <ErrorState titulo="Não deu para carregar esta configuração" onTentarNovamente={() => void refetch()} />;
   if (!data) return <LoadingState linhas={3} />;
 
   const escolher = async (quem: QuemAltera) => {
     if (quem === data) return;
     cache.setQueryData(chave, quem);
-    if (!(await agir(() => agenteApi.definirQuemAltera(quem), { ok: "Configuração salva", erro: "Não foi possível salvar" }))) cache.setQueryData(chave, data);
+    if (!(await agir(() => agenteApi.definirQuemAltera(quem), { ok: "Configuração salva", erro: "Não deu para salvar" }))) cache.setQueryData(chave, data);
   };
   return (
     <Card>

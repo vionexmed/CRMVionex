@@ -203,7 +203,7 @@ export function FormularioDeNegocio({ aberto, onFechar, negocio, etapas, etapaIn
       onFechar();
       if (id) onCriado?.(id);
     } catch (erro: unknown) {
-      toast({ title: "Não foi possível salvar o negócio", description: mensagemErro(erro), variant: "destructive" });
+      toast({ title: "Não deu para salvar o negócio", description: mensagemErro(erro), variant: "destructive" });
     } finally {
       setSalvando(false);
     }
@@ -221,7 +221,7 @@ export function FormularioDeNegocio({ aberto, onFechar, negocio, etapas, etapaIn
           <div className="space-y-4">
             <div className="space-y-1.5">
               <Label htmlFor="negocio-titulo">Título</Label>
-              <Input id="negocio-titulo" autoFocus={!editando} value={form.title} onChange={(e) => mudar({ title: e.target.value })} placeholder="Ex.: Plano anual · Mercado Vitória" />
+              <Input id="negocio-titulo" autoFocus={!editando} value={form.title} onChange={(e) => mudar({ title: e.target.value })} placeholder="Ex.: Plano anual, Mercado Vitória" />
             </div>
             <div className="grid grid-cols-[minmax(0,1fr)_7rem] gap-3">
               <div className="space-y-1.5">

@@ -21,7 +21,7 @@ export function Papeis() {
                   <TableCell key={p.valor} className="text-center">
                     {r.quem.includes(p.valor)
                       ? <><Check aria-hidden="true" className="mx-auto h-4 w-4 text-primary" /><span className="sr-only">Sim</span></>
-                      : <><span aria-hidden="true" className="text-muted-foreground">—</span><span className="sr-only">Não</span></>}
+                      : <span className="text-muted-foreground">Não</span>}
                   </TableCell>
                 ))}
               </TableRow>

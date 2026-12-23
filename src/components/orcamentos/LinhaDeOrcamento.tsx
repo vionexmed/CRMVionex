@@ -26,7 +26,7 @@ export function LinhaDeOrcamento({ orcamento: o, aoAbrir, noNegocio = false }: {
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-semibold">{noNegocio ? o.titulo || codigo : nome}</span>
           <span className="block truncate text-xs text-muted-foreground">
-            {noNegocio ? (o.titulo ? codigo : nome) : [codigo, apoio].filter((x) => x && x !== "—").join(" · ")}
+            {noNegocio ? (o.titulo ? codigo : nome) : [codigo, apoio].filter(Boolean).join(", ")}
           </span>
         </span>
         <span className="flex shrink-0 flex-col items-end">

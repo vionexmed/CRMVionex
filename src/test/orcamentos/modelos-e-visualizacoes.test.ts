@@ -1,6 +1,6 @@
 /**
  * Modelos de orçamento e o resumo de visualizações: a conversão que vira
- * número na tela do cliente, e o texto "Visualizado 3 vezes · a última ontem".
+ * número na tela do cliente, e o texto "Visto 3 vezes, a última ontem".
  */
 import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync } from "node:fs";
@@ -39,10 +39,10 @@ describe("visualizações", () => {
   });
   it("resumo com contador e última abertura", () => {
     expect(resumoDeVisualizacoes({ visualizacoes: 3, ultima_visualizacao_em: new Date(2026, 9, 10, 18, 40).toISOString() }, agora))
-      .toBe("Visualizado 3 vezes · a última ontem, 18:40");
+      .toBe("Visto 3 vezes, a última ontem, 18:40");
   });
   it("sem a coluna nova não inventa número; nunca aberto devolve null", () => {
-    expect(resumoDeVisualizacoes({ visto_em: new Date(2026, 9, 10, 18, 40).toISOString() }, agora)).toBe("Visualizado · ontem, 18:40");
+    expect(resumoDeVisualizacoes({ visto_em: new Date(2026, 9, 10, 18, 40).toISOString() }, agora)).toBe("Visto ontem, 18:40");
     expect(resumoDeVisualizacoes({ visualizacoes: 0, visto_em: null }, agora)).toBeNull();
   });
 });

@@ -102,9 +102,9 @@ describe("telefone", () => {
   });
 
   it("sem telefone mostra travessão", () => {
-    expect(formatarTelefone(null)).toBe("—");
-    expect(formatarTelefone("")).toBe("—");
-    expect(formatarTelefone("   ")).toBe("—");
+    expect(formatarTelefone(null)).toBe("");
+    expect(formatarTelefone("")).toBe("");
+    expect(formatarTelefone("   ")).toBe("");
   });
 
   /**
@@ -133,7 +133,7 @@ describe("e-mail", () => {
   });
 
   it("sem e-mail mostra travessão", () => {
-    expect(formatarEmail(null)).toBe("—");
+    expect(formatarEmail(null)).toBe("");
   });
 });
 

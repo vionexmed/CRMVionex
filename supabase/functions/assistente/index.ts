@@ -68,6 +68,6 @@ Deno.serve(async (req) => {
     return feito.ok ? json(feito.valor) : json({ error: feito.erro }, feito.status);
   } catch (e) {
     console.error("assistente", e instanceof Error ? e.message : e);
-    return json({ error: "Não foi possível ler esta conversa. Tente de novo." }, 500);
+    return json({ error: "Não deu para ler esta conversa. Tente de novo." }, 500);
   }
 });

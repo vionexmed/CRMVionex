@@ -159,7 +159,7 @@ export const atendimentoApi = {
   /** Cadastra quem escreveu e liga a ele as mensagens que já existem. */
   cadastrarDaConversa: async (canal: CanalAtendimento, identidade: string, nome: string): Promise<string> => {
     const { data, error } = await supabase.rpc("cadastrar_da_conversa", { _canal: canal, _identidade: identidade, _nome: nome });
-    if (error?.code === "PGRST202") throw new Error("O cadastro pela conversa depende de uma atualização do banco que ainda não foi aplicada.");
+    if (error?.code === "PGRST202") throw new Error("Cadastrar pela conversa ainda não está liberado. Avise quem administra o CRM.");
     if (error) throw error;
     return data;
   },

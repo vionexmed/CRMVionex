@@ -17,7 +17,7 @@ import { formatarNumero, formatarTempoRelativo, pluralizar } from "@/lib/formato
  */
 export default function FluxoAutomatico() {
   const { data, isPending, isError, refetch } = useAtendente();
-  if (isError) return <div className="p-4 md:p-6"><ErrorState titulo="Não foi possível carregar o fluxo" onTentarNovamente={() => void refetch()} /></div>;
+  if (isError) return <div className="p-4 md:p-6"><ErrorState titulo="Não deu para carregar o fluxo" onTentarNovamente={() => void refetch()} /></div>;
   if (isPending) return <div className="p-4 md:p-6"><LoadingState linhas={6} /></div>;
   return <ReactFlowProvider><DoWhatsApp gravado={data} /></ReactFlowProvider>;
 }

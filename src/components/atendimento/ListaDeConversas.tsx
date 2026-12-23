@@ -158,7 +158,7 @@ export function ListaDeConversas({
             <EmptyState
               icone={Inbox}
               titulo={filtrando ? "Nenhuma conversa aqui" : "Nenhuma conversa ainda"}
-              descricao={filtrando ? "Nada corresponde à busca e aos filtros atuais." : "Quando alguém escrever por WhatsApp ou Instagram, a conversa aparece aqui."}
+              descricao={filtrando ? "Nada com essa busca e esses filtros." : "Quando alguém escrever por WhatsApp ou Instagram, a conversa aparece aqui."}
             />
             {filtrando && (
               <div className="-mt-4 flex justify-center">

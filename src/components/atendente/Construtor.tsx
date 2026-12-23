@@ -125,7 +125,7 @@ export function Construtor({ salva, rascunho, modelos: prontos, ligado, salvando
       <div role="toolbar" data-fiel aria-label="Fluxo automático" className="nokey flex min-h-14 shrink-0 items-center gap-2 overflow-x-auto border-b border-border bg-card px-4 py-2 md:px-5">
         {antes}
         <Switch aria-labelledby={rotulo} checked={ligado} disabled={salvando || (!ligado && !!bloqueio)}
-          onCheckedChange={(v) => void gravar(v, { ok: `Fluxo automático ${v ? "ligado" : "desligado"}`, erro: "Não foi possível mudar o fluxo automático" })} />
+          onCheckedChange={(v) => void gravar(v, { ok: `Fluxo automático ${v ? "ligado" : "desligado"}`, erro: "Não deu para mudar o fluxo automático" })} />
         <p data-traco className="mr-auto shrink-0 whitespace-nowrap text-sm">
           <span id={rotulo} className="font-semibold">{ligado ? "Ligado" : "Desligado"}</span>
           {situacao && <span className="ml-2 text-muted-foreground max-[1400px]:hidden">{situacao}</span>}
@@ -149,7 +149,7 @@ export function Construtor({ salva, rascunho, modelos: prontos, ligado, salvando
         <Button variant="outline" className="shrink-0" onClick={() => setModelos(true)}><LayoutList aria-hidden="true" /><span className="max-sm:sr-only">Modelos</span></Button>
         <Button variant="outline" className="shrink-0" onClick={() => setAjuste("horario")}><Settings2 aria-hidden="true" /><span className="max-sm:sr-only">Ajustes</span></Button>
         <Button variant="outline" className="shrink-0" aria-pressed={testando} onClick={() => { setEscolhido(null); setTestando((t) => !t); }}><Play aria-hidden="true" /><span className="max-sm:sr-only">Testar</span></Button>
-        <Button className="shrink-0" disabled={!mudou || salvando} onClick={() => void gravar(ligado, { ok: "Fluxo salvo", erro: "Não foi possível salvar o fluxo" })}>Salvar</Button>
+        <Button className="shrink-0" disabled={!mudou || salvando} onClick={() => void gravar(ligado, { ok: "Fluxo salvo", erro: "Não deu para salvar o fluxo" })}>Salvar</Button>
       </div>
       {recados.some(Boolean) && <div className="space-y-2 border-b border-border bg-card px-4 py-2 md:px-5">{recados}</div>}
 

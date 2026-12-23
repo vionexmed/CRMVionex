@@ -31,20 +31,20 @@ export function Equipes({ orgId, equipes, vinculos, pessoas, isAdmin, reler }: {
   const criar = async (e: FormEvent) => {
     e.preventDefault();
     if (!nome.trim()) return;
-    if (await agir(() => gravar(supabase.from("teams").insert({ org_id: orgId, name: nome.trim() })), { ok: "Equipe criada", erro: "Não foi possível criar a equipe" })) setNome("");
+    if (await agir(() => gravar(supabase.from("teams").insert({ org_id: orgId, name: nome.trim() })), { ok: "Equipe criada", erro: "Não deu para criar a equipe" })) setNome("");
     reler();
   };
 
   const alternar = async (equipe: string, pessoa: string, dentro: boolean) => {
     await agir(() => dentro
       ? gravar(supabase.from("team_members").delete().eq("team_id", equipe).eq("user_id", pessoa))
-      : gravar(supabase.from("team_members").insert({ team_id: equipe, user_id: pessoa })), { erro: "Não foi possível mudar a equipe" });
+      : gravar(supabase.from("team_members").insert({ team_id: equipe, user_id: pessoa })), { erro: "Não deu para mudar a equipe" });
     reler();
   };
 
   const excluir = async () => {
     if (!excluindo) return;
-    await agir(() => gravar(supabase.from("teams").delete().eq("id", excluindo.id)), { ok: "Equipe excluída", erro: "Não foi possível excluir a equipe" });
+    await agir(() => gravar(supabase.from("teams").delete().eq("id", excluindo.id)), { ok: "Equipe excluída", erro: "Não deu para excluir a equipe" });
     setExcluindo(null);
     reler();
   };

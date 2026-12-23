@@ -7,23 +7,23 @@ import { saudacao } from "@/components/inicio/saudacao";
 const FRASES = {
   "Bom dia": [
     "Veja primeiro quem está esperando você.",
-    "Café na mão, agenda do dia na tela.",
+    "Comece pela agenda de hoje.",
     "Comece por quem está mais perto de fechar.",
-    "O que você resolver agora adianta o resto do dia.",
-    "Seu dia já está organizado aqui dentro.",
+    "Resolva primeiro o que ficou atrasado.",
+    "Suas tarefas de hoje já estão na lista.",
   ],
   "Boa tarde": [
     "Ainda dá tempo de fechar mais uma.",
-    "Um retorno agora pode virar venda hoje.",
-    "Tem cliente esperando uma boa notícia sua.",
+    "Retorne quem ficou sem resposta de manhã.",
+    "Veja quem está esperando você responder.",
     "Continue de onde parou.",
     "Veja o que já andou e o que falta para hoje.",
   ],
   "Boa noite": [
     "Deixe o amanhã pronto em poucos minutos.",
-    "Hora de ver o que o dia rendeu.",
-    "Mais uma olhada e o dia está fechado.",
-    "O que for anotado hoje não se perde amanhã.",
+    "Veja como foi o dia.",
+    "Confira o que ficou para amanhã.",
+    "Anote o que ficou combinado hoje.",
   ],
 } as const;
 

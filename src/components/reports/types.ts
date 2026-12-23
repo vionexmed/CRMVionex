@@ -49,8 +49,8 @@ export const fmt = (v: number) => formatarMoedaInteira(v);
 
 export const pct = (n: number, d: number) => (d > 0 ? Math.round((n / d) * 100) : 0);
 
-/** "44%", ou "—" quando não há sobre o que calcular: 0% afirmaria que nada deu certo. */
-export const taxa = (n: number, d: number) => (d > 0 ? `${pct(n, d)}%` : "—");
+/** "44%", ou "Sem dados" quando não há sobre o que calcular: 0% afirmaria que nada deu certo. */
+export const taxa = (n: number, d: number) => (d > 0 ? `${pct(n, d)}%` : "Sem dados");
 
 /**
  * A paleta de série, SÓ em token e sempre nesta ordem.

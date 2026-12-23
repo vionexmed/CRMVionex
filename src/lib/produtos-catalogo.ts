@@ -90,7 +90,7 @@ export function resumoDeVendas(
   if (tipo === "unico") return vendas > 0 ? vendasTexto : `Sem vendas em ${mes}`;
   const partes = [`${clientes} ${nomeClientes}`];
   if (vendas > 0) partes.push(vendasTexto);
-  return partes.join(" · ");
+  return partes.join(", ");
 }
 
 /** Ao lado do preço: "/mês", "/mês por unidade", mas "único" sem barra. */

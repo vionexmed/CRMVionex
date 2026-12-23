@@ -27,7 +27,7 @@ export function VisaoAtendimento({ d }: { d: DadosDoPainel }) {
         <IndicadorDeMetrica chave="taxaEntrega" d={d} />
       </GradeDeIndicadores>
       <GradeDeRelatorio>
-        <CartaoDeRelatorio titulo="Mensagens por dia" descricao="Recebidas no período" carregando={d.carregandoCharts} vazio={!d.charts && "Não foi possível carregar."}>
+        <CartaoDeRelatorio titulo="Mensagens por dia" descricao="Recebidas no período" carregando={d.carregandoCharts} vazio={!d.charts && "Não deu para carregar."}>
           <GraficoEvolucao
             titulo="Mensagens recebidas por dia"
             unidade={{ singular: "mensagem", plural: "mensagens" }}

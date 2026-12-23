@@ -56,10 +56,10 @@ export function IndicadorDeMetrica({ chave, d, extra, tom, selecionado, onClick 
   return (
     <CartaoDeIndicador
       rotulo={t.label}
-      valor={d.carregando ? <Skeleton className="h-6 w-20" /> : m?.value == null ? "—" : formatValue(m.value, formato)}
+      valor={d.carregando ? <Skeleton className="h-6 w-20" /> : m?.value == null ? "Sem dados" : formatValue(m.value, formato)}
       subtexto={
-        [mudou && (extra ? mudou : `${mudou} vs. ${d.rotulos.comparacao}`), extra].filter(Boolean).join(" · ")
-        || (t.noComparison ? "no momento" : m?.value == null && !d.carregando ? "sem dados no período" : "no período")
+        [mudou && (extra ? mudou : `${mudou} vs. ${d.rotulos.comparacao}`), extra].filter(Boolean).join(", ")
+        || (t.noComparison ? "no momento" : "no período")
       }
       tom={tom} selecionado={selecionado} onClick={abrir} info={t.hint}
     />

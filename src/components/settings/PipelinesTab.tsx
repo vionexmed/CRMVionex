@@ -74,7 +74,7 @@ export function PipelinesTab({ orgId }: { orgId: string | null }) {
         supabase.from("pipelines").insert({ org_id: orgId, name: nome, is_default: pipelines.length === 0 }).select().single(),
       );
       if (criado) setSelectedPipeline(criado.id);
-    }, { ok: "Funil criado", detalhe: "Agora acrescente as etapas.", erro: "Não foi possível criar o funil" });
+    }, { ok: "Funil criado", detalhe: "Agora acrescente as etapas.", erro: "Não deu para criar o funil" });
     if (ok) setNewPipelineName("");
     await atualizar();
   };
@@ -87,7 +87,7 @@ export function PipelinesTab({ orgId }: { orgId: string | null }) {
       org_id: orgId, pipeline_id: selectedPipeline, name: nome,
       order: maxOrder + 1, color: COR_PADRAO_DE_ETAPA,
       win_probability: Math.max(0, Math.min(100, parseFloat(newStageProb) || 0)),
-    })), { ok: "Etapa adicionada", erro: "Não foi possível adicionar a etapa" });
+    })), { ok: "Etapa adicionada", erro: "Não deu para adicionar a etapa" });
     if (ok) { setNewStageName(""); setNewStageProb(""); }
     await atualizar();
   };
@@ -106,7 +106,7 @@ export function PipelinesTab({ orgId }: { orgId: string | null }) {
     const patch: MudancaDeEtapa = name === undefined ? resto : name.trim() ? { ...resto, name: name.trim() } : resto;
     if (Object.keys(patch).length > 0) {
       await agir(() => gravar(supabase.from("pipeline_stages").update(patch).eq("id", id)),
-        { erro: "Não foi possível salvar a etapa" });
+        { erro: "Não deu para salvar a etapa" });
     }
     await atualizar();
     // Só descarta o que foi gravado: quem já está digitando no campo ao lado criou um
@@ -134,7 +134,7 @@ export function PipelinesTab({ orgId }: { orgId: string | null }) {
     }) }));
     await agir(() => Promise.all(mudaram.map(({ s, i }) =>
       gravar(supabase.from("pipeline_stages").update({ order: i }).eq("id", s.id)))),
-    { erro: "Não foi possível mudar a ordem" });
+    { erro: "Não deu para mudar a ordem" });
     await atualizar();
   };
 
@@ -142,7 +142,7 @@ export function PipelinesTab({ orgId }: { orgId: string | null }) {
     const motivo = newLossReason.trim();
     if (!orgId || !motivo) return;
     const ok = await agir(() => gravar(supabase.from("loss_reasons").insert({ org_id: orgId, label: motivo })),
-      { ok: "Motivo adicionado", erro: "Não foi possível adicionar o motivo" });
+      { ok: "Motivo adicionado", erro: "Não deu para adicionar o motivo" });
     if (ok) setNewLossReason("");
     await atualizar();
   };
@@ -158,7 +158,7 @@ export function PipelinesTab({ orgId }: { orgId: string | null }) {
     setExcluindo({
       tipo, id, nome,
       impedimento: error
-        ? "Não foi possível conferir se há negócios vinculados. Tente de novo."
+        ? "Não deu para conferir se há negócios vinculados. Tente de novo."
         : n > 0
           ? `Há ${n} ${pluralizar(n, "negócio")} ${tipo === "funil" ? "neste funil" : "nesta etapa"}, contando ganhos e perdidos. Mova-os antes de excluir.`
           : null,
@@ -179,7 +179,7 @@ export function PipelinesTab({ orgId }: { orgId: string | null }) {
       }
     }, {
       ok: tipo === "funil" ? "Funil excluído" : tipo === "etapa" ? "Etapa excluída" : "Motivo excluído",
-      erro: "Não foi possível excluir",
+      erro: "Não deu para excluir",
     });
     setExcluindo(null);
     await atualizar();
@@ -191,7 +191,7 @@ export function PipelinesTab({ orgId }: { orgId: string | null }) {
     if (e.key === "Enter") { e.preventDefault(); acao(); }
   };
 
-  if (isError) return <ErrorState titulo="Não foi possível carregar os funis" onTentarNovamente={() => void refetch()} />;
+  if (isError) return <ErrorState titulo="Não deu para carregar os funis" onTentarNovamente={() => void refetch()} />;
   if (isPending) return <LoadingState linhas={5} />;
 
   return (

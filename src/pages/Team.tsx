@@ -34,7 +34,7 @@ export default function Team() {
 
   return (
     <TelaDaSecao actions={isAdmin && orgId ? <Button onClick={() => setConvidando(true)}><UserPlus aria-hidden="true" />Convidar</Button> : undefined}>
-      {isError ? <ErrorState titulo="Não foi possível carregar a equipe" onTentarNovamente={() => void refetch()} />
+      {isError ? <ErrorState titulo="Não deu para carregar a equipe" onTentarNovamente={() => void refetch()} />
         : isPending || !orgId ? <LoadingState linhas={5} />
         : (
           <Tabs value={aba} onValueChange={(v) => setAba(v as (typeof ABAS)[number])}>

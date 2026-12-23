@@ -38,12 +38,12 @@ export function MarcaDaEmpresa({ soLeitura }: { soLeitura: boolean }) {
       const { error } = await supabase.storage.from("email-logos").upload(caminho, imagem, { contentType: "image/png" });
       if (error) throw error;
       setMarca({ ...lida, logo: supabase.storage.from("email-logos").getPublicUrl(caminho).data.publicUrl });
-    }, { erro: "Não foi possível usar esta logo" });
+    }, { erro: "Não deu para usar esta logo" });
     setEnviando(false);
   };
   const gravar = (e: FormEvent) => {
     e.preventDefault();
-    void agir(() => salvar.mutateAsync({ settings: { marca } }), { ok: "O CRM está com a cara da sua empresa", erro: "Não foi possível salvar" });
+    void agir(() => salvar.mutateAsync({ settings: { marca } }), { ok: "O CRM está com a cara da sua empresa", erro: "Não deu para salvar" });
   };
   const cores = [...new Set([...marca.cores, ...(marca.cor ? [marca.cor] : [])])];
 

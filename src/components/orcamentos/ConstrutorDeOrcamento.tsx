@@ -170,7 +170,7 @@ function Formulario({ orcamento, base, dealId, contactIdInicial, aoCriar, aoFech
       aoFechar();
     } catch (erro) {
       setSalvando(false);
-      toast({ title: "Não foi possível salvar o orçamento", description: mensagemErro(erro), variant: "destructive" });
+      toast({ title: "Não deu para salvar o orçamento", description: mensagemErro(erro), variant: "destructive" });
     }
   };
 

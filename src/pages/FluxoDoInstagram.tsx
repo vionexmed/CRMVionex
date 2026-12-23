@@ -23,7 +23,7 @@ export default function FluxoDoInstagram() {
   const { id = "" } = useParams();
   const { user } = useAuth();
   const fluxo = useFluxoDoInstagram(id), atendente = useAtendente();
-  if (fluxo.isError || atendente.isError) return <div className="p-4 md:p-6"><ErrorState titulo="Não foi possível carregar o fluxo" onTentarNovamente={() => { void fluxo.refetch(); void atendente.refetch(); }} /></div>;
+  if (fluxo.isError || atendente.isError) return <div className="p-4 md:p-6"><ErrorState titulo="Não deu para carregar o fluxo" onTentarNovamente={() => { void fluxo.refetch(); void atendente.refetch(); }} /></div>;
   if (fluxo.isPending || atendente.isPending) return <div className="p-4 md:p-6"><LoadingState linhas={6} /></div>;
   if (!fluxo.data) return <EmptyState icone={Instagram} titulo="Este fluxo não existe mais" acao={<Button variant="outline" asChild><Link to={LISTA}>Ver os fluxos</Link></Button>} />;
   return <ReactFlowProvider key={id}><Editor fluxo={fluxo.data} gravado={atendente.data} eu={user?.id ?? ""} /></ReactFlowProvider>;
@@ -41,7 +41,7 @@ function Editor({ fluxo: f, gravado, eu }: { fluxo: Gravado; gravado: ReturnType
   const renomear = async () => {
     const novo = nome.trim();
     if (!novo || novo === f.nome) { setNome(f.nome); return; }
-    if (!await agir(() => salvar.mutateAsync({ id: f.id, nome: novo }), { erro: "Não foi possível mudar o nome" })) setNome(f.nome);
+    if (!await agir(() => salvar.mutateAsync({ id: f.id, nome: novo }), { erro: "Não deu para mudar o nome" })) setNome(f.nome);
   };
   const conectar = <Button variant="ghost" size="sm" asChild><Link to="/settings/integrations">{conta ? "Reconectar" : "Conectar"}</Link></Button>;
   return (

@@ -304,8 +304,11 @@ diagnosticável apareceu como `[object Object]`, em 12 lugares de 6 telas.
 
 ### O título da aba do navegador tem um dono só
 
-`TituloDaAba` escreve "Página · IA BRAZIL" (ou o nome da empresa que pôs a marca) a partir do menu e de `secoes.ts`. Página cujo nome é um
+`TituloDaAba` escreve só o nome da página, a partir do menu e de `secoes.ts`. Página cujo nome é um
 dado usa `useTituloDaAba`. Rota nova fora do menu entra em `FORA_DO_MENU` (`lib/titulo-da-aba.ts`).
+- **Frases:** curtas, em português de conversa. Sem travessão (—), sem " · " entre pedaços (vírgula resolve),
+  "Não deu para…" no lugar de "Não foi possível…". Vazio fica vazio, e indicador sem número diz "Sem dados".
+  Inglês do banco vai para o console, por `mensagemErro`. Quem confere é `src/test/frases.test.ts`.
 
 ---
 

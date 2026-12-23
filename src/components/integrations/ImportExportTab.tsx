@@ -33,7 +33,7 @@ export function ImportExportTab({ orgId }: { orgId: string | null }) {
       exportarCSV(linhas, `${t.arquivo}-${chaveDoDia(new Date())}`);
       toast({ title: `${formatarNumero(linhas.length)} ${pluralizar(linhas.length, t.unidade)} na planilha` });
     } catch (e: unknown) {
-      toast({ title: "Não foi possível exportar", description: mensagemErro(e), variant: "destructive" });
+      toast({ title: "Não deu para exportar", description: mensagemErro(e), variant: "destructive" });
     } finally {
       setExportando(null);
     }

@@ -119,7 +119,7 @@ export function PainelDoPeriodo({ visao, acoesEm }: { visao: "geral" | "atendime
       </>, acoesEm)}
       {(error || erroDosGraficos) && (
         <BarraDeMensagem tom="perigo" acao={<Button variant="outline" size="sm" onClick={() => { void refetch(); void recarregarGraficos(); }}>Tentar de novo</Button>}>
-          Não foi possível carregar {error ? "as métricas" : "os gráficos"}: {mensagemErro(error ?? erroDosGraficos)}
+          Não deu para carregar {error ? "as métricas" : "os gráficos"}: {mensagemErro(error ?? erroDosGraficos)}
         </BarraDeMensagem>
       )}
 

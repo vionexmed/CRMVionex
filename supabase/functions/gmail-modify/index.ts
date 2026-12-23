@@ -229,7 +229,7 @@ Deno.serve(async (req) => {
         : contas;
 
       let aplicou = false;
-      let ultimoErro = "não foi possível aplicar em nenhuma das contas conectadas";
+      let ultimoErro = "não deu para aplicar em nenhuma das contas conectadas";
 
       for (const conta of ordem) {
         if (!tokenDe.has(conta)) continue;

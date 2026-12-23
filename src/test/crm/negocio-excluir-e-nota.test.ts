@@ -45,7 +45,7 @@ describe("excluir negócio conta os vínculos antes", () => {
   });
 
   it("a tela mostra o erro real, não [object Object]", () => {
-    expect(tela).toContain('erro: "Não foi possível excluir o negócio"');
+    expect(tela).toContain('erro: "Não deu para excluir o negócio"');
     expect(semComentarios(ler("src/hooks/useAcao.ts"))).toContain("mensagemErro(");
     expect(tela).not.toContain("e instanceof Error ? e.message : String(e)");
   });

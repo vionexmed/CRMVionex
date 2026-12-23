@@ -56,8 +56,8 @@ export function CartaoDoSlack() {
     const ok = await agir(
       () => novo ? chamarFuncao("validate-slack-webhook", { webhook_url: novo, channel: cfg?.config?.channel ?? "", stale_days: Number(dias) }) : mudar({ stale_days: Number(dias) }, true),
       novo
-        ? { ok: "Slack conectado", detalhe: "Uma mensagem de teste acabou de chegar no canal.", erro: "Não foi possível conectar" }
-        : { ok: "Slack atualizado", erro: "Não foi possível salvar" },
+        ? { ok: "Slack conectado", detalhe: "Uma mensagem de teste acabou de chegar no canal.", erro: "Não deu para conectar" }
+        : { ok: "Slack atualizado", erro: "Não deu para salvar" },
     );
     setSalvando(false);
     if (!ok) return;
@@ -66,7 +66,7 @@ export function CartaoDoSlack() {
   };
 
   const alternar = async (ligado: boolean) => {
-    await agir(() => mudar({}, ligado), { erro: "Não foi possível mudar a integração" });
+    await agir(() => mudar({}, ligado), { erro: "Não deu para mudar a integração" });
     void reler();
   };
 

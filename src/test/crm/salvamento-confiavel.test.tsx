@@ -51,11 +51,11 @@ afterEach(() => cleanup());
 
 describe("salvamento confirmado", () => {
   it("INSERT com erro preserva rascunho e mostra erro sem sucesso", async () => {
-    transport.insert.mockResolvedValue({ data: null, error: { message: "Não foi possível salvar" } });
+    transport.insert.mockResolvedValue({ data: null, error: { message: "Não deu para salvar" } });
     setupDrawer();
     fireEvent.click(screen.getByRole("button", { name: "Adicionar" }));
     await waitFor(() => expect(screen.getByPlaceholderText("Título")).toHaveValue("Ligar amanhã"));
-    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Não foi possível salvar"));
+    await waitFor(() => expect(screen.getByRole("alert")).toHaveTextContent("Não deu para salvar"));
     expect(screen.getByPlaceholderText("Descrição...")).toHaveValue("Revisar proposta");
     expect(screen.queryByText("Atividade adicionada")).not.toBeInTheDocument();
     expect(screen.getByPlaceholderText("Título")).toHaveFocus();
@@ -106,7 +106,7 @@ describe("salvamento confirmado", () => {
   it("offline informa que o salvamento depende da conexão, sem prometer sincronização", () => {
     Object.defineProperty(navigator, "onLine", { configurable: true, value: false });
     render(<OfflineDetector />);
-    expect(screen.getByRole("alert")).toHaveTextContent(/conexão/i);
+    expect(screen.getByRole("alert")).toHaveTextContent(/sem internet.*não será salvo/i);
     expect(screen.getByRole("alert")).not.toHaveTextContent(/serão sincronizadas/i);
     fireEvent(window, new Event("online"));
     expect(screen.queryByRole("alert")).not.toBeInTheDocument();

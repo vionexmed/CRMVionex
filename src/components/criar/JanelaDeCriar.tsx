@@ -70,7 +70,7 @@ function NovoNegocio({ pedido, aberta, onFechar }: Janela<"negocio">) {
   // Sem as etapas o negócio nasceria fora do funil: melhor não abrir do que criar errado.
   useEffect(() => {
     if (!erro) return;
-    toast({ title: "Não foi possível abrir o novo negócio", description: mensagemErro(erro), variant: "destructive" });
+    toast({ title: "Não deu para abrir o novo negócio", description: mensagemErro(erro), variant: "destructive" });
     onFechar();
   }, [erro, onFechar, toast]);
   /** Os funis vêm com o padrão da empresa na frente. */

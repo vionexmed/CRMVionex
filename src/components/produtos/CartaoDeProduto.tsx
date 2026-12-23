@@ -30,7 +30,7 @@ export function CartaoDeProduto({ produto: p, categoria, maisVendido, metricas, 
   const preco = Number(p.preco);
   const alternar = () => agir(
     () => atualizar({ id: p.id, patch: { ativo: !p.ativo } }),
-    { ok: p.ativo ? `${p.nome} desativado` : `${p.nome} ativado`, erro: "Não foi possível alterar o produto" },
+    { ok: p.ativo ? `${p.nome} desativado` : `${p.nome} ativado`, erro: "Não deu para alterar o produto" },
   );
 
   return (
@@ -43,7 +43,7 @@ export function CartaoDeProduto({ produto: p, categoria, maisVendido, metricas, 
           <h3 className="line-clamp-2 break-words vx-titulo-item">
             <button type="button" onClick={() => aoAbrir(p)} className="text-left outline-none after:absolute after:inset-0 after:rounded-lg focus-visible:after:ring-2 focus-visible:after:ring-ring">{p.nome}</button>
           </h3>
-          <p className="mt-0.5 truncate text-xs text-muted-foreground">{[categoria, ROTULO_DO_TIPO[tipo]].filter(Boolean).join(" · ")}</p>
+          <p className="mt-0.5 truncate text-xs text-muted-foreground">{[categoria, ROTULO_DO_TIPO[tipo]].filter(Boolean).join(", ")}</p>
         </div>
         <MenuDeLinha
           rotulo={`Ações de ${p.nome}`} className="relative z-[1] -mr-2 -mt-1"

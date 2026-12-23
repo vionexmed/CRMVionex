@@ -193,7 +193,7 @@ export default function Reports() {
       {/* Só no papel: sem os filtros à vista, a folha precisa dizer o que ela mostra. */}
       <p className="hidden text-sm print:block">
         {!painel && [abas.find((a) => a.valor === aba)?.rotulo, rotuloDoPeriodo, rotuloDoIntervalo(intervalo),
-          !marketing && (pessoa ? pessoa.name || pessoa.email : "Toda a equipe"), !marketing && funil?.name].filter(Boolean).join(" · ")}
+          !marketing && (pessoa ? pessoa.name || pessoa.email : "Toda a equipe"), !marketing && funil?.name].filter(Boolean).join(", ")}
       </p>
       <Tabs value={aba} onValueChange={setAba} className="w-full min-w-0">
         <PageTabs className="vx-nao-imprime" abas={abas} />
@@ -207,8 +207,8 @@ export default function Reports() {
         ) : base.isError && !base.data ? (
           <ErrorState
             className="mt-4"
-            titulo="Não foi possível carregar os relatórios"
-            descricao="Uma das consultas falhou. Os números estariam incompletos, então não são exibidos."
+            titulo="Não deu para carregar os relatórios"
+            descricao="Parte dos números não chegou, e mostrar pela metade só confunde. Tente de novo."
             onTentarNovamente={() => void base.refetch()}
           />
         ) : (

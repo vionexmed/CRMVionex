@@ -37,7 +37,7 @@ export function EmpresaNosDocumentos({ soLeitura = false }: { soLeitura?: boolea
     e.preventDefault();
     if (cnpjInvalido) return;
     const limpa = Object.fromEntries(CAMPOS_DA_EMPRESA.map((k) => [k, k === "cnpj" && form.cnpj ? formatarCnpj(form.cnpj) : form[k].trim()]));
-    void agir(() => salvar.mutateAsync({ settings: { empresa: limpa } }), { ok: "Dados dos orçamentos atualizados", erro: "Não foi possível salvar" });
+    void agir(() => salvar.mutateAsync({ settings: { empresa: limpa } }), { ok: "Dados dos orçamentos atualizados", erro: "Não deu para salvar" });
   };
 
   return (
@@ -61,7 +61,7 @@ export function EmpresaNosDocumentos({ soLeitura = false }: { soLeitura?: boolea
               </Campo>
             ))}
             <div className="flex items-center justify-end gap-3 sm:col-span-2">
-              {isError && <p role="alert" className="text-sm text-destructive">Não foi possível carregar estes dados. Recarregue a página.</p>}
+              {isError && <p role="alert" className="text-sm text-destructive">Não deu para carregar estes dados. Recarregue a página.</p>}
               <Button type="submit" disabled={cnpjInvalido || salvar.isPending}>Salvar</Button>
             </div>
           </fieldset>

@@ -114,7 +114,7 @@ describe("precisa de atenção", () => {
   it("consulta que falhou é dita, e não vira 'tudo em dia'", async () => {
     banco.respostas = { orcamentos: { data: null, error: { message: "caiu" } } };
     montar(<Atencao dono={null} />);
-    expect(await screen.findByText(/Não foi possível carregar/)).toBeVisible();
+    expect(await screen.findByText(/Não deu para carregar/)).toBeVisible();
     expect(screen.queryByText("Tudo em dia")).toBeNull();
   });
 });

@@ -32,13 +32,12 @@ const mostrar = (chave: MetricKey, d: DadosDoPainel, props = {}) =>
   render(<MemoryRouter><IndicadorDeMetrica chave={chave} d={d} {...props} /></MemoryRouter>);
 
 describe("o indicador", () => {
-  it("zero é zero, e o que não se sabe é um traço", () => {
+  it("zero é zero, e o que não se sabe aparece por escrito", () => {
     mostrar("leadsRecebidos", dados({ leadsRecebidos: { value: 0, previous: 0 } }));
     expect(screen.getByText("0")).toBeInTheDocument();
     cleanup();
     mostrar("taxaResposta", dados({ taxaResposta: { value: null } }));
-    expect(screen.getByText("—")).toBeInTheDocument();
-    expect(screen.getByText("sem dados no período")).toBeInTheDocument();
+    expect(screen.getByText("Sem dados")).toBeInTheDocument();
   });
 
   it("a variação diz contra que dias, em pontos percentuais quando é taxa", () => {
@@ -94,10 +93,10 @@ describe("falhar não é estar vazio", () => {
     ["pessoas", (dados?: never[]) => <TabelaDePessoas dados={dados} carregando={false} />],
   ] as const)("%s: sem resposta diz que falhou; resposta vazia diz que não houve", (_nome, tela) => {
     render(tela(undefined));
-    expect(screen.getByText("Não foi possível carregar.")).toBeInTheDocument();
+    expect(screen.getByText("Não deu para carregar.")).toBeInTheDocument();
     cleanup();
     render(tela([]));
-    expect(screen.queryByText("Não foi possível carregar.")).toBeNull();
+    expect(screen.queryByText("Não deu para carregar.")).toBeNull();
   });
 
   it("carregando não afirma nada", () => {

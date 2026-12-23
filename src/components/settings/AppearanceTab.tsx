@@ -16,7 +16,7 @@ const TEMAS: { value: "light" | "dark" | "system"; label: string; icon: TipoIcon
 const DENSIDADES = [
   { value: "compact" as const, label: "Compacta", desc: "Mais linhas na tela" },
   { value: "normal" as const, label: "Normal", desc: "O padrão" },
-  { value: "comfortable" as const, label: "Confortável", desc: "Mais respiro, leitura mais fácil" },
+  { value: "comfortable" as const, label: "Confortável", desc: "Mais espaço para ler" },
 ];
 
 const opcao = (ativa: boolean) =>

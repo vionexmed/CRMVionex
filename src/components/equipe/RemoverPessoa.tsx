@@ -50,7 +50,7 @@ export function RemoverPessoa({ pessoa, pessoas, euId, onFechar, onRemovida }: {
       onFechar();
       onRemovida();
     } catch (e: unknown) {
-      toast({ title: "Não foi possível remover", description: mensagemErro(e), variant: "destructive" });
+      toast({ title: "Não deu para remover", description: mensagemErro(e), variant: "destructive" });
     } finally {
       setRemovendo(false);
     }

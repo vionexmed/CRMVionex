@@ -50,7 +50,7 @@ const atividade = (i: number, o = ""): Linha => ({
   contact: { first_name: da(NOMES, i)[0], last_name: da(NOMES, i)[1] }, deal: { title: da(TITULOS, i) }, company: { name: da(EMPRESAS, i) },
 });
 const negocio = (i: number, o = ""): Linha => ({
-  id: id("negocio", i), org_id: o, title: `${da(TITULOS, i)} · ${da(NOMES, i)[0]}`, contact_id: id("contato", i), company_id: id("empresa", i % 6), stage_id: id("etapa", i % quantasEtapas()), status: "open", value: da(VALORES, i), currency: "BRL",
+  id: id("negocio", i), org_id: o, title: `${da(TITULOS, i)}, ${da(NOMES, i)[0]}`, contact_id: id("contato", i), company_id: id("empresa", i % 6), stage_id: id("etapa", i % quantasEtapas()), status: "open", value: da(VALORES, i), currency: "BRL",
   owner_id: id("pessoa", i % PESSOAS), probability: 40, close_date: dia(2 + i * 4), created_at: ha(20 + i), updated_at: ha(i), etapa_desde: ha(3 + i), temperatura: "morno", qualification: {}, qualification_score: 0, loss_reason: null, loss_reason_id: null,
   contact: contato(i, o), company: empresa(i % 6, o), owner: pessoa(i), atividades: [atividade(i, o)],
 });
@@ -58,7 +58,7 @@ const fechado = (i: number, o = ""): Linha => ({ ...negocio(i, o), id: id("fecha
 const etapa = (i: number, o = ""): Linha => ({ id: id("etapa", i), org_id: o, pipeline_id: id("funil", 0), name: ETAPAS[i], order: i, color: "#64748b", win_probability: 10 + i * 20, created_at: ha(200) });
 const item = (i: number): Linha => ({ id: id("item", i), produto_id: null, nome: da(TITULOS, i), descricao: null, unidade: "un", preco_unit: da(VALORES, i), quantidade: 1, desconto: 0, ordem: i, tipo: "incluido", escolhido: true });
 const orcamento = (i: number, o = ""): Linha => ({
-  id: id("orcamento", i), org_id: o, numero: 100 + i, titulo: `${da(TITULOS, i)} · ${da(NOMES, i)[0]}`, deal_id: id("negocio", i), contact_id: id("contato", i), company_id: id("empresa", i % 6), owner_id: id("pessoa", i % PESSOAS), moeda: "BRL",
+  id: id("orcamento", i), org_id: o, numero: 100 + i, titulo: `${da(TITULOS, i)}, ${da(NOMES, i)[0]}`, deal_id: id("negocio", i), contact_id: id("contato", i), company_id: id("empresa", i % 6), owner_id: id("pessoa", i % PESSOAS), moeda: "BRL",
   status: da(["enviado", "aprovado", "rascunho", "enviado"], i), desconto: 0, token: "amostra", valido_ate: dia(9), enviado_em: ha(4), visto_em: ha(2), visualizacoes: 1, ultima_visualizacao_em: ha(1), decidido_em: null, decidido_por: null, motivo_recusa: null,
   observacoes: null, condicoes: null, mensagem: null, pedir_assinatura: false, pagamento: {}, resposta: null, pergunta_em: null, revisao: 1, created_at: ha(5 + i), updated_at: ha(i), contact: contato(i, o), company: empresa(i % 6, o), itens: [item(i)],
 });

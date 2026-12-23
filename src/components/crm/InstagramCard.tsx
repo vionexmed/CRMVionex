@@ -29,8 +29,8 @@ const MOTIVOS: Record<string, string> = {
   faltou_codigo: "O Instagram não devolveu o código de autorização.",
   app_nao_configurado: "Faltam o ID e a chave secreta do app. Cadastre os dois em Credenciais.",
   troca_falhou: "O Instagram recusou a autorização. Confira a chave secreta do app.",
-  gravar_conexao: "A conta foi autorizada, mas não foi possível salvar a conexão.",
-  gravar_segredo: "A conta foi autorizada, mas não foi possível salvar a credencial.",
+  gravar_conexao: "A conta foi autorizada, mas não deu para salvar a conexão.",
+  gravar_segredo: "A conta foi autorizada, mas não deu para salvar a credencial.",
   webhook_nao_assinado: "Dá para enviar, mas não para receber mensagens. Reconecte para tentar de novo.",
   instagram_recusou: "O Instagram recusou a autorização.",
   outra_pessoa: "A autorização foi iniciada por outra pessoa. Clique em Conectar com a sua conta do CRM.",
@@ -100,7 +100,7 @@ export function InstagramCard() {
     if (resultado === "ok") toast({ title: "Instagram conectado", description: conta ? `@${conta} já recebe e responde mensagens pelo CRM.` : undefined });
     else if (resultado === "parcial") toast({ title: "Conectado pela metade", description: motivo ?? MOTIVOS.webhook_nao_assinado, variant: "destructive" });
     else if (resultado === "cancelado") toast({ title: "Autorização cancelada", description: "Nada foi alterado." });
-    else toast({ title: "Não foi possível conectar", description: motivo ?? "Tente de novo.", variant: "destructive" });
+    else toast({ title: "Não deu para conectar", description: motivo ?? "Tente de novo.", variant: "destructive" });
     void cache.invalidateQueries({ queryKey: integracoesKey(orgId ?? "") });
 
     const limpo = new URLSearchParams(params);
@@ -113,7 +113,7 @@ export function InstagramCard() {
     if (!formAppId.trim() || !formSegredo.trim() || ocupado) return;
     setOcupado(true);
     const ok = await agir(() => chamarFuncao("instagram-credentials-save", { app_id: formAppId.trim(), app_secret: formSegredo.trim() }),
-      { ok: "Credencial salva", detalhe: "Já dá para conectar a conta do Instagram.", erro: "Não foi possível salvar" });
+      { ok: "Credencial salva", detalhe: "Já dá para conectar a conta do Instagram.", erro: "Não deu para salvar" });
     setOcupado(false);
     // O segredo sai da memória mesmo na falha de rede: deixá-lo à vista sugere que dá para relê-lo.
     setFormSegredo("");
@@ -124,7 +124,7 @@ export function InstagramCard() {
 
   const removerCredencial = async () => {
     setOcupado(true);
-    await agir(() => chamarFuncao("instagram-credentials-save", { remover: true }), { ok: "Credencial removida", erro: "Não foi possível remover" });
+    await agir(() => chamarFuncao("instagram-credentials-save", { remover: true }), { ok: "Credencial removida", erro: "Não deu para remover" });
     setOcupado(false);
     void reler();
   };
@@ -136,7 +136,7 @@ export function InstagramCard() {
       if (!r?.url) throw { message: "O servidor não devolveu o endereço de autorização." };
       // `assign` e não uma janela nova, que o bloqueador de pop-up mataria.
       window.location.assign(r.url);
-    }, { erro: "Não foi possível conectar" });
+    }, { erro: "Não deu para conectar" });
     if (!ok) setOcupado(false);
   };
 
@@ -144,7 +144,7 @@ export function InstagramCard() {
   const desconectar = async () => {
     if (!conexao) return;
     const ok = await agir(() => gravar(supabase.from("instagram_connections").update({ is_active: false }).eq("id", conexao.id)),
-      { ok: "Instagram desconectado", detalhe: "O histórico das conversas continua no CRM.", erro: "Não foi possível desconectar" });
+      { ok: "Instagram desconectado", detalhe: "O histórico das conversas continua no CRM.", erro: "Não deu para desconectar" });
     if (!ok) return;
     setDesconectando(false);
     fechar();

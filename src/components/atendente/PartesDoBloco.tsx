@@ -98,7 +98,7 @@ function CampoDeArquivo({ parte, tipo, canal, mudar }: { parte: Parte; tipo: Tip
   const { tipos, ajuda } = aceitos(tipo, canal);
   const enviar = async (arquivo: File) => {
     setEnviando(true);
-    await agir(async () => mudar(await guardarArquivoDoFluxo(orgId!, tipo, canal, arquivo)), { erro: "Não foi possível enviar o arquivo" });
+    await agir(async () => mudar(await guardarArquivoDoFluxo(orgId!, tipo, canal, arquivo)), { erro: "Não deu para enviar o arquivo" });
     setEnviando(false);
   };
   return (

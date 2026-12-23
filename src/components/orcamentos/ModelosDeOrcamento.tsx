@@ -95,7 +95,7 @@ function Formulario({ modelo, aoFechar, fechamento }: { modelo: ModeloInicial; a
         nome: nome.trim(), titulo: titulo.trim() || null, itens: itens.map(paraGravar), validade_dias: dias,
         desconto: totais.desconto, condicoes: condicoes.trim() || null, observacoes: observacoes.trim() || null, ...paraGravarNoLink(noLink),
       },
-    }), { ok: modelo.id ? "Modelo atualizado" : "Modelo salvo", erro: "Não foi possível salvar o modelo" });
+    }), { ok: modelo.id ? "Modelo atualizado" : "Modelo salvo", erro: "Não deu para salvar o modelo" });
     if (ok) aoFechar(); else setSalvando(false);
   };
 
@@ -206,7 +206,7 @@ export function ModelosDeOrcamento({ aberto, aoFechar, aoUsar }: {
       <ConfirmarExclusao
         aberto={!!apagando} titulo={`Excluir “${apagando?.nome}”?`} onFechar={() => setApagando(null)}
         onConfirmar={async () => {
-          if (apagando && await agir(() => excluir(apagando.id), { ok: "Modelo excluído", erro: "Não foi possível excluir o modelo" })) setApagando(null);
+          if (apagando && await agir(() => excluir(apagando.id), { ok: "Modelo excluído", erro: "Não deu para excluir o modelo" })) setApagando(null);
         }}
       >
         Os orçamentos já criados com ele continuam como estão.

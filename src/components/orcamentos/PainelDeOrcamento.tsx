@@ -200,7 +200,7 @@ function ValorDoNegocio({ negocio, total, moeda }: { negocio: { id: string; valu
     <BarraDeMensagem acao={
       <Button variant="outline" size="sm" disabled={isPending} onClick={() => void agir(
         () => atualizar({ id: negocio.id, deal: { value: total } }),
-        { ok: "Valor do negócio atualizado", erro: "Não foi possível atualizar o negócio" },
+        { ok: "Valor do negócio atualizado", erro: "Não deu para atualizar o negócio" },
       )}>
         {isPending && <Loader2 aria-hidden="true" className="animate-spin" />}Usar {formatarMoeda(total, moeda)}
       </Button>

@@ -9,7 +9,7 @@
  * violação de chave estrangeira -- perfeitamente diagnosticável -- e ficou
  * invisível.
  */
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { mensagemErro } from "@/lib/erro-supabase";
 
 describe("mensagemErro", () => {
@@ -40,20 +40,23 @@ describe("mensagemErro", () => {
       hint: null as string | null,
     };
     const m = mensagemErro(erro);
-    expect(m).toContain("registros vinculados");
-    expect(m).toContain("deals");
+    expect(m).toContain("ligadas a este item");
   });
 
-  it("traduz o código antes de mostrar o texto cru do banco", () => {
-    // Quem usa o CRM precisa saber o que fazer; "violates foreign key
-    // constraint" é verdadeiro e inútil como primeira frase.
-    const m = mensagemErro({ code: "23503", message: "violates foreign key constraint" });
-    expect(m.indexOf("registros vinculados")).toBeLessThan(m.indexOf("violates"));
+  it("o inglês do banco fica no console, e não na tela", () => {
+    const cru = vi.spyOn(console, "error").mockImplementation(() => {});
+    const m = mensagemErro(Object.assign(new Error('null value in column "name" violates not-null constraint'), { code: "23502" }));
+    expect(m).toBe("Falta preencher um campo obrigatório.");
+    expect(cru).toHaveBeenCalledWith("[banco]", "23502", expect.stringContaining("null value"));
+    cru.mockRestore();
   });
 
-  it("não repete a mesma frase duas vezes", () => {
-    const m = mensagemErro({ code: "23503", message: "Há registros vinculados que impedem a exclusão." });
-    expect(m.match(/registros vinculados/g)).toHaveLength(1);
+  it("o que o nosso banco escreveu vale mais que a tradução do código", () => {
+    expect(mensagemErro({ code: "42501", message: "Só o proprietário muda papéis." })).toBe("Só o proprietário muda papéis.");
+  });
+
+  it("internet caída tem frase própria, em qualquer navegador", () => {
+    for (const m of ["Failed to fetch", "Load failed", "TypeError: Failed to fetch"]) expect(mensagemErro(new TypeError(m))).toMatch(/Sem conexão/);
   });
 
   it("prefere a mensagem de um Error de verdade", () => {
@@ -70,7 +73,7 @@ describe("mensagemErro", () => {
    * src/test/api/embed-com-fk.test.ts.
    */
   it("traduz relação inexistente no embed", () => {
-    expect(mensagemErro({ code: "PGRST200" })).toContain("relação inexistente");
+    expect(mensagemErro({ code: "PGRST200" })).toContain("do nosso lado");
   });
 
   it("um Error sem mensagem não vira string vazia", () => {

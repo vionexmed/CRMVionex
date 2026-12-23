@@ -53,11 +53,11 @@ export function GravacaoDaLigacao({ atividade, historico }: { atividade: Activit
     const { data: d, error } = await supabase.storage.from("ligacoes").createSignedUrl(l.gravacao!, 3600);
     if (error) throw error;
     setAudio(d.signedUrl);
-  }, { erro: "Não foi possível abrir o áudio" });
+  }, { erro: "Não deu para abrir o áudio" });
 
   const refazer = async () => {
     setPedindo(true);
-    await agir(() => chamarFuncao("ligacao", { acao: "transcrever", ligacao: l.id }), { erro: "Não foi possível transcrever" });
+    await agir(() => chamarFuncao("ligacao", { acao: "transcrever", ligacao: l.id }), { erro: "Não deu para transcrever" });
     await cache.invalidateQueries({ queryKey: ligacoesKey(orgId!) });
     setPedindo(false);
   };
@@ -65,7 +65,7 @@ export function GravacaoDaLigacao({ atividade, historico }: { atividade: Activit
   const criarTarefa = () => agir(() => criar({
     org_id: orgId!, type: "task", title: tarefa!.titulo, contact_id: atividade.contact_id, deal_id: atividade.deal_id,
     user_id: user?.id, due_date: prazoDaTarefa(tarefa!.em_dias),
-  }), { ok: "Tarefa criada", detalhe: tarefa!.titulo, erro: "Não foi possível criar a tarefa" });
+  }), { ok: "Tarefa criada", detalhe: tarefa!.titulo, erro: "Não deu para criar a tarefa" });
 
   return (
     <div className="mt-2 space-y-2 text-sm">
@@ -76,7 +76,7 @@ export function GravacaoDaLigacao({ atividade, historico }: { atividade: Activit
           {resumo.pontos.length > 0 && <ul className="list-disc space-y-0.5 pl-4 text-muted-foreground">{resumo.pontos.map((p, i) => <li key={i} className="break-words">{p}</li>)}</ul>}
           {tarefa && !jaCriada && (
             <Button variant="outline" size="sm" disabled={isPending} onClick={() => void criarTarefa()} className="h-auto min-h-8 max-w-full whitespace-normal py-1 text-left">
-              <Plus aria-hidden="true" />{tarefa.titulo}{tarefa.em_dias > 0 && ` · em ${tarefa.em_dias} ${pluralizar(tarefa.em_dias, "dia")}`}
+              <Plus aria-hidden="true" />{tarefa.titulo}{tarefa.em_dias > 0 && `, em ${tarefa.em_dias} ${pluralizar(tarefa.em_dias, "dia")}`}
             </Button>
           )}
         </div>
@@ -84,7 +84,7 @@ export function GravacaoDaLigacao({ atividade, historico }: { atividade: Activit
       {andando && <p role="status" className="flex items-center gap-1.5 text-xs text-muted-foreground"><Loader2 aria-hidden="true" className="h-3.5 w-3.5 animate-spin" />{FAZENDO[l.etapa]}</p>}
       {l.etapa === "falhou" && l.erro && <p className="text-xs text-destructive">{l.erro}</p>}
       <div className="-ml-2 flex flex-wrap items-center gap-1">
-        {l.gravacao && !audio && <Button variant="ghost" size="sm" onClick={() => void ouvir()}><Play aria-hidden="true" />Ouvir{l.duracao_s ? ` · ${relogio(l.duracao_s)}` : ""}</Button>}
+        {l.gravacao && !audio && <Button variant="ghost" size="sm" onClick={() => void ouvir()}><Play aria-hidden="true" />Ouvir{l.duracao_s ? `, ${relogio(l.duracao_s)}` : ""}</Button>}
         {!l.gravacao && !!l.duracao_s && <span className="px-2 text-xs tabular-nums text-muted-foreground">{relogio(l.duracao_s)}</span>}
         {falas.length > 0 && (
           <Button variant="ghost" size="sm" aria-expanded={aberta} onClick={() => setAberta(!aberta)}>

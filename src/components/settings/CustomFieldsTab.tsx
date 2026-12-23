@@ -61,7 +61,7 @@ export function CustomFieldsTab({ orgId }: { orgId: string | null }) {
       org_id: orgId, entity_type: entidade, field_key: codigo, field_label: form.rotulo.trim(), field_type: form.tipo,
       is_required: form.obrigatorio, options: ehLista ? opcoes : [],
       field_order: daEntidade.length,
-    })), { ok: "Campo criado", erro: "Não foi possível criar o campo" });
+    })), { ok: "Campo criado", erro: "Não deu para criar o campo" });
     setSalvando(false);
     // Recusado: o diálogo fica aberto com o que foi preenchido.
     if (!ok) return;
@@ -73,12 +73,12 @@ export function CustomFieldsTab({ orgId }: { orgId: string | null }) {
   const excluir = async () => {
     if (!excluindo) return;
     await agir(() => gravar(supabase.from("custom_field_definitions").delete().eq("id", excluindo.id)),
-      { ok: "Campo excluído", erro: "Não foi possível excluir o campo" });
+      { ok: "Campo excluído", erro: "Não deu para excluir o campo" });
     setExcluindo(null);
     void reler();
   };
 
-  if (isError) return <ErrorState titulo="Não foi possível carregar os campos" onTentarNovamente={() => void refetch()} />;
+  if (isError) return <ErrorState titulo="Não deu para carregar os campos" onTentarNovamente={() => void refetch()} />;
   if (isPending) return <LoadingState linhas={5} />;
 
   return (
@@ -99,7 +99,7 @@ export function CustomFieldsTab({ orgId }: { orgId: string | null }) {
             <TableBody>
               {daEntidade.map((c) => (
                 <TableRow key={c.id}>
-                  <TableCell><span className="font-semibold">{c.field_label}</span>{c.is_required && <span className="text-muted-foreground"> · obrigatório</span>}</TableCell>
+                  <TableCell><span className="font-semibold">{c.field_label}</span>{c.is_required && <span className="text-muted-foreground">, obrigatório</span>}</TableCell>
                   <TableCell>{TIPOS[c.field_type] ?? c.field_type}</TableCell>
                   <TableCell><BotaoDeIcone aria-label={`Excluir o campo ${c.field_label}`} icone={<Trash2 aria-hidden="true" />} onClick={() => setExcluindo(c)} /></TableCell>
                 </TableRow>
@@ -116,7 +116,7 @@ export function CustomFieldsTab({ orgId }: { orgId: string | null }) {
             <span className="block text-xs text-muted-foreground">Pacientes por mês, equipamento atual e potencial de compra e aluguel na ficha do contato.</span>
           </span>
           <Switch checked={saude} disabled={role !== "owner" || salvar.isPending} aria-label="Campos da área de saúde"
-            onCheckedChange={(v) => void agir(() => salvar.mutateAsync({ settings: { campos_de_saude: v } }), { erro: "Não foi possível salvar" })} />
+            onCheckedChange={(v) => void agir(() => salvar.mutateAsync({ settings: { campos_de_saude: v } }), { erro: "Não deu para salvar" })} />
         </label>
       )}
 

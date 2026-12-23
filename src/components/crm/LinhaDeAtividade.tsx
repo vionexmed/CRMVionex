@@ -56,7 +56,7 @@ export function LinhaDeAtividade({
       setEditando(false);
       toast({ title: "Atividade atualizada" });
     } catch (e: unknown) {
-      toast({ title: "Não foi possível salvar", description: mensagemErro(e), variant: "destructive" });
+      toast({ title: "Não deu para salvar", description: mensagemErro(e), variant: "destructive" });
     } finally {
       setOcupado(false);
     }
@@ -69,7 +69,7 @@ export function LinhaDeAtividade({
     } catch (e: unknown) {
       // A mensagem importa: apagar linha recusada pela RLS devolvia sucesso e a
       // nota reaparecia sozinha. Ver `activitiesApi.deleteMany`.
-      toast({ title: "Não foi possível excluir", description: mensagemErro(e), variant: "destructive" });
+      toast({ title: "Não deu para excluir", description: mensagemErro(e), variant: "destructive" });
     } finally {
       setConfirmando(false);
     }

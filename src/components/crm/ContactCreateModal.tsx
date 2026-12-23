@@ -137,7 +137,7 @@ function NovoContato({ onCreated, companies, nomeInicial = "", empresaInicial, f
 
     setSaving(false);
     if (error) {
-      toast({ title: "Não foi possível criar o contato", description: mensagemErro(error), variant: "destructive" });
+      toast({ title: "Não deu para criar o contato", description: mensagemErro(error), variant: "destructive" });
       return;
     }
     onFechar();

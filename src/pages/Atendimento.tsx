@@ -259,7 +259,7 @@ export default function Atendimento() {
             {threadNaUrl && isLoading ? <p role="status" className="text-sm text-muted-foreground">Abrindo conversa…</p> : <>
               <p className="text-base font-semibold">{threadNaUrl && !isError ? "Conversa não encontrada" : "Selecione uma conversa"}</p>
               <p className="max-w-xs text-sm text-muted-foreground">
-                {threadNaUrl && !isError ? "Ela pode ter sido movida ou não fazer parte desta organização."
+                {threadNaUrl && !isError ? "Ela foi excluída ou é de outra empresa."
                   : contagens.aguardando > 0 ? `${contagens.aguardando} ${contagens.aguardando === 1 ? "está" : "estão"} aguardando resposta.` : "Ninguém está aguardando resposta."}
               </p>
               {threadNaUrl && <Button variant="outline" size="sm" className="mt-3" onClick={() => mudar({ thread: null })}>Voltar às conversas</Button>}
@@ -275,7 +275,7 @@ export default function Atendimento() {
             <div className="min-w-0 flex-1">
               <h2 className="truncate vx-titulo-item">{nome}</h2>
               <p className="truncate text-xs text-muted-foreground">
-                {ROTULO_CANAL[aberta.canal]}{endereco && endereco !== nome ? ` · ${endereco}` : ""}
+                {ROTULO_CANAL[aberta.canal]}{endereco && endereco !== nome ? `, ${endereco}` : ""}
               </p>
             </div>
             {aberta.contact_id && aberta.contato && <Responsavel contactId={aberta.contact_id} ownerId={aberta.contato.owner_id} compacto className="shrink-0" />}

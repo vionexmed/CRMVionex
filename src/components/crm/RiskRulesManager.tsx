@@ -128,7 +128,7 @@ export function RiskRulesManager({ open, onOpenChange }: RiskRulesManagerProps) 
       () => editing
         ? gravar(supabase.from("risk_rules").update(payload).eq("id", editing.id))
         : gravar(supabase.from("risk_rules").insert(payload)),
-      { ok: editing ? "Regra atualizada" : "Regra criada", erro: "Não foi possível salvar a regra" },
+      { ok: editing ? "Regra atualizada" : "Regra criada", erro: "Não deu para salvar a regra" },
     );
     if (!ok) return;
     setFormOpen(false);
@@ -138,14 +138,14 @@ export function RiskRulesManager({ open, onOpenChange }: RiskRulesManagerProps) 
 
   const toggleActive = async (rule: RiskRule) => {
     await agir(() => gravar(supabase.from("risk_rules").update({ is_active: !rule.is_active }).eq("id", rule.id)),
-      { erro: "Não foi possível mudar a regra" });
+      { erro: "Não deu para mudar a regra" });
     fetchRules();
   };
 
   const deleteRule = async () => {
     if (!excluindo) return;
     await agir(() => gravar(supabase.from("risk_rules").delete().eq("id", excluindo.id)),
-      { ok: "Regra excluída", erro: "Não foi possível excluir a regra" });
+      { ok: "Regra excluída", erro: "Não deu para excluir a regra" });
     setExcluindo(null);
     fetchRules();
   };
@@ -160,16 +160,16 @@ export function RiskRulesManager({ open, onOpenChange }: RiskRulesManagerProps) 
           <SheetHeader className="p-4 border-b border-border">
             <SheetTitle className="flex items-center gap-2">
               <Settings2 className="h-5 w-5 text-primary" />
-              Regras de Risco
+              Regras de risco
             </SheetTitle>
             <SheetDescription>
-              Configure regras customizadas para identificar negócios e contatos em risco
+              Escolha quando um negócio ou contato merece atenção.
             </SheetDescription>
           </SheetHeader>
 
           <div className="p-3 border-b border-border">
             <Button onClick={openCreate} size="sm" className="w-full">
-              <Plus />Nova Regra
+              <Plus />Nova regra
             </Button>
           </div>
 
@@ -178,7 +178,7 @@ export function RiskRulesManager({ open, onOpenChange }: RiskRulesManagerProps) 
               {loading && <div className="py-8 text-center text-sm text-muted-foreground">Carregando...</div>}
               {!loading && rules.length === 0 && (
                 <div className="py-12 text-center text-sm text-muted-foreground">
-                  Nenhuma regra criada ainda. Crie sua primeira regra de risco.
+                  Nenhuma regra ainda.
                 </div>
               )}
               {rules.map((rule) => {
@@ -239,7 +239,7 @@ export function RiskRulesManager({ open, onOpenChange }: RiskRulesManagerProps) 
           <DialogHeader>
             <DialogTitle>{editing ? "Editar regra" : "Nova regra de risco"}</DialogTitle>
             <DialogDescription>
-              Defina quando um negócio ou contato deve ser considerado em risco
+              Quem cair nesta regra aparece na lista de risco.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-4 py-2">

@@ -78,7 +78,7 @@ function NovaEmpresa({ fechamento, onFechar, onCreated, nomeInicial = "" }:
       id = nova.id;
       // A empresa já existe: uma falha aqui é só do vínculo, e é isso que o aviso diz.
       if (ligados.length > 0) await gravar(supabase.from("contacts").update({ company_id: nova.id }).in("id", ligados)).catch((x: unknown) => { erroDoVinculo = x; });
-    }, { erro: "Não foi possível criar a empresa" });
+    }, { erro: "Não deu para criar a empresa" });
     setSalvando(false);
     if (!ok) return;
     if (erroDoVinculo) toast({ title: "Empresa criada, mas os contatos não foram ligados a ela", description: mensagemErro(erroDoVinculo), variant: "destructive" });

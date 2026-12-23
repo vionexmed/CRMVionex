@@ -171,16 +171,16 @@ const dataDia = new Intl.DateTimeFormat("pt-BR", { dateStyle: "short" });
 
 /** "12 set" — dentro de linha e de chip, onde o ano é ruído. */
 export function formatarDataCurta(d: string | Date | null | undefined): string {
-  if (!d) return "—";
+  if (!d) return "";
   const data = lerData(d);
-  return isNaN(data.getTime()) ? "—" : dataCurta.format(data);
+  return isNaN(data.getTime()) ? "" : dataCurta.format(data);
 }
 
 /** "12/09/2026" — quando o ano importa. */
 export function formatarData(d: string | Date | null | undefined): string {
-  if (!d) return "—";
+  if (!d) return "";
   const data = lerData(d);
-  return isNaN(data.getTime()) ? "—" : dataDia.format(data);
+  return isNaN(data.getTime()) ? "" : dataDia.format(data);
 }
 
 const MESES_CURTOS = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
@@ -192,10 +192,10 @@ export function diaCurto(d: Date): string {
 
 /** "1–21 set", "28 set – 4 out", "1–21 out 2025", "29 dez 2025 – 4 jan 2026". As duas pontas entram. */
 export function intervaloCurto(de: Date, ate: Date, comAno = false): string {
-  if (de.getFullYear() !== ate.getFullYear()) return `${diaCurto(de)} ${de.getFullYear()} – ${diaCurto(ate)} ${ate.getFullYear()}`;
+  if (de.getFullYear() !== ate.getFullYear()) return `${diaCurto(de)} ${de.getFullYear()} a ${diaCurto(ate)} ${ate.getFullYear()}`;
   const texto = de.toDateString() === ate.toDateString()
     ? diaCurto(de)
-    : de.getMonth() === ate.getMonth() ? `${de.getDate()}–${diaCurto(ate)}` : `${diaCurto(de)} – ${diaCurto(ate)}`;
+    : de.getMonth() === ate.getMonth() ? `${de.getDate()} a ${diaCurto(ate)}` : `${diaCurto(de)} a ${diaCurto(ate)}`;
   return comAno ? `${texto} ${ate.getFullYear()}` : texto;
 }
 
@@ -203,16 +203,16 @@ const dataPorExtenso = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month:
 
 /** "21 de outubro de 2026" — datas de criação nas listas do padrão da plataforma. */
 export function formatarDataPorExtenso(d: string | Date | null | undefined): string {
-  if (!d) return "—";
+  if (!d) return "";
   const data = lerData(d);
-  return isNaN(data.getTime()) ? "—" : dataPorExtenso.format(data);
+  return isNaN(data.getTime()) ? "" : dataPorExtenso.format(data);
 }
 
 /** "12/09/2026 14:30" — para registro e auditoria, onde a hora é o dado. */
 export function formatarDataHora(d: string | Date | null | undefined): string {
-  if (!d) return "—";
+  if (!d) return "";
   const data = lerData(d);
-  return isNaN(data.getTime()) ? "—" : dataLonga.format(data);
+  return isNaN(data.getTime()) ? "" : dataLonga.format(data);
 }
 
 const dataHoraCurta = new Intl.DateTimeFormat("pt-BR", {
@@ -227,9 +227,9 @@ const horaMinuto = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "
  * escreviam as quatro opções à mão.
  */
 export function formatarDataHoraCurta(d: string | Date | null | undefined): string {
-  if (!d) return "—";
+  if (!d) return "";
   const data = lerData(d);
-  return isNaN(data.getTime()) ? "—" : dataHoraCurta.format(data);
+  return isNaN(data.getTime()) ? "" : dataHoraCurta.format(data);
 }
 
 /**
@@ -239,16 +239,16 @@ export function formatarDataHoraCurta(d: string | Date | null | undefined): stri
  * seria ruído. Três arquivos escreviam as duas opções à mão.
  */
 export function formatarHora(d: string | Date | null | undefined): string {
-  if (!d) return "—";
+  if (!d) return "";
   const data = lerData(d);
-  return isNaN(data.getTime()) ? "—" : horaMinuto.format(data);
+  return isNaN(data.getTime()) ? "" : horaMinuto.format(data);
 }
 
 /** "setembro de 2026" — cabeçalho de navegador de mês. */
 export function formatarMesAno(d: string | Date | null | undefined): string {
-  if (!d) return "—";
+  if (!d) return "";
   const data = lerData(d);
-  return isNaN(data.getTime()) ? "—" : mesAno.format(data);
+  return isNaN(data.getTime()) ? "" : mesAno.format(data);
 }
 
 const relativo = new Intl.RelativeTimeFormat("pt-BR", { numeric: "auto" });
@@ -262,9 +262,9 @@ const relativo = new Intl.RelativeTimeFormat("pt-BR", { numeric: "auto" });
  * foi o que quebrou o layout do card do kanban.
  */
 export function formatarTempoRelativo(d: string | Date | null | undefined): string {
-  if (!d) return "—";
+  if (!d) return "";
   const data = lerData(d);
-  if (isNaN(data.getTime())) return "—";
+  if (isNaN(data.getTime())) return "";
 
   const segundos = (data.getTime() - Date.now()) / 1000;
   const escala: [Intl.RelativeTimeFormatUnit, number][] = [

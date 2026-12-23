@@ -39,7 +39,7 @@ export function EmailSignatureTab({ orgId }: { orgId: string | null }) {
     setRemetente(texto("from_name"));
   }, [data]);
 
-  if (isError) return <ErrorState titulo="Não foi possível carregar a assinatura" onTentarNovamente={() => void refetch()} />;
+  if (isError) return <ErrorState titulo="Não deu para carregar a assinatura" onTentarNovamente={() => void refetch()} />;
   if (!data) return <LoadingState linhas={5} />;
 
   const salvar = async () => {
@@ -53,7 +53,7 @@ export function EmailSignatureTab({ orgId }: { orgId: string | null }) {
         ? supabase.from("integration_configs").update({ config }).eq("id", atual.id)
         : supabase.from("integration_configs").insert({ org_id: orgId!, provider: "gmail", config }));
       await cache.invalidateQueries({ queryKey: chave });
-    }, { ok: "Assinatura salva", erro: "Não foi possível salvar" });
+    }, { ok: "Assinatura salva", erro: "Não deu para salvar" });
     setSalvando(false);
   };
 

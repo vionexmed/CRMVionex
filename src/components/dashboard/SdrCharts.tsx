@@ -12,7 +12,7 @@ import { cn } from "@/lib/utils";
 import { fraseDaPerda, maiorPerda } from "./funil";
 import { RankingEmBarras } from "./svg/RankingEmBarras";
 
-const FALHOU = "Não foi possível carregar.";
+const FALHOU = "Não deu para carregar.";
 
 /** Uma cor só, do degrau claro ao escuro: etapa é ordem, não categoria. Classe inteira porque o Tailwind lê o código. */
 const COR_DA_ETAPA = ["bg-stage-1", "bg-stage-2", "bg-stage-3", "bg-stage-4", "bg-stage-5", "bg-stage-6"];

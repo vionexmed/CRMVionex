@@ -34,34 +34,38 @@ const ehObjeto = (e: unknown): e is ErroPostgrest =>
  */
 const POR_CODIGO: Record<string, string> = {
   // Há registros apontando para o que se tentou excluir.
-  "23503": "Há registros vinculados que impedem a exclusão.",
+  "23503": "Ainda há coisas ligadas a este item. Tire a ligação antes de excluir.",
   // Valor duplicado num índice único.
-  "23505": "Já existe um registro com esse valor.",
-  "23502": "Um campo obrigatório ficou vazio.",
+  "23505": "Já existe um cadastro igual a este.",
+  "23502": "Falta preencher um campo obrigatório.",
   // RLS recusou a operação.
-  "42501": "Você não tem permissão para esta operação.",
-  "PGRST116": "O registro não foi encontrado.",
+  "42501": "Você não tem permissão para isto.",
+  "PGRST116": "Este item não existe mais.",
   // Embed apontando para relação que o PostgREST não conhece. Costuma ser bug
   // de código, não do usuário -- ver src/test/api/embed-com-fk.test.ts.
-  "PGRST200": "Consulta inválida: relação inexistente entre as tabelas.",
+  "PGRST200": "Algo falhou do nosso lado. Tente de novo em instantes.",
 };
 
-export function mensagemErro(e: unknown): string {
-  if (e instanceof Error && e.message) return e.message;
+/** O texto do Postgres e do navegador, em inglês, que não ajuda quem usa o CRM. */
+const TEXTO_CRU = /violates|permission denied|row-level security|constraint|null value|JSON object|relationship|schema cache|^Key |^Failing row/i;
+const SEM_REDE = /^(TypeError: )?(Failed to fetch|Load failed|NetworkError|fetch failed)/i;
+const SEM_RESPOSTA = /Edge Function/;
 
+export function mensagemErro(e: unknown): string {
   if (ehObjeto(e)) {
     const { message, details, hint, code } = e;
+    const textos = [...new Set([message, details, hint].filter((t): t is string => typeof t === "string" && t.trim().length > 0))];
+    if (textos.some((t) => SEM_REDE.test(t))) return "Sem conexão. Confira a internet e tente de novo.";
+    if (textos.some((t) => SEM_RESPOSTA.test(t))) return "O servidor não respondeu. Tente de novo em instantes.";
     const traduzido = code ? POR_CODIGO[code] : undefined;
-
-    // A tradução vem primeiro, o detalhe do banco depois: o primeiro diz o que
-    // aconteceu, o segundo ajuda quem for investigar.
-    const partes = [traduzido, message, details, hint].filter(
-      (p): p is string => typeof p === "string" && p.trim().length > 0,
-    );
-    // Sem dedup, "23503" repetiria a explicação e a mensagem crua dizendo o
-    // mesmo em dois idiomas.
-    const unicas = [...new Set(partes)];
-    if (unicas.length) return unicas.join(" · ");
+    // O que o nosso banco escreveu ("Só o proprietário…") diz mais que a tradução do código.
+    const nossos = textos.filter((t) => !TEXTO_CRU.test(t));
+    if (traduzido && !nossos.length) {
+      if (textos.length) console.error("[banco]", code, ...textos);
+      return traduzido;
+    }
+    if (nossos.length) return nossos.join(" ");
+    if (textos.length) return textos.join(" ");
   }
 
   if (typeof e === "string" && e.trim()) return e;

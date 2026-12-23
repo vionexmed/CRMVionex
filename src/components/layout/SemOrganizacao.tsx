@@ -18,8 +18,8 @@ export function SemOrganizacao() {
   return (
     <EmptyState
       icone={Building2}
-      titulo="Nenhuma organização ainda"
-      descricao="O CRM guarda contatos, negócios e conversas dentro de uma organização. Crie a sua para começar."
+      titulo="Falta criar a sua empresa"
+      descricao="Contatos, negócios e conversas ficam dentro dela."
       acao={
         <Button asChild size="sm">
           {/* Um link de verdade, não uma instrução. */}

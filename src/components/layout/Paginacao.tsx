@@ -52,7 +52,7 @@ export function Paginacao({
       <span className="text-sm tabular-nums text-muted-foreground">
         Página {pagina + 1} de {totalPaginas}
         {total !== undefined && unidade && (
-          <> · {formatarNumero(total)} {pluralizar(total, unidade, plural)}</>
+          <>, {formatarNumero(total)} {pluralizar(total, unidade, plural)}</>
         )}
       </span>
 

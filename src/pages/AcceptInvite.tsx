@@ -110,8 +110,7 @@ export default function AcceptInvite() {
 
       if (motivo === "user_already_in_active_org") {
         setErro(
-          "Esta conta já pertence a outra empresa no CRM. Um administrador " +
-          "precisa transferi-la — não dá para entrar em duas ao mesmo tempo.",
+          "Este e-mail já é de outra empresa no CRM. Use outro e-mail ou peça para sair dela primeiro.",
         );
         setChecking(false);
         return;
@@ -124,7 +123,7 @@ export default function AcceptInvite() {
       if (!perfil?.org_id) {
         setErro(
           "Você entrou, mas a conta não ficou ligada a nenhuma empresa. " +
-          "Provavelmente o convite expirou antes do clique. Peça um novo.",
+          "O convite deve ter vencido. Peça um novo.",
         );
         setChecking(false);
         return;
@@ -167,7 +166,7 @@ export default function AcceptInvite() {
   if (erro) {
     return (
       <AuthShell>
-        <AuthTitulo titulo="Não foi possível abrir o convite" apoio={erro} />
+        <AuthTitulo titulo="Não deu para abrir o convite" apoio={erro} />
         <Button variant="outline" className="h-10 w-full" onClick={() => navigate("/")}>
           Ir para a tela de entrada
         </Button>
@@ -179,7 +178,7 @@ export default function AcceptInvite() {
     setLoading(true);
     const { error } = await supabase.rpc("claim_pending_invitation", { _mudar_de_empresa: true });
     if (error) {
-      toast({ title: "Não foi possível entrar na empresa", description: mensagemErro(error), variant: "destructive" });
+      toast({ title: "Não deu para entrar na empresa", description: mensagemErro(error), variant: "destructive" });
       setLoading(false);
       return;
     }

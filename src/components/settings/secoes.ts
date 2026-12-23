@@ -30,7 +30,7 @@ export const GRUPOS_DE_SECOES: { rotulo: string; secoes: Secao[] }[] = [
     { rotulo: "Geral", descricao: "Nome, logo e cor, moeda, segmentos, dados dos orçamentos e chave Pix", rota: "/settings", aba: "general", icone: SlidersHorizontal, admin: true },
     { rotulo: "Equipe", descricao: "Convide, mude o papel e remova quem usa o CRM", rota: "/team", icone: UsersRound },
     { rotulo: "Funis e etapas", descricao: "Por onde um negócio passa até fechar", rota: "/settings", aba: "pipelines", icone: GitBranch, admin: true },
-    { rotulo: "Automações", descricao: "O que o CRM faz sozinho quando algo acontece", rota: "/settings", aba: "automacoes", icone: Zap, admin: true },
+    { rotulo: "Automações", descricao: "Tarefas e tags que o CRM cria sozinho", rota: "/settings", aba: "automacoes", icone: Zap, admin: true },
     { rotulo: "Agente de IA", descricao: "Quem pode alterar dados pelo agente", rota: "/settings", aba: "agente", icone: Sparkles, admin: true, comIa: true },
     { rotulo: "Campos personalizados", descricao: "Informações extras nas fichas e as tags dos contatos", rota: "/settings", aba: "custom-fields", icone: FormInput, admin: true },
     { rotulo: "Assinatura de e-mail", descricao: "A assinatura de quem ainda não montou a própria", rota: "/settings", aba: "email-signature", icone: Pencil, admin: true },
@@ -40,7 +40,7 @@ export const GRUPOS_DE_SECOES: { rotulo: string; secoes: Secao[] }[] = [
     { rotulo: "Captação de leads", descricao: "Como o formulário do site manda leads para o CRM", rota: "/settings/integrations", aba: "lead-capture", icone: Magnet, admin: true },
     { rotulo: "Rastreamento do site", descricao: "Quem visita o site e quanto isso soma na pontuação do lead", rota: "/settings/integrations", aba: "tracking", icone: Radar, admin: true },
     { rotulo: "API e webhooks", descricao: "Chaves de acesso e avisos automáticos para outros sistemas", rota: "/settings/integrations", aba: "api", apelidos: ["webhooks"], icone: KeyRound, admin: true },
-    { rotulo: "Importar e exportar", descricao: "Seus dados em planilha, na entrada e na saída", rota: "/settings/integrations", aba: "import-export", icone: ArrowLeftRight, admin: true },
+    { rotulo: "Importar e exportar", descricao: "Traga e leve seus dados em planilha", rota: "/settings/integrations", aba: "import-export", icone: ArrowLeftRight, admin: true },
   ] },
   { rotulo: "Segurança", secoes: [
     { rotulo: "Sessões", descricao: "Onde a conta está aberta agora", rota: "/settings/security", aba: "sessions", icone: MonitorSmartphone },

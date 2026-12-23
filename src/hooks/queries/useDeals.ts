@@ -127,7 +127,7 @@ export function useUpdateDealStage() {
     onError: (error, _vars, ctx) => {
       ctx?.snapshots?.forEach(({ key, data }) => qc.setQueryData(key, data));
       toast({
-        title: "Não foi possível mudar a etapa",
+        title: "Não deu para mudar a etapa",
         description: `O negócio voltou à etapa anterior. ${mensagemErro(error)}`,
         variant: "destructive",
       });

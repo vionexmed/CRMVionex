@@ -75,7 +75,7 @@ export function Meta({ vendido, previsao, meta }: { vendido: number; previsao: n
           {meta !== null && vendido > 0 && <path d={arco} fill="none" strokeWidth="16" strokeLinecap="round" className="stroke-primary-fill" style={traco(vendido)} />}
         </svg>
         <div className="absolute inset-x-0 bottom-0 text-center">
-          <p className="vx-titulo-tela tabular-nums">{cumprido === null ? "—" : `${formatarNumero(cumprido)}%`}</p>
+          <p className="vx-titulo-tela tabular-nums">{cumprido === null ? "Sem dados" : `${formatarNumero(cumprido)}%`}</p>
           <p className="text-xs text-muted-foreground">{meta ? `de ${formatarMoedaInteira(meta)}` : "sem meta"}</p>
         </div>
       </div>

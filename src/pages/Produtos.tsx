@@ -83,7 +83,7 @@ export default function Produtos() {
   /** O orçamento não vai embora com o produto, mas quem apaga merece saber quantos o citam. */
   const pedirExclusao = (produto: Produto): void => void agir(
     async () => setExcluindo({ produto, citacoes: await produtosApi.contarVinculos(produto.id) }),
-    { erro: "Não foi possível verificar os orçamentos deste produto" },
+    { erro: "Não deu para verificar os orçamentos deste produto" },
   );
 
   if (!orgId) return <SemOrganizacao />;
@@ -112,12 +112,12 @@ export default function Produtos() {
           <div role="group" aria-label="Resumo do catálogo" className="shrink-0">
             <GradeDeIndicadores>
               <CartaoDeIndicador rotulo="Produtos ativos" valor={ativos} subtexto={`${inativos} ${pluralizar(inativos, "inativo")}`} />
-              <CartaoDeIndicador rotulo="Receita recorrente" valor={metricas ? formatarMoedaInteira(metricas.receita_recorrente) : "—"} subtexto="por mês" />
+              <CartaoDeIndicador rotulo="Receita recorrente" valor={metricas ? formatarMoedaInteira(metricas.receita_recorrente) : "Sem dados"} subtexto="por mês" />
               <CartaoDeIndicador
-                rotulo="Mais vendido" valor={mais?.nome ?? "—"}
+                rotulo="Mais vendido" valor={mais?.nome ?? "Sem dados"}
                 subtexto={mais ? `${mais.clientes} ${pluralizar(mais.clientes, "cliente")}, ${mais.vendas_mes} ${pluralizar(mais.vendas_mes, "venda")} em ${mesLongo(agora)}` : "Sem orçamento aprovado"}
               />
-              <CartaoDeIndicador rotulo="Ticket médio" valor={metricas?.ticket_medio != null ? formatarMoedaInteira(metricas.ticket_medio) : "—"} subtexto="por negócio ganho" />
+              <CartaoDeIndicador rotulo="Ticket médio" valor={metricas?.ticket_medio != null ? formatarMoedaInteira(metricas.ticket_medio) : "Sem dados"} subtexto="por negócio ganho" />
             </GradeDeIndicadores>
           </div>
           {visoes.length > 2 && (
@@ -132,7 +132,7 @@ export default function Produtos() {
 
       <div className="flex min-h-0 flex-1 flex-col max-md:flex-none">
         {isLoading ? <LoadingState linhas={8} />
-          : isError ? <ErrorState descricao="O catálogo não pôde ser carregado." onTentarNovamente={() => void refetch()} />
+          : isError ? <ErrorState descricao="Não deu para carregar o catálogo." onTentarNovamente={() => void refetch()} />
             : vazia ? (
               <EmptyState
                 icone={Package} titulo="Nenhum produto cadastrado" descricao="Cadastre o que você vende para montar orçamentos a partir do catálogo."
@@ -169,7 +169,7 @@ export default function Produtos() {
       <ConfirmarExclusao
         aberto={!!excluindo} titulo={`Excluir “${excluindo?.produto.nome}”?`} onFechar={() => setExcluindo(null)}
         onConfirmar={async () => {
-          if (excluindo && await agir(() => excluir(excluindo.produto.id), { ok: "Produto excluído", erro: "Não foi possível excluir o produto" })) {
+          if (excluindo && await agir(() => excluir(excluindo.produto.id), { ok: "Produto excluído", erro: "Não deu para excluir o produto" })) {
             setExcluindo(null); setEmEdicao(null);
           }
         }}

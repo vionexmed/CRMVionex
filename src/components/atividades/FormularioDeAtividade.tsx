@@ -140,7 +140,7 @@ export function FormularioDeAtividade({ aberto, onFechar, atividade, dia = null,
         }),
       {
         ok: editando ? "Atividade atualizada" : jaAconteceu ? "Atividade registrada" : "Atividade criada",
-        erro: "Não foi possível salvar a atividade",
+        erro: "Não deu para salvar a atividade",
       },
     );
     setSalvando(false);

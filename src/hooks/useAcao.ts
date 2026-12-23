@@ -34,7 +34,7 @@ export function useAcao() {
         titulo: textos.ok,
         detalhe: textos.detalhe,
         acao: desfazer
-          ? { rotulo: "Desfazer", aoClicar: () => void desfazer().then(() => avisar({ titulo: "Desfeito" }), (e: unknown) => falhou("Não foi possível desfazer", e)) }
+          ? { rotulo: "Desfazer", aoClicar: () => void desfazer().then(() => avisar({ titulo: "Desfeito" }), (e: unknown) => falhou("Não deu para desfazer", e)) }
           : textos.acao,
       });
       return true;

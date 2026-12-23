@@ -43,8 +43,8 @@ export function MinhaAssinatura({ connectionId, emailDaConta }: {
       // Vazio vira null, e o envio cai na assinatura da empresa em vez de um bloco em branco.
       signature_html: html || null,
     }).eq("id", connectionId)), html
-      ? { ok: "Assinatura salva", detalhe: "Vale para os próximos e-mails.", erro: "Não foi possível salvar" }
-      : { ok: "Assinatura removida", detalhe: "Seus e-mails voltam a usar a da empresa.", erro: "Não foi possível salvar" });
+      ? { ok: "Assinatura salva", detalhe: "Vale para os próximos e-mails.", erro: "Não deu para salvar" }
+      : { ok: "Assinatura removida", detalhe: "Seus e-mails voltam a usar a da empresa.", erro: "Não deu para salvar" });
     setSalvando(false);
   };
 
@@ -55,7 +55,7 @@ export function MinhaAssinatura({ connectionId, emailDaConta }: {
         <CardDescription>Vai no fim dos e-mails que você envia pelo CRM. Em branco, vale a da empresa.</CardDescription>
       </CardHeader>
       <CardContent>
-        {isError ? <ErrorState titulo="Não foi possível carregar a assinatura" onTentarNovamente={() => void refetch()} />
+        {isError ? <ErrorState titulo="Não deu para carregar a assinatura" onTentarNovamente={() => void refetch()} />
           : !data ? <LoadingState linhas={4} />
           : <FormularioDeAssinatura dados={dados} onChange={setDados} onSalvar={() => void salvar()} salvando={salvando} imagem="foto"
               vazia="Preencha um campo para ver a prévia. Sem assinatura própria, seus e-mails usam a da empresa." />}

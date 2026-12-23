@@ -184,7 +184,7 @@ export function clienteDoOrcamento(o: OrcamentoComRelacoes): { nome: string; apo
   const nome = empresa || pessoa || "Sem contato";
   // O subtítulo prefere o título do orçamento ("Plano Pro · 3 unidades"); sem
   // ele, a pessoa de contato quando o nome da linha já é a empresa.
-  const apoio = o.titulo || (empresa ? pessoa : "") || "—";
+  const apoio = o.titulo || (empresa ? pessoa : "") || "";
   return { nome, apoio };
 }
 
@@ -219,9 +219,9 @@ export function resumoDeVisualizacoes(
   const n = Number(o.visualizacoes) || 0;
   const ultima = o.ultima_visualizacao_em ?? (n <= 1 ? o.visto_em : null) ?? null;
   if (n === 0 && !o.visto_em) return null;
-  const vezes = n >= 1 ? `Visualizado ${n} ${n === 1 ? "vez" : "vezes"}` : "Visualizado";
+  const vezes = n >= 1 ? `Visto ${n} ${n === 1 ? "vez" : "vezes"}` : "Visto";
   if (!ultima) return vezes;
   const quando = quandoFoiVisto(ultima, agora);
   if (!quando) return vezes;
-  return n > 1 ? `${vezes} · a última ${quando}` : `${vezes} · ${quando}`;
+  return n > 1 ? `${vezes}, a última ${quando}` : `Visto ${quando}`;
 }

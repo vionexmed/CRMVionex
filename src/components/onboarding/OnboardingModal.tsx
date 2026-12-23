@@ -57,7 +57,7 @@ export function OnboardingModal() {
     setFechado(true);
     setEscolhido(null);
     if (!profile.onboarding_completed) {
-      await agir(() => gravar(supabase.from("profiles").update({ onboarding_completed: true }).eq("id", user.id)), { erro: "Não foi possível guardar a conclusão" });
+      await agir(() => gravar(supabase.from("profiles").update({ onboarding_completed: true }).eq("id", user.id)), { erro: "Não deu para guardar a conclusão" });
       void refreshProfile();
     }
     if (destino) navigate(destino);

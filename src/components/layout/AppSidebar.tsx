@@ -47,7 +47,7 @@ function LinkDaLateral({ para, rotulo, Icone, selo, recolhida, noCelular, aoNave
 }) {
   const idDoSelo = `selo-lateral-${para.replace(/\W+/g, "")}`;
   return (
-    <ComDica recolhida={recolhida} dica={`${rotulo}${selo?.valor ? ` · ${selo.valor} ${selo.rotulo}` : ""}`}>
+    <ComDica recolhida={recolhida} dica={`${rotulo}${selo?.valor ? `, ${selo.valor} ${selo.rotulo}` : ""}`}>
       <Link to={para} onClick={aoNavegar} onPointerEnter={() => adiantarPagina(para)} onFocus={() => adiantarPagina(para)} aria-label={rotulo}
         aria-describedby={selo?.valor ? idDoSelo : undefined} aria-current={atual ? "page" : undefined} className={classeDoItemDaLateral(atual)}>
         <Icone aria-hidden="true" filled={atual} className="h-5 w-5 shrink-0" />

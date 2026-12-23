@@ -56,13 +56,13 @@ function comoResolver(codigo: number | undefined, conta: string | null): string 
   if (codigo === 200) {
     return [
       "O token existe e enxerga a conta, mas não tem permissão de leitura de anúncios. São três lugares, nesta ordem:",
-      "1) o token precisa do escopo ads_read — no Graph API Explorer, marque ads_read antes de gerar;",
-      `2) o app precisa estar autorizado na conta ${conta ?? "de anúncio"} — Business Manager → Configurações → Contas de anúncio → Aplicativos conectados;`,
-      "3) se o app estiver em modo de desenvolvimento, só funciona para quem tem cargo nele — para as demais contas, a Meta exige Acesso Avançado ao ads_read.",
+      "1) o token precisa do escopo ads_read: no Graph API Explorer, marque ads_read antes de gerar;",
+      `2) o app precisa estar autorizado na conta ${conta ?? "de anúncio"}: Business Manager, Configurações, Contas de anúncio, Aplicativos conectados;`,
+      "3) se o app estiver em modo de desenvolvimento, só funciona para quem tem cargo nele. Para as demais contas, a Meta exige Acesso Avançado ao ads_read.",
     ].join(" ");
   }
   if (codigo === 190) {
-    return "O token expirou ou foi revogado. Gere um novo no Graph API Explorer — e prefira um token de longa duração, senão isso volta em algumas horas.";
+    return "O token expirou ou foi revogado. Gere um novo no Graph API Explorer e prefira um token de longa duração, senão isso volta em algumas horas.";
   }
   if (codigo === 100 || codigo === 803) {
     return `A Meta não encontrou a conta ${conta ?? ""}. Confira o ID em Business Manager → Contas de anúncio; é só o número, que o CRM prefixa com act_ sozinho.`;

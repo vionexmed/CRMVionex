@@ -164,7 +164,7 @@ Deno.serve(async (req) => {
         }
       }
     } catch (e: any) {
-      warnings.push(`me/businesses: ${e?.message || e} — verifique se o token tem o escopo business_management`);
+      warnings.push(`me/businesses: ${e?.message || e}. Verifique se o token tem o escopo business_management`);
     }
 
     if (discovered.size === 0) {
@@ -175,7 +175,7 @@ Deno.serve(async (req) => {
       });
       const saida = contaConfig
         ? `Não consegui ler a conta ${contaConfig} com este token. Confira se o ID está certo e se o token tem acesso a ela.`
-        : 'Nenhuma conta encontrada. Preencha o ID da conta de anúncio em Integrações — com ele a busca não depende de /me, que não funciona com token de Usuário do Sistema.';
+        : 'Nenhuma conta encontrada. Preencha o ID da conta de anúncio em Integrações: com ele a busca não depende de /me, que não funciona com token de Usuário do Sistema.';
       return new Response(JSON.stringify({ error: saida, warnings }), {
         status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' },
       });

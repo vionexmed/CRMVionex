@@ -32,7 +32,7 @@ export function GeneralTab({ orgId }: { orgId: string | null }) {
     });
   }, [data]);
 
-  if (isError) return <ErrorState titulo="Não foi possível carregar os dados da empresa" onTentarNovamente={() => void refetch()} />;
+  if (isError) return <ErrorState titulo="Não deu para carregar os dados da empresa" onTentarNovamente={() => void refetch()} />;
   if (!orgId || !data) return <LoadingState linhas={4} />;
 
   // A regra é do banco: só o proprietário altera a empresa.
@@ -44,9 +44,9 @@ export function GeneralTab({ orgId }: { orgId: string | null }) {
     e.preventDefault();
     if (!form.nome.trim()) return;
     void agir(() => salvar.mutateAsync({ nome: form.nome.trim(), settings: { currency: form.moeda } }),
-      { ok: "Empresa atualizada", erro: "Não foi possível salvar" });
+      { ok: "Empresa atualizada", erro: "Não deu para salvar" });
   };
-  const salvarSegmentos = (lista: string[]) => agir(() => salvar.mutateAsync({ settings: { industries: lista } }), { erro: "Não foi possível salvar os segmentos" });
+  const salvarSegmentos = (lista: string[]) => agir(() => salvar.mutateAsync({ settings: { industries: lista } }), { erro: "Não deu para salvar os segmentos" });
   const adicionar = async (e: FormEvent) => {
     e.preventDefault();
     const nome = novo.trim();

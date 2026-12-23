@@ -305,7 +305,7 @@ export default function Contacts() {
     const ok = await agir(() => updateOwner({ ids, ownerId }), {
       ok: `${quem} ${ownerId ? "atribuído" : "removido"}`,
       detalhe: ownerId ? nomeDoMembro(ownerId) : undefined,
-      erro: "Não foi possível mudar o responsável",
+      erro: "Não deu para mudar o responsável",
       desfazer: () => Promise.all([...antes].map(([dono, dele]) => updateOwner({ ids: dele, ownerId: dono }))),
     });
     if (ok && ids.length > 1) setSelectedContacts(new Set());
@@ -318,13 +318,13 @@ export default function Contacts() {
     const [fazer, voltar, quem] = sem.length ? [tagsApi.por, tagsApi.tirar, sem] as const : [tagsApi.tirar, tagsApi.por, ids] as const;
     void agir(() => mudarTags.mutateAsync(() => fazer(quem, tag.id)), {
       ok: sem.length ? `Tag em ${quem.length} ${quem.length === 1 ? "contato" : "contatos"}` : `Tag tirada de ${quem.length} ${quem.length === 1 ? "contato" : "contatos"}`,
-      detalhe: tag.name, erro: "Não foi possível mudar as tags",
+      detalhe: tag.name, erro: "Não deu para mudar as tags",
       desfazer: () => mudarTags.mutateAsync(() => voltar(quem, tag.id)),
     });
   };
   const nomeDoMembro = (id?: string) => {
     const m = members.find((x) => x.id === id);
-    return m?.name || m?.email || "—";
+    return m?.name || m?.email || "Sem nome";
   };
 
   const allSelected = contacts.length > 0 && contacts.every((c) => selectedContacts.has(c.id));
@@ -386,7 +386,7 @@ export default function Contacts() {
     const antes = agruparPor(contacts.filter((c) => selectedContacts.has(c.id)), (c) => c.lifecycle_stage ?? "lead");
     const ok = await agir(() => updateLifecycle({ ids, stage }), {
       ok: ids.length === 1 ? `Contato movido para ${LIFECYCLE_LABELS[stage]}` : `${ids.length} contatos movidos para ${LIFECYCLE_LABELS[stage]}`,
-      erro: "Não foi possível mover os contatos",
+      erro: "Não deu para mover os contatos",
       desfazer: () => Promise.all([...antes].map(([estagio, deles]) => updateLifecycle({ ids: deles, stage: estagio }))),
     });
     if (ok) setSelectedContacts(new Set());
@@ -431,7 +431,7 @@ export default function Contacts() {
     return ORIGIN_OPTIONS.find((x) => x.value === o)?.label ?? nomeDaOrigem(o);
   };
   const periodo = [filters.createdFrom, filters.createdTo].some(Boolean)
-    ? `${filters.createdFrom ? formatarData(filters.createdFrom) : "…"} – ${filters.createdTo ? formatarData(filters.createdTo) : "…"}`
+    ? `${filters.createdFrom ? formatarData(filters.createdFrom) : "…"} a ${filters.createdTo ? formatarData(filters.createdTo) : "…"}`
     : null;
   const algumFiltro = Object.values(filters).some(Boolean);
 
@@ -444,14 +444,14 @@ export default function Contacts() {
   ];
   const resumoDoFiltro = [
     filters.lifecycleStages?.length ? `Estágio: ${textoDosEstagios(filters.lifecycleStages)}` : null,
-    filters.tagId ? `Tag: ${tags.find((t) => t.id === filters.tagId)?.name ?? "—"}` : null,
+    filters.tagId ? `Tag: ${tags.find((t) => t.id === filters.tagId)?.name ?? "sem nome"}` : null,
     filters.ownerId ? `Responsável: ${nomeDoMembro(filters.ownerId)}` : null,
-    filters.companyId ? `Empresa: ${empresaPorId.get(filters.companyId)?.name ?? "—"}` : null,
+    filters.companyId ? `Empresa: ${empresaPorId.get(filters.companyId)?.name ?? "sem nome"}` : null,
     filters.origin ? `Origem: ${rotuloDaOrigem(filters.origin)}` : null,
     filters.country ? `País: ${filters.country}` : null,
     filters.city ? `Cidade: ${filters.city.trim()}` : null,
     periodo ? `Período: ${periodo}` : null,
-  ].filter(Boolean).join(" · ");
+  ].filter(Boolean).join(", ");
   const colunasDaTabela = (["estagio", "empresa", "origem", "tags", "pontuacao", "responsavel", "ultimoContato", "proximaAtividade"] as const)
     // No celular a linha é nome, e-mail e estágio empilhados: nove colunas em 390px só
     // podiam ser vistas arrastando para o lado.
@@ -509,7 +509,7 @@ export default function Contacts() {
         titulo="Nenhum contato encontrado"
         descricao={
           termo || algumFiltro
-            ? "Nenhum resultado para a busca e os filtros atuais."
+            ? "Nada com essa busca e esses filtros."
             : "Cadastre o primeiro contato ou importe uma planilha."
         }
         acao={termo || algumFiltro
@@ -534,8 +534,8 @@ export default function Contacts() {
       {recordId && (detail.isError || (detail.isSuccess && !drawerContact)) && (
         <div role="alert" className="flex flex-wrap items-center gap-3 border-b border-border pb-4">
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-medium">{detail.isError ? "Não foi possível abrir contato" : "Contato indisponível"}</p>
-            <p className="text-xs text-muted-foreground">{detail.isError ? mensagemErro(detail.error) : "O registro foi removido ou você não tem acesso nesta organização."}</p>
+            <p className="text-sm font-medium">{detail.isError ? "Não deu para abrir contato" : "Contato indisponível"}</p>
+            <p className="text-xs text-muted-foreground">{detail.isError ? mensagemErro(detail.error) : "O cadastro foi excluído ou é de outra empresa."}</p>
           </div>
           <Button variant="outline" size="sm" onClick={() => void detail.refetch()}>Tentar novamente</Button>
           <Button variant="ghost" size="sm" onClick={ficha.fechar}>Voltar à lista</Button>
@@ -606,13 +606,13 @@ export default function Contacts() {
           )}
           {filters.tagId && (
             <ChipDeFiltro ativo onRemover={() => aplicarFiltros({ tagId: undefined })} rotuloRemover="Remover filtro de tag">
-              Tag: {tags.find((t) => t.id === filters.tagId)?.name ?? "—"}
+              Tag: {tags.find((t) => t.id === filters.tagId)?.name ?? "sem nome"}
             </ChipDeFiltro>
           )}
           {filters.ownerId && <ChipDeResponsavel membros={members} valor={filters.ownerId} onChange={(id) => aplicarFiltros({ ownerId: id })} />}
           {filters.companyId && (
             <ChipDeFiltro ativo onRemover={() => aplicarFiltros({ companyId: undefined })} rotuloRemover="Remover filtro de empresa">
-              Empresa: {empresaPorId.get(filters.companyId)?.name ?? "—"}
+              Empresa: {empresaPorId.get(filters.companyId)?.name ?? "sem nome"}
             </ChipDeFiltro>
           )}
           {filters.origin && (
@@ -811,15 +811,15 @@ export default function Contacts() {
                 />
                 {colunasDaTabela.includes("estagio") && <LifecycleBadge stage={c.lifecycle_stage} />}
                 {colunasDaTabela.includes("empresa") && (
-                  nomeEmpresa ? <span className="block truncate text-sm">{nomeEmpresa}</span> : <span className="text-muted-foreground">—</span>
+                  nomeEmpresa ? <span className="block truncate text-sm">{nomeEmpresa}</span> : null
                 )}
                 {colunasDaTabela.includes("origem") && <OriginBadge metadata={(c as Record<string, unknown>).metadata} />}
                 {colunasDaTabela.includes("tags") && (
-                  c.tag_ids?.length ? <TagsEmLinha ids={c.tag_ids} maximo={1} /> : <span className="text-muted-foreground">—</span>
+                  c.tag_ids?.length ? <TagsEmLinha ids={c.tag_ids} maximo={1} /> : null
                 )}
                 {colunasDaTabela.includes("pontuacao") && (
                   c.lead_score == null
-                    ? <span className="text-muted-foreground">—</span>
+                    ? null
                     : <Pontuacao valor={c.lead_score} />
                 )}
                 {colunasDaTabela.includes("responsavel") && (

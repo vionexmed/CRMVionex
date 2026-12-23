@@ -130,7 +130,7 @@ function FichaDaEmpresa({ company: recebida, fechamento, onUpdate, aba, setAba, 
     setSaving(true);
     const ok = await agir(async () => {
       setSalva(await atualizar({ id: company.id, company: { ...paraGravar(dados), ...(campos.length > 0 ? { campos_extras: extras as Json } : {}) } }));
-    }, { ok: "Empresa atualizada", erro: "Não foi possível salvar a empresa" });
+    }, { ok: "Empresa atualizada", erro: "Não deu para salvar a empresa" });
     setSaving(false);
     if (!ok) return;
     setEditing(false);
@@ -144,7 +144,7 @@ function FichaDaEmpresa({ company: recebida, fechamento, onUpdate, aba, setAba, 
             <Iniciais nome={company.name} forma="empresa" tamanho="lg" />
             <div className="min-w-0 flex-1">
               <SheetTitle className="break-words">{company.name}</SheetTitle>
-              {(company.industry || company.domain) && <p className="text-sm text-muted-foreground">{[company.industry, company.domain].filter(Boolean).join(" · ")}</p>}
+              {(company.industry || company.domain) && <p className="text-sm text-muted-foreground">{[company.industry, company.domain].filter(Boolean).join(", ")}</p>}
             </div>
           </div>
           {!editing && (
@@ -165,7 +165,7 @@ function FichaDaEmpresa({ company: recebida, fechamento, onUpdate, aba, setAba, 
                 {[["Negócios", String(negocios.length)], ["Em aberto", formatarMoedaInteira(soma("open"))], ["Ganho", formatarMoedaInteira(soma("won"))]].map(([rotulo, valor]) => (
                   <div key={rotulo} className="min-w-0">
                     <dt className="text-xs text-muted-foreground">{rotulo}</dt>
-                    <dd className="truncate text-base font-semibold tabular-nums">{ligados.data ? valor : "—"}</dd>
+                    <dd className="truncate text-base font-semibold tabular-nums">{ligados.data ? valor : ""}</dd>
                   </div>
                 ))}
               </dl>
@@ -209,7 +209,7 @@ function FichaDaEmpresa({ company: recebida, fechamento, onUpdate, aba, setAba, 
                 <>
                   {contatos.slice(0, LIMITE_CONTATOS).map((c) => {
                     const nome = nomeDoContato(c.first_name, c.last_name);
-                    const detalhe = [c.title, c.email].filter(Boolean).join(" · ");
+                    const detalhe = [c.title, c.email].filter(Boolean).join(", ");
                     return (
                       <Link key={c.id} to={`/contacts?id=${c.id}`}
                         className="flex min-h-row items-center gap-3 rounded-md px-2 py-2 hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">

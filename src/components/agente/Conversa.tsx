@@ -64,7 +64,7 @@ export function Conversa({ largo = false }: { largo?: boolean }) {
             <Rosto grande />
             <div>
               <h2 className="vx-titulo-painel">{nome ? `Como posso ajudar, ${nome}?` : "Como posso ajudar?"}</h2>
-              <p className="mt-1 text-sm text-muted-foreground">Leio seu CRM, respondo e deixo pronto o próximo passo.</p>
+              <p className="mt-1 text-sm text-muted-foreground">Pergunte o que quiser sobre seus clientes e suas vendas.</p>
             </div>
             <div className="flex w-full max-w-md flex-col gap-2">
               {sugestoes(pathname, search, recorte).map((s) => <Button key={s} variant="outline" className="h-10 justify-start font-normal max-md:h-11" disabled={!!andamento} onClick={() => enviar(s)}>{s}</Button>)}
@@ -73,7 +73,7 @@ export function Conversa({ largo = false }: { largo?: boolean }) {
         ) : (
           <div role="log" aria-label="Conversa com o agente" aria-busy={!!aqui} className={cn(coluna, "space-y-5 py-5")}>
             {isLoading && <div className="space-y-5"><Skeleton className="ml-auto h-9 w-3/5 rounded-2xl" /><Skeleton className="h-24 w-full" /></div>}
-            {isError && !mensagens.length && <ErrorState titulo="Não foi possível abrir a conversa" onTentarNovamente={() => void refetch()} />}
+            {isError && !mensagens.length && <ErrorState titulo="Não deu para abrir a conversa" onTentarNovamente={() => void refetch()} />}
             {mensagens.map((m) => m.quem === "pessoa" ? <DaPessoa key={m.id} texto={m.texto} /> : (
               <div key={m.id} className="flex items-start gap-3">
                 <Rosto />

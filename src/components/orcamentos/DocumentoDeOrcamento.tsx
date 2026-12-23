@@ -162,8 +162,8 @@ export function DocumentoDeOrcamento({
                 </span>
               </div>
               <div className="mt-2 grid grid-cols-2 gap-x-3 text-xs">
-                <div><span className="vx-doc-rotulo text-xs">Emissão</span><span className="tabular-nums">{emitidoEm ?? "—"}</span></div>
-                <div><span className="vx-doc-rotulo text-xs">Validade</span><span className="tabular-nums">{validade ?? "—"}</span></div>
+                <div><span className="vx-doc-rotulo text-xs">Emissão</span><span className="tabular-nums">{emitidoEm ?? ""}</span></div>
+                <div><span className="vx-doc-rotulo text-xs">Validade</span><span className="tabular-nums">{validade ?? ""}</span></div>
               </div>
             </div>
           </header>
@@ -195,10 +195,10 @@ export function DocumentoDeOrcamento({
           {/* 4. Dados do orçamento */}
           <Secao titulo="Dados do orçamento" />
           <section className="vx-doc-bloco grid grid-cols-6 gap-px">
-            <Campo rotulo="Título" className="col-span-3">{dados.titulo || "—"}</Campo>
-            <Campo rotulo="Validade" className="col-span-1"><span className="tabular-nums">{validade ?? "—"}</span></Campo>
+            <Campo rotulo="Título" className="col-span-3">{dados.titulo || ""}</Campo>
+            <Campo rotulo="Validade" className="col-span-1"><span className="tabular-nums">{validade ?? ""}</span></Campo>
             <Campo rotulo="Moeda" className="col-span-1">{dados.moeda}</Campo>
-            <Campo rotulo="Responsável" className="col-span-1">{dados.responsavel || "—"}</Campo>
+            <Campo rotulo="Responsável" className="col-span-1">{dados.responsavel || ""}</Campo>
           </section>
 
           {/* 5. Itens */}
@@ -227,7 +227,7 @@ export function DocumentoDeOrcamento({
                   <td className="vx-doc-caixa px-2 py-1.5 text-right align-top tabular-nums">{i.quantidade}</td>
                   <td className="vx-doc-caixa px-2 py-1.5 align-top">{i.unidade}</td>
                   <td className="vx-doc-caixa px-2 py-1.5 text-right align-top tabular-nums">{dinheiro(i.preco_unit)}</td>
-                  <td className="vx-doc-caixa px-2 py-1.5 text-right align-top tabular-nums">{i.desconto > 0 ? dinheiro(i.desconto) : "—"}</td>
+                  <td className="vx-doc-caixa px-2 py-1.5 text-right align-top tabular-nums">{i.desconto > 0 ? dinheiro(i.desconto) : ""}</td>
                   <td className="vx-doc-caixa px-2 py-1.5 text-right align-top font-semibold tabular-nums">{dinheiro(i.total)}</td>
                 </tr>
               ))}

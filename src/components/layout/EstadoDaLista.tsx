@@ -39,8 +39,8 @@ export function LoadingState({
 }
 
 export function ErrorState({
-  titulo = "Não foi possível carregar",
-  descricao = "Não foi possível carregar os dados. Tente novamente.",
+  titulo = "Não deu para carregar",
+  descricao = "Não deu para carregar os dados. Tente de novo.",
   onTentarNovamente,
   className,
 }: {

@@ -65,7 +65,7 @@ export function WebhooksTab({ orgId }: { orgId: string | null }) {
     setSalvando(true);
     const ok = await agir(() => gravar(supabase.from("webhooks").insert({
       org_id: orgId, name: form.name.trim(), url: form.url.trim(), events: form.events, secret: form.secret.trim() || null,
-    })), { ok: "Webhook criado", erro: "Não foi possível criar o webhook" });
+    })), { ok: "Webhook criado", erro: "Não deu para criar o webhook" });
     setSalvando(false);
     if (!ok) return;
     setCriando(false);
@@ -74,13 +74,13 @@ export function WebhooksTab({ orgId }: { orgId: string | null }) {
   };
 
   const mudar = async (id: string, ativo: boolean) => {
-    await agir(() => gravar(supabase.from("webhooks").update({ is_active: ativo }).eq("id", id)), { erro: "Não foi possível mudar o webhook" });
+    await agir(() => gravar(supabase.from("webhooks").update({ is_active: ativo }).eq("id", id)), { erro: "Não deu para mudar o webhook" });
     void reler();
   };
 
   const excluir = async () => {
     if (!excluindo) return;
-    await agir(() => gravar(supabase.from("webhooks").delete().eq("id", excluindo.id)), { ok: "Webhook excluído", erro: "Não foi possível excluir o webhook" });
+    await agir(() => gravar(supabase.from("webhooks").delete().eq("id", excluindo.id)), { ok: "Webhook excluído", erro: "Não deu para excluir o webhook" });
     setExcluindo(null);
     void reler();
   };
@@ -96,7 +96,7 @@ export function WebhooksTab({ orgId }: { orgId: string | null }) {
           <Button variant="outline" size="sm" className="shrink-0" onClick={() => setCriando(true)}><Plus aria-hidden="true" />Novo webhook</Button>
         </CardHeader>
         <CardContent>
-          {isError ? <ErrorState titulo="Não foi possível carregar os webhooks" onTentarNovamente={() => void refetch()} />
+          {isError ? <ErrorState titulo="Não deu para carregar os webhooks" onTentarNovamente={() => void refetch()} />
             : isPending ? <Skeleton className="h-control w-full" />
             : avisos.length === 0 ? <p className="text-sm text-muted-foreground">Nenhum webhook configurado.</p>
             : (
@@ -113,7 +113,7 @@ export function WebhooksTab({ orgId }: { orgId: string | null }) {
                         <p className="truncate font-mono text-xs text-muted-foreground" title={w.url}>{w.url}</p>
                         <p className="text-xs text-muted-foreground">
                           {(w.events ?? []).map((e) => EVENTOS_DE_WEBHOOK.find((x) => x.value === e)?.label ?? e).join(", ")}
-                          {w.last_triggered_at ? ` · último envio ${formatarTempoRelativo(w.last_triggered_at)}` : " · nenhum envio ainda"}
+                          {w.last_triggered_at ? `, último envio ${formatarTempoRelativo(w.last_triggered_at)}` : ", nenhum envio ainda"}
                         </p>
                       </div>
                       <Switch checked={!!w.is_active} onCheckedChange={(v) => void mudar(w.id, v)} aria-label={`Webhook ${w.name} ativo`} />

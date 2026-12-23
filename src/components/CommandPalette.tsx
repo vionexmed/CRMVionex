@@ -40,13 +40,13 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
       <CommandInput ref={inputRef} placeholder="Buscar páginas, contatos, empresas e negócios…" aria-label="Buscar no CRM" maxLength={200} value={search} onValueChange={setSearch} />
       {/* Altura fixa: a cada letra a lista muda de tamanho, e a janela pulava junto. */}
       <CommandList aria-label="Resultados da busca" className="h-[min(26rem,55dvh)] max-h-none py-1">
-        {term.length < 2 && <p role="status" className="px-4 py-3 text-xs text-muted-foreground">Digite pelo menos 2 caracteres para buscar registros.</p>}
+        {term.length < 2 && <p role="status" className="px-4 py-3 text-xs text-muted-foreground">Digite duas letras para começar.</p>}
         {query.isSearching && <p role="status" className="px-4 py-3 text-xs text-muted-foreground">Buscando registros…</p>}
         {query.error && <div role="alert" className="px-4 py-3 text-sm">{mensagemErro(query.error)}<Button variant="ghost" size="sm" onClick={() => void query.refetch()}>Tentar novamente</Button></div>}
         {query.data && categories.map(({ key: category, label }) => (
           <CommandGroup key={category} heading={label} className={GRUPO}>
             {query.data?.errors?.[category]
-              ? <div role="alert" className="px-2 py-2 text-xs text-muted-foreground">Não foi possível buscar {label.toLocaleLowerCase("pt-BR")}: {query.data.errors[category]}<Button variant="ghost" size="sm" onClick={() => void query.refetch()}>Tentar novamente</Button></div>
+              ? <div role="alert" className="px-2 py-2 text-xs text-muted-foreground">Não deu para buscar {label.toLocaleLowerCase("pt-BR")}: {query.data.errors[category]}<Button variant="ghost" size="sm" onClick={() => void query.refetch()}>Tentar novamente</Button></div>
               : query.data![category].length === 0
                 ? <p className="px-2 py-2 text-xs text-muted-foreground">Nenhum resultado em {label.toLocaleLowerCase("pt-BR")}.</p>
                 : query.data![category].map((result) => (
@@ -81,7 +81,7 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
           {matchingPages.map((page) => <CommandItem key={page.path} value={`page:${page.path}`} onSelect={() => select(page.path)} className="gap-3"><page.icon aria-hidden="true" className="h-4 w-4 shrink-0 text-muted-foreground" />{page.label}</CommandItem>)}
         </CommandGroup>}
       </CommandList>
-      <p className="border-t border-border bg-surface-2 px-4 py-3 text-xs text-muted-foreground max-sm:hidden">Até 5 resultados por categoria. ↑↓ navegar · Enter abrir · Esc fechar</p>
+      <p className="border-t border-border bg-surface-2 px-4 py-3 text-xs text-muted-foreground max-sm:hidden">Use as setas para escolher e Enter para abrir.</p>
     </CommandDialog>
   );
 }

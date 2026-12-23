@@ -93,7 +93,7 @@ export function WhatsAppEvolutionCard({ dados, reler }: { dados: DadosDoWhatsapp
     if (!url.trim() || !chave.trim() || ocupado) return;
     setOcupado(true);
     const ok = await agir(() => chamarFuncao("whatsapp-waba-setup", { provider: "evolution", server_url: url.trim(), access_token: chave.trim() }),
-      { ok: "Servidor conectado", detalhe: "Agora conecte o celular da empresa.", erro: "Não foi possível conectar o servidor" });
+      { ok: "Servidor conectado", detalhe: "Agora conecte o celular da empresa.", erro: "Não deu para conectar o servidor" });
     setOcupado(false);
     if (!ok) return;
     setChave("");
@@ -102,8 +102,8 @@ export function WhatsAppEvolutionCard({ dados, reler }: { dados: DadosDoWhatsapp
 
   const desconectar = async () => {
     const ok = confirmar === "aparelho"
-      ? await agir(() => chamarFuncao("whatsapp-disconnect", { connection_id: numero!.id }), { ok: "WhatsApp desconectado", erro: "Não foi possível desconectar" })
-      : await agir(() => chamarFuncao("whatsapp-waba-setup", { remover: true }), { ok: "Servidor desconectado", erro: "Não foi possível desconectar" });
+      ? await agir(() => chamarFuncao("whatsapp-disconnect", { connection_id: numero!.id }), { ok: "WhatsApp desconectado", erro: "Não deu para desconectar" })
+      : await agir(() => chamarFuncao("whatsapp-waba-setup", { remover: true }), { ok: "Servidor desconectado", erro: "Não deu para desconectar" });
     if (!ok) return;
     setConfirmar(null);
     void reler();

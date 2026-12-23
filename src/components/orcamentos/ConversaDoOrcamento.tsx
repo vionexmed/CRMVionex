@@ -23,7 +23,7 @@ export function ConversaDoOrcamento({ orcamento: o, eventos }: { orcamento: Orca
   const enviar = async (e: FormEvent) => {
     e.preventDefault();
     if (!texto.trim() || isPending) return;
-    if (await agir(() => responder({ orcamento: o, texto: texto.trim() }), { erro: "Não foi possível responder" })) setTexto("");
+    if (await agir(() => responder({ orcamento: o, texto: texto.trim() }), { erro: "Não deu para responder" })) setTexto("");
   };
 
   return (

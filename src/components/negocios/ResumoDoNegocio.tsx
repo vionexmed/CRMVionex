@@ -114,7 +114,7 @@ export function TempoNaEtapa({ naEtapa, parado, media = null }: { naEtapa: numbe
       {naEtapa !== null ? (
         <>
           {naEtapa === 0 ? "Entrou na etapa hoje" : <>Na etapa há <span className="font-semibold text-foreground">{naEtapa} {pluralizar(naEtapa, "dia")}</span></>}
-          {media !== null && <> · média do funil: {media} {pluralizar(media, "dia")}</>}
+          {media !== null && <>, média do funil: {media} {pluralizar(media, "dia")}</>}
         </>
       ) : (
         parado === 0 ? "Movimentado hoje" : <>Último movimento há <span className="font-semibold text-foreground">{parado} {pluralizar(parado, "dia")}</span></>

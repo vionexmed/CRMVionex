@@ -447,7 +447,7 @@ export default function Deals() {
     detalhe,
     acao: antes.length > 0 ? {
       rotulo: "Desfazer",
-      aoClicar: () => void agir(() => voltarNegocios(antes), { ok: "Desfeito", erro: "Não foi possível desfazer" }),
+      aoClicar: () => void agir(() => voltarNegocios(antes), { ok: "Desfeito", erro: "Não deu para desfazer" }),
     } : undefined,
   });
   /** Como os negócios estão agora, antes da mudança. A lista paginada e o quadro têm caches diferentes. */
@@ -539,7 +539,7 @@ export default function Deals() {
       await updateStatus({ id: dealId, status: "open" });
       avisarComVolta("Negócio reaberto", antes);
     } catch (e: unknown) {
-      toast({ title: "Não foi possível reabrir o negócio", description: mensagemErro(e), variant: "destructive" });
+      toast({ title: "Não deu para reabrir o negócio", description: mensagemErro(e), variant: "destructive" });
     }
   };
 
@@ -556,7 +556,7 @@ export default function Deals() {
       setSelectedDeals((sel) => new Set([...sel].filter((id) => !paraPerder.includes(id))));
       setParaPerder([]);
     } catch (e: unknown) {
-      toast({ title: "Não foi possível marcar como perdido", description: mensagemErro(e), variant: "destructive" });
+      toast({ title: "Não deu para marcar como perdido", description: mensagemErro(e), variant: "destructive" });
       throw e;
     }
   };
@@ -571,7 +571,7 @@ export default function Deals() {
       const feito = { won: ["marcado como ganho", "marcados como ganhos"], delete: ["excluído", "excluídos"] }[action];
       avisarComVolta(ids.length === 1 ? `Negócio ${feito[0]}` : `${ids.length} negócios ${feito[1]}`, antes);
     } catch (e: unknown) {
-      toast({ title: "Não foi possível concluir a ação", description: mensagemErro(e), variant: "destructive" });
+      toast({ title: "Não deu para concluir a ação", description: mensagemErro(e), variant: "destructive" });
     }
   };
   /** Excluir vários apagava na hora, sem perguntar e sem dizer que o histórico ia junto. */
@@ -581,7 +581,7 @@ export default function Deals() {
     try {
       setExclusaoEmLote({ quantos: ids.length, atividades: await dealsApi.contarAtividadesDeVarios(ids) });
     } catch (e: unknown) {
-      toast({ title: "Não foi possível verificar as atividades", description: mensagemErro(e), variant: "destructive" });
+      toast({ title: "Não deu para verificar as atividades", description: mensagemErro(e), variant: "destructive" });
     }
   };
   const acaoEmLote = (action: "won" | "lost" | "delete") => {
@@ -793,8 +793,8 @@ export default function Deals() {
       {/* Falha de consulta de negócios não pode parecer funil vazio. */}
       {precisaDeTodos && todosFalhou && (
         <ErrorState
-          titulo="Não foi possível carregar os negócios"
-          descricao="A consulta falhou. Nenhum negócio foi alterado."
+          titulo="Não deu para carregar os negócios"
+          descricao="Seus dados estão salvos. Tente de novo em instantes."
           onTentarNovamente={() => recarregarTodos()}
         />
       )}
@@ -809,7 +809,7 @@ export default function Deals() {
       {/* Carregando, falhou e "não existe" pedem respostas diferentes. */}
       {viewMode !== "list" && funilCarregando && <LoadingState linhas={6} />}
       {viewMode === "kanban" && funilFalhou && (
-        <ErrorState titulo="Não foi possível carregar o funil" descricao="Seus negócios continuam salvos." onTentarNovamente={() => { void recarregarEtapas(); void recarregarFunis(); }} />
+        <ErrorState titulo="Não deu para carregar o funil" descricao="Seus negócios continuam salvos." onTentarNovamente={() => { void recarregarEtapas(); void recarregarFunis(); }} />
       )}
       {viewMode === "kanban" && semFunil && (
         <EmptyState
@@ -899,8 +899,8 @@ export default function Deals() {
 
       {viewMode === "list" && listaFalhou && (
         <ErrorState
-          titulo="Não foi possível carregar os negócios"
-          descricao="A consulta falhou. Nenhum negócio foi alterado."
+          titulo="Não deu para carregar os negócios"
+          descricao="Seus dados estão salvos. Tente de novo em instantes."
           onTentarNovamente={() => recarregarLista()}
         />
       )}

@@ -118,7 +118,7 @@ describe("busca global com componentes reais e transporte controlado", () => {
     expect(screen.queryByRole("option", { name: /Ana Antiga/ })).not.toBeInTheDocument();
     fireEvent.change(input, { target: { value: "B" } });
     expect(screen.queryByRole("option", { name: /Bia Atual/ })).not.toBeInTheDocument();
-    expect(screen.getByText(/Digite pelo menos 2/)).toBeInTheDocument();
+    expect(screen.getByText(/Digite duas letras/)).toBeInTheDocument();
   });
 
   it("storage indisponível não interrompe abertura ou navegação", async () => {

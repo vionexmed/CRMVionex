@@ -165,7 +165,7 @@ export default function Inbox() {
       const novos = (res.data as { synced?: number } | null)?.synced ?? 0;
       acoes.reler();
       toast({ title: novos ? `${novos} ${pluralizar(novos, "e-mail novo", "e-mails novos")}` : "Nenhum e-mail novo" });
-    }, { erro: "Não foi possível buscar no Gmail" });
+    }, { erro: "Não deu para buscar no Gmail" });
     setSincronizando(false);
   };
 

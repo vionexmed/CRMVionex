@@ -42,7 +42,7 @@ export function CartaoDoMeta() {
     setOcupado("salvar");
     // A função confere o token com a Meta antes de gravar: vencido ou sem permissão falha aqui.
     const ok = await agir(() => chamarFuncao("meta-ads-save", { access_token: token.trim(), ad_account_id: conta.trim() }),
-      { ok: "Meta Ads conectado", detalhe: "Clique em Sincronizar para trazer as campanhas.", erro: "Não foi possível conectar" });
+      { ok: "Meta Ads conectado", detalhe: "Clique em Sincronizar para trazer as campanhas.", erro: "Não deu para conectar" });
     setOcupado(null);
     if (!ok) return;
     void reler();
@@ -51,7 +51,7 @@ export function CartaoDoMeta() {
 
   const alternar = async (ligado: boolean) => {
     if (!cfg) return;
-    await agir(() => gravar(supabase.from("integration_configs").update({ is_active: ligado }).eq("id", cfg.id)), { erro: "Não foi possível mudar a integração" });
+    await agir(() => gravar(supabase.from("integration_configs").update({ is_active: ligado }).eq("id", cfg.id)), { erro: "Não deu para mudar a integração" });
     void reler();
   };
 
@@ -67,7 +67,7 @@ export function CartaoDoMeta() {
       });
       void cache.invalidateQueries({ queryKey: ["marketing"] });
     } catch (e) {
-      toast({ title: "Não foi possível sincronizar", description: mensagemErro(e), variant: "destructive" });
+      toast({ title: "Não deu para sincronizar", description: mensagemErro(e), variant: "destructive" });
     }
     setOcupado(null);
   };

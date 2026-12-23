@@ -89,7 +89,7 @@ export default function Orcamentos() {
     >
       {abertoId && !aberto && !isFetching && !isError && (
         <BarraDeMensagem tom="atencao" acao={<Button variant="ghost" size="sm" onClick={fechar}>Fechar</Button>}>
-          Este orçamento foi excluído ou é de outra organização.
+          Este orçamento foi excluído ou é de outra empresa.
         </BarraDeMensagem>
       )}
 
@@ -132,7 +132,7 @@ export default function Orcamentos() {
 
       <div className="flex min-h-0 flex-1 flex-col max-md:flex-none">
         {isLoading ? <LoadingState linhas={8} />
-          : isError ? <ErrorState descricao="A lista de orçamentos não pôde ser carregada." onTentarNovamente={() => void refetch()} />
+          : isError ? <ErrorState descricao="Não deu para carregar os orçamentos." onTentarNovamente={() => void refetch()} />
             : vazia ? (
               <EmptyState
                 icone={Receipt} titulo="Nenhum orçamento ainda" descricao="Monte um com os produtos do catálogo e envie o link para o cliente aprovar."

@@ -70,7 +70,7 @@ Deno.serve(async (req) => {
     if (typeof webhook_url !== "string" || !webhook_url.startsWith("https://hooks.slack.com/")) {
       return json({
         ok: false,
-        error: "A URL precisa começar com https://hooks.slack.com/ — copie do Slack em Apps → Incoming Webhooks.",
+        error: "A URL precisa começar com https://hooks.slack.com/. Copie no Slack, em Apps, Incoming Webhooks.",
       }, 400);
     }
 
@@ -86,7 +86,7 @@ Deno.serve(async (req) => {
     const resposta = await teste.text();
     if (!teste.ok) {
       const dica = teste.status === 404
-        ? "Webhook não encontrado — pode ter sido revogado no Slack."
+        ? "O Slack não achou este endereço. Ele pode ter sido apagado lá."
         : resposta.slice(0, 120);
       return json({ ok: false, error: `O Slack recusou: ${dica}` }, 400);
     }

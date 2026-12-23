@@ -53,12 +53,12 @@ export function TabelaDeOrcamentos({ orcamentos, abertoId, membros, ordem, senti
                 <TableCell className="vx-col-elastica">
                   {/* Botão, e não só a linha clicável: é por ele que o teclado abre o orçamento. */}
                   <button type="button" aria-label={`Abrir ${codigo}, ${nome}`} className="block max-w-full truncate rounded text-left font-semibold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{nome}</button>
-                  {apoio !== "—" && <p className="truncate text-xs text-muted-foreground xl:hidden">{apoio}</p>}
+                  {apoio && <p className="truncate text-xs text-muted-foreground xl:hidden">{apoio}</p>}
                 </TableCell>
-                <TableCell className="vx-col-folga hidden xl:table-cell"><span className="block max-w-[360px] truncate">{o.titulo || <span className="text-muted-foreground">—</span>}</span></TableCell>
+                <TableCell className="vx-col-folga hidden xl:table-cell"><span className="block max-w-[360px] truncate">{o.titulo}</span></TableCell>
                 <TableCell><SeloDeOrcamento orcamento={o} /></TableCell>
                 <TableCell className={cn("vx-col-folga hidden whitespace-nowrap tabular-nums lg:table-cell", pedeAtencao ? "text-warning" : !o.valido_ate && "text-muted-foreground")}>
-                  {o.valido_ate ? formatarDataCurta(o.valido_ate) : "—"}
+                  {o.valido_ate ? formatarDataCurta(o.valido_ate) : ""}
                 </TableCell>
                 <TableCell className="vx-col-folga hidden lg:table-cell"><ResponsavelCelula ownerId={o.owner_id} membros={membros} rotuloDe={`Responsável por ${codigo}`} /></TableCell>
                 <TableCell className="whitespace-nowrap text-right font-semibold tabular-nums">{formatarMoeda(totalDe(o), o.moeda)}</TableCell>

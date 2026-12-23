@@ -175,7 +175,7 @@ export default function Companies() {
     try {
       setExclusao({ ids, ...(await companiesApi.contarVinculos(ids)) });
     } catch (e) {
-      toast({ title: "Não foi possível verificar o que está ligado", description: mensagemErro(e), variant: "destructive" });
+      toast({ title: "Não deu para verificar o que está ligado", description: mensagemErro(e), variant: "destructive" });
     }
   };
   const executarExclusao = async () => {
@@ -187,7 +187,7 @@ export default function Companies() {
       if (quantas === 0) toast({ title: "Nenhuma empresa foi excluída", description: "Só administradores podem excluir empresas.", variant: "destructive" });
       else toast({ title: quantas === 1 ? "Empresa excluída" : `${quantas} empresas excluídas` });
     } catch (e) {
-      toast({ title: "Não foi possível excluir", description: mensagemErro(e), variant: "destructive" });
+      toast({ title: "Não deu para excluir", description: mensagemErro(e), variant: "destructive" });
     }
   };
 
@@ -224,8 +224,8 @@ export default function Companies() {
       {recordId && (detail.isError || (detail.isSuccess && !drawerCompany)) && (
         <div role="alert" className="flex shrink-0 flex-wrap items-center gap-3 border-b border-border pb-4">
           <div className="min-w-0 flex-1">
-            <p className="text-sm font-medium">{detail.isError ? "Não foi possível abrir empresa" : "Empresa indisponível"}</p>
-            <p className="text-xs text-muted-foreground">{detail.isError ? mensagemErro(detail.error) : "O registro foi removido ou você não tem acesso nesta organização."}</p>
+            <p className="text-sm font-medium">{detail.isError ? "Não deu para abrir empresa" : "Empresa indisponível"}</p>
+            <p className="text-xs text-muted-foreground">{detail.isError ? mensagemErro(detail.error) : "O cadastro foi excluído ou é de outra empresa."}</p>
           </div>
           <Button variant="outline" size="sm" onClick={() => void detail.refetch()}>Tentar novamente</Button>
           <Button variant="ghost" size="sm" onClick={ficha.fechar}>Voltar à lista</Button>
@@ -277,7 +277,7 @@ export default function Companies() {
           )}
           {filters.ownerId && (
             <ChipDeFiltro ativo onRemover={() => setFilters({ ...filters, ownerId: undefined })} rotuloRemover="Remover filtro de responsável">
-              Responsável: {members.find((m) => m.id === filters.ownerId)?.name || members.find((m) => m.id === filters.ownerId)?.email || "—"}
+              Responsável: {members.find((m) => m.id === filters.ownerId)?.name || members.find((m) => m.id === filters.ownerId)?.email || "Sem nome"}
             </ChipDeFiltro>
           )}
         </div>
@@ -348,7 +348,7 @@ export default function Companies() {
 
       {!carregando && falhou && (
         <ErrorState
-          descricao="A lista de empresas não pôde ser carregada. Nenhum dado foi alterado."
+          descricao="Seus dados estão salvos. Tente de novo em instantes."
           onTentarNovamente={() => refetch()}
         />
       )}
@@ -357,7 +357,7 @@ export default function Companies() {
         <EmptyState
           icone={Building2Icon}
           titulo={companies.length > 0 ? "Nenhuma empresa encontrada" : "Nenhuma empresa cadastrada"}
-          descricao={companies.length > 0 ? "Nenhum resultado para a busca e os filtros atuais." : "Cadastre a primeira empresa ou importe uma planilha."}
+          descricao={companies.length > 0 ? "Nada com essa busca e esses filtros." : "Cadastre a primeira empresa ou importe uma planilha."}
           acao={companies.length > 0
             ? <Button variant="outline" size="sm" onClick={limparTudo}>Limpar busca e filtros</Button>
             : (
@@ -396,19 +396,19 @@ export default function Companies() {
                       <div className="min-w-0">
                         {/* Botão, e não só a linha clicável: é por ele que o teclado abre a ficha. */}
                         <button type="button" className="rounded text-left font-semibold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{c.name}</button>
-                        {(c.industry || c.domain) && <p className="truncate text-xs text-muted-foreground sm:hidden">{[c.industry, c.domain].filter(Boolean).join(" · ")}</p>}
+                        {(c.industry || c.domain) && <p className="truncate text-xs text-muted-foreground sm:hidden">{[c.industry, c.domain].filter(Boolean).join(", ")}</p>}
                       </div>
                     </div>
                   </TableCell>
-                  <TableCell className="hidden text-muted-foreground sm:table-cell">{c.domain || "—"}</TableCell>
-                  <TableCell className="hidden md:table-cell">{c.industry || "—"}</TableCell>
-                  <TableCell className="vx-col-folga hidden text-muted-foreground lg:table-cell">{c.size || "—"}</TableCell>
-                  <TableCell className="vx-col-folga hidden tabular-nums lg:table-cell">{c.revenue ? formatarMoedaInteira(Number(c.revenue)) : "—"}</TableCell>
+                  <TableCell className="hidden text-muted-foreground sm:table-cell">{c.domain || ""}</TableCell>
+                  <TableCell className="hidden md:table-cell">{c.industry || ""}</TableCell>
+                  <TableCell className="vx-col-folga hidden text-muted-foreground lg:table-cell">{c.size || ""}</TableCell>
+                  <TableCell className="vx-col-folga hidden tabular-nums lg:table-cell">{c.revenue ? formatarMoedaInteira(Number(c.revenue)) : ""}</TableCell>
                   <TableCell className="vx-col-folga hidden md:table-cell" onClick={(e) => e.stopPropagation()}>
                     <ResponsavelCelula ownerId={c.owner_id} membros={members} rotuloDe={`Responsável por ${c.name}`} />
                   </TableCell>
                   <TableCell className="vx-col-folga hidden whitespace-nowrap tabular-nums text-muted-foreground md:table-cell">
-                    {c.created_at ? formatarData(c.created_at) : "—"}
+                    {c.created_at ? formatarData(c.created_at) : ""}
                   </TableCell>
                 </TableRow>
               ))}

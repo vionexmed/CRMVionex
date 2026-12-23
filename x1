@@ -1,0 +1,186 @@
+
+ RUN  v3.2.4 /home/user/crmvionex
+
+ ✓ src/test/atendente/tela.test.tsx (11 tests) 3455ms
+   ✓ montar o fluxo automático > nada é gravado até salvar, e salvar não liga sozinho  794ms
+   ✓ montar o fluxo automático > bloco da paleta entra ligado no escolhido, e desfazer tira os dois  537ms
+   ✓ montar o fluxo automático > o teste anda pelo que está no quadro, antes de salvar, e acende o caminho  311ms
+   ✓ montar o fluxo automático > a mensagem se monta por partes, na ordem escolhida  662ms
+   ✓ montar o fluxo automático > no teste, o botão da pergunta responde por ela, e só o da última  310ms
+   ✓ montar o fluxo automático > o que foi desenhado sem salvar volta ao reabrir a página  499ms
+ ✓ src/test/navigation/estrutura-e-aliases.test.tsx (48 tests) 3235ms
+   ✓ casca, preferência e busca compartilhada > Ctrl+K, / e o item Buscar da lateral abrem a mesma busca  901ms
+ ✓ src/test/auth/perfil-em-carregamento.test.tsx (13 tests) 1756ms
+   ✓ perfil e sessão confiáveis > TOKEN_REFRESHED do mesmo usuário preserva o formulário montado e seu rascunho  416ms
+ ❯ src/test/ensaio.test.tsx (23 tests | 3 failed) 15587ms
+   ✓ toda tela se monta no ensaio > /dashboard  2044ms
+   × toda tela se monta no ensaio > /contacts 70ms
+     →   x Expected '</', got ':'
+     ,-[/home/user/crmvionex/src/pages/Contacts.tsx:823:1]
+ 820 |                 {colunasDaTabela.includes("pontuacao") && (
+ 821 |                   c.lead_score == null
+ 822 |                     ? 
+ 823 |                     : <Pontuacao valor={c.lead_score} />
+     :                     ^
+ 824 |                 )}
+ 825 |                 {colunasDaTabela.includes("responsavel") && (
+ 826 |                   <div onClick={(e) => e.stopPropagation()}>
+     `----
+
+
+Caused by:
+    Syntax Error
+   × toda tela se monta no ensaio > /companies 464ms
+     →   x Expected '</', got '}'
+     ,-[/home/user/crmvionex/src/components/crm/CSVImportModal.tsx:656:1]
+ 653 |               <TableBody>
+ 654 |                 {csvRows.slice(0, 5).map((row, ri) => (
+ 655 |                   <TableRow key={ri}>
+ 656 |                     {usadas.map(([i]) => <TableCell key={i} className="max-w-56 truncate">{row[Number(i)] || }</TableCell>)}
+     :                                                                                                              ^
+ 657 |                   </TableRow>
+ 658 |                 ))}
+ 659 |               </TableBody>
+     `----
+
+
+Caused by:
+    Syntax Error
+   ✓ toda tela se monta no ensaio > /activities  1884ms
+   ✓ toda tela se monta no ensaio > /deals  2620ms
+   ✓ toda tela se monta no ensaio > /deals/:id  897ms
+   × toda tela se monta no ensaio > /orcamentos 19ms
+     →   x Expected '</', got '}'
+    ,-[/home/user/crmvionex/src/components/orcamentos/TabelaDeOrcamentos.tsx:58:1]
+ 55 |                   <button type="button" aria-label={`Abrir ${codigo}, ${nome}`} className="block max-w-full truncate rounded text-left font-semibold hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{nome}</button>
+ 56 |                   {apoio && <p className="truncate text-xs text-muted-foreground xl:hidden">{apoio}</p>}
+ 57 |                 </TableCell>
+ 58 |                 <TableCell className="vx-col-folga hidden xl:table-cell"><span className="block max-w-[360px] truncate">{o.titulo || }</span></TableCell>
+    :                                                                                                                                      ^
+ 59 |                 <TableCell><SeloDeOrcamento orcamento={o} /></TableCell>
+ 60 |                 <TableCell className={cn("vx-col-folga hidden whitespace-nowrap tabular-nums lg:table-cell", pedeAtencao ? "text-warning" : !o.valido_ate && "text-muted-foreground")}>
+ 61 |                   {o.valido_ate ? formatarDataCurta(o.valido_ate) : ""}
+    `----
+
+
+Caused by:
+    Syntax Error
+   ✓ toda tela se monta no ensaio > /produtos  334ms
+   ✓ toda tela se monta no ensaio > /agente 126ms
+   ✓ toda tela se monta no ensaio > /atendimento  1089ms
+   ✓ toda tela se monta no ensaio > /atendimento/fluxo  446ms
+   ✓ toda tela se monta no ensaio > /atendimento/fluxo/instagram 98ms
+   ✓ toda tela se monta no ensaio > /atendimento/fluxo/instagram/:id 129ms
+   ✓ toda tela se monta no ensaio > /inbox  597ms
+   ✓ toda tela se monta no ensaio > /reports  2473ms
+   ✓ toda tela se monta no ensaio > /team  338ms
+   ✓ toda tela se monta no ensaio > /settings  854ms
+   ✓ toda tela se monta no ensaio > /settings/integrations  711ms
+   ✓ toda tela se monta no ensaio > /settings/email 113ms
+   ✓ toda tela se monta no ensaio > /settings/security 259ms
+   ✓ o ensaio > não navega nem derruba a tela: sem foto, avisa e pronto 17ms
+   ✓ a quantidade de cada lista > guarda só o número, nunca o conteúdo nem o id de ninguém 3ms
+   ✓ a quantidade de cada lista > consulta que veio vazia continua vazia, e a nunca vista usa a amostra 1ms
+ ❯ src/test/crm/salvamento-confiavel.test.tsx (5 tests | 1 failed) 991ms
+   ✓ salvamento confirmado > INSERT com erro preserva rascunho e mostra erro sem sucesso  423ms
+   ✓ salvamento confirmado > bloqueia submit repetido enquanto salva e só limpa após confirmação 242ms
+   ✓ salvamento confirmado > uma falha de transporte permite reenviar o rascunho 240ms
+   ✓ salvamento confirmado > etapa otimista faz rollback e explica a falha em vez de sumir em silêncio 65ms
+   × salvamento confirmado > offline informa que o salvamento depende da conexão, sem prometer sincronização 18ms
+     → [2mexpect([22m[31melement[39m[2m).toHaveTextContent()[22m
+
+Expected element to have text content:
+[32m  /conexão/i[39m
+Received:
+[31m  Você está sem internet. O que mudar agora não será salvo.[39m
+ ✓ src/test/ux/ficha-ao-lado.test.tsx (7 tests) 397ms
+ ✓ src/test/automacoes/prontas.test.tsx (8 tests) 272ms
+ ✓ src/test/esqueletos.test.tsx (8 tests) 234ms
+ ✓ src/test/hooks/queries/useContacts.test.tsx (8 tests) 195ms
+ ✓ src/test/ux/atalhos-e-criar.test.tsx (7 tests) 291ms
+ ✓ src/test/ux/nao-perder-o-digitado.test.tsx (18 tests) 203ms
+ ✓ src/test/atividades/calendario-e-horario.test.tsx (5 tests) 139ms
+ ✓ src/test/negocios/pipeline-nao-trava.test.tsx (3 tests) 227ms
+ ✓ src/test/ligacao/telefone.test.tsx (19 tests) 135ms
+ ✓ src/test/tema-contraste.test.tsx (2 tests) 100ms
+ ✓ src/test/marca-da-empresa.test.tsx (6 tests) 67ms
+ ✓ src/test/hooks/useAbaNaUrl.test.tsx (3 tests) 18ms
+ ✓ src/test/dashboard/metric-drilldown.test.ts (41 tests) 6ms
+ ✓ src/test/seguranca/isolamento-entre-empresas.test.ts (20 tests) 57ms
+ ✓ src/test/rpc-this.test.ts (2 tests) 58ms
+ ✓ src/test/instagram/fluxos.test.ts (22 tests) 88ms
+ ✓ src/test/hierarquia-de-texto.test.ts (13 tests) 41ms
+ ✓ src/test/fluent2.test.ts (32 tests) 36ms
+ ✓ src/test/atendente/fluxo.test.ts (38 tests) 36ms
+ ✓ src/test/atendente/atender.test.ts (16 tests) 38ms
+ ✓ src/test/orcamentos/orcamento-e-produto.test.ts (22 tests) 24ms
+ ✓ src/test/componente-no-render.test.ts (11 tests) 17ms
+ ✓ src/test/seguranca/crm-da-organizacao.test.ts (40 tests) 9ms
+ ✓ src/test/lib/erro-auth.test.ts (28 tests) 19ms
+ ✓ src/test/atendente/gatilho.test.ts (12 tests) 8ms
+ ✓ src/test/glossario.test.ts (25 tests) 7ms
+ ✓ src/test/crm/negocio-excluir-e-nota.test.ts (37 tests) 8ms
+ ✓ src/test/whatsapp/provedor.test.ts (30 tests) 11ms
+ ✓ src/test/tema.test.ts (21 tests) 6ms
+ ✓ src/test/api/gravacoes.test.ts (11 tests) 10ms
+ ✓ src/test/paleta.test.ts (22 tests) 18ms
+ ✓ src/test/atendente/envio.test.ts (6 tests) 8ms
+ ✓ src/test/produtos/catalogo.test.ts (13 tests) 8ms
+ ✓ src/test/negocios/quadro-do-funil.test.ts (25 tests) 10ms
+ ✓ src/test/dashboard/metricas-coerentes.test.ts (26 tests) 8ms
+ ✓ src/test/orcamentos/modelos-e-visualizacoes.test.ts (7 tests) 8ms
+ ✓ src/test/gmail/credencial-unica.test.ts (5 tests) 13ms
+ ✓ src/test/lib/email-signature.test.ts (24 tests) 5ms
+ ✓ src/test/lib/erro-supabase.test.ts (14 tests) 10ms
+ ✓ src/test/lib/contato-formato.test.ts (32 tests) 5ms
+ ✓ src/test/api/embed-com-fk.test.ts (25 tests) 7ms
+ ✓ src/test/gmail/caixa.test.ts (13 tests) 6ms
+ ✓ src/test/crm/motivo-de-perda-catalogado.test.ts (24 tests) 6ms
+ ✓ src/test/padrao/varredura.test.ts (76 tests) 8ms
+ ✓ src/test/contacts/ciclo-de-vida.test.ts (15 tests) 4ms
+ ✓ src/test/negocios/ordem-e-intervalo.test.ts (11 tests) 4ms
+ ✓ src/test/barras-de-acao.test.ts (13 tests) 8ms
+ ✓ src/test/primitivos-de-superficie.test.ts (9 tests) 5ms
+ ✓ src/test/crm/editor-de-etapas.test.ts (10 tests) 3ms
+ ✓ src/test/orcamentos/montar-o-orcamento.test.ts (5 tests) 4ms
+ ✓ src/test/ux/desfazer.test.ts (7 tests) 7ms
+ ✓ src/test/crm/qualquer-nicho.test.ts (12 tests) 6ms
+ ✓ src/test/contacts/nota-editavel.test.ts (16 tests) 6ms
+ ✓ src/test/deals/negocios-e-atividades-acabamento.test.ts (8 tests) 4ms
+ ❯ src/test/lib/erro-de-funcao.test.ts (14 tests | 2 failed) 11ms
+   ✓ erroDaFuncao > sem erro devolve null 1ms
+   ✓ erroDaFuncao > lê a mensagem do corpo em status não-2xx 0ms
+   ✓ erroDaFuncao > com código e frase, mostra a frase 0ms
+   ✓ erroDaFuncao > 200 com erro no corpo também é erro 0ms
+   ✓ erroDaFuncao > corpo do erro tem precedência sobre a frase genérica 0ms
+   ✓ erroDaFuncao > corpo que não é JSON cai na mensagem genérica, sem estourar 0ms
+   × erroDaFuncao > erro sem context nenhum não estoura 5ms
+     → expected 'Sem conexão. Confira a internet e ten…' to be 'Failed to fetch' // Object.is equality
+   × erroDaFuncao > nunca devolve [object Object] 2ms
+     → expected 'Ainda há coisas ligadas a este item. …' to contain 'violates foreign key'
+   ✓ as telas leem o motivo, não a frase genérica > src/components/integrations/IntegrationsTab.tsx usa erroDaFuncao 0ms
+   ✓ as telas leem o motivo, não a frase genérica > src/components/crm/InstagramCard.tsx usa erroDaFuncao 0ms
+   ✓ as telas leem o motivo, não a frase genérica > src/pages/Inbox.tsx usa erroDaFuncao 0ms
+   ✓ as telas leem o motivo, não a frase genérica > src/components/integrations/IntegrationsTab.tsx não joga error.message num toast 0ms
+   ✓ as telas leem o motivo, não a frase genérica > src/components/crm/InstagramCard.tsx não joga error.message num toast 0ms
+   ✓ as telas leem o motivo, não a frase genérica > src/pages/Inbox.tsx não joga error.message num toast 0ms
+ ✓ src/test/contacts/tags.test.ts (4 tests) 4ms
+ ✓ src/test/contacts/tabela-cabe-na-tela.test.ts (14 tests) 7ms
+ ✓ src/test/instagram/credencial-no-crm.test.ts (14 tests) 4ms
+ ✓ src/test/dashboard/painel-nao-fica-velho.test.ts (8 tests) 3ms
+ ✓ src/test/contacts/entra-no-funil.test.ts (14 tests) 5ms
+ ✓ src/test/lib/constants.test.ts (4 tests) 3ms
+ ✓ src/test/atendimento/leitura-e-cadastro.test.ts (4 tests) 3ms
+ ✓ src/test/atividades/v1-atividades-e-comunicacao.test.ts (8 tests) 4ms
+ ✓ src/test/animation-fill-mode.test.ts (3 tests) 3ms
+ ✓ src/test/integracoes/funcoes-sem-login.test.ts (2 tests) 3ms
+ ✓ src/test/integracoes/credencial-fora-do-alcance.test.ts (7 tests) 4ms
+ ✓ src/test/gmail/assinatura-sem-divergencia.test.ts (3 tests) 2ms
+ ✓ src/test/atividades/prazo.test.ts (3 tests) 2ms
+ ✓ src/test/example.test.ts (1 test) 2ms
+
+ Test Files  4 failed | 71 passed (75)
+      Tests  6 failed | 1130 passed (1136)
+   Start at  17:22:36
+   Duration  34.64s (transform 6.43s, setup 3.18s, collect 14.45s, tests 28.01s, environment 6.90s, prepare 4.77s)
+

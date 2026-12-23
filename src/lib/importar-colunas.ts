@@ -31,7 +31,7 @@ export const CAMPOS_DE_CONTATO: CampoDestino[] = [
   ...CADASTRO_FIELDS.map((f) => ({ key: `${PREFIXO_META}${f.key}`, label: f.label, saude: f.saude })),
   { key: EMPRESA, label: "Empresa (vincula ou cria)" },
   { key: NOTA, label: "Observação (vira nota na ficha)" },
-  { key: IGNORAR, label: "— Ignorar —" },
+  { key: IGNORAR, label: "Não importar" },
 ];
 
 export const CAMPOS_DE_EMPRESA: CampoDestino[] = [
@@ -42,7 +42,7 @@ export const CAMPOS_DE_EMPRESA: CampoDestino[] = [
   { key: "revenue", label: "Receita" },
   { key: "website", label: "Website" },
   { key: "linkedin_url", label: "LinkedIn" },
-  { key: IGNORAR, label: "— Ignorar —" },
+  { key: IGNORAR, label: "Não importar" },
 ];
 
 /**
@@ -200,22 +200,20 @@ export type QuandoExiste = "ignorar" | "completar" | "substituir";
 export const OPCOES_QUANDO_EXISTE: { valor: QuandoExiste; rotulo: string; ajuda: string }[] = [
   {
     valor: "ignorar",
-    rotulo: "Ignorar (não mexer)",
-    ajuda: "O que já está no CRM fica intacto. Reimportar a mesma lista não muda nada.",
+    rotulo: "Deixar como está",
+    ajuda: "Nada muda em quem já está no CRM.",
   },
   {
     valor: "completar",
     rotulo: "Completar o que está em branco",
     ajuda:
-      "Preenche só os campos vazios no CRM. Nada que alguém já escreveu é sobrescrito — "
-      + "é a opção para consertar um lote importado com colunas faltando.",
+      "Preenche só os campos vazios. O que a equipe já escreveu continua igual.",
   },
   {
     valor: "substituir",
     rotulo: "Substituir pelo que vier na planilha",
     ajuda:
-      "A planilha vence nos campos que ela traz. Célula VAZIA continua não apagando nada — "
-      + "vazio quer dizer \u0022não informado\u0022, não \u0022apague\u0022.",
+      "A planilha manda no que ela trouxer. Célula vazia não apaga nada.",
   },
 ];
 

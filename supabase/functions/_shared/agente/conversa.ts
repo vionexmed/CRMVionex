@@ -22,7 +22,7 @@ export function paraDevolver(content: Bloco[]): Bloco[] {
 }
 
 /** Erro nosso explica o que corrigir; o do banco não diz nada que ajude a IA. */
-const motivo = (e: unknown) => (e instanceof Error && !("code" in e) && !(e instanceof TypeError) ? e.message : "Não foi possível consultar isto agora.");
+const motivo = (e: unknown) => (e instanceof Error && !("code" in e) && !(e instanceof TypeError) ? e.message : "Não deu para consultar isto agora.");
 
 export async function conversar(chave: string, p: {
   fonte: Fonte & { quem: string; moeda: string }; altera: boolean; vistos: Set<string>;

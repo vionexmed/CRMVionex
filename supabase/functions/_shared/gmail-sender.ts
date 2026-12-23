@@ -146,7 +146,7 @@ export async function sendViaOrgAccount(admin: any, opts: OrgEmailOptions): Prom
     .order("updated_at", { ascending: false })
     .limit(1)
     .maybeSingle();
-  if (!tokenRow) throw new Error("Token OAuth da conta não encontrado — reconecte a conta de e-mail");
+  if (!tokenRow) throw new Error("A conta de e-mail perdeu o acesso. Conecte de novo em Meu e-mail.");
 
   let accessToken = tokenRow.access_token as string;
   if (new Date(tokenRow.expires_at).getTime() - Date.now() < 60_000) {

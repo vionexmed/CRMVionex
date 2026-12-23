@@ -103,7 +103,7 @@ const AUTOMACOES: Definicao[] = [
 
 export function AutomacoesTab() {
   const { data, isPending, isError, refetch } = useAutomacoes();
-  if (isError) return <ErrorState titulo="Não foi possível carregar as automações" onTentarNovamente={() => void refetch()} />;
+  if (isError) return <ErrorState titulo="Não deu para carregar as automações" onTentarNovamente={() => void refetch()} />;
   if (isPending) return <LoadingState linhas={4} />;
   return <>{AUTOMACOES.map((a) => <Automacao key={a.chave} def={a} gravada={data.find((g) => g.chave === a.chave)} />)}</>;
 }
@@ -121,11 +121,11 @@ function Automacao({ def, gravada }: { def: Definicao; gravada: NonNullable<Retu
 
   const alternar = (v: boolean) => {
     void agir(() => salvar.mutateAsync({ chave: def.chave, ligada: v, ajustes: salvos }),
-      { ok: `${def.titulo}: automação ${v ? "ligada" : "desligada"}`, erro: "Não foi possível mudar a automação" });
+      { ok: `${def.titulo}: automação ${v ? "ligada" : "desligada"}`, erro: "Não deu para mudar a automação" });
   };
   const gravar = async (e: FormEvent) => {
     e.preventDefault();
-    if (await agir(() => salvar.mutateAsync({ chave: def.chave, ligada, ajustes: valor }), { ok: "Automação atualizada", erro: "Não foi possível salvar" })) setMexido(null);
+    if (await agir(() => salvar.mutateAsync({ chave: def.chave, ligada, ajustes: valor }), { ok: "Automação atualizada", erro: "Não deu para salvar" })) setMexido(null);
   };
 
   return (

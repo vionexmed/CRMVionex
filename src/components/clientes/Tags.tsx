@@ -64,7 +64,7 @@ export function EscolherTag({ marcadas = [], onEscolher, children }: {
   const criar = () => agir(async () => {
     onEscolher(await mudar.mutateAsync((orgId) => tagsApi.criar(orgId, nome)) as Tag);
     setTermo("");
-  }, { erro: "Não foi possível criar a tag" });
+  }, { erro: "Não deu para criar a tag" });
 
   return (
     <Popover open={aberto} onOpenChange={(o) => { setAberto(o); if (!o) setTermo(""); }}>
@@ -107,7 +107,7 @@ export function TagsDoContato({ contactId }: { contactId: string }) {
 
   const alternar = (tag: Tag) => {
     const tem = ids.includes(tag.id);
-    void agir(() => mudar.mutateAsync(() => (tem ? tagsApi.tirar : tagsApi.por)([contactId], tag.id)), { erro: "Não foi possível mudar as tags" });
+    void agir(() => mudar.mutateAsync(() => (tem ? tagsApi.tirar : tagsApi.por)([contactId], tag.id)), { erro: "Não deu para mudar as tags" });
   };
 
   return (

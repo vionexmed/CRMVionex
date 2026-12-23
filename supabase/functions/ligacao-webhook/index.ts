@@ -36,10 +36,10 @@ Deno.serve(async (req) => {
       // Uma ligação pedida vale uma chamada, de quem pediu, e logo.
       const recente = Date.now() - Date.parse(l.created_at) < 10 * 60_000;
       const dono = campos.From === `client:${String(l.user_id).replace(/-/g, "_")}`;
-      if (!conta.ligada || !recente || !dono) return xml(falar("Não foi possível completar esta ligação."));
+      if (!conta.ligada || !recente || !dono) return xml(falar("Não deu para completar esta ligação."));
       const { data: assumida } = await db.from("ligacoes").update({ chamada: campos.CallSid, etapa: conta.gravar ? "gravando" : "pronta" })
         .eq("id", l.id).is("chamada", null).select("id").throwOnError();
-      if (!assumida?.length && l.chamada !== campos.CallSid) return xml(falar("Não foi possível completar esta ligação."));
+      if (!assumida?.length && l.chamada !== campos.CallSid) return xml(falar("Não deu para completar esta ligação."));
       return xml(chamar({
         de: conta.numero, para: l.numero, aoMudar: volta("estado"),
         aoGravar: conta.gravar ? volta("gravacao") : undefined, aviso: conta.gravar && conta.avisar ? volta("aviso") : undefined,

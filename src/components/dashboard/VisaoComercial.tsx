@@ -32,7 +32,7 @@ const SERIE: Partial<Record<MetricKey, { coluna: keyof Omit<PontoSerie, "dia">; 
   abordagens: { coluna: "abordagens", singular: "abordagem", plural: "abordagens" },
 };
 
-const FALHOU = "Não foi possível carregar.";
+const FALHOU = "Não deu para carregar.";
 
 export function VisaoComercial({ d, metrica, onMetrica, textoOportunidades }: {
   d: DadosDoPainel;

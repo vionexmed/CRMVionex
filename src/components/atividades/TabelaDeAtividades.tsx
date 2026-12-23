@@ -101,7 +101,7 @@ export function TabelaDeAtividades({ linhas, prazo, totais, membros, selecionada
                         </button>
                         <p className="truncate text-xs text-muted-foreground md:hidden">
                           <span className="sm:hidden"><Quando atividade={a} emLinha /></span>
-                          {quem && <><span className="sm:hidden"> · </span>{quem}</>}
+                          {quem && <><span className="sm:hidden">, </span>{quem}</>}
                         </p>
                       </div>
                     </div>
@@ -115,7 +115,7 @@ export function TabelaDeAtividades({ linhas, prazo, totais, membros, selecionada
                         </p>
                         {contato && empresa && <p className="truncate text-xs text-muted-foreground">{empresa}</p>}
                       </div>
-                    ) : <span className="text-muted-foreground">—</span>}
+                    ) : null}
                   </TableCell>
                   <TableCell className="hidden xl:table-cell">
                     {negocio && a.deal_id ? (
@@ -125,7 +125,7 @@ export function TabelaDeAtividades({ linhas, prazo, totais, membros, selecionada
                       >
                         {negocio}
                       </Link>
-                    ) : <span className="text-muted-foreground">—</span>}
+                    ) : null}
                   </TableCell>
                   <TableCell className="hidden whitespace-nowrap sm:table-cell"><Quando atividade={a} historico={ehHistorico(prazo)} /></TableCell>
                   <TableCell className="hidden lg:table-cell">

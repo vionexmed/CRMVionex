@@ -103,7 +103,7 @@ export function ProximaAtividade({ info }: { info: ProximaDoContato | undefined 
   if (a.vence.getTime() < Date.now()) {
     return <span className="whitespace-nowrap font-semibold text-destructive">{a.titulo} {atrasadoOuAtrasada(a.titulo)} {diasDeAtraso(a.vence)} d</span>;
   }
-  return <span className="whitespace-nowrap text-foreground">{a.titulo} · {diaEHoraCurtos(a.vence)}</span>;
+  return <span className="whitespace-nowrap text-foreground">{a.titulo}, {diaEHoraCurtos(a.vence)}</span>;
 }
 
 type Membro = { id: string; name: string | null; email: string | null };
@@ -137,7 +137,7 @@ export function ResponsavelCelula({ ownerId, membros, onChange, rotuloDe }: {
     </span>
   );
   // Sem troca disponível (Empresas), "+ Atribuir" seria um botão que não faz nada.
-  if (!onChange) return dono ? gatilho : <span className="text-xs text-muted-foreground">—</span>;
+  if (!onChange) return dono ? gatilho : null;
   return (
     <MenuAoClicar
       align="start"

@@ -32,7 +32,7 @@ export function ConvidarPessoa({ orgId, aberto, onFechar, onConvidada }: { orgId
       onFechar();
       onConvidada();
     } catch (err: unknown) {
-      toast({ title: "Não foi possível convidar", description: mensagemErro(err), variant: "destructive" });
+      toast({ title: "Não deu para convidar", description: mensagemErro(err), variant: "destructive" });
     } finally {
       setEnviando(false);
     }

@@ -367,7 +367,7 @@ serve(async (req) => {
       console.error("pre-insert email error:", preErr);
       return new Response(JSON.stringify({
         error: "email_not_recorded",
-        message: `Não foi possível registrar o e-mail antes do envio: ${preErr.message}`,
+        message: `Não deu para registrar o e-mail antes do envio: ${preErr.message}`,
       }), { status: 500, headers: { ...corsHeaders, "Content-Type": "application/json" } });
     }
     const emailId = preInserted?.id as string | undefined;

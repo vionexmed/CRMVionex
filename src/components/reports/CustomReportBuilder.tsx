@@ -32,8 +32,8 @@ const NOME_DOS_DADOS: Record<Dados, string> = { deals: "Negócios", contacts: "C
 const SITUACAO: Record<string, string> = { open: "Em aberto", won: "Ganho", lost: "Perdido" };
 const NA_PREVIA = 100;
 const dia = (v: string | null) => (v ? formatarData(v) : null);
-const reais = (v: Valor) => (v === null ? "—" : fmt(Number(v)));
-const porcento = (v: Valor) => (v === null ? "—" : `${v}%`);
+const reais = (v: Valor) => (v === null ? "" : fmt(Number(v)));
+const porcento = (v: Valor) => (v === null ? "" : `${v}%`);
 
 /** Relatório salvo mora em `segments`, marcado com `type: "custom_report"`. */
 async function buscarSalvos(orgId: string): Promise<Salvo[]> {
@@ -114,12 +114,12 @@ export function CustomReportBuilder({ deals, contacts, activities, stages, membe
   const salvar = useMutation({
     mutationFn: () => agir(() => gravar(supabase.from("segments").insert({
       org_id: orgId, name: nome.trim(), filters: { type: "custom_report", entity: dados, fields: colunas.map((c) => c.chave) },
-    })), { ok: "Relatório salvo", erro: "Não foi possível salvar o relatório" }),
+    })), { ok: "Relatório salvo", erro: "Não deu para salvar o relatório" }),
     onSuccess: (ok) => { if (ok) { setNome(""); void recarregar(); } },
   });
   const excluir = async () => {
     const alvo = excluindo!;
-    if (await agir(() => gravar(supabase.from("segments").delete().eq("id", alvo.id)), { ok: "Relatório excluído", erro: "Não foi possível excluir o relatório" })) {
+    if (await agir(() => gravar(supabase.from("segments").delete().eq("id", alvo.id)), { ok: "Relatório excluído", erro: "Não deu para excluir o relatório" })) {
       setExcluindo(null);
       void recarregar();
     }
@@ -161,7 +161,7 @@ export function CustomReportBuilder({ deals, contacts, activities, stages, membe
 
         {salvos.isError && (
           <BarraDeMensagem tom="atencao" acao={<Button variant="ghost" size="sm" onClick={() => void salvos.refetch()}>Tentar de novo</Button>}>
-            Não foi possível carregar os relatórios salvos.
+            Não deu para carregar os relatórios salvos.
           </BarraDeMensagem>
         )}
         {(salvos.data ?? []).length > 0 && (
@@ -172,7 +172,7 @@ export function CustomReportBuilder({ deals, contacts, activities, stages, membe
                   <button type="button" onClick={() => { setDados(r.dados); setEscolhidos(r.campos); }}
                     className="min-w-0 flex-1 rounded-md px-3 py-2 text-left outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
                     <span className="block truncate text-sm">{r.name}</span>
-                    <span className="block text-xs text-muted-foreground">{NOME_DOS_DADOS[r.dados]} · {r.campos.length} {pluralizar(r.campos.length, "coluna")}</span>
+                    <span className="block text-xs text-muted-foreground">{NOME_DOS_DADOS[r.dados]}, {r.campos.length} {pluralizar(r.campos.length, "coluna")}</span>
                   </button>
                   <BotaoDeIcone aria-label={`Excluir ${r.name}`} icone={<Trash2 aria-hidden="true" />} onClick={() => setExcluindo(r)} />
                 </li>
@@ -200,7 +200,7 @@ export function CustomReportBuilder({ deals, contacts, activities, stages, membe
                   <TableRow key={i}>
                     {colunas.map((c) => {
                       const v = c.ler(l);
-                      return <TableCell key={c.chave} className={cn("max-w-72 truncate whitespace-nowrap", c.numero && "text-right")}>{c.mostrar ? c.mostrar(v) : v ?? "—"}</TableCell>;
+                      return <TableCell key={c.chave} className={cn("max-w-72 truncate whitespace-nowrap", c.numero && "text-right")}>{c.mostrar ? c.mostrar(v) : v ?? ""}</TableCell>;
                     })}
                   </TableRow>
                 ))}

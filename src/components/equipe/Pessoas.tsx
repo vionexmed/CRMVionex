@@ -57,13 +57,13 @@ export function Pessoas({ orgId, pessoas, convites, euId, isOwner, isAdmin, rele
 
   const mudar = async (p: Pessoa, mudanca: { role: Papel } | { receives_leads: boolean }) => {
     await agir(() => gravar(supabase.from("user_roles").update(mudanca).eq("user_id", p.id).eq("org_id", orgId)),
-      { ok: "role" in mudanca ? `${p.nome} agora é ${nomeDoPapel(mudanca.role)}` : undefined, erro: "Não foi possível salvar a mudança" });
+      { ok: "role" in mudanca ? `${p.nome} agora é ${nomeDoPapel(mudanca.role)}` : undefined, erro: "Não deu para salvar a mudança" });
     reler();
   };
 
   const cancelar = async () => {
     if (!cancelando) return;
-    await agir(() => gravar(supabase.from("invitations").delete().eq("id", cancelando.id)), { ok: "Convite cancelado", erro: "Não foi possível cancelar o convite" });
+    await agir(() => gravar(supabase.from("invitations").delete().eq("id", cancelando.id)), { ok: "Convite cancelado", erro: "Não deu para cancelar o convite" });
     setCancelando(null);
     reler();
   };
@@ -91,7 +91,7 @@ export function Pessoas({ orgId, pessoas, convites, euId, isOwner, isAdmin, rele
               const eu = p.id === euId;
               return (
                 <TableRow key={p.id} className={LINHA}>
-                  <TableCell className={CELULA}><Identidade nome={p.nome} detalhe={[p.cargo, p.email].filter(Boolean).join(" · ")} eu={eu} /></TableCell>
+                  <TableCell className={CELULA}><Identidade nome={p.nome} detalhe={[p.cargo, p.email].filter(Boolean).join(", ")} eu={eu} /></TableCell>
                   <TableCell className={cn(CELULA, "max-sm:row-start-2 max-sm:!pl-11")}>
                     {isOwner && !eu ? (
                       <Select value={p.papel} onValueChange={(v) => void mudar(p, { role: v as Papel })}>

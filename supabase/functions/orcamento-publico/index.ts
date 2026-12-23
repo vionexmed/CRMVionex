@@ -25,6 +25,6 @@ Deno.serve(async (req) => {
   } catch (e) {
     // O texto do erro fala do banco: fica no log, e não na página de um desconhecido.
     console.error("orcamento-publico", e);
-    return json({ error: "Não foi possível abrir o orçamento agora. Tente de novo em instantes." }, 500);
+    return json({ error: "Não deu para abrir o orçamento agora. Tente de novo em instantes." }, 500);
   }
 });

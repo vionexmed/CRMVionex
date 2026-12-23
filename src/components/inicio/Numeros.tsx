@@ -39,11 +39,11 @@ export function Numeros({ resumo, periodo }: { resumo: Resumo | null; periodo: P
   return (
     <>
       <Numero rotulo={`Vendido ${ROTULO_DO_PERIODO[periodo].replace("Este", "neste").toLowerCase()}`} valor={formatarMoedaInteira(atual.total)} variacao={<Variacao v={variacao.vendido} />}
-        apoio={`${formatarNumero(atual.quantidade)} ${pluralizar(atual.quantidade, "venda")}${variacao.vendido === null ? "" : ` · ${contra}`}`} para="/reports?aba=sales" />
+        apoio={`${formatarNumero(atual.quantidade)} ${pluralizar(atual.quantidade, "venda")}${variacao.vendido === null ? "" : `, ${contra}`}`} para="/reports?aba=sales" />
       <Numero rotulo="Em aberto" valor={formatarMoedaInteira(aberto.total)} apoio={`${formatarNumero(aberto.quantidade)} ${pluralizar(aberto.quantidade, "negócio")} no funil`} para="/deals" />
-      <Numero rotulo="Taxa de ganho" valor={atual.taxa === null ? "—" : formatarPercentual(atual.taxa, 0)} variacao={<Variacao v={variacao.taxa} unidade=" p.p." />}
+      <Numero rotulo="Taxa de ganho" valor={atual.taxa === null ? "Sem dados" : formatarPercentual(atual.taxa, 0)} variacao={<Variacao v={variacao.taxa} unidade=" p.p." />}
         apoio={atual.encerrados ? `${formatarNumero(atual.quantidade)} de ${formatarNumero(atual.encerrados)} ${pluralizar(atual.encerrados, "encerrado")}` : "Nenhum negócio encerrado"} para="/reports?aba=sales" />
-      <Numero rotulo="Ticket médio" valor={atual.ticket === null ? "—" : formatarMoedaInteira(atual.ticket)} variacao={<Variacao v={variacao.ticket} />}
+      <Numero rotulo="Ticket médio" valor={atual.ticket === null ? "Sem dados" : formatarMoedaInteira(atual.ticket)} variacao={<Variacao v={variacao.ticket} />}
         apoio={atual.ticket === null ? "Nenhuma venda no período" : variacao.ticket === null ? "por venda" : contra} para="/reports?aba=sales" />
     </>
   );

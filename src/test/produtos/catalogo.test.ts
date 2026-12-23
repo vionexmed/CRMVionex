@@ -43,8 +43,8 @@ describe("catálogo", () => {
     expect(abas.map((a) => a.rotulo)).toEqual(["Planos", "Implantação"]);
   });
   it("resumo de vendas por tipo", () => {
-    expect(resumoDeVendas({}, "recorrente", { clientes: 21, vendas_mes: 3 }, "out")).toBe("21 clientes · 3 vendas em out");
-    expect(resumoDeVendas({ rotulo_clientes: "redes" }, "recorrente", { clientes: 6, vendas_mes: 1 }, "out")).toBe("6 redes · 1 venda em out");
+    expect(resumoDeVendas({}, "recorrente", { clientes: 21, vendas_mes: 3 }, "out")).toBe("21 clientes, 3 vendas em out");
+    expect(resumoDeVendas({ rotulo_clientes: "redes" }, "recorrente", { clientes: 6, vendas_mes: 1 }, "out")).toBe("6 redes, 1 venda em out");
     expect(resumoDeVendas({}, "unico", { clientes: 5, vendas_mes: 5 }, "out")).toBe("5 vendas em out");
     expect(unidadeDoPreco("único")).toBe("único");
     expect(unidadeDoPreco("mês")).toBe("/mês");

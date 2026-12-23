@@ -112,7 +112,7 @@ const diaDaSemanaDataHora = new Intl.DateTimeFormat("pt-BR", {
 /** "seg, 09:00" para os próximos 6 dias; "12 set, 14:30" depois disso. */
 export function quandoCurto(iso: string, agora: number = Date.now()): string {
   const t = Date.parse(iso);
-  if (Number.isNaN(t)) return "—";
+  if (Number.isNaN(t)) return "";
   const dias = diasDeCalendario(agora, t);
   if (dias >= 0 && dias < 7) return diaDaSemanaEHora.format(t).replace(".", "");
   return formatarDataHoraCurta(iso);
@@ -121,7 +121,7 @@ export function quandoCurto(iso: string, agora: number = Date.now()): string {
 /** "sex, 9 out às 15:00" -- para dizer QUANDO era a atividade que venceu. */
 export function quandoCompleto(iso: string): string {
   const t = Date.parse(iso);
-  if (Number.isNaN(t)) return "—";
+  if (Number.isNaN(t)) return "";
   // Por partes, e não pelo texto do Intl: a vírgula antes da hora muda entre
   // versões de navegador, e "às" é o que a frase pede.
   const p = Object.fromEntries(diaDaSemanaDataHora.formatToParts(t).map((x) => [x.type, x.value]));
@@ -132,7 +132,7 @@ export function quandoCompleto(iso: string): string {
 /** "30 out" no ano corrente; "30 out 2027" fora dele. Data pura (AAAA-MM-DD) sem fuso. */
 export function dataCurta(data: string, agora: number = Date.now()): string {
   const [a, m, d] = data.slice(0, 10).split("-").map(Number);
-  if (!a || !m || !d) return "—";
+  if (!a || !m || !d) return "";
   const mes = mesCurto.format(new Date(a, m - 1, d)).replace(/\./g, "");
   return a === new Date(agora).getFullYear() ? `${d} ${mes}` : `${d} ${mes} ${a}`;
 }

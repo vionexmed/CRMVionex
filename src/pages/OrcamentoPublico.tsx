@@ -41,7 +41,7 @@ export default function OrcamentoPublico() {
   const marca = p ? marcaDeSettings(p) : undefined;
   usePaginaClara(marca?.cor);
   // Na aba vai o nome de quem mandou, e não o do CRM.
-  useTituloDaAba(p && `Orçamento ${p.numero}`, p?.empresa ?? undefined);
+  useTituloDaAba(p && [`Orçamento ${p.numero}`, p.empresa].filter(Boolean).join(", "));
 
   if (isPending) return <Carregando />;
   if (!p || !marca) {
@@ -50,7 +50,7 @@ export default function OrcamentoPublico() {
       <main className="flex min-h-dvh items-center justify-center bg-background p-6">
         <div className="max-w-sm text-center">
           <FileText aria-hidden="true" className="mx-auto h-10 w-10 text-muted-foreground" />
-          <h1 className="vx-titulo-painel mt-4">{semLink ? "Este link não funciona mais" : "Não foi possível abrir o orçamento"}</h1>
+          <h1 className="vx-titulo-painel mt-4">{semLink ? "Este link não funciona mais" : "Não deu para abrir o orçamento"}</h1>
           <p className="mt-1 text-sm text-muted-foreground">{semLink ? "Confira o endereço ou peça um link novo a quem enviou." : error?.message}</p>
           {!semLink && <Button className="mt-4" onClick={() => void refetch()}>Tentar de novo</Button>}
         </div>

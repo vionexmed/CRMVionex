@@ -99,7 +99,7 @@ describe("a comparação escolhida é a que a consulta usa", () => {
     expect(r.start).toEqual(new Date(2025, 9, 1));
     expect(r.end).toEqual(new Date(2025, 10, 1));
     expect(rotulosDoPeriodo("this_month", new Date(), "ano_anterior").nomeDaComparacao).toBe("outubro de 2025");
-    expect(rotulosDoPeriodo("this_month", new Date(), "ano_anterior").comparacao).toBe("1–11 out 2025");
+    expect(rotulosDoPeriodo("this_month", new Date(), "ano_anterior").comparacao).toBe("1 a 11 out 2025");
   });
 
   it("sem comparação não busca nada e não rotula nada", () => {
