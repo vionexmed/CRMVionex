@@ -11,8 +11,8 @@ const FilmeDoAcesso = lazyChunk(() => import("@/components/auth/FilmeDoAcesso").
  * A casca das telas de ACESSO: entrar, criar conta, nova senha e aceite de convite.
  *
  * Página branca, formulário à esquerda e, na lateral direita, um filme da plataforma. O filme é só
- * cenário: não encosta no formulário, some no celular e, se não carregar, fica o fundo escuro. Sempre no
- * tema claro (`vx-claro`), também para quem usa o CRM no escuro.
+ * cenário: tem o fundo branco da página, não encosta no formulário, some no celular e, se não carregar,
+ * fica o branco. Sempre no tema claro (`vx-claro`), também para quem usa o CRM no escuro.
  */
 export function AuthShell({ children }: { children: ReactNode }) {
   return (
@@ -21,7 +21,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
         <MarcaDaPlataforma className="text-xl" />
         <main className="m-auto w-full max-w-[360px] py-10">{children}</main>
       </div>
-      <aside className="vx-palco sticky top-3 m-3 hidden h-[calc(100dvh-1.5rem)] overflow-hidden rounded-2xl lg:block">
+      <aside className="sticky top-0 hidden h-dvh lg:block">
         <CaixaDoFilme><Suspense fallback={null}><FilmeDoAcesso /></Suspense></CaixaDoFilme>
       </aside>
     </div>

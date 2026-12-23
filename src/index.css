@@ -1060,10 +1060,5 @@
   .vx-page tr { break-inside: avoid; }
 }
 
-/* A lateral da entrada (`AuthShell`): aparece sozinha enquanto o filme não chega. */
-.vx-palco {
-  background: radial-gradient(90% 60% at 0 0, rgb(16 185 129 / 0.32), transparent), radial-gradient(90% 60% at 100% 100%, rgb(47 125 246 / 0.4), transparent),
-    radial-gradient(120% 90% at 50% 0, #0d3a52, #06182b 60%, #041020);
-}
 .vx-filme-do-acesso { animation: vxSurge 900ms var(--motion-estado) both; }
 @keyframes vxSurge { from { opacity: 0; } }

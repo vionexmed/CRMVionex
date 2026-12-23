@@ -27,9 +27,9 @@ export function FilmeDoAcesso() {
   return (
     <>
       <video ref={video} src={filme} poster={quadro} muted loop playsInline preload={tocando ? "auto" : "none"} aria-hidden="true" tabIndex={-1}
-        className="vx-filme-do-acesso pointer-events-none absolute inset-0 h-full w-full object-cover object-[56%_50%]" />
+        className="vx-filme-do-acesso pointer-events-none absolute inset-0 h-full w-full object-contain" />
       <button type="button" onClick={() => setTocando((t) => !t)} aria-label={tocando ? "Pausar o vídeo" : "Tocar o vídeo"}
-        className="absolute bottom-4 right-4 flex h-9 w-9 items-center justify-center rounded-full bg-black/40 text-white transition-colors hover:bg-black/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
+        className="absolute bottom-5 right-5 flex h-9 w-9 items-center justify-center rounded-full border border-border bg-card text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
         {tocando ? <Pause filled aria-hidden="true" className="h-4 w-4" /> : <Play filled aria-hidden="true" className="h-4 w-4" />}
       </button>
     </>
