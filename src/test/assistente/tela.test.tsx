@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { Resposta } from "@/components/atendimento/Resposta";
 import { useAjudaDaIa } from "@/components/atendimento/useAjudaDaIa";
+import { brilhosPara, lerBrilho } from "@/lib/brilho-da-ia";
 import type { Conversa } from "@/components/atendimento/conversas";
 
 const { pedirAjuda, iaLigada } = vi.hoisted(() => ({ pedirAjuda: vi.fn(), iaLigada: vi.fn() }));
@@ -30,6 +31,15 @@ function Tela() {
 const abrir = () => render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><Tela /></QueryClientProvider>);
 const campo = () => screen.getByRole("textbox") as HTMLTextAreaElement;
 const botao = (name: string) => screen.findByRole("button", { name });
+
+describe("as cores do brilho", () => {
+  it("escolha desconhecida cai no padrão, e a última opção acompanha a cor em uso", () => {
+    expect(lerBrilho("sumiu")).toBe("verde-azul");
+    expect(lerBrilho(null)).toBe("verde-azul");
+    for (const b of brilhosPara("blue")) expect(lerBrilho(b.value)).toBe(b.value);
+    expect(brilhosPara("#f26b21").at(-1)!.cores).not.toEqual(brilhosPara("blue").at(-1)!.cores);
+  });
+});
 
 describe("a IA no campo de resposta", () => {
   beforeEach(() => { pedirAjuda.mockReset(); iaLigada.mockReset().mockResolvedValue(true); });

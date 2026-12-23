@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
-import { useOrg } from "@/hooks/useOrg";
-import { iaLigada, pedirAjuda, type Ajuda, type Jeito } from "@/lib/api/assistente";
+import { useIaLigada } from "@/hooks/queries/useIaLigada";
+import { pedirAjuda, type Ajuda, type Jeito } from "@/lib/api/assistente";
 import { mensagemErro } from "@/lib/erro-supabase";
 import type { Conversa } from "./conversas";
 
@@ -30,8 +29,7 @@ export type AjudaDaConversa = Pick<Estado, "pedindo" | "ajuda" | "erro" | "coloc
 
 /** A ajuda da IA, UMA POR CONVERSA: a resposta chega segundos depois, e outra pode estar aberta. */
 export function useAjudaDaIa(rascunhos: Record<string, string>, escrever: (key: string, texto: string) => void) {
-  const { orgId } = useOrg();
-  const { data: ligada = false } = useQuery({ queryKey: ["ia-ligada", orgId], enabled: !!orgId, staleTime: 5 * 60_000, queryFn: () => iaLigada(orgId!) });
+  const ligada = useIaLigada();
   const [estados, setEstados] = useState<Record<string, Estado>>({});
   const numero = useRef(0);
   const atuais = useRef({ rascunhos, estados });

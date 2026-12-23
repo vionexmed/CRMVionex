@@ -487,6 +487,7 @@ motivo. Teste que grita sem motivo é teste que alguém desliga.
   Não envia nem grava: a resposta vai para o campo, e a pessoa revisa.
 - `useAjudaDaIa` guarda um estado por conversa: a resposta chega segundos depois, com outra talvez aberta.
   Texto escrito durante a espera nunca é substituído.
+- O brilho da caixa (`.vx-ia`) usa `--ia-1…3`, da lista em `brilho-da-ia.ts`; a pessoa escolhe em Aparência.
 - O que o cliente escreveu entra no pedido como dado: tire as marcas (`limpo`) antes.
 
 ## Ligação pelo CRM

@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useLayoutEffect, useState, ReactNode } from "react";
 import { COR_PADRAO, corDeDestaque, tokensDaCor } from "@/lib/cores-de-destaque";
+import { BRILHO_PADRAO, brilhosPara, lerBrilho, tokensDoBrilho } from "@/lib/brilho-da-ia";
 
 type Theme = "light" | "dark" | "system";
 type Fonte = "fluent" | "system" | "inter";
@@ -15,6 +16,9 @@ interface ThemeContextType {
   /** `#rrggbb` da empresa. Quando há, vale para a equipe toda, no lugar da escolha de cada um. */
   corDaEmpresa: string | null;
   setCorDaEmpresa: (c: string | null) => void;
+  /** As cores em volta da caixa da IA. */
+  brilho: string;
+  setBrilho: (b: string) => void;
   font: Fonte;
   setFont: (f: Fonte) => void;
 }
@@ -28,6 +32,8 @@ const ThemeContext = createContext<ThemeContextType>({
   setAccentColor: () => {},
   corDaEmpresa: null,
   setCorDaEmpresa: () => {},
+  brilho: BRILHO_PADRAO,
+  setBrilho: () => {},
   font: "fluent",
   setFont: () => {},
 });
@@ -102,6 +108,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   const [corDaEmpresa, setCorDaEmpresa] = useState<string | null>(null);
 
+  const [brilho, setBrilhoState] = useState(() => {
+    try { return lerBrilho(localStorage.getItem("vionex-brilho")); } catch { return BRILHO_PADRAO; }
+  });
+
   const [font, setFontState] = useState<Fonte>(() => {
     // `vionex-font` só é gravado quando alguém escolhe, então o que está lá é escolha.
     try {
@@ -152,6 +162,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => { applyTheme(theme); }, [theme]);
   useLayoutEffect(() => { applyAccent(corDaEmpresa ?? accentColor); }, [corDaEmpresa, accentColor]);
+  useLayoutEffect(() => {
+    const { cores } = brilhosPara(corDaEmpresa ?? accentColor).find((b) => b.value === brilho)!;
+    for (const [token, valor] of Object.entries(tokensDoBrilho(cores))) document.documentElement.style.setProperty(token, valor);
+  }, [brilho, corDaEmpresa, accentColor]);
 
   useEffect(() => { applyDensity(density); }, [density]);
 
@@ -186,10 +200,11 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const setDensity = (d: Density) => { setDensityState(d); localStorage.setItem("vionex-density", d); };
   const setAccentColor = (c: string) => { setAccentState(c); localStorage.setItem("vionex-accent", c); };
 
+  const setBrilho = (b: string) => { setBrilhoState(b); try { localStorage.setItem("vionex-brilho", b); } catch { /* sem armazenamento */ } };
   const setFont = (f: Fonte) => { setFontState(f); try { localStorage.setItem("vionex-font", f); } catch { /* sem armazenamento */ } };
 
   return (
-    <ThemeContext.Provider value={{ theme, setTheme, density, setDensity, accentColor, setAccentColor, corDaEmpresa, setCorDaEmpresa, font, setFont }}>
+    <ThemeContext.Provider value={{ theme, setTheme, density, setDensity, accentColor, setAccentColor, corDaEmpresa, setCorDaEmpresa, brilho, setBrilho, font, setFont }}>
       {children}
     </ThemeContext.Provider>
   );

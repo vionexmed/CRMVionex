@@ -2,6 +2,8 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/com
 import { Badge } from "@/components/ui/badge";
 import { Moon, Sun, Monitor, type TipoIcone } from "@/components/icones";
 import { useTheme } from "@/contexts/ThemeContext";
+import { useIaLigada } from "@/hooks/queries/useIaLigada";
+import { brilhosPara, tokensDoBrilho } from "@/lib/brilho-da-ia";
 import { CORES_DE_DESTAQUE } from "@/lib/cores-de-destaque";
 import { cn } from "@/lib/utils";
 
@@ -24,7 +26,8 @@ const opcao = (ativa: boolean) =>
   );
 
 export function AppearanceTab() {
-  const { theme, setTheme, density, setDensity, accentColor, setAccentColor, corDaEmpresa } = useTheme();
+  const { theme, setTheme, density, setDensity, accentColor, setAccentColor, corDaEmpresa, brilho, setBrilho } = useTheme();
+  const temIa = useIaLigada();
 
   return (
     <>
@@ -98,6 +101,26 @@ export function AppearanceTab() {
           </div>
         </CardContent>
       </Card>
+
+      {temIa && <Card>
+        <CardHeader>
+          <CardTitle>Brilho da IA</CardTitle>
+          <CardDescription>As cores em volta da caixa da IA</CardDescription>
+        </CardHeader>
+        <CardContent>
+          <div className="grid grid-cols-2 gap-3 lg:grid-cols-3">
+            {brilhosPara(corDaEmpresa ?? accentColor).map((b) => (
+              <button key={b.value} type="button" aria-pressed={brilho === b.value} onClick={() => setBrilho(b.value)}
+                className={cn(opcao(brilho === b.value), "flex flex-col items-center gap-3 p-4")}>
+                <span aria-hidden="true" data-lendo className="vx-ia m-1 block h-9 w-4/5 max-w-40 rounded-lg" style={tokensDoBrilho(b.cores)}>
+                  <span className="vx-ia-miolo block h-full" />
+                </span>
+                <span className="text-sm">{b.nome}</span>
+              </button>
+            ))}
+          </div>
+        </CardContent>
+      </Card>}
     </>
   );
 }
