@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
 import { erroDoLink, mensagemErroAuth } from "@/lib/erro-auth";
 
 const semComentarios = (s: string) =>
@@ -42,14 +42,21 @@ describe("as telas de acesso não mostram o erro cru", () => {
     },
   );
 
-  it("a casca é sempre clara, sem cor cravada, e a cena é só desenho", () => {
+  it("a casca é sempre clara, e o filme ao fundo é só cenário", () => {
     const src = semComentarios(readFileSync("src/components/auth/AuthShell.tsx", "utf8"));
     expect(src).toContain("vx-claro");
-    // Não vira ruído no leitor de tela, e para quem pediu menos movimento fica parada.
-    expect(src).toMatch(/aria-hidden="true" className="vx-cena/);
-    const css = readFileSync("src/index.css", "utf8");
-    expect(css.indexOf("animation: vxCenaSai")).toBeGreaterThan(css.indexOf("@media (prefers-reduced-motion: no-preference) {\n  .vx-palco"));
-    expect(src).not.toMatch(/#[0-9a-fA-F]{6}/);
+    // Chega depois do formulário, e se falhar o acesso continua de pé.
+    expect(src).toMatch(/lazyChunk\(\(\) => import\("@\/components\/auth\/FilmeDoAcesso"\)/);
+    expect(src).toMatch(/<CaixaDoFilme><Suspense/);
+    const filme = semComentarios(readFileSync("src/components/auth/FilmeDoAcesso.tsx", "utf8"));
+    // Mudo, fora do leitor de tela, com pausa, e parado para quem pediu menos movimento.
+    expect(filme).toMatch(/<video[^>]*muted[^>]*aria-hidden="true"/);
+    expect(filme).toContain("Pausar o vídeo do fundo");
+    expect(filme).toContain("prefers-reduced-motion: reduce");
+    expect(src + filme).not.toMatch(/#[0-9a-fA-F]{6}/);
+    // Pesa pouco o bastante para não atrapalhar quem está numa rede ruim.
+    expect(statSync("src/assets/acesso.mp4").size).toBeLessThan(8e6);
+    expect(statSync("src/assets/acesso.webp").size).toBeLessThan(2e5);
   });
 });
 

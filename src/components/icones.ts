@@ -137,6 +137,7 @@ import { PersonAvailableRegular, PersonAvailableFilled } from "@fluentui/react-i
 import { PersonDeleteRegular, PersonDeleteFilled } from "@fluentui/react-icons/headless/svg/person-delete";
 import { PhoneRegular, PhoneFilled } from "@fluentui/react-icons/headless/svg/phone";
 import { PhoneDesktopRegular, PhoneDesktopFilled } from "@fluentui/react-icons/headless/svg/phone-desktop";
+import { PauseRegular, PauseFilled } from "@fluentui/react-icons/headless/svg/pause";
 import { PlayRegular, PlayFilled } from "@fluentui/react-icons/headless/svg/play";
 import { MicRegular, MicFilled } from "@fluentui/react-icons/headless/svg/mic";
 import { MicOffRegular, MicOffFilled } from "@fluentui/react-icons/headless/svg/mic-off";
@@ -327,6 +328,7 @@ export const PhoneOff = icone("PhoneOff", CallEndRegular, CallEndFilled);
 export const Dialpad = icone("Dialpad", DialpadRegular, DialpadFilled);
 export const Mic = icone("Mic", MicRegular, MicFilled);
 export const MicOff = icone("MicOff", MicOffRegular, MicOffFilled);
+export const Pause = icone("Pause", PauseRegular, PauseFilled);
 export const Play = icone("Play", PlayRegular, PlayFilled);
 export const Plug = icone("Plug", PlugConnectedRegular, PlugConnectedFilled);
 export const PlugZap = icone("PlugZap", PlugConnectedSettingsRegular, PlugConnectedSettingsFilled);

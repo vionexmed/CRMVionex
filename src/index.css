@@ -1039,28 +1039,10 @@
   .vx-page tr { break-inside: avoid; }
 }
 
-/* A cena da entrada (`AuthShell`). Cada peça chega na sua hora e fica; no fim, tudo sai junto. */
-.vx-palco { background: hsl(var(--marca-20)); isolation: isolate; }
-.vx-palco::before, .vx-palco::after { content: ""; position: absolute; z-index: -1; border-radius: 50%; pointer-events: none; }
-.vx-palco::before { width: 95%; aspect-ratio: 1; right: -25%; top: -35%; background: radial-gradient(closest-side, hsl(var(--marca-70) / 0.75), transparent); }
-.vx-palco::after { width: 80%; aspect-ratio: 1; left: -30%; bottom: -35%; background: radial-gradient(closest-side, hsl(var(--marca-60) / 0.55), transparent); }
-.vx-cena [data-barra] { background: #7fd18b; }
-.vx-cena [data-etapa="4"] { color: #7fd18b; font-weight: 600; }
-@media (prefers-reduced-motion: no-preference) {
-  .vx-palco::before { animation: vxLuz 24s ease-in-out infinite alternate; }
-  .vx-palco::after { animation: vxLuz 31s ease-in-out infinite alternate-reverse; }
-  .vx-cena { animation: vxCenaSai 13s var(--motion-estado) infinite; }
-  .vx-cena [data-passo], .vx-cena [data-barra], .vx-cena [data-etapa="4"] { animation: 13s cubic-bezier(0.2, 0.8, 0.2, 1) infinite both; }
-  .vx-cena [data-passo="1"] { animation-name: vxCena1; }
-  .vx-cena [data-passo="2"] { animation-name: vxCena2; }
-  .vx-cena [data-passo="3"] { animation-name: vxCena3; }
-  .vx-cena [data-barra] { animation-name: vxCenaBarra; }
-  .vx-cena [data-etapa="4"] { animation-name: vxCenaGanho; }
+/* O fundo da entrada (`AuthShell`): aparece sozinho enquanto o filme não chega, e no celular. */
+.vx-palco {
+  background: radial-gradient(90% 60% at 0 0, rgb(16 185 129 / 0.32), transparent), radial-gradient(90% 60% at 100% 100%, rgb(47 125 246 / 0.4), transparent),
+    radial-gradient(120% 90% at 50% 0, #0d3a52, #06182b 60%, #041020);
 }
-@keyframes vxLuz { from { transform: translate(-22%, 10%); } to { transform: translate(18%, -8%) scale(1.15); } }
-@keyframes vxCenaSai { 0%, 93% { opacity: 1; } 98%, 100% { opacity: 0; } }
-@keyframes vxCena1 { 0%, 3% { opacity: 0; transform: translateY(14px); } 9%, 100% { opacity: 1; transform: none; } }
-@keyframes vxCena2 { 0%, 15% { opacity: 0; transform: translateY(14px); } 21%, 100% { opacity: 1; transform: none; } }
-@keyframes vxCena3 { 0%, 28% { opacity: 0; transform: translateY(18px); } 35%, 100% { opacity: 1; transform: none; } }
-@keyframes vxCenaBarra { 0%, 35% { transform: scaleX(0.06); background: hsl(var(--marca-100)); } 40%, 47% { transform: scaleX(0.36); } 53%, 60% { transform: scaleX(0.68); background: hsl(var(--marca-100)); } 68%, 100% { transform: scaleX(1); background: #7fd18b; } }
-@keyframes vxCenaGanho { 0%, 64% { color: rgb(255 255 255 / 0.6); font-weight: 400; } 68%, 100% { color: #7fd18b; font-weight: 600; } }
+.vx-filme-do-acesso { animation: vxSurge 900ms var(--motion-estado) both; }
+@keyframes vxSurge { from { opacity: 0; } }
