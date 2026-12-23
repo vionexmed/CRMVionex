@@ -127,7 +127,8 @@ de administrador, sempre com o `SELECT` em volta e `TO authenticated`.
 
 ### A empresa sempre tem proprietário
 
-Só ele muda papéis e remove pessoas. O gatilho `empresa_tem_dono` recusa rebaixar o último, e convite não
+É quem criou a conta da empresa. Só ele muda papéis e remove administradores; o administrador remove quem é
+do Comercial (`remove_org_member`). O gatilho `empresa_tem_dono` recusa rebaixar o último, e convite não
 troca o papel de quem já é da empresa nem tira ninguém da própria sem confirmar.
 
 ### Endereço que o cliente copia sai de `enderecoPublico`

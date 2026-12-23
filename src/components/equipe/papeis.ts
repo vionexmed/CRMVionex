@@ -20,8 +20,9 @@ export const PERMISSOES: { oQue: string; quem: Papel[] }[] = [
   { oQue: "Excluir contatos e negócios", quem: ["owner", "admin"] },
   { oQue: "Exportar dados", quem: ["owner", "admin"] },
   { oQue: "Convidar pessoas e montar equipes", quem: ["owner", "admin"] },
+  { oQue: "Remover quem é do Comercial", quem: ["owner", "admin"] },
   { oQue: "Ver o relatório de Marketing", quem: ["owner", "admin"] },
   { oQue: "Mudar funis, campos e integrações", quem: ["owner", "admin"] },
   { oQue: "Mudar os dados da empresa", quem: ["owner"] },
-  { oQue: "Mudar papéis e remover pessoas", quem: ["owner"] },
+  { oQue: "Mudar papéis e remover administradores", quem: ["owner"] },
 ];

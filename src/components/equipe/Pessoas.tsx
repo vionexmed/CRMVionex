@@ -37,7 +37,8 @@ function Identidade({ nome, detalhe, eu }: { nome: string; detalhe: string; eu?:
 /**
  * Quem já usa e quem foi convidado, na mesma lista: convite aberto é uma pessoa a caminho.
  *
- * Papel e rodízio de leads são só do proprietário. A regra é do banco, e a tela só a respeita.
+ * Papel e rodízio de leads são só do proprietário; o administrador remove quem está abaixo dele.
+ * A regra é do banco (`remove_org_member`), e a tela só a respeita.
  */
 export function Pessoas({ orgId, pessoas, convites, euId, isOwner, isAdmin, reler }: {
   orgId: string;
@@ -51,6 +52,8 @@ export function Pessoas({ orgId, pessoas, convites, euId, isOwner, isAdmin, rele
   const agir = useAcao();
   const [removendo, setRemovendo] = useState<Pessoa | null>(null);
   const [cancelando, setCancelando] = useState<Convite | null>(null);
+
+  const podeRemover = (p: Pessoa) => p.id !== euId && (isOwner || (isAdmin && p.papel === "member"));
 
   const mudar = async (p: Pessoa, mudanca: { role: Papel } | { receives_leads: boolean }) => {
     await agir(() => gravar(supabase.from("user_roles").update(mudanca).eq("user_id", p.id).eq("org_id", orgId)),
@@ -69,7 +72,7 @@ export function Pessoas({ orgId, pessoas, convites, euId, isOwner, isAdmin, rele
     <>
       {isAdmin && !pessoas.some((p) => p.papel === "owner") && (
         <BarraDeMensagem tom="atencao" className="mb-4">
-          Esta empresa está sem proprietário, e só ele muda papéis e remove pessoas. Peça ao suporte para definir quem é.
+          Esta empresa está sem proprietário, e só ele muda papéis e remove administradores. Peça ao suporte para definir quem é.
         </BarraDeMensagem>
       )}
       <div className="vx-table">
@@ -99,7 +102,7 @@ export function Pessoas({ orgId, pessoas, convites, euId, isOwner, isAdmin, rele
                   </TableCell>
                   {/* Desligue para conta que tem login mas não prospecta (financeiro@): senão lead novo cai nela. */}
                   {isOwner && <TableCell className={cn(CELULA, "max-sm:row-start-2")}><span className="flex items-center gap-2"><span className="text-xs text-muted-foreground sm:hidden" aria-hidden="true">Leads</span><Switch checked={p.recebeLeads} onCheckedChange={(v) => void mudar(p, { receives_leads: v })} aria-label={`${p.nome} recebe leads novos`} /></span></TableCell>}
-                  {isAdmin && <TableCell className={cn(CELULA, "max-sm:col-start-2 max-sm:row-start-1 max-sm:justify-self-end")}>{isOwner && !eu && <Button variant="ghost" size="sm" aria-label={`Remover ${p.nome}`} onClick={() => setRemovendo(p)}><Trash2 aria-hidden="true" />Remover</Button>}</TableCell>}
+                  {isAdmin && <TableCell className={cn(CELULA, "max-sm:col-start-2 max-sm:row-start-1 max-sm:justify-self-end")}>{podeRemover(p) && <Button variant="ghost" size="sm" aria-label={`Remover ${p.nome}`} onClick={() => setRemovendo(p)}><Trash2 aria-hidden="true" />Remover</Button>}</TableCell>}
                 </TableRow>
               );
             })}

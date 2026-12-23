@@ -116,6 +116,12 @@ describe("o que a auditoria de dezembro de 2026 fechou", () => {
     expect(blindadas).toMatch(/CREATE TRIGGER empresa_tem_dono BEFORE UPDATE OF role ON public\.user_roles/);
   });
 
+  it("administrador remove quem está abaixo, e nunca outro administrador ou o proprietário", () => {
+    const f = blindadas.slice(blindadas.indexOf("FUNCTION public.remove_org_member"));
+    expect(f).toMatch(/NOT is_org_admin\(v_caller, v_org\)/);
+    expect(f).toMatch(/NOT has_role\(v_caller, v_org, 'owner'\)\s+AND EXISTS \([^;]*role IN \('owner', 'admin'\)\)/);
+  });
+
   it("sair ou trocar de conta esvazia o que estava em memória", () => {
     expect(readFileSync("src/contexts/AuthContext.tsx", "utf8")).toContain("cache.clear()");
   });

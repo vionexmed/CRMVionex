@@ -207,7 +207,7 @@ EXCEPTION WHEN insufficient_privilege THEN
 END $$;
 
 -- 6. A EMPRESA SEMPRE TEM PROPRIETÁRIO.
--- Só ele muda papéis e remove pessoas. Sem nenhum, ninguém mais consegue, e nada na tela
+-- Só ele muda papéis e remove administradores. Sem nenhum, ninguém mais consegue, e nada na tela
 -- explicava por quê. Rebaixar o último passa a ser recusado.
 CREATE OR REPLACE FUNCTION public.empresa_tem_dono() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public'
@@ -223,5 +223,120 @@ REVOKE ALL ON FUNCTION public.empresa_tem_dono() FROM PUBLIC, anon, authenticate
 DROP TRIGGER IF EXISTS empresa_tem_dono ON public.user_roles;
 CREATE TRIGGER empresa_tem_dono BEFORE UPDATE OF role ON public.user_roles
   FOR EACH ROW EXECUTE FUNCTION public.empresa_tem_dono();
+
+-- Quem cria a conta da empresa já entra como proprietário (`handle_new_user`). As que ficaram
+-- sem nenhum recebem o primeiro acesso: o administrador mais antigo ou, sem um, a pessoa mais antiga.
+UPDATE public.user_roles r SET role = 'owner'
+  FROM (
+    SELECT DISTINCT ON (u.org_id) u.org_id, u.user_id
+      FROM public.user_roles u JOIN public.profiles p ON p.id = u.user_id AND p.org_id = u.org_id
+     WHERE NOT EXISTS (SELECT 1 FROM public.user_roles d WHERE d.org_id = u.org_id AND d.role = 'owner')
+     ORDER BY u.org_id, (u.role = 'admin') DESC, p.created_at, p.id
+  ) primeiro
+ WHERE r.org_id = primeiro.org_id AND r.user_id = primeiro.user_id;
+
+-- Administrador remove quem está abaixo dele; administradores, só o proprietário.
+CREATE OR REPLACE FUNCTION public.remove_org_member(_user_id uuid, _transfer_to uuid DEFAULT NULL::uuid, _apagar_conta boolean DEFAULT false)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+DECLARE
+  v_caller uuid := auth.uid();
+  v_org    uuid;
+  v_dest   uuid;
+  v_contatos int; v_negocios int; v_empresas int; v_tarefas int;
+  v_apagada  boolean := false;
+BEGIN
+  IF v_caller IS NULL THEN
+    RAISE EXCEPTION 'Não autenticado';
+  END IF;
+
+  SELECT org_id INTO v_org FROM profiles WHERE id = v_caller;
+  IF v_org IS NULL THEN
+    RAISE EXCEPTION 'Você não pertence a nenhuma organização';
+  END IF;
+
+  IF NOT is_org_admin(v_caller, v_org) THEN
+    RAISE EXCEPTION 'Só proprietário e administrador removem pessoas';
+  END IF;
+
+  -- Cada um remove quem está abaixo: administrador não tira outro nem o proprietário.
+  IF NOT has_role(v_caller, v_org, 'owner')
+     AND EXISTS (SELECT 1 FROM user_roles WHERE user_id = _user_id AND org_id = v_org AND role IN ('owner', 'admin')) THEN
+    RAISE EXCEPTION 'Só o proprietário remove administradores';
+  END IF;
+
+  IF _user_id = v_caller THEN
+    RAISE EXCEPTION 'Você não pode remover a si mesmo';
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM profiles WHERE id = _user_id AND org_id = v_org) THEN
+    RAISE EXCEPTION 'Esta pessoa não pertence à sua organização';
+  END IF;
+
+  v_dest := COALESCE(_transfer_to, v_caller);
+
+  IF v_dest = _user_id THEN
+    RAISE EXCEPTION 'O destino da transferência não pode ser a própria pessoa removida';
+  END IF;
+
+  IF NOT EXISTS (SELECT 1 FROM profiles WHERE id = v_dest AND org_id = v_org) THEN
+    RAISE EXCEPTION 'O destino da transferência não pertence à sua organização';
+  END IF;
+
+  -- 1. Transferir o trabalho. Precisa vir antes do DELETE: as FKs NO ACTION
+  --    bloqueariam a exclusão enquanto houvesse registro apontando para ela.
+  WITH t AS (UPDATE contacts   SET owner_id = v_dest WHERE owner_id = _user_id AND org_id = v_org RETURNING 1)
+  SELECT count(*) INTO v_contatos FROM t;
+  WITH t AS (UPDATE deals      SET owner_id = v_dest WHERE owner_id = _user_id AND org_id = v_org RETURNING 1)
+  SELECT count(*) INTO v_negocios FROM t;
+  WITH t AS (UPDATE companies  SET owner_id = v_dest WHERE owner_id = _user_id AND org_id = v_org RETURNING 1)
+  SELECT count(*) INTO v_empresas FROM t;
+  WITH t AS (UPDATE activities SET user_id  = v_dest WHERE user_id  = _user_id AND org_id = v_org RETURNING 1)
+  SELECT count(*) INTO v_tarefas FROM t;
+
+  -- 2. Cortar o acesso. O que é pessoal não se herda.
+  DELETE FROM team_members WHERE user_id = _user_id
+    AND team_id IN (SELECT id FROM teams WHERE org_id = v_org);
+
+  UPDATE email_connections SET is_active = false
+   WHERE user_id = _user_id AND org_id = v_org;
+
+  IF _apagar_conta THEN
+    -- Convites que ELA enviou têm FK NO ACTION e bloqueariam o DELETE. Passam
+    -- para quem está removendo: o histórico de convite continua existindo.
+    UPDATE invitations SET invited_by = v_caller
+     WHERE invited_by = _user_id AND org_id = v_org;
+
+    -- Metas e conexões de e-mail são dela e não sobrevivem à conta.
+    DELETE FROM sales_goals       WHERE user_id = _user_id AND org_id = v_org;
+    DELETE FROM email_connections WHERE user_id = _user_id AND org_id = v_org;
+
+    -- Convites pendentes para o e-mail dela, para o próximo convite nascer limpo.
+    DELETE FROM invitations i
+     WHERE i.org_id = v_org
+       AND lower(i.email) = (SELECT lower(email) FROM profiles WHERE id = _user_id);
+
+    -- Apaga a conta. profiles e user_roles saem em cascata. Se alguma FK
+    -- NO ACTION ainda apontar para ela, o Postgres levanta erro aqui — o que é
+    -- proteção, não falha: significa que sobrou trabalho sem transferir.
+    DELETE FROM auth.users WHERE id = _user_id;
+    v_apagada := true;
+  ELSE
+    DELETE FROM user_roles WHERE user_id = _user_id AND org_id = v_org;
+    UPDATE profiles SET org_id = NULL WHERE id = _user_id;
+  END IF;
+
+  RETURN jsonb_build_object(
+    'contatos', v_contatos, 'negocios', v_negocios,
+    'empresas', v_empresas, 'tarefas',  v_tarefas,
+    'conta_apagada', v_apagada
+  );
+END;
+$function$;
+REVOKE ALL ON FUNCTION public.remove_org_member(uuid, uuid, boolean) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.remove_org_member(uuid, uuid, boolean) TO authenticated;
 
 NOTIFY pgrst, 'reload schema';
