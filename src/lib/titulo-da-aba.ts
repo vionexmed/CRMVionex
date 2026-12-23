@@ -8,6 +8,7 @@ export const comMarca = (texto?: string | null, marca = PLATAFORMA) => (texto?.t
 
 const FORA_DO_MENU: Record<string, string> = {
   "/": "Entrar",
+  "/entrar": "Entrar",
   "/reset-password": "Nova senha",
   "/accept-invite": "Convite",
   "/inbox": "Caixa de e-mail",

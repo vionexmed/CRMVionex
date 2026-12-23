@@ -1,8 +1,10 @@
+import { CLIENTE_DO_GOOGLE } from "@/lib/plataforma";
+
 /** Na ordem em que aparecem. "azure" é como o Supabase chama a Microsoft. */
 const CONTAS = ["google", "azure"] as const;
 export type Conta = (typeof CONTAS)[number];
 const CHAVE = "vx-contas-de-entrada";
-const soAsNossas = (ligadas: unknown): Conta[] => CONTAS.filter((c) => (ligadas as Record<string, unknown> | null)?.[c] === true);
+const soAsNossas = (ligadas: unknown): Conta[] => CONTAS.filter((c) => (ligadas as Record<string, unknown> | null)?.[c] === true && (c !== "google" || !!CLIENTE_DO_GOOGLE));
 
 /** O que valia na última visita: os botões já nascem no lugar e o formulário não pula. */
 export function lerContasDoAparelho(): Conta[] {

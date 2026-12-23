@@ -49,6 +49,7 @@ const SEM_CASCA: Record<string, string> = {
   // Fora do app: cartão centralizado em tela cheia, sem barra lateral. A casca
   // pressupõe estar dentro do AppLayout.
   "src/pages/Login.tsx": "fora do app",
+  "src/pages/EntrarComGoogle.tsx": "fora do app",
   "src/pages/ResetPassword.tsx": "fora do app",
   "src/pages/AcceptInvite.tsx": "fora do app",
   "src/pages/NotFound.tsx": "fora do app",

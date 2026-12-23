@@ -2,6 +2,7 @@ import { useEffect, useState, type ReactNode } from "react";
 import { Loader2 } from "@/components/icones";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
+import { enderecoDoGoogle } from "@/lib/entrar-com-google";
 import { contasLigadas, lerContasDoAparelho, type Conta } from "@/lib/api/contas-de-entrada";
 
 /** Os logos oficiais, sem alterar cor nem forma: é o que Google e Microsoft pedem nestes botões. */
@@ -41,12 +42,13 @@ export function EntrarComConta({ onErro }: { onErro: (e: unknown) => void }) {
   if (!contas.length) return null;
   const entrar = async (conta: Conta) => {
     setIndo(conta);
-    const { error } = await supabase.auth.signInWithOAuth({
-      provider: conta,
-      // Quem tem a conta pessoal e a do trabalho no mesmo navegador escolhe com qual entra.
-      options: { redirectTo: window.location.origin, queryParams: { prompt: "select_account" }, scopes: conta === "azure" ? "email" : undefined },
-    });
-    if (error) { setIndo(null); onErro(error); }
+    try {
+      if (conta === "google") { window.location.assign(await enderecoDoGoogle()); return; }
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: conta, options: { redirectTo: window.location.origin, queryParams: { prompt: "select_account" }, scopes: "email" },
+      });
+      if (error) throw error;
+    } catch (e) { setIndo(null); onErro(e); }
   };
   return (
     <>

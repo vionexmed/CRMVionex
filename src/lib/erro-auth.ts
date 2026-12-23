@@ -24,6 +24,7 @@ const TRECHOS: [RegExp, string][] = [
   [/auth session missing|session.*expired|token.*expired|otp.*expired|link.*(invalid|expired)/i, "O link expirou ou já foi usado. Peça um novo."],
   // Entrar com o Google ou a Microsoft.
   [/access_denied|user denied|consent_required|cancel/i, "A entrada foi cancelada. Tente de novo ou use o e-mail e a senha."],
+  [/nonce|id_token|unacceptable audience|bad id/i, "A entrada com o Google não foi concluída. Tente de novo."],
   [/getting user email|no email|email.*not.*verified/i, "Essa conta não informou um e-mail confirmado. Entre com o e-mail e a senha."],
   [/provider is not enabled|unsupported provider|exchange external code|external provider/i, "Esta forma de entrar não está disponível agora. Use o e-mail e a senha."],
   [/failed to fetch|network/i, "Sem conexão com o servidor. Verifique a internet e tente de novo."],

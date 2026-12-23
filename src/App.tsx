@@ -15,6 +15,7 @@ import { RequireAdmin } from "@/components/layout/RequireAdmin";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { OfflineDetector } from "@/components/OfflineDetector";
 import Login from "./pages/Login";
+import EntrarComGoogle from "./pages/EntrarComGoogle";
 import ResetPassword from "./pages/ResetPassword";
 import AcceptInvite from "./pages/AcceptInvite";
 import NotFound from "./pages/NotFound";
@@ -101,6 +102,7 @@ const App = () => (
             <TituloDaAba />
             <Routes>
               <Route path="/" element={<Login />} />
+              <Route path="/entrar" element={<EntrarComGoogle />} />
               <Route path="/reset-password" element={<ResetPassword />} />
               <Route path="/accept-invite" element={<AcceptInvite />} />
               {/*

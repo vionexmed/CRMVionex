@@ -208,6 +208,8 @@ não sugere ramo, chega depois do formulário, tem botão de pausa e não é bai
 O cumprimento e a frase da entrada saem de `auth/abertura.ts` (hora e dia do aparelho). Antes de entrar não se sabe
 quem é: o aparelho guarda só o primeiro nome de quem entrou por último nele. Os botões do Google e da Microsoft
 aparecem conforme o que está ligado no Supabase (`lib/api/contas-de-entrada.ts` lê `/auth/v1/settings`), sem nada para mudar aqui.
+O Google devolve a pessoa a `/entrar`, no domínio do CRM (`lib/entrar-com-google.ts`), e não ao endereço do Supabase:
+domínio novo precisa entrar nos "URIs de redirecionamento" do cliente no Google Cloud.
 **Microsoft só com a declaração opcional `xms_edov` no Entra**: sem ela o Supabase aceita como confirmado o e-mail
 que o dono de qualquer diretório escrever, e a pessoa entraria na conta, e na empresa, de outra.
 

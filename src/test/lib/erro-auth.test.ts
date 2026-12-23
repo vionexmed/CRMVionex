@@ -1,6 +1,8 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { createHash } from "node:crypto";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { aberturaDoAcesso, lembrarQuemEntrou, quemEntrou, TODAS_AS_FRASES } from "@/components/auth/abertura";
 import { contasLigadas, lerContasDoAparelho } from "@/lib/api/contas-de-entrada";
+import { enderecoDoGoogle, lerVoltaDoGoogle } from "@/lib/entrar-com-google";
 import { readFileSync, statSync } from "node:fs";
 import { erroDoLink, mensagemErroAuth } from "@/lib/erro-auth";
 
@@ -97,6 +99,44 @@ describe("o cumprimento da entrada", () => {
     lembrarQuemEntrou("Lia Campos"); expect(quemEntrou()).toBe("Lia");
     lembrarQuemEntrou("lia@exemplo.com"); expect(quemEntrou()).toBeNull();
     vi.unstubAllGlobals();
+  });
+});
+
+vi.mock("@/lib/plataforma", async (original) => ({ ...(await original<object>()), CLIENTE_DO_GOOGLE: "cliente-de-teste" }));
+
+describe("a volta do Google", () => {
+  const aba = new Map<string, string>();
+  beforeEach(() => { aba.clear(); vi.stubGlobal("sessionStorage", { getItem: (k: string) => aba.get(k) ?? null, setItem: (k: string, v: string): void => { aba.set(k, v); }, removeItem: (k: string): void => { aba.delete(k); } }); });
+  afterEach(() => { vi.unstubAllGlobals(); });
+  const ida = async () => { const u = new URL(await enderecoDoGoogle("https://crm.exemplo.com")); return Object.fromEntries(u.searchParams); };
+
+  it("volta para o endereço do CRM, nunca para o do banco", async () => {
+    const p = await ida();
+    expect(p.redirect_uri).toBe("https://crm.exemplo.com/entrar");
+    expect(JSON.stringify(p)).not.toMatch(/supabase/);
+    expect(p).toMatchObject({ client_id: "cliente-de-teste", response_type: "id_token", scope: "openid email profile" });
+  });
+
+  it("o segredo que vai ao Supabase é o original do resumo que foi ao Google", async () => {
+    const p = await ida();
+    const { token, nonce } = lerVoltaDoGoogle(`#id_token=prova&state=${p.state}`);
+    expect(token).toBe("prova");
+    expect(createHash("sha256").update(nonce).digest("hex")).toBe(p.nonce);
+    expect(nonce).not.toBe(p.nonce);
+  });
+
+  it("recusa resposta de outro pedido, sem pedido ou repetida", async () => {
+    const p = await ida();
+    expect(() => lerVoltaDoGoogle("#id_token=prova&state=outro")).toThrow("não foi concluída");
+    expect(() => lerVoltaDoGoogle(`#id_token=prova&state=${p.state}`), "o pedido vale uma vez").toThrow("não foi concluída");
+    const q = await ida();
+    lerVoltaDoGoogle(`#id_token=prova&state=${q.state}`);
+    expect(() => lerVoltaDoGoogle(`#id_token=prova&state=${q.state}`)).toThrow("não foi concluída");
+  });
+
+  it("desistir no Google explica em português", async () => {
+    await ida();
+    try { lerVoltaDoGoogle("#error=access_denied"); expect.unreachable(); } catch (e) { expect(mensagemErroAuth(e)).toContain("foi cancelada"); }
   });
 });
 
