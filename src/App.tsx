@@ -25,6 +25,7 @@ import { PAGINAS } from "@/paginas";
 // Route-based code splitting (lazyChunk auto-reloads on MIME type errors after deploy)
 const Dashboard        = lazyChunk(PAGINAS.Dashboard);
 const Contacts         = lazyChunk(PAGINAS.Contacts);
+const Agente           = lazyChunk(PAGINAS.Agente);
 const Companies        = lazyChunk(PAGINAS.Companies);
 const Produtos         = lazyChunk(PAGINAS.Produtos);
 const Orcamentos       = lazyChunk(PAGINAS.Orcamentos);
@@ -127,6 +128,7 @@ const App = () => (
                 {/* A tela saiu; o link salvo não quebra. Vira o filtro por
                     estágio em Contatos, que é o que ela mostrava. */}
                 <Route path="/leads" element={<Navigate to="/contacts?estagio=lead" replace />} />
+                <Route path="/agente" element={<SuspenseRoute><Agente /></SuspenseRoute>} />
                 <Route path="/contacts" element={<SuspenseRoute><Contacts /></SuspenseRoute>} />
                 <Route path="/companies" element={<SuspenseRoute><Companies /></SuspenseRoute>} />
                 <Route path="/produtos" element={<SuspenseRoute><Produtos /></SuspenseRoute>} />

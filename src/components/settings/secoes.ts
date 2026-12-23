@@ -1,7 +1,7 @@
 import type { TipoIcone } from "@/components/icones";
 import {
   ArrowLeftRight, FormInput, GitBranch, KeyRound, Magnet, Mail, MonitorSmartphone, Palette, Pencil, Plug, Radar,
-  ScrollText, SlidersHorizontal, User, UsersRound, Zap,
+  ScrollText, SlidersHorizontal, Sparkles, User, UsersRound, Zap,
 } from "@/components/icones";
 
 export type Secao = {
@@ -15,6 +15,8 @@ export type Secao = {
   icone: TipoIcone;
   /** Só proprietário e administrador. */
   admin?: boolean;
+  /** Só para a empresa que tem a IA no plano. */
+  comIa?: boolean;
 };
 
 /** Fonte única das Configurações: o menu, o título de cada tela e a busca global leem daqui. */
@@ -29,6 +31,7 @@ export const GRUPOS_DE_SECOES: { rotulo: string; secoes: Secao[] }[] = [
     { rotulo: "Equipe", descricao: "Convide, mude o papel e remova quem usa o CRM", rota: "/team", icone: UsersRound },
     { rotulo: "Funis e etapas", descricao: "Por onde um negócio passa até fechar", rota: "/settings", aba: "pipelines", icone: GitBranch, admin: true },
     { rotulo: "Automações", descricao: "O que o CRM faz sozinho quando algo acontece", rota: "/settings", aba: "automacoes", icone: Zap, admin: true },
+    { rotulo: "Agente de IA", descricao: "Quem pode alterar dados pelo agente", rota: "/settings", aba: "agente", icone: Sparkles, admin: true, comIa: true },
     { rotulo: "Campos personalizados", descricao: "Informações extras nas fichas e as tags dos contatos", rota: "/settings", aba: "custom-fields", icone: FormInput, admin: true },
     { rotulo: "Assinatura de e-mail", descricao: "A assinatura de quem ainda não montou a própria", rota: "/settings", aba: "email-signature", icone: Pencil, admin: true },
   ] },
@@ -47,9 +50,9 @@ export const GRUPOS_DE_SECOES: { rotulo: string; secoes: Secao[] }[] = [
 
 export const enderecoDaSecao = (s: Secao) => (s.aba ? `${s.rota}?aba=${s.aba}` : s.rota);
 
-export function gruposVisiveis(isAdmin: boolean) {
+export function gruposVisiveis(isAdmin: boolean, temIa = false) {
   return GRUPOS_DE_SECOES
-    .map((g) => ({ ...g, secoes: g.secoes.filter((s) => isAdmin || !s.admin) }))
+    .map((g) => ({ ...g, secoes: g.secoes.filter((s) => (isAdmin || !s.admin) && (temIa || !s.comIa)) }))
     .filter((g) => g.secoes.length > 0);
 }
 
@@ -58,6 +61,7 @@ export function gruposVisiveis(isAdmin: boolean) {
  * primeira da rota: um funcionário que cole `?aba=pipelines` vê o próprio perfil.
  */
 export function secaoAberta(rota: string, aba: string | null, isAdmin: boolean): Secao {
-  const daRota = gruposVisiveis(isAdmin).flatMap((g) => g.secoes).filter((s) => s.rota === rota.replace(/\/+$/, ""));
+  // Quem cola o endereço do agente sem ter a IA vê o aviso da própria tela.
+  const daRota = gruposVisiveis(isAdmin, true).flatMap((g) => g.secoes).filter((s) => s.rota === rota.replace(/\/+$/, ""));
   return daRota.find((s) => aba !== null && (s.aba === aba || s.apelidos?.includes(aba))) ?? daRota[0] ?? GRUPOS_DE_SECOES[0].secoes[0];
 }

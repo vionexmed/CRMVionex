@@ -1,13 +1,13 @@
 import { useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { comLicenca } from "@/lib/ficha-aberta";
-import { EVENTO_ABRIR_NOVO, LETRA_DA_PAGINA, teclaSolta, temSobreposicao } from "./atalhos";
+import { EVENTO_ABRIR_AGENTE, EVENTO_ABRIR_NOVO, LETRA_DA_PAGINA, teclaSolta, temSobreposicao } from "./atalhos";
 
 /** Quanto tempo o G espera pela segunda letra. */
 const ESPERA = 1200;
 
 /**
- * N abre o "Novo", G e uma letra vão para a página, ? mostra a lista. A busca (Ctrl K e /) e
+ * N abre o "Novo", I o agente, G e uma letra vão para a página, ? mostra a lista. A busca (Ctrl K e /) e
  * a lateral (Ctrl B) moram junto do que abrem.
  */
 export function useAtalhos({ ligado, onAjuda }: { ligado: boolean; onAjuda: () => void }) {
@@ -29,6 +29,7 @@ export function useAtalhos({ ligado, onAjuda }: { ligado: boolean; onAjuda: () =
       }
       if (tecla === "g") depoisDoG = Date.now() + ESPERA;
       else if (tecla === "n") { e.preventDefault(); window.dispatchEvent(new Event(EVENTO_ABRIR_NOVO)); }
+      else if (tecla === "i") { e.preventDefault(); window.dispatchEvent(new Event(EVENTO_ABRIR_AGENTE)); }
       else if (e.key === "?") { e.preventDefault(); ajuda.current(); }
     };
     document.addEventListener("keydown", aoTeclar);

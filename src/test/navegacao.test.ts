@@ -8,7 +8,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
-import { NAV_SECTIONS, ABAS_CELULAR, MENU_DA_CONTA, gruposDoMenuMais } from "@/components/layout/navegacao";
+import { NAV_SECTIONS, ABAS_CELULAR, MENU_DA_CONTA, getListaDaLateral, gruposDoMenuMais } from "@/components/layout/navegacao";
 import { GRUPOS_DE_SECOES, gruposVisiveis, secaoAberta } from "@/components/settings/secoes";
 
 const APP = readFileSync("src/App.tsx", "utf8");
@@ -106,10 +106,17 @@ describe("o celular alcança tudo o que a lateral alcança", () => {
     );
     const noCelular = new Set([
       ...ABAS_CELULAR.map((i) => i.url),
-      ...gruposDoMenuMais(isAdmin).flatMap((g) => g.items.map((i) => i.url)),
+      ...gruposDoMenuMais(isAdmin, true).flatMap((g) => g.items.map((i) => i.url)),
     ]);
     const faltando = naLateral.filter((u) => !noCelular.has(u));
     expect(faltando, `inalcançável no celular: ${faltando.join(", ")}`).toEqual([]);
+  });
+
+  it("o agente só entra no menu, na busca e nas Configurações de quem tem a IA no plano", () => {
+    const menu = (temIa: boolean) => [...gruposDoMenuMais(true, temIa).flatMap((g) => g.items.map((i) => i.url)), ...getListaDaLateral(true, temIa).flatMap((b) => b.itens.map((i) => i.item.path)), ...gruposVisiveis(true, temIa).flatMap((g) => g.secoes.map((s) => s.aba ?? ""))];
+    expect(menu(false).filter((x) => /agente/.test(x))).toEqual([]);
+    expect(menu(true).filter((x) => /agente/.test(x))).toEqual(["/agente", "/agente", "agente"]);
+    expect(gruposVisiveis(false, true).flatMap((g) => g.secoes).some((s) => s.aba === "agente")).toBe(false);
   });
 
   it("as quatro abas fixas cabem na barra", () => {
@@ -240,8 +247,8 @@ describe("a estrutura de grupos", () => {
    *
    * E "Analytics" continha Automações e Lead Scoring, que não são analytics.
    */
-  it("seis áreas, nenhuma sem destino", () => {
-    expect(NAV_GRUPOS).toHaveLength(6);
+  it("sete áreas, nenhuma sem destino", () => {
+    expect(NAV_GRUPOS).toHaveLength(7);
     for (const g of NAV_GRUPOS) {
       expect(g.items.length, `grupo "${g.label}" com ${g.items.length} item`).toBeGreaterThan(0);
     }
@@ -249,7 +256,7 @@ describe("a estrutura de grupos", () => {
 
   it("os nomes dizem o que o grupo tem", () => {
     expect(NAV_GRUPOS.map((g) => g.label)).toEqual([
-      "Início", "Comunicação", "Atividades", "Negócios", "Clientes", "Análise",
+      "Início", "Agente", "Comunicação", "Atividades", "Negócios", "Clientes", "Análise",
     ]);
   });
 });

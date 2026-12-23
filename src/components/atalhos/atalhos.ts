@@ -3,6 +3,7 @@
 /** Depois de G ("ir para"), a letra da página. Um teste garante que toda página da lateral tem a sua. */
 export const LETRA_DA_PAGINA: Record<string, string> = {
   "/dashboard": "p",
+  "/agente": "i",
   "/activities": "a",
   "/contacts": "c",
   "/companies": "e",
@@ -14,6 +15,7 @@ export const LETRA_DA_PAGINA: Record<string, string> = {
 };
 
 export const EVENTO_ABRIR_NOVO = "vx:abrir-novo";
+export const EVENTO_ABRIR_AGENTE = "vx:abrir-agente";
 
 const CHAVE = "vx-atalhos-de-uma-tecla";
 

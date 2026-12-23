@@ -1,4 +1,6 @@
 import { useState, useEffect, useRef, useCallback, Suspense } from "react";
+import { PainelDoAgente } from "@/components/agente/PainelDoAgente";
+import { ProvedorDoAgente } from "@/components/agente/ProvedorDoAgente";
 import { teclaSolta, temSobreposicao } from "@/components/atalhos/atalhos";
 import { useAtalhos } from "@/components/atalhos/useAtalhos";
 import { ContextoDoLado } from "@/components/crm/lado";
@@ -62,6 +64,8 @@ export function AppLayout() {
   const { pathname, search } = useLocation();
   const activeSection = getActiveSection(pathname);
   const communication = activeSection === "comunicacao";
+  // Estas ocupam a altura exata: cada coluna rola por dentro.
+  const alturaExata = communication || pathname === "/agente";
   // No celular a conversa aberta toma a tela toda, com a própria barra e o próprio
   // voltar: duas barras em cima e uma embaixo deixavam meia tela para ler.
   const parametros = new URLSearchParams(search);
@@ -131,6 +135,7 @@ export function AppLayout() {
     <SidebarProvider data-casca open={sidebarOpen} onOpenChange={onSidebarOpenChange}>
     <ProvedorDoTelefone>
     <ProvedorDeCriar>
+    <ProvedorDoAgente>
       {/*
         A CASCA É FIXA; quem rola é o CONTEÚDO.
 
@@ -147,13 +152,13 @@ export function AppLayout() {
               ela vive escondida na gaveta. */}
           {activeSection && !communication && isMobile && <AreaNavigation sectionId={activeSection} />}
           <AreaDaPagina className={cn(
-            // Comunicação ocupa a altura exata: a lista e a conversa rolam por dentro.
-            communication ? cn("flex flex-col overflow-hidden p-0 md:pb-0", telaCheia ? "pb-[env(safe-area-inset-bottom)]" : "pb-[calc(3.5rem+env(safe-area-inset-bottom))]") : "overflow-y-auto p-4 pb-[calc(5rem+env(safe-area-inset-bottom))] md:px-8 md:py-6 md:pb-8")}>
+            alturaExata ? cn("flex flex-col overflow-hidden p-0 md:pb-0", telaCheia ? "pb-[env(safe-area-inset-bottom)]" : "pb-[calc(3.5rem+env(safe-area-inset-bottom))]") : "overflow-y-auto p-4 pb-[calc(5rem+env(safe-area-inset-bottom))] md:px-8 md:py-6 md:pb-8")}>
             <ContextoDoLado.Provider value={lado}><Outlet /></ContextoDoLado.Provider>
           </AreaDaPagina>
         </div>
         {/* A ficha aberta se encaixa aqui, ao lado da folha, e não dentro dela. */}
         <div ref={setLado} className="contents" />
+        <PainelDoAgente />
       </div>
       {isMobile && !telaCheia && <MobileBottomNav />}
       {/* Sem `fallback` visível: são sobreposições, e um esqueleto piscando no
@@ -165,6 +170,7 @@ export function AppLayout() {
         {/* Configuração de empresa é do dono. Funcionário herda e nunca configura. */}
         {isAdmin && <OnboardingModal />}
       </Suspense>
+    </ProvedorDoAgente>
     </ProvedorDeCriar>
     </ProvedorDoTelefone>
     </SidebarProvider>

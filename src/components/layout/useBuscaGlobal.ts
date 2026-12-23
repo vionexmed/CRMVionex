@@ -5,6 +5,7 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useGlobalSearch } from "@/hooks/queries/useGlobalSearch";
 import type { SearchCategory, SearchResult } from "@/lib/api/global-search";
 import { enderecoDaSecao, gruposVisiveis } from "@/components/settings/secoes";
+import { useAgente } from "@/components/agente/agente";
 import { getVisibleNavigation } from "./navegacao";
 
 /** O que a busca (⌘K, / e o item da lateral) lê: consultas escopadas por organização, páginas e histórico. */
@@ -39,11 +40,11 @@ const gravar = (key: string | null, valor: unknown) => {
 };
 
 /** Páginas que a busca alcança: o menu, a caixa de e-mail e cada seção das Configurações. */
-export function paginasDaBusca(isAdmin: boolean): PaginaDaBusca[] {
-  const items = getVisibleNavigation(isAdmin).flatMap((section) => section.items.map((item) => ({
+export function paginasDaBusca(isAdmin: boolean, temIa = false): PaginaDaBusca[] {
+  const items = getVisibleNavigation(isAdmin, temIa).flatMap((section) => section.items.map((item) => ({
     ...item, keywords: `${section.label} ${item.label} ${(item.aliases ?? []).join(" ")}`,
   })));
-  const configuracoes = gruposVisiveis(isAdmin).flatMap((g) => g.secoes.map((s) => ({
+  const configuracoes = gruposVisiveis(isAdmin, temIa).flatMap((g) => g.secoes.map((s) => ({
     label: s.rotulo, path: enderecoDaSecao(s), icon: s.icone, keywords: `Configurações ${g.rotulo} ${s.descricao}`,
   })));
   // Atendimento reúne WhatsApp e Instagram; quem busca pelo nome do canal chega nele.
@@ -56,6 +57,7 @@ export function paginasDaBusca(isAdmin: boolean): PaginaDaBusca[] {
 
 export function useBuscaGlobal(search: string, { aberta = true, atrasoMs = 300 }: { aberta?: boolean; atrasoMs?: number } = {}) {
   const { user, profile, isAdmin } = useAuth();
+  const { ligado } = useAgente();
   const term = search.trim();
   const base = user?.id && profile?.org_id ? `${user.id}:${profile.org_id}` : null;
   const key = base ? `vionex-search:${base}` : null;
@@ -67,7 +69,7 @@ export function useBuscaGlobal(search: string, { aberta = true, atrasoMs = 300 }
   const recentes = termos.key === key ? termos.lista : [];
   const registrosRecentes = registros.key === keyRegistros ? registros.lista : [];
   const query = useGlobalSearch(search, aberta, atrasoMs);
-  const paginas = useMemo(() => paginasDaBusca(isAdmin), [isAdmin]);
+  const paginas = useMemo(() => paginasDaBusca(isAdmin, ligado), [isAdmin, ligado]);
   const paginasEncontradas = useMemo(
     () => paginas.filter((page) => normalizar(`${page.label} ${page.keywords}`).includes(normalizar(term))),
     [paginas, term],

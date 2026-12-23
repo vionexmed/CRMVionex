@@ -91,6 +91,79 @@ export type Database = {
           },
         ]
       }
+      agente_conversas: {
+        Row: {
+          atualizada_em: string
+          created_at: string
+          id: string
+          org_id: string
+          titulo: string
+          user_id: string
+        }
+        Insert: {
+          atualizada_em?: string
+          created_at?: string
+          id: string
+          org_id: string
+          titulo: string
+          user_id: string
+        }
+        Update: {
+          atualizada_em?: string
+          created_at?: string
+          id?: string
+          org_id?: string
+          titulo?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agente_conversas_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      agente_mensagens: {
+        Row: {
+          acao: Json | null
+          acao_estado: string | null
+          conversa_id: string
+          created_at: string
+          id: string
+          quem: string
+          texto: string
+        }
+        Insert: {
+          acao?: Json | null
+          acao_estado?: string | null
+          conversa_id: string
+          created_at?: string
+          id?: string
+          quem: string
+          texto?: string
+        }
+        Update: {
+          acao?: Json | null
+          acao_estado?: string | null
+          conversa_id?: string
+          created_at?: string
+          id?: string
+          quem?: string
+          texto?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "agente_mensagens_conversa_id_fkey"
+            columns: ["conversa_id"]
+            isOneToOne: false
+            referencedRelation: "agente_conversas"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       api_keys: {
         Row: {
           created_at: string | null
@@ -1631,17 +1704,23 @@ export type Database = {
       }
       ia_da_empresa: {
         Row: {
+          agente_altera: string
           ligada: boolean
+          limite_agente: number
           limite_mensal: number
           org_id: string
         }
         Insert: {
+          agente_altera?: string
           ligada?: boolean
+          limite_agente?: number
           limite_mensal?: number
           org_id: string
         }
         Update: {
+          agente_altera?: string
           ligada?: boolean
+          limite_agente?: number
           limite_mensal?: number
           org_id?: string
         }
@@ -3474,6 +3553,14 @@ export type Database = {
     Functions: {
       conversa_com_equipe: {
         Args: { _equipe: boolean; _telefone: string }
+        Returns: undefined
+      }
+      decidir_acao_do_agente: {
+        Args: { _estado: string; _mensagem: string }
+        Returns: boolean
+      }
+      definir_quem_altera_pelo_agente: {
+        Args: { _quem: string }
         Returns: undefined
       }
       estado_do_atendente: {

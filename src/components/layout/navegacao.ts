@@ -3,7 +3,7 @@ import { EMAIL_DE_SUPORTE } from "@/lib/plataforma";
 import { cn } from "@/lib/utils";
 import {
   BarChart3, Briefcase, Building2, CheckSquare, Home,
-  MessageSquare, Package, Receipt, Settings, SquareKanban, Users,
+  MessageSquare, Package, Receipt, Settings, Sparkles, SquareKanban, Users,
 } from "@/components/icones";
 
 export type NavItem = {
@@ -11,6 +11,8 @@ export type NavItem = {
   path: string;
   icon: ElementType;
   adminOnly?: boolean;
+  /** Só aparece para a empresa que tem a IA no plano. */
+  comIa?: boolean;
   aliases?: string[];
 };
 export type NavSection = {
@@ -27,6 +29,9 @@ export type NavSection = {
 export const NAV_SECTIONS: NavSection[] = [
   { id: "painel", label: "Início", bloco: "dia", icon: Home, entryPath: "/dashboard", items: [
     { label: "Início", path: "/dashboard", icon: Home },
+  ] },
+  { id: "agente", label: "Agente", bloco: "dia", icon: Sparkles, entryPath: "/agente", items: [
+    { label: "Agente", path: "/agente", icon: Sparkles, comIa: true },
   ] },
   /*
    * UM destino para WhatsApp e Instagram. O canal é filtro DENTRO de Atendimento
@@ -61,8 +66,8 @@ export const ACCOUNT_ITEMS: NavItem[] = [
   { label: "Configurações", path: "/settings", icon: Settings, aliases: ["/team"] },
 ];
 
-export function getVisibleNavigation(isAdmin: boolean): NavSection[] {
-  return NAV_SECTIONS.map((section) => ({ ...section, items: section.items.filter((item) => isAdmin || !item.adminOnly) }))
+export function getVisibleNavigation(isAdmin: boolean, temIa = false): NavSection[] {
+  return NAV_SECTIONS.map((section) => ({ ...section, items: section.items.filter((item) => (isAdmin || !item.adminOnly) && (temIa || !item.comIa)) }))
     .filter((section) => section.items.length > 0);
 }
 
@@ -70,9 +75,9 @@ export type ItemDaLateral = { item: NavItem; secao: NavSection; rotulo: string }
 export type BlocoDaLateral = { id: string; itens: ItemDaLateral[] };
 
 /** A lista PLANA da lateral: cada página é um item, em blocos. */
-export function getListaDaLateral(isAdmin: boolean): BlocoDaLateral[] {
+export function getListaDaLateral(isAdmin: boolean, temIa = false): BlocoDaLateral[] {
   const blocos: BlocoDaLateral[] = [];
-  for (const secao of getVisibleNavigation(isAdmin)) {
+  for (const secao of getVisibleNavigation(isAdmin, temIa)) {
     let bloco = blocos[blocos.length - 1];
     if (bloco?.id !== secao.bloco) { bloco = { id: secao.bloco, itens: [] }; blocos.push(bloco); }
     for (const item of secao.items) bloco.itens.push({ item, secao, rotulo: item.label });
@@ -105,10 +110,10 @@ export const MENU_DA_CONTA: ItemNav[] = ACCOUNT_ITEMS.map(toLegacyItem);
 /** As quatro telas do dia a dia, com o nome que têm na lateral: a aba diz a tela que abre. */
 export const ABAS_CELULAR: ItemNav[] = ["/dashboard", "/contacts", "/deals", "/atendimento"].map((path) =>
   ({ ...toLegacyItem(NAV_SECTIONS.flatMap((s) => s.items).find((i) => i.path === path)!), noCelular: true }));
-export function gruposDoMenuMais(isAdmin: boolean): GrupoNav[] {
+export function gruposDoMenuMais(isAdmin: boolean, temIa = false): GrupoNav[] {
   const fixedPaths = new Set(ABAS_CELULAR.map((item) => item.url));
   return [
-    ...getListaDaLateral(isAdmin).map((bloco) => ({ id: bloco.id, items: bloco.itens.map(({ item }) => toLegacyItem(item)) })),
+    ...getListaDaLateral(isAdmin, temIa).map((bloco) => ({ id: bloco.id, items: bloco.itens.map(({ item }) => toLegacyItem(item)) })),
     { id: "conta", items: MENU_DA_CONTA.filter((item) => isAdmin || !item.adminOnly) },
   ].map((group) => ({ ...group, items: group.items.filter((item) => !fixedPaths.has(item.url)) }))
     .filter((group) => group.items.length > 0);

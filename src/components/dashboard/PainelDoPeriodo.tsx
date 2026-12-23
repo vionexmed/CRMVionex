@@ -10,6 +10,7 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { FileDown } from "@/components/icones";
+import { BotaoDoAgente } from "@/components/agente/BotaoDoAgente";
 import { BarraDeMensagem } from "@/components/padrao";
 import { Button } from "@/components/ui/button";
 import { useAbaNaUrl } from "@/hooks/useAbaNaUrl";
@@ -111,6 +112,7 @@ export function PainelDoPeriodo({ visao, acoesEm }: { visao: "geral" | "atendime
           rotuloDaComparacao={(c) => (c === "nenhuma" ? "Sem comparação" : `vs. ${rotulosDoPeriodo(period, new Date(), c).comparacao ?? ""}`)}
           intervalo={rotulos.intervalo}
         />
+        <BotaoDoAgente recorte={[visao === "geral" ? "Visão geral" : "Atendimento", SDR_PERIOD_LABELS[period], rotulos.intervalo, "toda a equipe"].filter(Boolean).join(", ")} />
         <Button variant="outline" onClick={exportar} disabled={isLoading || !metrics} title="Baixar as métricas do período (CSV)">
           <FileDown aria-hidden />Exportar
         </Button>

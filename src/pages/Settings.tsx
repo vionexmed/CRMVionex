@@ -6,6 +6,7 @@
  * Aparência são de cada pessoa e valem para qualquer papel.
  */
 import type { ReactNode } from "react";
+import { AgenteTab } from "@/components/settings/AgenteTab";
 import { AppearanceTab } from "@/components/settings/AppearanceTab";
 import { AutomacoesTab } from "@/components/settings/AutomacoesTab";
 import { TelaDaSecao, useSecaoAberta } from "@/components/settings/ConfiguracoesLayout";
@@ -28,6 +29,7 @@ export default function Settings() {
     pipelines: <PipelinesTab orgId={orgId} />,
     "custom-fields": <CustomFieldsTab orgId={orgId} />,
     automacoes: <AutomacoesTab />,
+    agente: <AgenteTab orgId={orgId} />,
     "email-signature": <EmailSignatureTab orgId={orgId} />,
   };
   return <TelaDaSecao>{telas[aba]}</TelaDaSecao>;

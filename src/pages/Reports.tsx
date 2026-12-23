@@ -8,6 +8,7 @@
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Navigate, useSearchParams } from "react-router-dom";
+import { BotaoDoAgente } from "@/components/agente/BotaoDoAgente";
 import { ErrorState, LoadingState } from "@/components/layout/EstadoDaLista";
 import { PageShell } from "@/components/layout/PageShell";
 import { PageTabs } from "@/components/layout/PageTabs";
@@ -182,6 +183,7 @@ export default function Reports() {
               onAplicar: (de, ate) => trocar("custom", { de, ate }),
             }}
           />
+          <BotaoDoAgente recorte={[abas.find((a) => a.valor === aba)?.rotulo, rotuloDoPeriodo, rotuloDoIntervalo(intervalo), !marketing && (pessoa ? pessoa.name || pessoa.email : "toda a equipe"), !marketing && funil?.name].filter(Boolean).join(", ")} />
           <Button variant="outline" className="max-sm:w-11 max-sm:px-0" onClick={() => window.print()}>
             <Printer aria-hidden="true" /><span className="max-sm:sr-only">Exportar PDF</span>
           </Button>

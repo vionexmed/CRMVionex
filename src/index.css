@@ -507,12 +507,18 @@
   }
   .vx-ficha-ao-lado[data-state="open"] { animation: vxFichaEntra 220ms var(--motion-lateral); }
   .vx-ficha-ao-lado[data-state="closed"] { animation: vxFichaSai 110ms var(--motion-estado) forwards; }
-  /* O agente ao lado de qualquer tela. Com uma ficha já encaixada, ou sem largura, fica por cima. */
+  /* O agente ao lado de qualquer tela. Com uma ficha aberta, é ela que passa por cima da lista: a pessoa
+     pergunta olhando o registro. Sem largura para isso, o agente cobre. */
   .vx-agente {
     width: 26.25rem; margin: 0.5rem 0.5rem 0.5rem 0; border-radius: 12px; z-index: 40;
     box-shadow: 0 0 0 1px hsl(var(--sidebar-border)), var(--shadow-xs);
   }
-  .vx-ficha-ao-lado ~ .vx-agente, :has(> .vx-ficha-ao-lado) ~ .vx-agente { position: fixed; inset: 0 0 0 auto; z-index: 51; box-shadow: 0 0 0 1px hsl(var(--sidebar-border)), var(--shadow-janela); }
+  @media (min-width: 1280px) and (max-width: 1759px) {
+    .vx-ficha-ao-lado:has(~ .vx-agente), :has(~ .vx-agente) > .vx-ficha-ao-lado {
+      position: fixed; inset: 0.5rem 27.25rem 0.5rem auto; z-index: 39; margin: 0;
+      box-shadow: 0 0 0 1px hsl(var(--sidebar-border)), var(--shadow-janela);
+    }
+  }
   @media (max-width: 1279px) {
     .vx-agente { position: fixed; inset: 0 0 0 auto; z-index: 51; max-width: 100vw; margin: 0; border-radius: 0; box-shadow: var(--shadow-janela); }
   }
@@ -992,23 +998,29 @@
 .vx-documento .vx-doc-linha-b { border-bottom: 1px solid hsl(var(--doc-linha)); }
 .vx-documento .vx-doc-fundo { background: hsl(var(--doc-fundo-leve)); }
 
-/* ── A página com a ficha ao lado ─────────────────────── */
+/* ── A página com a ficha ou o agente ao lado ─────────────────────── */
 /* Fora das camadas: precisa vencer as utilitárias da célula. */
 .vx-linha-aberta:is(div), .vx-linha-aberta > td { background: hsl(var(--accent)); }
 .vx-linha-aberta:is(div), .vx-linha-aberta > td:first-child { box-shadow: inset 3px 0 0 hsl(var(--primary)); }
 @media (min-width: 1280px) {
   /* O painel do quadro dá lugar à ficha, e a página do negócio vira uma coluna. */
-  body:has(.vx-ficha-ao-lado) .vx-painel-do-quadro { display: none; }
-  body:has(.vx-ficha-ao-lado) .vx-duas-colunas { grid-template-columns: minmax(0, 1fr); }
+  body:has(.vx-ficha-ao-lado, .vx-agente) .vx-painel-do-quadro { display: none; }
+  body:has(.vx-ficha-ao-lado, .vx-agente) .vx-duas-colunas { grid-template-columns: minmax(0, 1fr); }
   /* O cartão do cliente, de onde a ficha foi aberta, não vai parar embaixo do histórico. */
   body:has(.vx-ficha-ao-lado) .vx-duas-colunas > :last-child { order: -1; }
 }
 @media (min-width: 1280px) and (max-width: 1799px) {
-  /* Ficam as colunas que dizem quem é; o resto está na ficha. O corte é o de `useListaEstreita`. */
-  body:has(.vx-ficha-ao-lado) .vx-col-folga { display: none; }
-  body:has(.vx-ficha-ao-lado) .vx-col-elastica { width: 100%; max-width: 0; }
-  body:has(.vx-ficha-ao-lado) .vx-fatos { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  body:has(.vx-ficha-ao-lado) .vx-indicador-texto { white-space: normal; }
+  /* Ficam as colunas que dizem quem é; o resto está na ficha, ou volta ao fechar o agente. O corte é o de `useListaEstreita`. */
+  body:has(.vx-ficha-ao-lado, .vx-agente) .vx-col-folga { display: none; }
+  body:has(.vx-ficha-ao-lado, .vx-agente) .vx-col-elastica { width: 100%; max-width: 0; }
+  body:has(.vx-ficha-ao-lado, .vx-agente) .vx-fatos { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  body:has(.vx-ficha-ao-lado, .vx-agente) .vx-indicador-texto { white-space: normal; }
+  /* Os painéis de métricas: um valor inteiro vale mais que quatro cortados lado a lado. */
+  body:has(.vx-agente) .vx-indicadores { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  body:has(.vx-agente) .vx-indicadores > :last-child:nth-child(odd) { grid-column: 1 / -1; }
+  body:has(.vx-agente) .vx-doze > * { grid-column: 1 / -1; }
+  body:has(.vx-agente) .vx-tres { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  body:has(.vx-agente) .vx-tres > :nth-child(3) { grid-column: 1 / -1; }
 }
 
 @media print {

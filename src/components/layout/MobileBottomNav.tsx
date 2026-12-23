@@ -3,6 +3,7 @@ import { MoreHorizontal } from "@/components/icones";
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { useAgente } from "@/components/agente/agente";
 import { useAuth } from "@/contexts/AuthContext";
 import { ABAS_CELULAR, getActiveNavItem, getActiveSection, gruposDoMenuMais } from "./navegacao";
 import { cn } from "@/lib/utils";
@@ -17,6 +18,7 @@ export function MobileBottomNav() {
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const { isAdmin } = useAuth();
+  const { ligado } = useAgente();
   const aberta = getActiveNavItem(pathname)?.path;
   const area = getActiveSection(pathname);
   const daArea = (url: string) => area !== null && getActiveSection(url) === area;
@@ -38,7 +40,7 @@ export function MobileBottomNav() {
           </button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" side="top" className="mb-2 max-h-[70dvh] w-64 max-w-[calc(100vw-2rem)] overflow-y-auto">
-          {gruposDoMenuMais(isAdmin).map((grupo, i) => (
+          {gruposDoMenuMais(isAdmin, ligado).map((grupo, i) => (
             <div key={grupo.id}>
               {i > 0 && <DropdownMenuSeparator />}
               {grupo.items.map((item) => (

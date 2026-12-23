@@ -14,6 +14,7 @@ export const PAGINAS = {
   Activities: () => import("./pages/Activities"),
   Atendimento: () => import("./pages/Atendimento"),
   Reports: () => import("./pages/Reports"),
+  Agente: () => import("./pages/Agente"),
 } as const;
 
 /** O que abre por cima de qualquer tela. */
@@ -32,6 +33,7 @@ const DA_ROTA: Record<string, (() => Promise<unknown>)[]> = {
   "/activities": [PAGINAS.Activities],
   "/atendimento": [PAGINAS.Atendimento],
   "/reports": [PAGINAS.Reports],
+  "/agente": [PAGINAS.Agente],
 };
 
 /** Falhou? Sem problema: é um adiantamento, e o clique tenta de novo com o tratamento do `App`. */

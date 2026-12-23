@@ -6,6 +6,7 @@
  * agenda e o que pede atenção. Análise de período livre mora em Relatórios.
  */
 import { useMemo, useState } from "react";
+import { BotaoDoAgente } from "@/components/agente/BotaoDoAgente";
 import { useCriar } from "@/components/criar/criar";
 import { Cartao, Carregando, FalhaNoCartao, SilhuetaNoCartao } from "@/components/inicio/Cartao";
 import { Agenda, Atencao, Ranking } from "@/components/inicio/DoDia";
@@ -99,14 +100,15 @@ export default function Dashboard() {
             </Select>
           )}
           <SeletorDePeriodo rotulo="Período das vendas" valor={periodo} onChange={setPeriodo} opcoes={PERIODOS.map((p) => ({ valor: p, rotulo: ROTULO_DO_PERIODO[p] }))} />
+          <BotaoDoAgente recorte={`${ROTULO_DO_PERIODO[periodo]}, ${dono ? "só o meu" : "toda a equipe"}`} />
         </div>
       }
     >
       <PrimeirosPassos />
 
-      {!vendas.isError && <div className="grid grid-cols-2 gap-4 xl:grid-cols-4"><Numeros resumo={painel?.resumo ?? null} periodo={periodo} /></div>}
+      {!vendas.isError && <div className="vx-indicadores grid grid-cols-2 gap-4 xl:grid-cols-4"><Numeros resumo={painel?.resumo ?? null} periodo={periodo} /></div>}
 
-      <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+      <div className="vx-doze grid grid-cols-1 gap-4 xl:grid-cols-12">
         <Cartao titulo="Receita por mês" para="/reports?aba=sales" rotuloDoLink="Relatório" className="xl:col-span-8">
           {vendas.isError ? falha : !painel ? <Carregando linhas={5} />
             : semVenda ? <SilhuetaNoCartao forma="colunas" titulo="Sua receita aparece aqui" acao={novoNegocio}>Marque um negócio como ganho e ele entra no mês em que fechou.</SilhuetaNoCartao>
@@ -136,7 +138,7 @@ export default function Dashboard() {
           : <Cartao titulo="Negócios em aberto" className="xl:col-span-7">{vendas.isError ? falha : <Carregando linhas={5} />}</Cartao>}
       </div>
 
-      {!contaNova && <div className={cn("grid grid-cols-1 gap-4 lg:grid-cols-2", emEquipe && "xl:grid-cols-3")}>
+      {!contaNova && <div className={cn("vx-tres grid grid-cols-1 gap-4 lg:grid-cols-2", emEquipe && "xl:grid-cols-3")}>
         <Agenda dono={dono} />
         <Atencao dono={dono} />
         {emEquipe && painel && <Ranking pessoas={painel.ranking} className="max-xl:lg:col-span-2" />}

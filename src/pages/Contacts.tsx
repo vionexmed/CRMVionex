@@ -58,6 +58,7 @@ import { paginaDaUrl, paginaParaUrl, useBuscaNaUrl, useFichaNaUrl, useOrdenacaoN
 import { filtrosDaUrl, filtrosParaUrl, SEM_FILTRO, type FiltrosDeContatos } from "@/components/clientes/filtrosDeContatos";
 import { vizinhasDe } from "@/components/crm/vizinhas";
 import { agruparPor } from "@/lib/utils";
+import { useAgente } from "@/components/agente/agente";
 import { useListaEstreita } from "@/components/crm/lado";
 import { ContactDrawer } from "@/components/crm/ContactDrawer";
 import { EscolherTag, TagsEmLinha } from "@/components/clientes/Tags";
@@ -137,7 +138,8 @@ export default function Contacts() {
   const ficha = useFichaNaUrl();
   const recordId = ficha.id;
   /** Com a ficha ao lado ficam as duas primeiras colunas: o resto está na ficha. */
-  const estreita = useListaEstreita(!!recordId);
+  const { aberto: agenteAoLado } = useAgente();
+  const estreita = useListaEstreita(+!!recordId + +agenteAoLado);
   const detail = useContactFromSearch(recordId);
   /** "Editar" no menu da linha abre a ficha já no formulário. */
   const [abrirEditando, setAbrirEditando] = useState<{ id: string } | null>(null);

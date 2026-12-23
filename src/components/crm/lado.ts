@@ -18,9 +18,11 @@ function useMedia(consulta: string) {
   return vale;
 }
 
-/** A lista está dividindo a tela com a ficha e só cabem as colunas principais. */
-export const useListaEstreita = (fichaAberta: boolean) =>
-  useMedia(`${CABE} and (max-width: 1799px)`) && fichaAberta;
+/** A lista divide a tela com a ficha, o agente ou os dois, e só cabem as colunas principais. */
+export function useListaEstreita(aoLado: number) {
+  const comUm = useMedia(`${CABE} and (max-width: 1799px)`), comDois = useMedia(`${CABE} and (max-width: 2239px)`);
+  return aoLado > 1 ? comDois : aoLado > 0 && comUm;
+}
 
 /**
  * O lugar da ficha, ou nulo para abrir por cima. Decide ao ABRIR e não muda mais: trocar de

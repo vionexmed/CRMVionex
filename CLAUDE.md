@@ -487,7 +487,7 @@ motivo. Teste que grita sem motivo é teste que alguém desliga.
 ## IA para a equipe
 
 - É de plano. `ia_da_empresa.ligada` nasce falso e só a plataforma muda; a tela esconde o botão, mas quem
-  barra é `comIa` (`_shared/assistente/uso.ts`), por onde toda ajuda da IA à equipe tem de passar.
+  barra é `abrirIa` (`_shared/assistente/uso.ts`), por onde toda ajuda da IA à equipe tem de passar.
 - A chave é a da plataforma (`ANTHROPIC_API_KEY`), com `limite_mensal` reservado antes da chamada e
   devolvido se falhar. Empresa com chave própria em `atendente_secrets` usa a dela, sem contar.
 - A função `assistente` lê a conversa e a ficha com a sessão de quem pediu (RLS), nunca com a do servidor.
@@ -496,6 +496,23 @@ motivo. Teste que grita sem motivo é teste que alguém desliga.
   Texto escrito durante a espera nunca é substituído.
 - O brilho da caixa (`.vx-ia`) usa `--ia-1…3`, da lista em `brilho-da-ia.ts`; a pessoa escolhe em Aparência.
 - O que o cliente escreveu entra no pedido como dado: tire as marcas (`limpo`) antes.
+
+### O agente (`/agente` e o painel ao lado)
+
+- As consultas (`_shared/agente/consultas.ts`) usam a sessão de quem perguntou: ele vê o que a pessoa vê.
+  A sessão do servidor só guarda conversa, chave e contagem (`limite_agente`, separado do das sugestões).
+- Ele nunca altera nada. Propõe um cartão (`propostas.ts`); o clique marca com `decidir_acao_do_agente`
+  (dois cliques contam um) e só então o navegador grava, com a sessão da pessoa. Falhou, o cartão volta a valer.
+- Só o servidor escreve em `agente_mensagens`: se o navegador pudesse, daria para forjar um cartão.
+- `agente_altera` (todos, administradores, ninguém) vale para tarefa, etapa e orçamento. Preparar mensagem
+  é de todos: ela para no campo do Atendimento, e quem envia é a pessoa.
+- Link na resposta só abre registro que apareceu numa consulta (`conferirLinks`); o resto vira texto.
+- A tela diz o que mostra com `<BotaoDoAgente recorte="…" />`. O registro aberto sai do endereço
+  (`registroDaTela`): tela nova com ficha precisa entrar ali.
+- `/agente` e a seção das Configurações dependem do plano. `useIaNoPlano` é `undefined` enquanto carrega:
+  mandar embora nessa hora tira da página quem tem direito.
+- Com uma ficha aberta, a FICHA passa por cima da lista e o agente fica ao lado. O CSS decide (`.vx-agente`),
+  e `useListaEstreita` recebe quantos painéis estão ao lado.
 
 ## Ligação pelo CRM
 

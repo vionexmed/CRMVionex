@@ -98,6 +98,13 @@ const Conversas = ({ email }: { email: boolean }) => (
   </div>
 );
 
+const DoAgente = () => (
+  <div className="flex h-full min-h-0 flex-1">
+    <div className="w-64 shrink-0 border-r border-border bg-card p-4 max-md:hidden"><p className="vx-titulo-tela mb-4">Agente</p><Forma className="mb-5 h-control w-full" /><Linhas linhas={6} figura={null} linha="min-h-9" /></div>
+    <div className="flex flex-1 flex-col"><div className="h-14 shrink-0 border-b border-border bg-card" /></div>
+  </div>
+);
+
 /** O quadro do fluxo: a barra, os blocos da esquerda e o começo do desenho. */
 const Fluxo = () => (
   <div className="flex h-full min-h-0 flex-1 flex-col">
@@ -143,6 +150,7 @@ export function EsqueletoPadrao({ pathname, busca }: { pathname: string; busca: 
   if (rota === "/deals") return params.get("visao") === "list" ? <Tela titulo="Pipeline"><Barra inicio /><Tabela colunas={["Negócio", "Valor", "Etapa", "Chance", "Fechamento", "Situação", "Responsável"]} /></Tela> : <Funil />;
   if (rota.startsWith("/deals/")) return <Negocio />;
   if (rota === "/reports") return <Relatorios />;
+  if (rota === "/agente") return <DoAgente />;
   if (rota === "/atendimento/fluxo") return <Fluxo />;
   if (rota === "/atendimento" || rota === "/inbox") return <Conversas email={rota === "/inbox"} />;
   if (rota === "/team" || rota.startsWith("/settings")) return <Secao rota={rota} aba={params.get("aba")} />;

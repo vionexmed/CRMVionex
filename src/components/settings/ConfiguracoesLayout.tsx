@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Link, Outlet, useLocation, useSearchParams } from "react-router-dom";
+import { useAgente } from "@/components/agente/agente";
 import { ChevronLeft, ChevronRight } from "@/components/icones";
 import { PageShell } from "@/components/layout/PageShell";
 import { useAuth } from "@/contexts/AuthContext";
@@ -20,6 +21,7 @@ export function useSecaoAberta() {
  */
 export function ConfiguracoesLayout() {
   const { isAdmin } = useAuth();
+  const temIa = useAgente().ligado;
   const { pathname } = useLocation();
   const [params] = useSearchParams();
   const aberta = useSecaoAberta();
@@ -29,7 +31,7 @@ export function ConfiguracoesLayout() {
     <div className="lg:grid lg:grid-cols-[14rem_minmax(0,60rem)] lg:items-start lg:gap-10">
       <nav data-fiel aria-label="Seções de Configurações" className={cn("lg:sticky lg:top-0", !naLista && "max-lg:hidden")}>
         <p className="vx-titulo-tela mb-4 lg:mb-3 lg:px-3 lg:text-xl">Configurações</p>
-        {gruposVisiveis(isAdmin).map((g) => (
+        {gruposVisiveis(isAdmin, temIa).map((g) => (
           <div key={g.rotulo} className="mb-5 lg:mb-4">
             <p className="px-3 pb-1.5 text-xs font-semibold text-muted-foreground">{g.rotulo}</p>
             <ul className="max-lg:divide-y max-lg:divide-border max-lg:overflow-hidden max-lg:rounded-lg max-lg:bg-card max-lg:shadow-card">

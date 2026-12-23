@@ -28,6 +28,7 @@ import { useMembers } from "@/hooks/queries/useMembers";
 import { enviarPeloCanal, ROTULO_CANAL, type CanalAtendimento } from "@/lib/api/atendimento";
 import { formatarTelefone } from "@/lib/contato-formato";
 import { mensagemErro } from "@/lib/erro-supabase";
+import { chaveDosRascunhos, EVENTO_DO_RASCUNHO, juntarAoRascunho, type RascunhoDeFora } from "@/components/atendimento/rascunho-de-fora";
 import { guardarRascunho, lerRascunho } from "@/lib/rascunhos";
 import { cn } from "@/lib/utils";
 
@@ -137,13 +138,22 @@ export default function Atendimento() {
   }, [aberta?.key, chaveDasNaoLidas]);
 
   /** Um rascunho POR CONVERSA: com um só, o texto de uma pessoa ia parar na outra. */
-  const chaveDosRascunhos = `atendimento:${user?.id ?? ""}`;
-  const [rascunhos, setRascunhos] = useState<Record<string, string>>(() => lerRascunho(chaveDosRascunhos, {}));
+  const chaveDosMeus = chaveDosRascunhos(user?.id);
+  const [rascunhos, setRascunhos] = useState<Record<string, string>>(() => lerRascunho(chaveDosMeus, {}));
   // Guardados: ir ver a ficha da pessoa e voltar não pode apagar a resposta pela metade.
   useEffect(() => {
     const comTexto = Object.entries(rascunhos).filter(([, texto]) => texto.trim());
-    guardarRascunho(chaveDosRascunhos, comTexto.length > 0 ? Object.fromEntries(comTexto) : null);
-  }, [chaveDosRascunhos, rascunhos]);
+    guardarRascunho(chaveDosMeus, comTexto.length > 0 ? Object.fromEntries(comTexto) : null);
+  }, [chaveDosMeus, rascunhos]);
+  // A mensagem que o agente preparou, com esta tela já aberta.
+  useEffect(() => {
+    const chegou = (e: Event) => {
+      const { conversa, texto } = (e as CustomEvent<RascunhoDeFora>).detail;
+      setRascunhos((r) => ({ ...r, [conversa]: juntarAoRascunho(r[conversa], texto) }));
+    };
+    window.addEventListener(EVENTO_DO_RASCUNHO, chegou);
+    return () => window.removeEventListener(EVENTO_DO_RASCUNHO, chegou);
+  }, []);
   const ajudaDaIa = useAjudaDaIa(rascunhos, (key, texto) => setRascunhos((r) => ({ ...r, [key]: texto })));
   const [pendentes, setPendentes] = useState<Record<string, EnvioPendente[]>>({});
   const [erros, setErros] = useState<Record<string, string | null>>({});

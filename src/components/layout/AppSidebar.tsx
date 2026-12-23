@@ -1,9 +1,10 @@
 import { useState, type ElementType, type ReactElement, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
+import { useAgente } from "@/components/agente/agente";
 import { COMANDO } from "@/components/atalhos/atalhos";
 import { MenuNovo } from "@/components/criar/MenuNovo";
 import { NotificationBell } from "@/components/crm/NotificationBell";
-import { CircleHelp, PanelLeft, Search } from "@/components/icones";
+import { CircleHelp, PanelLeft, PanelRight, Search } from "@/components/icones";
 import { Sidebar, SidebarContent, SidebarFooter, SidebarHeader, useSidebar } from "@/components/ui/sidebar";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
 import { useAuth } from "@/contexts/AuthContext";
@@ -99,6 +100,7 @@ export function AppSidebar({ onBuscar, onAtalhos }: { onBuscar?: () => void; onA
   const recolhida = !isMobile && state === "collapsed";
   const { pathname } = useLocation();
   const { isAdmin } = useAuth();
+  const agente = useAgente();
   const itemAtual = getActiveNavItem(pathname);
   const fecharGaveta = () => { if (isMobile) setOpenMobile(false); };
   const { data: atrasadas } = useAtrasadasDaLateral();
@@ -132,11 +134,17 @@ export function AppSidebar({ onBuscar, onAtalhos }: { onBuscar?: () => void; onA
 
       <SidebarContent className="px-2 pb-3 pt-0">
         <nav aria-label="Navegação principal" className="space-y-4">
-          {getListaDaLateral(isAdmin).map((bloco) => (
+          {getListaDaLateral(isAdmin, agente.ligado).map((bloco) => (
             <Bloco key={bloco.id}>
               {bloco.itens.map(({ item, rotulo }) => (
-                <li key={item.path}>
+                <li key={item.path} className="group/item relative">
                   <LinkDaLateral para={item.path} rotulo={rotulo} Icone={item.icon} selo={selos[item.path]} atual={itemAtual?.path === item.path} {...comuns} />
+                  {item.path === "/agente" && !recolhida && !isMobile && itemAtual?.path !== item.path && (
+                    <button type="button" onClick={agente.aberto ? agente.fechar : agente.abrir} aria-pressed={agente.aberto} aria-label="Abrir o agente ao lado" title="Abrir ao lado (I)" aria-keyshortcuts="I"
+                      className="vx-lateral-aberta absolute right-0 top-0 flex h-8 w-8 items-center justify-center rounded-md text-sidebar-muted opacity-0 transition-opacity hover:text-sidebar-accent-foreground focus-visible:opacity-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-sidebar-ring group-hover/item:opacity-100 aria-pressed:opacity-100">
+                      <PanelRight aria-hidden="true" className="h-4 w-4" />
+                    </button>
+                  )}
                 </li>
               ))}
             </Bloco>
