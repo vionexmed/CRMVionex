@@ -3,7 +3,8 @@ import { FileText, Loader2, Pencil, Plus, Trash2 } from "@/components/icones";
 import { Campo, ConfirmarExclusao, MenuDeLinha } from "@/components/padrao";
 import { EmptyState, ErrorState, LoadingState } from "@/components/layout/EstadoDaLista";
 import { Totais } from "@/components/orcamentos/ConstrutorDeOrcamento";
-import { EditorDeItens, paraCalculo, paraEdicao, paraGravar, problemaNosItens, type ItemEmEdicao } from "@/components/orcamentos/EditorDeItens";
+import { EditorDeItens } from "@/components/orcamentos/EditorDeItens";
+import { NoLinkDoCliente } from "@/components/orcamentos/NoLinkDoCliente";
 import { Button } from "@/components/ui/button";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
@@ -18,6 +19,8 @@ import type { OrcamentoModelo } from "@/lib/api/orcamento-modelos";
 import { formatarMoeda, lerNumero, pluralizar } from "@/lib/formato";
 import { totaisDoOrcamento } from "@/lib/orcamento-calculo";
 import type { ItemDeModelo } from "@/lib/orcamento-modelos";
+import { paraCalculo, paraEdicao, paraGravar, problemaNosItens, type ItemEmEdicao } from "@/lib/orcamento-itens";
+import { noLinkDe, paraGravarNoLink, problemasNoLink } from "@/lib/orcamento-no-link";
 
 /** Valores com que o formulário abre: de um modelo existente ou de um orçamento. */
 export type ModeloInicial = {
@@ -29,6 +32,9 @@ export type ModeloInicial = {
   desconto: number;
   condicoes: string | null;
   observacoes: string | null;
+  mensagem?: string | null;
+  pedir_assinatura?: boolean;
+  pagamento?: unknown;
 };
 
 const MODELO_VAZIO: ModeloInicial = {
@@ -63,10 +69,11 @@ function Formulario({ modelo, aoFechar, fechamento }: { modelo: ModeloInicial; a
   const [desconto, setDesconto] = useState<number | null>(modelo.desconto || null);
   const [condicoes, setCondicoes] = useState(modelo.condicoes ?? "");
   const [observacoes, setObservacoes] = useState(modelo.observacoes ?? "");
+  const [noLink, setNoLink] = useState(() => noLinkDe(modelo));
   const [itens, setItens] = useState<ItemEmEdicao[]>(() => modelo.itens.map(paraEdicao));
   const [tentou, setTentou] = useState(false);
   const [salvando, setSalvando] = useState(false);
-  useRascunho(fechamento, { nome, titulo, validade, desconto, condicoes, observacoes, itens }, { ocupado: salvando });
+  useRascunho(fechamento, { nome, titulo, validade, desconto, condicoes, observacoes, noLink, itens }, { ocupado: salvando });
 
   const totais = useMemo(() => totaisDoOrcamento(itens.map(paraCalculo), desconto ?? 0), [itens, desconto]);
   const dias = validade.trim() ? lerNumero(validade) : null;
@@ -74,18 +81,19 @@ function Formulario({ modelo, aoFechar, fechamento }: { modelo: ModeloInicial; a
     nome: nome.trim() ? null : "Dê um nome ao modelo.",
     validade: !validade.trim() || (dias !== null && Number.isInteger(dias) && dias >= 1 && dias <= 365) ? null : "De 1 a 365 dias.",
     itens: problemaNosItens(itens),
+    noLink: Object.values(problemasNoLink(noLink)).find(Boolean) ?? null,
   };
 
   const salvar = async (e: FormEvent) => {
     e.preventDefault();
     if (salvando) return;
-    if (erros.nome || erros.validade || erros.itens) { setTentou(true); return; }
+    if (Object.values(erros).some(Boolean)) { setTentou(true); return; }
     setSalvando(true);
     const ok = await agir(() => gravar({
       id: modelo.id,
       dados: {
         nome: nome.trim(), titulo: titulo.trim() || null, itens: itens.map(paraGravar), validade_dias: dias,
-        desconto: totais.desconto, condicoes: condicoes.trim() || null, observacoes: observacoes.trim() || null,
+        desconto: totais.desconto, condicoes: condicoes.trim() || null, observacoes: observacoes.trim() || null, ...paraGravarNoLink(noLink),
       },
     }), { ok: modelo.id ? "Modelo atualizado" : "Modelo salvo", erro: "Não foi possível salvar o modelo" });
     if (ok) aoFechar(); else setSalvando(false);
@@ -114,7 +122,8 @@ function Formulario({ modelo, aoFechar, fechamento }: { modelo: ModeloInicial; a
       </div>
 
       <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_18rem]">
-        <div className="space-y-4 max-md:order-last">
+        <div className="space-y-6 max-md:order-last">
+          <NoLinkDoCliente valor={noLink} onChange={setNoLink} moeda="BRL" tentou={tentou} />
           <Campo rotulo="Condições" ajuda="O cliente lê no orçamento.">
             <Textarea value={condicoes} onChange={(e) => setCondicoes(e.target.value)} rows={3} />
           </Campo>
@@ -170,8 +179,8 @@ export function ModelosDeOrcamento({ aberto, aoFechar, aoUsar }: {
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-semibold">{m.nome}</p>
                         <p className="truncate text-xs text-muted-foreground">
-                          {m.itens.length} {pluralizar(m.itens.length, "item", "itens")} · {formatarMoeda(totaisDoOrcamento(m.itens, Number(m.desconto) || 0).total)}
-                          {m.validade_dias ? ` · vale ${m.validade_dias} ${pluralizar(m.validade_dias, "dia")}` : ""}
+                          {m.itens.length} {pluralizar(m.itens.length, "item", "itens")}, {formatarMoeda(totaisDoOrcamento(m.itens, Number(m.desconto) || 0).total)}
+                          {m.validade_dias ? `, vale ${m.validade_dias} ${pluralizar(m.validade_dias, "dia")}` : ""}
                         </p>
                       </div>
                       <Button variant="outline" size="sm" onClick={() => { aoFechar(); aoUsar(m); }}>Usar</Button>

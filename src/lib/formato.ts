@@ -199,7 +199,7 @@ export function intervaloCurto(de: Date, ate: Date, comAno = false): string {
   return comAno ? `${texto} ${ate.getFullYear()}` : texto;
 }
 
-const dataPorExtenso = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "long", year: "numeric", timeZone: "America/Sao_Paulo" });
+const dataPorExtenso = new Intl.DateTimeFormat("pt-BR", { day: "numeric", month: "long", year: "numeric" });
 
 /** "21 de outubro de 2026" — datas de criação nas listas do padrão da plataforma. */
 export function formatarDataPorExtenso(d: string | Date | null | undefined): string {

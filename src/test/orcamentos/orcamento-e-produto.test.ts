@@ -9,7 +9,7 @@
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
 import {
-  totaisDoOrcamento, totalDoItem, novoToken, estadoDoOrcamento, venceu,
+  hojeNoBrasil, totaisDoOrcamento, totalDoItem, novoToken, estadoDoOrcamento, venceu,
 } from "@/lib/orcamento-calculo";
 
 const ler = (p: string) => readFileSync(p, "utf8");
@@ -21,6 +21,7 @@ const semComentarios = (s: string) =>
 
 const MIGRACAO = ler("supabase/migrations/20260902120000_produtos_e_orcamentos.sql");
 const FUNCAO = ler("supabase/functions/orcamento-publico/index.ts");
+const ATENDER = semComentarios(ler("supabase/functions/_shared/orcamento/atender.ts"));
 const API = semComentarios(ler("src/lib/api/orcamentos.ts"));
 const CALCULO = semComentarios(ler("src/lib/orcamento-calculo.ts"));
 
@@ -97,7 +98,7 @@ describe("o contato é opcional, e a consequência está tratada", () => {
    * perde: está no próprio orçamento, em `decidido_por` e `decidido_em`.
    */
   it("a função não grava atividade órfã", () => {
-    expect(FUNCAO).toContain("if (!orc.contact_id && !orc.deal_id) return;");
+    expect(ATENDER).toContain("if (!orc.contact_id && !orc.deal_id) return;");
   });
 
   /** As outras duas FKs seguem explícitas. O CLAUDE.md registra quatro FKs
@@ -117,7 +118,7 @@ describe("os campos numéricos aceitam decimal", () => {
   const EDITOR = semComentarios(ler("src/components/orcamentos/EditorDeItens.tsx"));
 
   it("campo vazio é vazio, e não um zero para apagar", () => {
-    for (const campo of ["preco_unit", "quantidade", "desconto"]) expect(EDITOR).toContain(`${campo}: number | null;`);
+    for (const campo of ["preco_unit", "quantidade", "desconto"]) expect(ler("src/lib/orcamento-itens.ts")).toContain(`${campo}: number | null;`);
     expect(EDITOR).not.toMatch(/Number\(e\.target\.value/);
     expect(EDITOR).not.toMatch(/parseFloat/);
   });
@@ -127,91 +128,13 @@ describe("os campos numéricos aceitam decimal", () => {
   });
 });
 
-describe("a página pública não vaza o que é interno", () => {
-  /**
-   * A função devolve campo escolhido a dedo. `observacoes` é a nota do time —
-   * onde se escreve "dá para baixar até 3.000". Mandá-la para o cliente seria o
-   * pior vazamento possível desta tela.
-   */
-  it("observacoes nunca entra no payload", () => {
-    const select = FUNCAO.match(/\.select\(\s*"([^"]+)"\s*\)/)?.[1] ?? "";
-    expect(select, "a consulta não deve nem buscar a nota interna")
-      .not.toContain("observacoes");
-    expect(FUNCAO).not.toMatch(/observacoes:/);
-  });
-
-  /** A consulta é sempre por token, nunca por id: assim não há como pedir "o
-   *  próximo". */
-  it("busca por token, não por id", () => {
-    expect(FUNCAO).toContain('.eq("token", token)');
-    expect(FUNCAO).not.toMatch(/\.eq\("id", .*params/);
-  });
-
-  it("token curto ou malformado é recusado antes da consulta", () => {
-    expect(FUNCAO).toMatch(/TOKEN_VALIDO = \/\^\[0-9a-f\]\{64\}\$\//);
-  });
-
-  /** 32 bytes de crypto. Sequencial ou curto deixaria adivinhar o orçamento do
-   *  vizinho, e com ele o preço dele. */
-  it("o token é longo e aleatório", () => {
+describe("o token do link", () => {
+  /** 32 bytes de crypto. Sequencial ou curto deixaria adivinhar o orçamento do vizinho. */
+  it("é longo e aleatório", () => {
     expect(CALCULO).toContain("crypto.getRandomValues");
     const t = novoToken();
     expect(t).toMatch(/^[0-9a-f]{64}$/);
     expect(novoToken()).not.toBe(t);
-  });
-});
-
-describe("a decisão do cliente é final", () => {
-  /**
-   * Sem a guarda, o link vira um botão permanente de mudar de ideia — e o CRM
-   * passaria a mostrar decisão diferente da que a equipe já leu e agiu em cima.
-   */
-  it("orçamento já decidido recusa nova resposta", () => {
-    expect(FUNCAO).toContain("if (orc.decidido_em)");
-    expect(FUNCAO).toContain("já foi respondido");
-  });
-
-  it("orçamento vencido recusa a decisão", () => {
-    expect(FUNCAO).toMatch(/if \(expirado\)/);
-  });
-
-  /**
-   * A condição na PRÓPRIA escrita, e não só no `if`: entre a checagem e o
-   * update cabe um segundo clique. Sem isto, dois envios simultâneos gravariam
-   * duas decisões e a última venceria em silêncio.
-   */
-  it("a escrita também exige que ainda não haja decisão", () => {
-    expect(FUNCAO).toContain('.is("decidido_em", null)');
-  });
-
-  /** Nome é obrigatório: é o que transforma "o cliente aprovou" em algo que se
-   *  sustenta numa conversa depois. */
-  it("exige o nome de quem responde", () => {
-    expect(FUNCAO).toContain("Escreva seu nome para confirmar");
-  });
-});
-
-describe("o ciclo entra no histórico da pessoa", () => {
-  /**
-   * Era o pedido literal: "se a pessoa aceita ou não, estará no histórico do
-   * perfil dela". A atividade é o que faz isso aparecer na ficha do contato, na
-   * última interação do card do negócio e na tela de Atividades — sem tela nova.
-   */
-  it("visto e decidido gravam atividade no contato", () => {
-    expect(FUNCAO).toContain("registrarAtividade");
-    expect(FUNCAO).toMatch(/type: "orcamento"/);
-    expect(FUNCAO).toContain("contact_id: orc.contact_id");
-    // `completed_at` preenchido: sem ele a ficha mostraria "Orçamento aprovado"
-    // como coisa a fazer.
-    expect(FUNCAO).toMatch(/completed_at: new Date\(\)\.toISOString\(\)/);
-  });
-
-  /** Falhar ao gravar histórico não pode derrubar a decisão: o cliente já
-   *  clicou, e perder o que importa para preservar o acessório é o pior troco. */
-  it("falha no histórico não derruba a aprovação", () => {
-    const bloco = FUNCAO.slice(FUNCAO.indexOf("async function registrarAtividade"));
-    expect(bloco.slice(0, 900)).toContain("console.error");
-    expect(bloco.slice(0, 900)).not.toMatch(/throw error/);
   });
 });
 
@@ -263,13 +186,14 @@ describe("vencido é derivado, não gravado", () => {
    * da edge function. Derivar da data mantém as duas com a mesma resposta.
    */
   it("válido até hoje ainda vale hoje", () => {
-    const hoje = new Date().toISOString().slice(0, 10);
-    expect(venceu(hoje), "comparar por instante venceria à zero hora do próprio dia")
-      .toBe(false);
+    expect(venceu(hojeNoBrasil())).toBe(false);
+    // 23h59 do dia 16 em São Paulo já é dia 17 em UTC, que é o relógio do servidor.
+    expect(venceu("2026-09-16", new Date("2026-09-17T02:59:00Z"))).toBe(false);
+    expect(venceu("2026-09-16", new Date("2026-09-17T03:00:00Z"))).toBe(true);
   });
 
   it("ontem venceu", () => {
-    const ontem = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+    const ontem = hojeNoBrasil(new Date(Date.now() - 86_400_000));
     expect(venceu(ontem)).toBe(true);
   });
 
@@ -279,7 +203,7 @@ describe("vencido é derivado, não gravado", () => {
 
   /** Decisão tomada prevalece sobre a data: aprovado ontem continua aprovado. */
   it("decidido não vira vencido", () => {
-    const ontem = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+    const ontem = hojeNoBrasil(new Date(Date.now() - 86_400_000));
     expect(estadoDoOrcamento({ status: "aprovado", valido_ate: ontem })).toBe("aprovado");
     expect(estadoDoOrcamento({ status: "enviado", valido_ate: ontem })).toBe("expirado");
   });

@@ -9,6 +9,7 @@ export const orcamentosKeys = {
   all: ["orcamentos"] as const,
   daOrg: (orgId: string) => ["orcamentos", orgId] as const,
   doNegocio: (dealId: string) => ["orcamentos", "negocio", dealId] as const,
+  eventos: (id: string) => ["orcamentos", "eventos", id] as const,
 };
 
 export function useOrcamentos() {
@@ -29,6 +30,21 @@ export function useOrcamentosDoNegocio(dealId: string | undefined) {
   });
 }
 
+/** O que aconteceu pelo link deste orçamento, em ordem. */
+export function useEventosDoOrcamento(id: string) {
+  return useQuery({ queryKey: orcamentosKeys.eventos(id), queryFn: () => orcamentosApi.eventos(id) });
+}
+
+export function useResponderDuvida() {
+  const invalidar = useInvalidarOrcamentos();
+  const { user } = useAuth();
+  return useMutation({
+    mutationFn: ({ orcamento, texto }: { orcamento: Parameters<typeof orcamentosApi.responderDuvida>[0]; texto: string }) =>
+      orcamentosApi.responderDuvida(orcamento, user!.id, texto),
+    onSuccess: invalidar,
+  });
+}
+
 /**
  * Invalida TUDO que mostra orçamento.
  *
@@ -37,7 +53,7 @@ export function useOrcamentosDoNegocio(dealId: string | undefined) {
  * não `orcamentos`. Sem invalidar as atividades, aprovar um orçamento não
  * apareceria na ficha da pessoa até a próxima recarga.
  */
-function useInvalidar() {
+export function useInvalidarOrcamentos() {
   const qc = useQueryClient();
   return () => {
     qc.invalidateQueries({ queryKey: orcamentosKeys.all });
@@ -47,7 +63,7 @@ function useInvalidar() {
 }
 
 export function useCriarOrcamento() {
-  const invalidar = useInvalidar();
+  const invalidar = useInvalidarOrcamentos();
   const { orgId } = useOrg();
   const { user } = useAuth();
 
@@ -65,7 +81,7 @@ export function useCriarOrcamento() {
 }
 
 export function useAtualizarOrcamento() {
-  const invalidar = useInvalidar();
+  const invalidar = useInvalidarOrcamentos();
   return useMutation({
     mutationFn: ({ id, patch }: { id: string; patch: Parameters<typeof orcamentosApi.atualizar>[1] }) =>
       orcamentosApi.atualizar(id, patch),
@@ -74,18 +90,18 @@ export function useAtualizarOrcamento() {
 }
 
 export function useEditarOrcamento() {
-  const invalidar = useInvalidar();
+  const invalidar = useInvalidarOrcamentos();
   return useMutation({
-    mutationFn: ({ id, patch, itens }: {
-      id: string; patch: Parameters<typeof orcamentosApi.editar>[1]; itens: ItemNovo[];
-    }) => orcamentosApi.editar(id, patch, itens),
-    // Também na falha: os dados podem ter sido gravados e os itens não.
+    mutationFn: ({ id, revisao, patch, itens }: {
+      id: string; revisao: number; patch: Parameters<typeof orcamentosApi.editar>[2]; itens: ItemNovo[];
+    }) => orcamentosApi.editar(id, revisao, patch, itens),
+    // Também na falha: o motivo costuma ser alguém ter mudado antes, e a tela precisa mostrar como ficou.
     onSettled: invalidar,
   });
 }
 
 export function useRegistrarResposta() {
-  const invalidar = useInvalidar();
+  const invalidar = useInvalidarOrcamentos();
   return useMutation({
     mutationFn: ({ orcamento, ...resposta }: { orcamento: Parameters<typeof orcamentosApi.registrarResposta>[0] }
       & Parameters<typeof orcamentosApi.registrarResposta>[1]) => orcamentosApi.registrarResposta(orcamento, resposta),
@@ -94,12 +110,12 @@ export function useRegistrarResposta() {
 }
 
 export function useDesfazerResposta() {
-  const invalidar = useInvalidar();
+  const invalidar = useInvalidarOrcamentos();
   return useMutation({ mutationFn: orcamentosApi.desfazerResposta, onSuccess: invalidar });
 }
 
 export function useExcluirOrcamento() {
-  const invalidar = useInvalidar();
+  const invalidar = useInvalidarOrcamentos();
   return useMutation({
     mutationFn: (id: string) => orcamentosApi.excluir(id),
     onSuccess: invalidar,

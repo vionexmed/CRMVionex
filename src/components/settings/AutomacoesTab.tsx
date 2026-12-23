@@ -1,5 +1,5 @@
 import { useId, useState, type FormEvent, type ReactNode } from "react";
-import { Plus, Trash2, Trophy, UserPlus, Clock, type TipoIcone } from "@/components/icones";
+import { Plus, Receipt, Trash2, Trophy, UserPlus, Clock, type TipoIcone } from "@/components/icones";
 import { ErrorState, LoadingState } from "@/components/layout/EstadoDaLista";
 import { BarraDeMensagem, BotaoDeIcone, Campo } from "@/components/padrao";
 import { Button } from "@/components/ui/button";
@@ -85,6 +85,10 @@ const NegocioGanho: Editor<"negocio_ganho"> = ({ valor: { tarefas }, mudar }) =>
   );
 };
 
+const OrcamentoAprovado: Editor<"orcamento_aprovado"> = ({ valor, mudar }) => (
+  <Marcar valor={valor.usar_total} mudar={(usar_total) => mudar({ usar_total })}>Colocar no negócio o valor que o cliente aprovou</Marcar>
+);
+
 type Definicao = { chave: ChaveDaAutomacao; icone: TipoIcone; titulo: string; descricao: string; quando?: string; Editor: Editor<never> };
 const AUTOMACOES: Definicao[] = [
   { chave: "lead_novo", icone: UserPlus, titulo: "Lead novo", Editor: LeadNovo as Editor<never>,
@@ -93,6 +97,8 @@ const AUTOMACOES: Definicao[] = [
     descricao: "Sem conversa há dias e sem nada marcado: cria uma tarefa para o responsável retomar." },
   { chave: "negocio_ganho", icone: Trophy, titulo: "Negócio ganho", Editor: NegocioGanho as Editor<never>,
     descricao: "Fechou a venda: cria as tarefas de pós-venda. Se a venda for desfeita, elas saem junto." },
+  { chave: "orcamento_aprovado", icone: Receipt, titulo: "Orçamento aprovado", Editor: OrcamentoAprovado as Editor<never>,
+    descricao: "O cliente aprovou o orçamento: o negócio ligado a ele passa para ganho." },
 ];
 
 export function AutomacoesTab() {

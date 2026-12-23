@@ -18,12 +18,15 @@ import { formatarTempoRelativo, pluralizar } from "@/lib/formato";
 
 /**
  * Só os eventos que alguém de fato dispara: os de criação saem de `lead-capture` e
- * `public-api`; os de negócio, da fila lida por `process-automation`.
+ * `public-api`; os de negócio, da fila lida por `process-automation`; os de orçamento, da página do cliente.
  */
 export const EVENTOS_DE_WEBHOOK = [
   { value: "deal.won", label: "Negócio ganho" },
   { value: "deal.lost", label: "Negócio perdido" },
   { value: "deal.stage_changed", label: "Negócio mudou de etapa" },
+  { value: "quote.approved", label: "Orçamento aprovado pelo cliente" },
+  { value: "quote.rejected", label: "Orçamento recusado pelo cliente" },
+  { value: "quote.payment_reported", label: "Cliente avisou que pagou" },
   { value: "contact.created", label: "Contato criado pelo site ou API" },
   { value: "deal.created", label: "Negócio criado pelo site ou API" },
   { value: "activity.created", label: "Atividade criada pela API" },

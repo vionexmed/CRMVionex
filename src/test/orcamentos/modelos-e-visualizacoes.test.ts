@@ -66,10 +66,4 @@ describe("migrações de modelos", () => {
     expect(s).toMatch(/REVOKE ALL ON FUNCTION[\s\S]*FROM PUBLIC, anon, authenticated/);
     expect(readdirSync(dir)).toContain("20261021150100_ultima_visualizacao.sql");
   });
-  it("a página pública nunca devolve a observação interna", () => {
-    const f = readFileSync("supabase/functions/orcamento-publico/index.ts", "utf8");
-    const publico = f.slice(f.indexOf("const publico = {"), f.indexOf("// ── Ver ──"));
-    expect(publico).not.toMatch(/observacoes/);
-    expect(publico).toMatch(/condicoes/);
-  });
 });

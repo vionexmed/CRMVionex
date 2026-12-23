@@ -7,6 +7,17 @@
       "destination": "https://kschuwekbrrwmhzinsrv.supabase.co/functions/v1/:funcao/:resto*"
     },
     {
+      "source": "/o/:token",
+      "has": [
+        {
+          "type": "header",
+          "key": "user-agent",
+          "value": ".*(WhatsApp|facebookexternalhit|Facebot|Twitterbot|LinkedInBot|Slackbot|TelegramBot|Discordbot|SkypeUriPreview).*"
+        }
+      ],
+      "destination": "/api/cartao?token=:token"
+    },
+    {
       "source": "/((?!assets/).*)",
       "destination": "/index.html"
     }

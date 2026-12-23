@@ -56,11 +56,11 @@ const negocio = (i: number, o = ""): Linha => ({
 });
 const fechado = (i: number, o = ""): Linha => ({ ...negocio(i, o), id: id("fechado", i), status: i % 3 === 2 ? "lost" : "won", close_date: dia(-i * 9), stage_id: id("etapa", 4), probability: null });
 const etapa = (i: number, o = ""): Linha => ({ id: id("etapa", i), org_id: o, pipeline_id: id("funil", 0), name: ETAPAS[i], order: i, color: "#64748b", win_probability: 10 + i * 20, created_at: ha(200) });
-const item = (i: number): Linha => ({ id: id("item", i), produto_id: null, nome: da(TITULOS, i), descricao: null, unidade: "un", preco_unit: da(VALORES, i), quantidade: 1, desconto: 0, ordem: i });
+const item = (i: number): Linha => ({ id: id("item", i), produto_id: null, nome: da(TITULOS, i), descricao: null, unidade: "un", preco_unit: da(VALORES, i), quantidade: 1, desconto: 0, ordem: i, tipo: "incluido", escolhido: true });
 const orcamento = (i: number, o = ""): Linha => ({
   id: id("orcamento", i), org_id: o, numero: 100 + i, titulo: `${da(TITULOS, i)} · ${da(NOMES, i)[0]}`, deal_id: id("negocio", i), contact_id: id("contato", i), company_id: id("empresa", i % 6), owner_id: id("pessoa", i % PESSOAS), moeda: "BRL",
   status: da(["enviado", "aprovado", "rascunho", "enviado"], i), desconto: 0, token: "amostra", valido_ate: dia(9), enviado_em: ha(4), visto_em: ha(2), visualizacoes: 1, ultima_visualizacao_em: ha(1), decidido_em: null, decidido_por: null, motivo_recusa: null,
-  observacoes: null, condicoes: null, created_at: ha(5 + i), updated_at: ha(i), contact: contato(i, o), company: empresa(i % 6, o), itens: [item(i)],
+  observacoes: null, condicoes: null, mensagem: null, pedir_assinatura: false, pagamento: {}, resposta: null, pergunta_em: null, revisao: 1, created_at: ha(5 + i), updated_at: ha(i), contact: contato(i, o), company: empresa(i % 6, o), itens: [item(i)],
 });
 const mensagem = (i: number, conversa: number): Linha => ({
   id: id(`mensagem-${conversa}`, i), canal: conversa % 3 === 2 ? "instagram" : "whatsapp", contact_id: id("contato", conversa), deal_id: null, direction: i % 2 ? "outbound" : "inbound", identidade: `55119800${10_000 + conversa}`,
@@ -192,9 +192,10 @@ export function amostraDe(chave: Chave, fora: Fora): unknown {
     case "produtos":
       return que === "metricas" ? { receita_recorrente: 5400, ticket_medio: 87_400, mais_vendido: { produto_id: id("produto", 0), nome: "Plano da equipe", clientes: 7, vendas_mes: 4 }, por_produto: lista(5, (i) => ({ produto_id: id("produto", i), clientes: 7 - i, vendas_mes: 4 })) } : lista(8, (i) => produto(i, o));
     case "orcamentos":
+      if (que === "eventos" || chave[1] === "eventos") return [];
       if (que === "inicio") return lista(4, (i) => ({ ...orcamento(i, o), status: "enviado", motivo: "visto" }));
       return lista(chave[1] === "negocio" ? 1 : daTela(), (i) => orcamento(i, o));
-    case "orcamento-modelos": return [{ id: id("modelo", 0), org_id: o, nome: "Proposta padrão", titulo: "Proposta padrão", itens: [item(0)], validade_dias: 15, desconto: 0, condicoes: null, observacoes: null, created_at: ha(30), updated_at: ha(3) }];
+    case "orcamento-modelos": return [{ id: id("modelo", 0), org_id: o, nome: "Proposta padrão", titulo: "Proposta padrão", itens: [item(0)], validade_dias: 15, desconto: 0, condicoes: null, observacoes: null, mensagem: null, pedir_assinatura: false, pagamento: { pix: false, entrada: null, link: null }, created_at: ha(30), updated_at: ha(3) }];
     case "agente":
       if (chave[1] === "quem-altera") return "todos";
       if (chave[1] === "conversas") return lista(4, (i) => ({ id: id("conversa", i), titulo: "Quem precisa de resposta hoje", atualizada_em: ha(i) }));

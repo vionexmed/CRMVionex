@@ -17,10 +17,12 @@ const SELO: Record<Situacao, { rotulo: string; tom: Tom }> = {
  * O "3×" vem de `visualizacoes`; num banco sem a coluna o selo diz só "Visto".
  */
 export function SeloDeOrcamento({ orcamento: o, className }: {
-  orcamento: Pick<Orcamento, "status" | "valido_ate"> & { visto_em?: string | null; visualizacoes?: number | null };
+  orcamento: Pick<Orcamento, "status" | "valido_ate"> & { pergunta_em?: string | null; visto_em?: string | null; visualizacoes?: number | null };
   className?: string;
 }) {
   const situacao = situacaoDe(o);
+  // Pergunta sem resposta vem antes de tudo: é o cliente parado esperando.
+  if (o.pergunta_em) return <SeloComPonto tom="atencao" className={className}>Tem dúvida</SeloComPonto>;
   if (situacao === "enviado") {
     const dias = diasParaVencer(o.valido_ate);
     if (dias !== null && dias <= DIAS_DE_AVISO) return <SeloComPonto tom="atencao" className={className}>{dias <= 0 ? "Vence hoje" : "Vence amanhã"}</SeloComPonto>;

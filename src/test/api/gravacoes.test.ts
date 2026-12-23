@@ -3,7 +3,8 @@ import { describe, expect, it, vi } from "vitest";
 import { readFileSync } from "node:fs";
 
 const banco = await vi.hoisted(async () => (await import("./banco-de-mentira")).bancoDeMentira());
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: banco.from, rpc: vi.fn() } }));
+const rpc = vi.hoisted(() => vi.fn());
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { from: banco.from, rpc } }));
 import { orcamentosApi, type ItemNovo } from "@/lib/api/orcamentos";
 import { companiesApi } from "@/lib/api/companies";
 import { produtosApi } from "@/lib/api/produtos";
@@ -14,29 +15,15 @@ const item: ItemNovo = { produto_id: null, nome: "Aparelho", unidade: "un", prec
 const falha = { error: { message: "caiu" } };
 
 describe("orçamentos", () => {
-  it("os itens novos entram antes de os antigos saírem", async () => {
-    banco.responder({ data: [{ id: "velho" }] }, { data: [{ id: "novo" }] }, {});
-    await orcamentosApi.trocarItens("o1", [item]);
-    expect(banco.ordem()).toEqual(["orcamento_itens.select", "orcamento_itens.insert", "orcamento_itens.delete"]);
-    expect(banco.passo(2, "in")).toEqual([["id", ["velho"]]]);
+  it("editar manda dados e itens juntos, com a versão que a tela abriu", async () => {
+    rpc.mockReturnValueOnce({ throwOnError: async () => ({ data: 4 }) });
+    await orcamentosApi.editar("o1", 3, { titulo: "Novo" }, [item]);
+    expect(rpc).toHaveBeenCalledWith("editar_orcamento", { _id: "o1", _revisao: 3, _dados: { titulo: "Novo" }, _itens: [item] });
+    rpc.mockReturnValueOnce({ throwOnError: async () => { throw new Error("O orçamento já foi respondido."); } });
+    await expect(orcamentosApi.editar("o1", 3, {}, [item])).rejects.toThrow(/já foi respondido/);
   });
 
-  it("se os novos falham, os antigos ficam; se apagar falha, os novos saem", async () => {
-    banco.responder({ data: [{ id: "velho" }] }, falha);
-    await expect(orcamentosApi.trocarItens("o1", [item])).rejects.toMatchObject(falha.error);
-    expect(banco.ordem()).not.toContain("orcamento_itens.delete");
-
-    banco.responder({ data: [{ id: "velho" }] }, { data: [{ id: "novo" }] }, falha, {});
-    await expect(orcamentosApi.trocarItens("o1", [item])).rejects.toMatchObject(falha.error);
-    expect(banco.passo(3, "in")).toEqual([["id", ["novo"]]]);
-  });
-
-  it("editar e registrar resposta não passam por cima do que o cliente já respondeu", async () => {
-    banco.responder({ data: [] });
-    await expect(orcamentosApi.editar("o1", {}, [item])).rejects.toThrow(/já foi respondido/);
-    expect(banco.passo(0, "is")).toEqual([["decidido_em", null]]);
-    expect(banco.ordem()).toEqual(["orcamentos.update"]);
-
+  it("registrar resposta não passa por cima do que o cliente já respondeu", async () => {
     banco.responder({ data: [] });
     await expect(orcamentosApi.registrarResposta({ id: "o1", org_id: "g", numero: 1, contact_id: "c", deal_id: null }, { decisao: "aprovado", motivo: null, quem: "Ana", userId: "u" })).rejects.toThrow(/já respondeu/);
     expect(banco.passo(0, "is")).toEqual([["decidido_em", null]]);

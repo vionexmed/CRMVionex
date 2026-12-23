@@ -5,6 +5,7 @@
  * modelo ⇄ itens e a data de validade são o que vira número na tela do cliente,
  * e precisam poder ser exercitadas com valor de verdade.
  */
+import type { TipoDeItem } from "@/lib/orcamento-calculo";
 
 /** O item como o modelo o guarda: cópia do que foi ofertado, nunca referência. */
 export type ItemDeModelo = {
@@ -15,6 +16,8 @@ export type ItemDeModelo = {
   preco_unit: number;
   quantidade: number;
   desconto: number;
+  tipo: TipoDeItem;
+  escolhido: boolean;
 };
 
 const numeroOu = (v: unknown, padrao: number): number => {
@@ -43,6 +46,8 @@ export function itensDoModelo(bruto: unknown): ItemDeModelo[] {
       preco_unit: Math.max(0, numeroOu(r.preco_unit, 0)),
       quantidade: Math.max(0, numeroOu(r.quantidade, 1)) || 1,
       desconto: Math.max(0, numeroOu(r.desconto, 0)),
+      tipo: r.tipo === "opcional" || r.tipo === "alternativa" ? r.tipo : "incluido",
+      escolhido: r.escolhido !== false,
     });
   }
   return itens;

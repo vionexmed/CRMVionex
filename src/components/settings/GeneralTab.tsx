@@ -4,6 +4,7 @@ import { ErrorState, LoadingState } from "@/components/layout/EstadoDaLista";
 import { BarraDeMensagem, Campo } from "@/components/padrao";
 import { EmpresaNosDocumentos } from "@/components/settings/EmpresaNosDocumentos";
 import { MarcaDaEmpresa } from "@/components/settings/MarcaDaEmpresa";
+import { RecebimentoPorPix } from "@/components/settings/RecebimentoPorPix";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -86,6 +87,8 @@ export function GeneralTab({ orgId }: { orgId: string | null }) {
       <MarcaDaEmpresa soLeitura={soLeitura} />
 
       <EmpresaNosDocumentos soLeitura={soLeitura} />
+
+      <RecebimentoPorPix soLeitura={soLeitura} />
 
       <Card>
         <CardHeader>

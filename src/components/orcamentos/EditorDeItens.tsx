@@ -4,57 +4,22 @@ import { BotaoDeIcone } from "@/components/padrao/Controles";
 import { CampoDeValor } from "@/components/padrao/CampoDeValor";
 import { Button } from "@/components/ui/button";
 import { Command, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { useProdutos } from "@/hooks/queries/useProdutos";
 import { useToast } from "@/hooks/use-toast";
-import { itemDeProduto, totalDoItem, type ItemNovo } from "@/lib/api/orcamentos";
+import { itemDeProduto, totalDoItem } from "@/lib/api/orcamentos";
 import type { Produto } from "@/lib/api/produtos";
 import { formatarMoeda, formatarNumero, lerNumero, normalizarBusca } from "@/lib/formato";
+import type { TipoDeItem } from "@/lib/orcamento-calculo";
+import { comUmaOpcaoMarcada, itemLivre, paraCalculo, paraEdicao, type ItemEmEdicao } from "@/lib/orcamento-itens";
 import { cn } from "@/lib/utils";
 
-/** O item enquanto se edita: campo vazio é `null`, e não um zero que a pessoa precisa apagar. */
-export type ItemEmEdicao = {
-  /** Identidade da linha na tela: remover a segunda não pode passar o texto dela para a terceira. */
-  chave: number;
-  produto_id: string | null;
-  nome: string;
-  descricao: string | null;
-  unidade: string;
-  preco_unit: number | null;
-  quantidade: number | null;
-  desconto: number | null;
-};
-
-let proximaChave = 0;
-type ItemGuardado = Omit<ItemNovo, "descricao"> & { descricao?: string | null };
-
-export const paraEdicao = (i: ItemGuardado): ItemEmEdicao => ({
-  chave: ++proximaChave, produto_id: i.produto_id, nome: i.nome, descricao: i.descricao ?? null, unidade: i.unidade,
-  preco_unit: Number(i.preco_unit), quantidade: Number(i.quantidade), desconto: Number(i.desconto) || null,
-});
-
-/** Para quem cobra algo que não está no catálogo. */
-const itemLivre = (): ItemEmEdicao => ({
-  chave: ++proximaChave, produto_id: null, nome: "", descricao: null, unidade: "un", preco_unit: null, quantidade: 1, desconto: null,
-});
-
-export const paraCalculo = (i: ItemEmEdicao) => ({
-  preco_unit: i.preco_unit ?? 0, quantidade: i.quantidade ?? 0, desconto: i.desconto ?? 0,
-});
-
-export const paraGravar = (i: ItemEmEdicao): ItemNovo & { descricao: string | null } => ({
-  produto_id: i.produto_id, nome: i.nome.trim(), descricao: i.descricao, unidade: i.unidade.trim() || "un", ...paraCalculo(i),
-});
-
-/** O que impede de salvar, ou `null`. */
-export function problemaNosItens(itens: ItemEmEdicao[]): string | null {
-  if (itens.length === 0) return "Acrescente ao menos um item.";
-  const semNome = itens.findIndex((i) => !i.nome.trim());
-  if (semNome >= 0) return `O item ${semNome + 1} está sem nome.`;
-  const semQuantidade = itens.findIndex((i) => !i.quantidade);
-  return semQuantidade >= 0 ? `Informe a quantidade de “${itens[semQuantidade].nome.trim()}”.` : null;
-}
+const TIPOS: { valor: TipoDeItem; rotulo: string }[] = [
+  { valor: "incluido", rotulo: "Incluído" }, { valor: "opcional", rotulo: "Opcional" }, { valor: "alternativa", rotulo: "Opção de escolha" },
+];
 
 const NOME_DA_MOEDA: Record<string, string> = { BRL: "real", USD: "dólar", EUR: "euro" };
 
@@ -73,6 +38,7 @@ export function EditorDeItens({ itens, onChange, moeda, aoMudarMoeda }: {
 }) {
   const { toast } = useToast();
   const mudar = (chave: number, parte: Partial<ItemEmEdicao>) => onChange(itens.map((i) => (i.chave === chave ? { ...i, ...parte } : i)));
+  const mudarTipo = (chave: number, tipo: TipoDeItem) => onChange(comUmaOpcaoMarcada(itens.map((i) => (i.chave === chave ? { ...i, tipo, escolhido: false } : i))));
 
   const acrescentar = (p: Produto) => {
     if (p.moeda !== moeda) {
@@ -112,7 +78,7 @@ export function EditorDeItens({ itens, onChange, moeda, aoMudarMoeda }: {
           {itens.map((item, i) => (
             <div key={item.chave} role="group" aria-label={`Item ${i + 1}`} className={cn(LINHA, "py-2 max-md:rounded-lg max-md:border max-md:border-border max-md:p-3 md:[&:not(:last-child)]:border-b md:[&:not(:last-child)]:border-border")}>
               <Celula rotulo="Item" className="max-md:col-span-2">
-                <Input value={item.nome} placeholder="Nome do item" title={item.descricao ?? undefined} onChange={(e) => mudar(item.chave, { nome: e.target.value })} />
+                <Input value={item.nome} placeholder="Nome do item" onChange={(e) => mudar(item.chave, { nome: e.target.value })} />
               </Celula>
               <Celula rotulo="Quantidade"><CampoDeQuantidade valor={item.quantidade} onChange={(quantidade) => mudar(item.chave, { quantidade })} /></Celula>
               <Celula rotulo="Unidade"><Input value={item.unidade} placeholder="un" onChange={(e) => mudar(item.chave, { unidade: e.target.value })} /></Celula>
@@ -124,11 +90,33 @@ export function EditorDeItens({ itens, onChange, moeda, aoMudarMoeda }: {
               </p>
               <BotaoDeIcone
                 aria-label={`Remover ${item.nome || `item ${i + 1}`}`} icone={<Trash2 aria-hidden="true" />} className="justify-self-end"
-                onClick={() => onChange(itens.filter((x) => x.chave !== item.chave))}
+                onClick={() => onChange(comUmaOpcaoMarcada(itens.filter((x) => x.chave !== item.chave)))}
               />
+              <div className="col-span-full flex flex-wrap items-center gap-2 md:pr-10">
+                <Input
+                  aria-label={`Descrição de ${item.nome || `item ${i + 1}`}`} value={item.descricao ?? ""} placeholder="Descrição para o cliente (opcional)" maxLength={1000}
+                  className="min-w-0 flex-1 max-md:basis-full" onChange={(e) => mudar(item.chave, { descricao: e.target.value })}
+                />
+                <Select value={item.tipo} onValueChange={(v) => mudarTipo(item.chave, v as TipoDeItem)}>
+                  <SelectTrigger aria-label={`Como ${item.nome || `o item ${i + 1}`} entra no orçamento`} className="w-44 max-md:flex-1"><SelectValue /></SelectTrigger>
+                  <SelectContent>{TIPOS.map((t) => <SelectItem key={t.valor} value={t.valor}>{t.rotulo}</SelectItem>)}</SelectContent>
+                </Select>
+                {item.tipo !== "incluido" && (
+                  <label className="flex min-h-control items-center gap-2 text-sm">
+                    <Checkbox
+                      checked={item.escolhido} disabled={item.tipo === "alternativa" && item.escolhido}
+                      onCheckedChange={(v) => (item.tipo === "alternativa" ? onChange(comUmaOpcaoMarcada(itens, item.chave)) : mudar(item.chave, { escolhido: v === true }))}
+                    />
+                    Já vem marcado
+                  </label>
+                )}
+              </div>
             </div>
           ))}
         </div>
+      )}
+      {itens.some((i) => i.tipo !== "incluido") && (
+        <p className="text-xs text-muted-foreground">Opcional: o cliente inclui se quiser. Opção de escolha: ele fica com uma só. O total conta o que já vem marcado.</p>
       )}
     </section>
   );

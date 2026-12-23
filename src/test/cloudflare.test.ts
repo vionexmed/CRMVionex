@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { LEITORES_DE_LINK } from "../../infra/cartao-do-link";
 import servidor from "../../infra/cloudflare/servidor";
 
 /** O que a Cloudflare faz na frente do CRM. Cada caso aqui quebrou no simulador dela antes de ser tratado. */
@@ -47,5 +48,30 @@ describe("o CRM na Cloudflare", () => {
     expect(funcao).toHaveBeenCalledTimes(lista.length);
     for (const f of ["invite-member", "whatsapp-send", "lead-capture-x", ""]) expect((await pedir(`/api/${f}`)).status, f).toBe(404);
     expect(funcao).toHaveBeenCalledTimes(lista.length);
+  });
+
+  it("o link do orçamento aparece no WhatsApp com o nome da empresa, sem confiar no texto dela", async () => {
+    vi.stubGlobal("fetch", vi.fn(async (u: string) => {
+      expect(u).toBe("https://banco.exemplo/functions/v1/orcamento-publico?so=cartao&token=abc");
+      return Response.json({ empresa: 'Sol "&" Mar', titulo: "</title><script>1</script>", numero: 7, logo: "https://x.y/logo.png" });
+    }));
+    ARQUIVOS["/"] = () => new Response(readFileSync("index.html", "utf8"));
+    const html = await (await pedir("/o/abc", { headers: { "user-agent": "WhatsApp/2.23.20.0" } })).text();
+    expect(html).toContain("<title>Orçamento de Sol &#34;&#38;&#34; Mar</title>");
+    expect(html).toContain('<meta property="og:image" content="https://x.y/logo.png">');
+    expect(html).not.toContain("<script>1</script>");
+    expect(html.match(/og:title/g)).toHaveLength(1);
+    expect(html.slice(html.indexOf("<head"), html.indexOf("</head>"))).not.toMatch(/IA BRAZIL|vercel\.app/);
+    // Pessoa abre a página normal, sem pedir nada ao banco antes.
+    vi.stubGlobal("fetch", vi.fn(() => { throw new Error("não devia"); }));
+    expect(await (await pedir("/o/abc", { headers: { "user-agent": "Mozilla/5.0 (iPhone) Safari" } })).text()).toContain("<title>IA BRAZIL</title>");
+  });
+
+  it("a Vercel atende os mesmos leitores de link e o mesmo banco", () => {
+    const v = JSON.parse(readFileSync("vercel.json", "utf8")).rewrites;
+    const doCartao = v.find((r: { source: string }) => r.source === "/o/:token");
+    expect(doCartao.has[0].value).toBe(`.*(${LEITORES_DE_LINK.source}).*`);
+    const banco = v[0].destination.split("/:funcao")[0];
+    expect(readFileSync("api/cartao.ts", "utf8")).toContain(`"${banco}"`);
   });
 });

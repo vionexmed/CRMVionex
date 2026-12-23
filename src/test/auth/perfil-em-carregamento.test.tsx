@@ -30,12 +30,14 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
       return { data: { subscription: { unsubscribe: () => {} } } };
     },
   },
+  channel: () => { const canal = { on: () => canal, subscribe: () => canal }; return canal; },
+  removeChannel: async () => "ok",
   from: (table: string) => {
     let id = "";
     const query = {
       select: () => query,
       eq: (field: string, value: string) => { if (field === "id" || field === "user_id") id = value; return query; },
-      is: () => query, lte: () => query, gt: () => query, order: () => query, limit: () => query,
+      is: () => query, or: () => query, not: () => query, lte: () => query, gt: () => query, order: () => query, limit: () => query,
       then: (resolve: (response: Response) => unknown) => Promise.resolve({ data: [], error: null }).then(resolve),
       maybeSingle: () => table === "profiles" ? transport.profile(id) : transport.role(id),
     };

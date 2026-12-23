@@ -1,7 +1,10 @@
 import { Link, useLocation } from "react-router-dom";
-import { FileText, Link2, Loader2, Mail } from "@/components/icones";
+import { Eye, Link2, Loader2, Mail } from "@/components/icones";
 import { JanelaDaFicha } from "@/components/crm/JanelaDaFicha";
 import { BlocoDeDados } from "@/components/crm/Ficha";
+import { AssinaturaFeita } from "@/components/orcamento-publico/Assinatura";
+import { BotaoDeWhatsApp } from "@/components/orcamentos/BotaoDeWhatsApp";
+import { ConversaDoOrcamento } from "@/components/orcamentos/ConversaDoOrcamento";
 import { SeloDeOrcamento } from "@/components/orcamentos/SeloDeOrcamento";
 import type { AcoesDeOrcamento } from "@/components/orcamentos/useAcoesDeOrcamento";
 import { BarraDeMensagem, MenuDeLinha } from "@/components/padrao";
@@ -9,13 +12,15 @@ import { Button } from "@/components/ui/button";
 import { SheetTitle } from "@/components/ui/sheet";
 import { useDeal, useUpdateDeal } from "@/hooks/queries/useDeals";
 import { useMembers } from "@/hooks/queries/useMembers";
+import { useEventosDoOrcamento } from "@/hooks/queries/useOrcamentos";
 import { useAcao } from "@/hooks/useAcao";
 import { useEnquantoAberto } from "@/hooks/useEnquantoAberto";
-import { REGISTRADO_POR, totalDoItem, type OrcamentoComRelacoes } from "@/lib/api/orcamentos";
+import { lerPagamento, REGISTRADO_POR, totalDoItem, type OrcamentoComRelacoes, type RespostaDoCliente } from "@/lib/api/orcamentos";
 import { nomeDoContato } from "@/lib/contato-formato";
 import { formatarData, formatarDataHora, formatarMoeda, formatarNumero } from "@/lib/formato";
 import { totaisDoOrcamento } from "@/lib/orcamento-calculo";
-import { codigoDoOrcamento, diasParaVencer, resumoDeVisualizacoes, situacaoDe } from "@/lib/orcamento-resumo";
+import { cn } from "@/lib/utils";
+import { codigoDoOrcamento, diasParaVencer, linkDoOrcamento, resumoDeVisualizacoes, situacaoDe } from "@/lib/orcamento-resumo";
 
 /** O orçamento aberto, na página de Orçamentos e dentro do negócio. */
 export function PainelDeOrcamento({ orcamento, acoes, aoFechar, noNegocio = false }: {
@@ -39,11 +44,14 @@ function Ficha({ orcamento: o, acoes, noNegocio }: { orcamento: OrcamentoComRela
   const { pathname, search } = useLocation();
   const { data: membros = [] } = useMembers();
   const { data: negocio } = useDeal(o.deal_id ?? undefined);
+  const { data: eventos = [] } = useEventosDoOrcamento(o.id);
   const situacao = situacaoDe(o);
   const itens = (o.itens ?? []).map((i) => ({ ...i, preco_unit: Number(i.preco_unit), quantidade: Number(i.quantidade), desconto: Number(i.desconto) }));
   const { subtotal, desconto, total } = totaisDoOrcamento(itens, Number(o.desconto) || 0);
   const dinheiro = (v: number) => formatarMoeda(v, o.moeda);
   const vezes = Number(o.visualizacoes) || 0;
+  const pagou = eventos.find((e) => e.tipo === "pagamento");
+  const comprovante = o.status === "aprovado" ? (o.resposta as RespostaDoCliente | null) : null;
 
   return (
     <>
@@ -63,17 +71,20 @@ function Ficha({ orcamento: o, acoes, noNegocio }: { orcamento: OrcamentoComRela
       <div className="flex flex-wrap gap-2">
         {!o.decidido_em && (
           <>
-            <Button variant={situacao === "rascunho" ? "default" : "outline"} onClick={() => acoes.enviarPorEmail(o)}><Mail aria-hidden="true" />Enviar por e-mail</Button>
+            <BotaoDeWhatsApp orcamento={o} variant={situacao === "rascunho" ? "default" : "outline"} texto={(nome, link) => `Oi${nome}! Aqui está o seu orçamento:\n${link}`}>WhatsApp</BotaoDeWhatsApp>
+            <Button variant="outline" onClick={() => acoes.enviarPorEmail(o)}><Mail aria-hidden="true" />E-mail</Button>
             <Button variant="outline" onClick={() => void acoes.copiarLink(o)}><Link2 aria-hidden="true" />Copiar link</Button>
           </>
         )}
-        <Button variant="outline" onClick={() => acoes.verDocumento(o)}><FileText aria-hidden="true" />Ver documento</Button>
+        <Button variant="outline" asChild><a href={linkDoOrcamento(o.token)} target="_blank" rel="noopener noreferrer"><Eye aria-hidden="true" />Ver como o cliente</a></Button>
       </div>
 
       <Andamento orcamento={o} acoes={acoes} />
+      {pagou && <BarraDeMensagem className="pr-3">{pagou.nome ?? "O cliente"} avisou que pagou {dinheiro(Math.round(total * (lerPagamento(o.pagamento).entrada ?? 100)) / 100)} em {formatarDataHora(pagou.created_at)}. Confira na sua conta.</BarraDeMensagem>}
       {situacao === "aprovado" && negocio && <ValorDoNegocio negocio={negocio} total={total} moeda={o.moeda} />}
 
       <div className="mt-2 space-y-6">
+        <ConversaDoOrcamento key={o.id} orcamento={o} eventos={eventos} />
         <BlocoDeDados titulo="Dados" itens={[
           ["Cliente", o.contact && <Link to={`/contacts?id=${o.contact.id}`} className={LINK}>{nomeDoContato(o.contact.first_name, o.contact.last_name)}</Link>],
           ["Empresa", o.company && <Link to={`/companies?id=${o.company.id}`} className={LINK}>{o.company.name}</Link>],
@@ -88,12 +99,13 @@ function Ficha({ orcamento: o, acoes, noNegocio }: { orcamento: OrcamentoComRela
             {itens.map((i) => (
               <li key={i.id} className="flex items-start justify-between gap-4 py-2.5">
                 <div className="min-w-0">
-                  <p className="break-words">{i.nome}</p>
+                  <p className={cn("break-words", !i.escolhido && "text-muted-foreground")}>{i.nome}</p>
                   <p className="text-xs tabular-nums text-muted-foreground">
                     {formatarNumero(i.quantidade)} {i.unidade} × {dinheiro(i.preco_unit)}{i.desconto > 0 && ` − ${dinheiro(i.desconto)}`}
                   </p>
+                  {i.tipo !== "incluido" && <p className="text-xs text-muted-foreground">{i.tipo === "opcional" ? "Opcional" : "Opção de escolha"}{o.decidido_em ? (i.escolhido ? ", escolhido pelo cliente" : ", não escolhido") : i.escolhido ? ", já vem marcado" : ""}</p>}
                 </div>
-                <span className="shrink-0 tabular-nums">{dinheiro(totalDoItem(i))}</span>
+                <span className={cn("shrink-0 tabular-nums", !i.escolhido && "text-muted-foreground")}>{dinheiro(totalDoItem(i))}</span>
               </li>
             ))}
           </ul>
@@ -108,6 +120,18 @@ function Ficha({ orcamento: o, acoes, noNegocio }: { orcamento: OrcamentoComRela
           </dl>
         </section>
 
+        {comprovante?.codigo && (
+          <div>
+            <BlocoDeDados titulo="Comprovante" itens={[
+              ["Aprovado por", comprovante.nome],
+              ["CPF ou CNPJ", comprovante.documento],
+              ["Quando", comprovante.em && formatarDataHora(comprovante.em)],
+              ["Código", <span key="codigo" className="font-mono">{comprovante.codigo}</span>],
+            ]} />
+            {comprovante.assinatura && <AssinaturaFeita assinatura={comprovante.assinatura} nome={comprovante.nome ?? ""} className="mt-2" />}
+          </div>
+        )}
+        {o.mensagem && <Texto titulo="Mensagem de abertura">{o.mensagem}</Texto>}
         {o.condicoes && <Texto titulo="Condições">{o.condicoes}</Texto>}
         {o.observacoes && <Texto titulo="Observação interna">{o.observacoes}</Texto>}
 

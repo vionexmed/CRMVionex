@@ -5,7 +5,7 @@ const ler = (p: string) => readFileSync(p, "utf8");
 const semComentarios = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
 
 describe("documento de orçamento: o que nunca sai", () => {
-  const funcao = semComentarios(ler("supabase/functions/orcamento-publico/index.ts"));
+  const funcao = semComentarios(ler("supabase/functions/_shared/orcamento/atender.ts"));
   const documento = semComentarios(ler("src/components/orcamentos/DocumentoDeOrcamento.tsx"));
 
   it("a edge function não seleciona observações nem contato de terceiros", () => {

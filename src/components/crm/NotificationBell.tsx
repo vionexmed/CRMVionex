@@ -7,7 +7,7 @@ import {
   Popover, PopoverContent, PopoverTrigger,
 } from "@/components/ui/popover";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
-import { Bell, Clock, Check, UserPlus } from "@/components/icones";
+import { Bell, Clock, Check, MessageCircle, UserPlus } from "@/components/icones";
 import { useAcao } from "@/hooks/useAcao";
 import { gravar } from "@/lib/erro-supabase";
 import { cn } from "@/lib/utils";
@@ -24,6 +24,9 @@ type LeadNovo = {
   nome: string;
   created_at: string;
 };
+
+/** O cliente perguntou pela página do orçamento e ninguém respondeu ainda. */
+type Duvida = { id: string; numero: number; titulo: string | null; pergunta_em: string };
 
 /**
  * Até quando os leads já foram vistos, por organização.
@@ -58,6 +61,7 @@ export function NotificationBell({ naLateral = false, recolhida = false }: { naL
   const navigate = useNavigate();
   const [pending, setPending] = useState<Activity[]>([]);
   const [leads, setLeads] = useState<LeadNovo[]>([]);
+  const [duvidas, setDuvidas] = useState<Duvida[]>([]);
   const [open, setOpen] = useState(false);
   const [dismissed, setDismissed] = useState<Set<string>>(new Set());
 
@@ -69,7 +73,7 @@ export function NotificationBell({ naLateral = false, recolhida = false }: { naL
 
     const desde = lerVistos(orgId);
 
-    const [{ data: atividades }, { data: novos }] = await Promise.all([
+    const [{ data: atividades }, { data: novos }, { data: perguntas }] = await Promise.all([
       supabase
         .from("activities")
         .select("*")
@@ -99,9 +103,19 @@ export function NotificationBell({ naLateral = false, recolhida = false }: { naL
         .is("metadata->>importado_em", null)
         .order("created_at", { ascending: false })
         .limit(20),
+
+      supabase
+        .from("orcamentos")
+        .select("id, numero, titulo, pergunta_em")
+        .eq("org_id", orgId)
+        .or(`owner_id.eq.${user.id},owner_id.is.null`)
+        .not("pergunta_em", "is", null)
+        .order("pergunta_em", { ascending: true })
+        .limit(20),
     ]);
 
     setPending(atividades || []);
+    setDuvidas((perguntas || []) as Duvida[]);
     setLeads(
       (novos || []).map((c) => ({
         id: c.id as string,
@@ -128,7 +142,7 @@ export function NotificationBell({ naLateral = false, recolhida = false }: { naL
   };
 
   const marcarTudoLido = () => {
-    setDismissed(new Set(pending.map((p) => p.id)));
+    setDismissed(new Set([...pending, ...duvidas].map((p) => p.id)));
     // Os leads saem de vez: a marca de "visto" avança, então eles não voltam no
     // próximo ciclo. Atividade pendente continua pendente -- ela some quando é
     // concluída, não quando é lida.
@@ -138,8 +152,8 @@ export function NotificationBell({ naLateral = false, recolhida = false }: { naL
     setLeads([]);
   };
 
-  const naoLidas = pending.filter((p) => !dismissed.has(p.id)).length + leads.length;
-  const vazio = pending.length === 0 && leads.length === 0;
+  const naoLidas = [...pending, ...duvidas].filter((p) => !dismissed.has(p.id)).length + leads.length;
+  const vazio = pending.length === 0 && leads.length === 0 && duvidas.length === 0;
   const rotuloAcessivel = naoLidas > 0 ? `Notificações: ${naoLidas > 99 ? "mais de 99" : naoLidas} não lidas` : "Notificações";
 
   const atrasada = (a: Activity) => a.due_date && new Date(a.due_date) < new Date();
@@ -182,7 +196,25 @@ export function NotificationBell({ naLateral = false, recolhida = false }: { naL
             </div>
           )}
 
-          {/* Leads primeiro: é o que acabou de chegar e ninguém viu ainda. */}
+          {/* Quem perguntou está esperando resposta para decidir: vem antes de tudo. */}
+          {duvidas.map((d) => (
+            <button
+              key={d.id}
+              onClick={() => { setOpen(false); navigate(`/orcamentos?id=${d.id}`); }}
+              className={cn("flex w-full items-start gap-3 border-b border-border px-4 py-3 text-left transition-colors last:border-0 hover:bg-surface-2", dismissed.has(d.id) && "opacity-50")}
+            >
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-warning-soft">
+                <MessageCircle className="h-4 w-4 text-warning" />
+              </div>
+              <div className="min-w-0 flex-1">
+                <p className="truncate text-sm font-semibold">Dúvida no orçamento {d.numero}</p>
+                <p className="truncate text-xs text-muted-foreground">{formatarTempoRelativo(d.pergunta_em)}{d.titulo && `, ${d.titulo}`}</p>
+              </div>
+              {!dismissed.has(d.id) && <span aria-label="Não lida" className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary" />}
+            </button>
+          ))}
+
+          {/* Depois os leads: é o que acabou de chegar e ninguém viu ainda. */}
           {leads.map((l) => (
             <button
               key={l.id}

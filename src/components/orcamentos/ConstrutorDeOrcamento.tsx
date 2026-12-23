@@ -2,7 +2,8 @@ import { useMemo, useState, type FormEvent } from "react";
 import { Loader2 } from "@/components/icones";
 import { Campo, CampoDeValor, SeletorComBusca } from "@/components/padrao";
 import { SeletorDeContato } from "@/components/crm/SeletorDeContato";
-import { EditorDeItens, paraCalculo, paraEdicao, paraGravar, problemaNosItens, type ItemEmEdicao } from "@/components/orcamentos/EditorDeItens";
+import { EditorDeItens } from "@/components/orcamentos/EditorDeItens";
+import { NoLinkDoCliente } from "@/components/orcamentos/NoLinkDoCliente";
 import { Button } from "@/components/ui/button";
 import {
   Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle,
@@ -24,15 +25,20 @@ import { formatarMoeda, MOEDAS } from "@/lib/formato";
 import { totaisDoOrcamento } from "@/lib/orcamento-calculo";
 import { validadeEmDias } from "@/lib/orcamento-modelos";
 import { codigoDoOrcamento } from "@/lib/orcamento-resumo";
+import { paraCalculo, paraEdicao, paraGravar, problemaNosItens, type ItemEmEdicao } from "@/lib/orcamento-itens";
+import { noLinkDe, paraGravarNoLink, problemasNoLink } from "@/lib/orcamento-no-link";
 
 /** De onde um orçamento NOVO copia o conteúdo: um modelo ou outro orçamento. */
 export type BaseDeOrcamento = {
   titulo: string | null;
-  itens: (Omit<ItemNovo, "descricao"> & { descricao?: string | null })[];
+  itens: (Omit<ItemNovo, "descricao" | "tipo"> & { descricao?: string | null; tipo?: string })[];
   validade_dias: number | null;
   desconto: number;
   condicoes: string | null;
   observacoes: string | null;
+  mensagem?: string | null;
+  pedir_assinatura?: boolean;
+  pagamento?: unknown;
   moeda?: string;
   contact_id?: string | null;
   deal_id?: string | null;
@@ -88,16 +94,18 @@ function Formulario({ orcamento, base, dealId, contactIdInicial, aoCriar, aoFech
   const [desconto, setDesconto] = useState<number | null>(Number(origem?.desconto) || null);
   const [condicoes, setCondicoes] = useState(origem?.condicoes ?? "");
   const [observacoes, setObservacoes] = useState(origem?.observacoes ?? "");
+  const [noLink, setNoLink] = useState(() => noLinkDe(origem));
   const [itens, setItens] = useState<ItemEmEdicao[]>(() => (origem?.itens ?? []).map(paraEdicao));
   const [modelo, setModelo] = useState("");
   const [tentou, setTentou] = useState(false);
   const [salvando, setSalvando] = useState(false);
-  useRascunho(fechamento, { titulo, contactId, negocioId, validoAte, moedaEscolhida, desconto, condicoes, observacoes, itens }, { ocupado: salvando });
+  useRascunho(fechamento, { titulo, contactId, negocioId, validoAte, moedaEscolhida, desconto, condicoes, observacoes, noLink, itens }, { ocupado: salvando });
 
   const moedaDaEmpresa = organizacao?.settings.currency;
   const moeda = moedaEscolhida ?? (typeof moedaDaEmpresa === "string" ? moedaDaEmpresa : "BRL");
   const totais = useMemo(() => totaisDoOrcamento(itens.map(paraCalculo), desconto ?? 0), [itens, desconto]);
   const problema = problemaNosItens(itens);
+  const problemaNoLink = Object.values(problemasNoLink(noLink)).find(Boolean);
 
   // Com o contato escolhido, só os negócios dele: ligar a proposta ao negócio de outra pessoa é engano.
   const opcoesDeNegocio = useMemo(() => {
@@ -128,13 +136,14 @@ function Formulario({ orcamento, base, dealId, contactIdInicial, aoCriar, aoFech
     setDesconto(Number(m.desconto) || null);
     setCondicoes(m.condicoes ?? "");
     setObservacoes(m.observacoes ?? "");
+    setNoLink(noLinkDe(m));
     setItens(m.itens.map(paraEdicao));
   };
 
   const salvar = async (e: FormEvent) => {
     e.preventDefault();
     if (salvando) return;
-    if (problema) { setTentou(true); return; }
+    if (problema || problemaNoLink) { setTentou(true); return; }
     const contact_id = idOuNulo(contactId);
     const dados = {
       titulo: titulo.trim() || null,
@@ -145,14 +154,13 @@ function Formulario({ orcamento, base, dealId, contactIdInicial, aoCriar, aoFech
       moeda,
       desconto: totais.desconto,
       observacoes: observacoes.trim() || null,
-      // Só vai quando há o que gravar: num banco sem a coluna (migração 20261021150000
-      // pendente), mandar `condicoes: null` faria todo salvamento falhar.
-      ...(condicoes.trim() || orcamento?.condicoes ? { condicoes: condicoes.trim() || null } : {}),
+      condicoes: condicoes.trim() || null,
+      ...paraGravarNoLink(noLink),
     };
     setSalvando(true);
     try {
       if (orcamento) {
-        await editar({ id: orcamento.id, patch: dados, itens: itens.map(paraGravar) });
+        await editar({ id: orcamento.id, revisao: orcamento.revisao, patch: dados, itens: itens.map(paraGravar) });
         toast({ title: `${codigoDoOrcamento(orcamento.numero)} atualizado` });
       } else {
         const novo = await criar({ dados, itens: itens.map(paraGravar) });
@@ -220,7 +228,8 @@ function Formulario({ orcamento, base, dealId, contactIdInicial, aoCriar, aoFech
       </div>
 
       <div className="grid gap-6 md:grid-cols-[minmax(0,1fr)_18rem]">
-        <div className="space-y-4 max-md:order-last">
+        <div className="space-y-6 max-md:order-last">
+          <NoLinkDoCliente valor={noLink} onChange={setNoLink} moeda={moeda} tentou={tentou} />
           <Campo rotulo="Condições" ajuda="O cliente lê no orçamento.">
             <Textarea value={condicoes} onChange={(e) => setCondicoes(e.target.value)} rows={3} placeholder="Ex.: Pagamento em 2 parcelas, entrega em 30 dias" />
           </Campo>

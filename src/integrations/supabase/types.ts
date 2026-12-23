@@ -2398,6 +2398,50 @@ export type Database = {
         }
         Relationships: []
       }
+      orcamento_eventos: {
+        Row: {
+          autor: string
+          created_at: string
+          id: string
+          nome: string | null
+          orcamento_id: string
+          org_id: string
+          texto: string | null
+          tipo: string
+          user_id: string | null
+        }
+        Insert: {
+          autor: string
+          created_at?: string
+          id?: string
+          nome?: string | null
+          orcamento_id: string
+          org_id: string
+          texto?: string | null
+          tipo: string
+          user_id?: string | null
+        }
+        Update: {
+          autor?: string
+          created_at?: string
+          id?: string
+          nome?: string | null
+          orcamento_id?: string
+          org_id?: string
+          texto?: string | null
+          tipo?: string
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "orcamento_eventos_orcamento_id_fkey"
+            columns: ["orcamento_id"]
+            isOneToOne: false
+            referencedRelation: "orcamentos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       orcamento_itens: {
         Row: {
           created_at: string
@@ -2411,6 +2455,8 @@ export type Database = {
           produto_id: string | null
           quantidade: number
           unidade: string
+          escolhido: boolean
+          tipo: string
         }
         Insert: {
           created_at?: string
@@ -2424,6 +2470,8 @@ export type Database = {
           produto_id?: string | null
           quantidade?: number
           unidade?: string
+          escolhido?: boolean
+          tipo?: string
         }
         Update: {
           created_at?: string
@@ -2437,6 +2485,8 @@ export type Database = {
           produto_id?: string | null
           quantidade?: number
           unidade?: string
+          escolhido?: boolean
+          tipo?: string
         }
         Relationships: [
           {
@@ -2469,6 +2519,9 @@ export type Database = {
           titulo: string | null
           updated_at: string
           validade_dias: number | null
+          mensagem: string | null
+          pagamento: Json
+          pedir_assinatura: boolean
         }
         Insert: {
           condicoes?: string | null
@@ -2483,6 +2536,9 @@ export type Database = {
           titulo?: string | null
           updated_at?: string
           validade_dias?: number | null
+          mensagem?: string | null
+          pagamento?: Json
+          pedir_assinatura?: boolean
         }
         Update: {
           condicoes?: string | null
@@ -2497,6 +2553,9 @@ export type Database = {
           titulo?: string | null
           updated_at?: string
           validade_dias?: number | null
+          mensagem?: string | null
+          pagamento?: Json
+          pedir_assinatura?: boolean
         }
         Relationships: []
       }
@@ -2526,6 +2585,12 @@ export type Database = {
           visualizacoes: number
           ultima_visualizacao_em: string | null
           condicoes: string | null
+          mensagem: string | null
+          pagamento: Json
+          pedir_assinatura: boolean
+          pergunta_em: string | null
+          resposta: Json | null
+          revisao: number
         }
         Insert: {
           company_id?: string | null
@@ -2552,6 +2617,12 @@ export type Database = {
           visualizacoes?: number
           ultima_visualizacao_em?: string | null
           condicoes?: string | null
+          mensagem?: string | null
+          pagamento?: Json
+          pedir_assinatura?: boolean
+          pergunta_em?: string | null
+          resposta?: Json | null
+          revisao?: number
         }
         Update: {
           company_id?: string | null
@@ -2578,6 +2649,12 @@ export type Database = {
           visualizacoes?: number
           ultima_visualizacao_em?: string | null
           condicoes?: string | null
+          mensagem?: string | null
+          pagamento?: Json
+          pedir_assinatura?: boolean
+          pergunta_em?: string | null
+          resposta?: Json | null
+          revisao?: number
         }
         Relationships: [
           {
@@ -3766,6 +3843,7 @@ export type Database = {
         Args: { p_contact_id: string; p_pipeline_id: string }
         Returns: string
       }
+      editar_orcamento: { Args: { _id: string; _revisao: number; _dados: Json; _itens: Json }; Returns: number }
       registrar_visualizacao_orcamento: { Args: { _id: string }; Returns: number }
       remove_org_member: {
         Args: {

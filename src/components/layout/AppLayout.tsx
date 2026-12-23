@@ -5,6 +5,7 @@ import { teclaSolta, temSobreposicao } from "@/components/atalhos/atalhos";
 import { useAtalhos } from "@/components/atalhos/useAtalhos";
 import { ContextoDoLado } from "@/components/crm/lado";
 import { ProvedorDeCriar } from "@/components/criar/ProvedorDeCriar";
+import { AvisosDoOrcamento } from "@/components/orcamentos/AvisosDoOrcamento";
 import { ProvedorDoTelefone } from "@/components/ligacao/ProvedorDoTelefone";
 import { useRolagemGuardada } from "@/hooks/useRolagemGuardada";
 import { adiantarPaginasDoDia, JANELAS } from "@/paginas";
@@ -132,6 +133,7 @@ export function AppLayout() {
   return (
     <>
     <VestirDaEmpresa />
+    <AvisosDoOrcamento />
     <SidebarProvider data-casca open={sidebarOpen} onOpenChange={onSidebarOpenChange}>
     <ProvedorDoTelefone>
     <ProvedorDeCriar>

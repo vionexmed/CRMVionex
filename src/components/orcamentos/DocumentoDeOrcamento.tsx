@@ -70,21 +70,21 @@ const LARGURA_A4 = 794; // A4 a 96dpi
  * tamanho real e rola dentro do próprio contêiner. `zoom` e não `transform`:
  * transform não muda o espaço ocupado e deixaria um vazio embaixo da folha.
  */
-function useAjusteDeLargura() {
+function useAjusteDeLargura(sempre: boolean) {
   const ref = useRef<HTMLDivElement>(null);
   const [zoom, setZoom] = useState(1);
   useEffect(() => {
     const el = ref.current;
     if (!el || typeof ResizeObserver === "undefined") return;
     const medir = () => {
-      const largo = window.matchMedia("(min-width: 768px)").matches;
+      const largo = sempre || window.matchMedia("(min-width: 768px)").matches;
       setZoom(largo ? Math.min(1, el.clientWidth / LARGURA_A4) : 1);
     };
     medir();
     const ro = new ResizeObserver(medir);
     ro.observe(el);
     return () => ro.disconnect();
-  }, []);
+  }, [sempre]);
   return { ref, zoom };
 }
 
@@ -108,14 +108,15 @@ function Secao({ titulo }: { titulo: string }) {
  * o rodapé diz "sem valor fiscal". Um só componente para a prévia do CRM e para
  * a página do cliente; se cada lado desenhasse o seu, quem vende e quem lê
  * veriam documentos diferentes.
- *
- * `children` vai dentro do quadro de aceite (o formulário da página pública).
  */
 export function DocumentoDeOrcamento({
-  dados, children, geradoEm = new Date(),
+  dados, aceite, semprePorInteiro = false, geradoEm = new Date(),
 }: {
   dados: DadosDoDocumento;
-  children?: ReactNode;
+  /** Quem aprovou e quando. Sem isto, ficam as linhas para assinar à mão. */
+  aceite?: ReactNode;
+  /** No celular também cabe na largura: é só para conferir antes de baixar. */
+  semprePorInteiro?: boolean;
   geradoEm?: Date;
 }) {
   const dinheiro = (v: number) => formatarMoeda(v, dados.moeda);
@@ -123,7 +124,7 @@ export function DocumentoDeOrcamento({
   const codigo = codigoDoOrcamento(dados.numero);
   const emitidoEm = dataBR(dados.emitidoEm);
   const validade = dataBR(dados.validoAte);
-  const { ref, zoom } = useAjusteDeLargura();
+  const { ref, zoom } = useAjusteDeLargura(semprePorInteiro);
   const tenhoDestinatarioExtra = !!(d.contato || d.email || d.telefone);
 
   return (
@@ -242,7 +243,7 @@ export function DocumentoDeOrcamento({
               </div>
               <div className="vx-doc-caixa flex items-baseline justify-between px-2 py-1 text-xs" style={{ borderTop: 0 }}>
                 <span className="vx-doc-rotulo text-xs">Desconto</span>
-                <span className="tabular-nums">{dados.desconto > 0 ? `– ${dinheiro(dados.desconto)}` : dinheiro(0)}</span>
+                <span className="tabular-nums">{dados.desconto > 0 ? `- ${dinheiro(dados.desconto)}` : dinheiro(0)}</span>
               </div>
               <div className="vx-doc-caixa vx-doc-fundo flex items-baseline justify-between border-t-2 px-2 py-2" style={{ borderTopColor: "var(--doc-destaque)" }}>
                 <span className="vx-doc-rotulo text-xs">Valor total</span>
@@ -264,18 +265,18 @@ export function DocumentoDeOrcamento({
           {/* 8. Aceite */}
           <Secao titulo="Aceite do cliente" />
           <section className="vx-doc-bloco vx-doc-caixa p-3">
-            {children && <div className="vx-nao-imprime [&_button]:h-control">{children}</div>}
-            {/* Linhas para assinar: sempre na impressão; na tela só quando não há formulário. */}
-            <div className={`${children ? "hidden print:grid" : "grid"} grid-cols-6 gap-x-4 gap-y-6 pt-4`}>
-              <div className="col-span-3 border-b border-[hsl(var(--doc-tinta))] pb-1"><span className="vx-doc-rotulo text-xs">Nome</span></div>
-              <div className="col-span-3 border-b border-[hsl(var(--doc-tinta))] pb-1"><span className="vx-doc-rotulo text-xs">Data</span></div>
-              <div className="col-span-6 mt-4 border-b border-[hsl(var(--doc-tinta))] pb-1"><span className="vx-doc-rotulo text-xs">Assinatura</span></div>
-            </div>
+            {aceite ? <div className="space-y-1 text-xs">{aceite}</div> : (
+              <div className="grid grid-cols-6 gap-x-4 gap-y-6 pt-4">
+                <div className="col-span-3 border-b border-[hsl(var(--doc-tinta))] pb-1"><span className="vx-doc-rotulo text-xs">Nome</span></div>
+                <div className="col-span-3 border-b border-[hsl(var(--doc-tinta))] pb-1"><span className="vx-doc-rotulo text-xs">Data</span></div>
+                <div className="col-span-6 mt-4 border-b border-[hsl(var(--doc-tinta))] pb-1"><span className="vx-doc-rotulo text-xs">Assinatura</span></div>
+              </div>
+            )}
           </section>
 
           {/* 9. Rodapé */}
           <footer className="vx-doc-bloco mt-4 border-t border-[hsl(var(--doc-linha))] pt-2 text-xs vx-doc-suave">
-            <p className="font-semibold">Orçamento comercial · sem valor fiscal</p>
+            <p className="font-semibold">Orçamento comercial, sem valor fiscal</p>
             <p>Documento gerado por {PLATAFORMA} em {formatarDataHora(geradoEm)}</p>
             <p>Código de verificação: <span className="font-mono">{dados.token.slice(0, 8)}</span></p>
           </footer>

@@ -1,3 +1,5 @@
+import { cartaoDoLink, LEITORES_DE_LINK } from "../cartao-do-link";
+
 export type Ambiente = { ASSETS: { fetch: (pedido: Request) => Promise<Response> }; FUNCOES: string };
 
 /** As funções que o mundo de fora chama pelo domínio do CRM. A mesma lista de `src/lib/endereco-publico.ts`. */
@@ -34,6 +36,11 @@ export default {
       return url.pathname.endsWith(".mp4") ? emPedacos(pedido, r) : r;
     }
     // Endereço de tela (`/deals/123`) não é arquivo: devolve a página, e o React abre a tela.
-    return env.ASSETS.fetch(new Request(new URL("/", url), { headers: pedido.headers }));
+    const pagina = await env.ASSETS.fetch(new Request(new URL("/", url), { headers: pedido.headers }));
+    const token = url.pathname.match(/^\/o\/([^/]+)$/)?.[1];
+    if (!token || !LEITORES_DE_LINK.test(pedido.headers.get("user-agent") ?? "")) return pagina;
+    return new Response(await cartaoDoLink(await pagina.text(), env.FUNCOES, decodeURIComponent(token)), {
+      headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
+    });
   },
 };

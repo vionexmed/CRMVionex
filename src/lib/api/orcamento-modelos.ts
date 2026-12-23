@@ -1,11 +1,12 @@
 import { supabase } from "@/integrations/supabase/client";
 import type { Database, Json } from "@/integrations/supabase/types";
+import { lerPagamento, type PagamentoPeloLink } from "@/lib/api/orcamentos";
 import { itensDoModelo, type ItemDeModelo } from "@/lib/orcamento-modelos";
 
 export type OrcamentoModeloRow = Database["public"]["Tables"]["orcamento_modelos"]["Row"];
 
 /** O modelo com os itens já lidos com segurança. */
-export type OrcamentoModelo = Omit<OrcamentoModeloRow, "itens"> & { itens: ItemDeModelo[] };
+export type OrcamentoModelo = Omit<OrcamentoModeloRow, "itens" | "pagamento"> & { itens: ItemDeModelo[]; pagamento: PagamentoPeloLink };
 
 export type DadosDoModelo = {
   nome: string;
@@ -15,6 +16,9 @@ export type DadosDoModelo = {
   desconto: number;
   condicoes: string | null;
   observacoes: string | null;
+  mensagem: string | null;
+  pedir_assinatura: boolean;
+  pagamento: PagamentoPeloLink;
 };
 
 /** Tabela ainda não criada (migração 20261021150000 não aplicada): lista vazia, não erro. */
@@ -23,7 +27,7 @@ function tabelaAusente(e: { code?: string; message?: string } | null): boolean {
   return e.code === "42P01" || e.code === "PGRST205" || /orcamento_modelos/.test(e.message ?? "") && /does not exist|schema cache/.test(e.message ?? "");
 }
 
-const paraLinha = (r: OrcamentoModeloRow): OrcamentoModelo => ({ ...r, itens: itensDoModelo(r.itens) });
+const paraLinha = (r: OrcamentoModeloRow): OrcamentoModelo => ({ ...r, itens: itensDoModelo(r.itens), pagamento: lerPagamento(r.pagamento) });
 
 export const orcamentoModelosApi = {
   list: async (orgId: string): Promise<OrcamentoModelo[]> => {

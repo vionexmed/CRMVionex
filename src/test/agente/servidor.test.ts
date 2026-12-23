@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { contarVendas, quemEspera, totalDoOrcamento } from "../../../supabase/functions/_shared/agente/consultas";
+import { contarVendas, quemEspera } from "../../../supabase/functions/_shared/agente/consultas";
 import { PROPOSTAS } from "../../../supabase/functions/_shared/agente/propostas";
 import { conferirLinks, historico, idsEm, situacao, tituloDaConversa } from "../../../supabase/functions/_shared/agente/texto";
 import { lerTexto } from "@/components/agente/agente";
@@ -93,11 +93,6 @@ describe("as contas", () => {
     const m = (contact_id: string, direction: string, hora: string, extra = {}) => ({ canal: "whatsapp", contact_id, de: "1", para: "2", direction, body: hora, message_type: "text", created_at: `2026-12-23T${hora}:00Z`, ...extra });
     const r = quemEspera([m("ana", "inbound", "09:00"), m("ana", "inbound", "10:00"), m("bia", "inbound", "08:00"), m("bia", "outbound", "08:30"), m("rui", "inbound", "11:00"), m("rui", "outbound", "11:01", { automatica: "equipe" })]);
     expect(r.map((c) => [c.contato, c.desde.slice(11, 16)])).toEqual([["ana", "09:00"], ["rui", "11:00"]]);
-  });
-
-  it("o total do orçamento desconta linha e orçamento, e nunca fica negativo", () => {
-    expect(totalDoOrcamento([{ quantidade: 2, preco_unit: 100, desconto: 50 }], 30)).toBe(120);
-    expect(totalDoOrcamento([{ quantidade: 1, preco_unit: 10, desconto: 0 }], 30)).toBe(0);
   });
 });
 

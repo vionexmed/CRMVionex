@@ -1,11 +1,13 @@
 import { supabase } from "@/integrations/supabase/client";
 import { TABLES } from "@/lib/constants";
 import { buscarEmBlocos } from "@/lib/paginar";
-import type { Database } from "@/integrations/supabase/types";
+import type { Database, Json } from "@/integrations/supabase/types";
 import type { Produto } from "@/lib/api/produtos";
+import { novoToken, type TipoDeItem } from "@/lib/orcamento-calculo";
 
 export type Orcamento = Database["public"]["Tables"]["orcamentos"]["Row"];
 export type OrcamentoItem = Database["public"]["Tables"]["orcamento_itens"]["Row"];
+export type EventoDoOrcamento = Database["public"]["Tables"]["orcamento_eventos"]["Row"];
 type OrcamentoInsert = Database["public"]["Tables"]["orcamentos"]["Insert"];
 type OrcamentoUpdate = Database["public"]["Tables"]["orcamentos"]["Update"];
 
@@ -27,7 +29,24 @@ export type ItemNovo = {
   preco_unit: number;
   quantidade: number;
   desconto: number;
+  /** Sem isto, é item que vem junto. */
+  tipo?: TipoDeItem;
+  /** Opcional e opção: se já vem marcado para o cliente. */
+  escolhido?: boolean;
 };
+
+/** Como o cliente paga depois de aprovar. `entrada` em %; `null`, o valor todo. */
+export type PagamentoPeloLink = { pix: boolean; entrada: number | null; link: string | null };
+
+/** `orcamentos.pagamento`, sem confiar no json. */
+export function lerPagamento(bruto: unknown): PagamentoPeloLink {
+  const p = (bruto && typeof bruto === "object" ? bruto : {}) as Record<string, unknown>;
+  const entrada = Number(p.entrada);
+  return { pix: p.pix === true, entrada: entrada >= 1 && entrada < 100 ? entrada : null, link: typeof p.link === "string" && p.link ? p.link : null };
+}
+
+/** O que fica guardado quando o próprio cliente responde pelo link. */
+export type RespostaDoCliente = { codigo?: string; nome?: string; documento?: string; assinatura?: string; em?: string; total?: number };
 
 /*
   A ARITMÉTICA MORA EM `orcamento-calculo.ts`, e é reexportada daqui.
@@ -41,8 +60,6 @@ export type ItemNovo = {
   quem já importava daqui continua funcionando.
 */
 export { totalDoItem, totaisDoOrcamento, novoToken } from "@/lib/orcamento-calculo";
-import { novoToken } from "@/lib/orcamento-calculo";
-
 /** O que a tela precisa para montar um item a partir do catálogo. */
 export function itemDeProduto(p: Produto): ItemNovo {
   return {
@@ -146,44 +163,20 @@ export const orcamentosApi = {
   },
 
   /**
-   * Grava o orçamento editado. A condição `decidido_em is null` impede mudar, por baixo, o
-   * que o cliente aprovou enquanto o formulário estava aberto.
+   * Dados e itens numa transação só, no banco. `revisao` é a que a tela abriu: se outra pessoa
+   * salvou no meio, ou o cliente respondeu, a gravação é recusada com o motivo.
    */
-  editar: async (id: string, patch: OrcamentoUpdate, itens: ItemNovo[]): Promise<void> => {
-    const { data, error } = await supabase
-      .from(TABLES.ORCAMENTOS)
-      .update({ ...patch, updated_at: new Date().toISOString() })
-      .eq("id", id)
-      .is("decidido_em", null)
-      .select("id");
-    if (error) throw error;
-    if (!data?.length) throw new Error("O orçamento já foi respondido ou não existe mais.");
-    await orcamentosApi.trocarItens(id, itens);
+  editar: async (id: string, revisao: number, dados: OrcamentoUpdate, itens: ItemNovo[]): Promise<void> => {
+    await supabase.rpc("editar_orcamento", { _id: id, _revisao: revisao, _dados: dados as Json, _itens: itens as unknown as Json }).throwOnError();
   },
 
-  /**
-   * Troca os itens inteiros: o editor entrega a lista final, e não um diff.
-   *
-   * Os novos entram ANTES de os antigos saírem. Na ordem contrária, uma falha no meio
-   * deixava o orçamento sem item nenhum -- com o link já na mão do cliente.
-   */
-  trocarItens: async (orcamentoId: string, itens: ItemNovo[]): Promise<void> => {
-    const { data: antigos, error: erroLer } = await supabase
-      .from(TABLES.ORCAMENTO_ITENS).select("id").eq("orcamento_id", orcamentoId);
-    if (erroLer) throw erroLer;
-    const { data: novos, error } = await supabase
-      .from(TABLES.ORCAMENTO_ITENS)
-      .insert(itens.map((i, ordem) => ({ ...i, orcamento_id: orcamentoId, ordem })))
-      .select("id");
-    if (error) throw error;
+  /** O que aconteceu pelo link: abriu, perguntou, respondeu, avisou que pagou. */
+  eventos: async (orcamentoId: string): Promise<EventoDoOrcamento[]> =>
+    (await supabase.from("orcamento_eventos").select("*").eq("orcamento_id", orcamentoId).order("created_at").limit(300).throwOnError()).data ?? [],
 
-    if (!antigos?.length) return;
-    const { error: erroApagar } = await supabase
-      .from(TABLES.ORCAMENTO_ITENS).delete().in("id", antigos.map((i) => i.id));
-    if (erroApagar) {
-      await supabase.from(TABLES.ORCAMENTO_ITENS).delete().in("id", (novos ?? []).map((i) => i.id));
-      throw erroApagar;
-    }
+  /** A resposta da equipe aparece na página do cliente. */
+  responderDuvida: async (o: Pick<Orcamento, "id" | "org_id">, userId: string, texto: string): Promise<void> => {
+    await supabase.from("orcamento_eventos").insert({ org_id: o.org_id, orcamento_id: o.id, tipo: "mensagem", autor: "equipe", user_id: userId, texto }).throwOnError();
   },
 
   /**

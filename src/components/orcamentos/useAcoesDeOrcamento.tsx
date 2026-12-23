@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { BookmarkPlus, Check, Copy, FileText, Link2, Loader2, Mail, Pencil, RotateCcw, Trash2 } from "@/components/icones";
+import { BookmarkPlus, Check, Copy, Eye, FileText, Link2, Loader2, Mail, Pencil, RotateCcw, Trash2 } from "@/components/icones";
 import { EmailComposeModal } from "@/components/crm/EmailComposeModal";
 import { ConstrutorDeOrcamento, type BaseDeOrcamento } from "@/components/orcamentos/ConstrutorDeOrcamento";
 import { DocumentoDeOrcamento } from "@/components/orcamentos/DocumentoDeOrcamento";
@@ -22,23 +22,22 @@ import { useEnquantoAberto } from "@/hooks/useEnquantoAberto";
 import { useToast } from "@/hooks/use-toast";
 import { REGISTRADO_POR, totalDoItem, type OrcamentoComRelacoes } from "@/lib/api/orcamentos";
 import { nomeDoContato } from "@/lib/contato-formato";
-import { totaisDoOrcamento } from "@/lib/orcamento-calculo";
+import { totaisDoOrcamento, type TipoDeItem } from "@/lib/orcamento-calculo";
 import { diasDeValidade } from "@/lib/orcamento-modelos";
-import { clienteDoOrcamento, codigoDoOrcamento, situacaoDe } from "@/lib/orcamento-resumo";
-
-/** O link que o cliente abre: do endereço atual, para valer em produção, prévia e desenvolvimento. */
-const linkPublico = (token: string) => `${window.location.origin}/o/${token}`;
+import { clienteDoOrcamento, codigoDoOrcamento, linkDoOrcamento, situacaoDe } from "@/lib/orcamento-resumo";
 
 const conteudoDe = (o: OrcamentoComRelacoes) => ({
   titulo: o.titulo,
   itens: (o.itens ?? []).map((i) => ({
     produto_id: i.produto_id, nome: i.nome, descricao: i.descricao, unidade: i.unidade,
     preco_unit: Number(i.preco_unit), quantidade: Number(i.quantidade), desconto: Number(i.desconto),
+    tipo: i.tipo as TipoDeItem, escolhido: i.escolhido,
   })),
   validade_dias: diasDeValidade(o.valido_ate),
   desconto: Number(o.desconto) || 0,
   condicoes: o.condicoes ?? null,
   observacoes: o.observacoes,
+  mensagem: o.mensagem, pedir_assinatura: o.pedir_assinatura, pagamento: o.pagamento,
 });
 
 /**
@@ -81,7 +80,7 @@ export function useAcoesDeOrcamento({ dealId, contactId, aoCriar, aoExcluir }: {
   );
 
   const copiarLink = async (o: OrcamentoComRelacoes) => {
-    const link = linkPublico(o.token);
+    const link = linkDoOrcamento(o.token);
     try {
       await navigator.clipboard.writeText(link);
       toast({ title: "Link copiado" });
@@ -96,6 +95,7 @@ export function useAcoesDeOrcamento({ dealId, contactId, aoCriar, aoExcluir }: {
     ...(o.decidido_em ? [] : [{ rotulo: "Editar", icone: <Pencil aria-hidden="true" />, onSelect: () => editar(o) }]),
     { rotulo: "Duplicar", icone: <Copy aria-hidden="true" />, onSelect: () => novo({ ...conteudoDe(o), moeda: o.moeda, contact_id: o.contact_id, deal_id: o.deal_id }) },
     { rotulo: "Copiar link", icone: <Link2 aria-hidden="true" />, onSelect: () => void copiarLink(o) },
+    { rotulo: "Ver como o cliente", icone: <Eye aria-hidden="true" />, onSelect: () => { window.open(linkDoOrcamento(o.token), "_blank", "noopener"); } },
     { rotulo: "Ver documento", icone: <FileText aria-hidden="true" />, onSelect: () => setDocumento(o) },
     ...(o.contact?.email ? [{ rotulo: "Enviar por e-mail", icone: <Mail aria-hidden="true" />, onSelect: () => setEmail(o) }] : []),
     ...(o.decidido_em
@@ -146,7 +146,7 @@ export function useAcoesDeOrcamento({ dealId, contactId, aoCriar, aoExcluir }: {
         open={!!email} onOpenChange={(o) => { if (!o) setEmail(null); }}
         defaultTo={noEmail?.contact?.email ?? ""} defaultContactId={noEmail?.contact_id ?? undefined} defaultDealId={noEmail?.deal_id ?? undefined}
         defaultSubject={noEmail ? `Orçamento ${noEmail.titulo || codigoDoOrcamento(noEmail.numero)}` : ""}
-        defaultBody={noEmail ? `Olá, {{primeiro_nome}}.\n\nSegue o orçamento que preparamos para você:\n${linkPublico(noEmail.token)}\n\nQualquer dúvida, é só responder este e-mail.\n\n{{dono_nome}}` : ""}
+        defaultBody={noEmail ? `Olá, {{primeiro_nome}}.\n\nSegue o orçamento que preparamos para você:\n${linkDoOrcamento(noEmail.token)}\n\nQualquer dúvida, é só responder este e-mail.\n\n{{dono_nome}}` : ""}
         onSent={() => { setEmail(null); if (noEmail?.status === "rascunho") void marcarEnviado(noEmail); }}
       />
     </>
@@ -232,7 +232,7 @@ function VerDocumento({ orcamento, aoFechar, nomeDoResponsavel }: {
             marca,
             destinatario: { cliente: clienteDoOrcamento(o).nome, contato: pessoa, email: o.contact?.email, telefone: o.contact?.phone },
             responsavel: nomeDoResponsavel(o.owner_id),
-            itens: conteudoDe(o).itens.map((i) => ({ ...i, total: totalDoItem(i) })),
+            itens: conteudoDe(o).itens.filter((i) => i.escolhido !== false).map((i) => ({ ...i, total: totalDoItem(i) })),
             ...totaisDoOrcamento(conteudoDe(o).itens, Number(o.desconto) || 0),
             condicoes: o.condicoes, token: o.token,
           }} />

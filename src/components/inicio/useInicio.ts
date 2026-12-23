@@ -91,9 +91,9 @@ export function useAtividadesDoDia(quais: "atrasadas" | "hoje", dono: string | n
   });
 }
 
-export type OrcamentoSemRetorno = OrcamentoComRelacoes & { motivo: "vence" | "visto" | "nao-aberto" };
+export type OrcamentoSemRetorno = OrcamentoComRelacoes & { motivo: "duvida" | "vence" | "visto" | "nao-aberto" };
 
-/** Enviados que pedem um toque: vence até amanhã, o cliente viu e não respondeu, ou nem abriu. */
+/** Enviados que pedem um toque: o cliente perguntou, vence até amanhã, o cliente viu e não respondeu, ou nem abriu. */
 export function useOrcamentosSemRetorno(dono: string | null) {
   const { orgId } = useOrg();
   return useQuery({
@@ -105,13 +105,14 @@ export function useOrcamentosSemRetorno(dono: string | null) {
       const base = supabase.from("orcamentos")
         .select("*, contact:contacts!orcamentos_contact_id_fkey(*), company:companies!orcamentos_company_id_fkey(*), itens:orcamento_itens(*)")
         .eq("org_id", orgId!).eq("status", "enviado")
-        // A validade cobre o dia inteiro: vence hoje ainda vale.
-        .or(`valido_ate.is.null,valido_ate.gte.${chaveDoDia(new Date())}`);
+        // A validade cobre o dia inteiro: vence hoje ainda vale. Vencido com pergunta aberta também espera resposta.
+        .or(`valido_ate.is.null,valido_ate.gte.${chaveDoDia(new Date())},pergunta_em.not.is.null`);
       const { data, error } = await (dono ? base.or(deQuem(dono)) : base).order("enviado_em", { ascending: false, nullsFirst: false }).limit(100);
       if (error) throw error;
       const amanha = chaveDoDia(new Date(Date.now() + DIA));
-      const peso = { vence: 0, visto: 1, "nao-aberto": 2 };
+      const peso = { duvida: -1, vence: 0, visto: 1, "nao-aberto": 2 };
       return ((data ?? []) as unknown as OrcamentoComRelacoes[]).flatMap((o): OrcamentoSemRetorno[] => {
+        if (o.pergunta_em) return [{ ...o, motivo: "duvida" }];
         if (o.valido_ate && o.valido_ate <= amanha) return [{ ...o, motivo: "vence" }];
         if (o.visto_em) return [{ ...o, motivo: "visto" }];
         return o.enviado_em && o.enviado_em < ha(DIAS_SEM_ABRIR) ? [{ ...o, motivo: "nao-aberto" }] : [];

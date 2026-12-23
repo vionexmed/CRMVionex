@@ -4,6 +4,7 @@
  *
  * `org_id` vai em toda consulta mesmo assim, pelo índice.
  */
+import { totaisDoOrcamento } from "../orcamento/conta.ts";
 import { diaDe } from "./texto.ts";
 
 // deno-lint-ignore no-explicit-any
@@ -304,7 +305,7 @@ export const CONSULTAS: Ferramenta[] = [
     description: "Orçamentos, com situação, total e se o cliente já abriu.",
     input_schema: objeto({ situacao: { type: "string", enum: ["rascunho", "enviado", "aprovado", "recusado"] }, texto: texto("Parte do título"), contato_id: texto("Só deste contato"), negocio_id: texto("Só deste negócio"), limite: LIMITE }),
     fazer: async (f, e) => {
-      let q = comBusca(f.sessao.from("orcamentos").select("id, numero, titulo, status, moeda, desconto, valido_ate, enviado_em, visto_em, visualizacoes, motivo_recusa, owner_id, contact:contacts!orcamentos_contact_id_fkey(id, first_name, last_name), itens:orcamento_itens(quantidade, preco_unit, desconto)", { count: "exact" }).eq("org_id", f.org), ["titulo"], comoTexto(e.texto));
+      let q = comBusca(f.sessao.from("orcamentos").select("id, numero, titulo, status, moeda, desconto, valido_ate, enviado_em, visto_em, visualizacoes, pergunta_em, motivo_recusa, owner_id, contact:contacts!orcamentos_contact_id_fkey(id, first_name, last_name), itens:orcamento_itens(quantidade, preco_unit, desconto, escolhido)", { count: "exact" }).eq("org_id", f.org), ["titulo"], comoTexto(e.texto));
       const situacao = ["rascunho", "enviado", "aprovado", "recusado"].find((s) => s === e.situacao);
       if (situacao) q = q.eq("status", situacao);
       if (comoId(e.contato_id)) q = q.eq("contact_id", e.contato_id);
@@ -312,8 +313,8 @@ export const CONSULTAS: Ferramenta[] = [
       const { data, count } = await q.order("numero", { ascending: false }).limit(quantos(e.limite)).throwOnError();
       return {
         total: count, orcamentos: data.map((o: Qualquer) => ({
-          id: o.id, numero: o.numero, titulo: o.titulo, situacao: o.status, total: totalDoOrcamento(o.itens, o.desconto), moeda: o.moeda, valido_ate: o.valido_ate, enviado_em: o.enviado_em,
-          visto_pelo_cliente_em: o.visto_em, vezes_aberto: o.visualizacoes, motivo_da_recusa: resumo(o.motivo_recusa, 200), responsavel: f.nomes.get(o.owner_id ?? "") ?? null, contato: o.contact ? { id: o.contact.id, nome: nome(o.contact) } : null,
+          id: o.id, numero: o.numero, titulo: o.titulo, situacao: o.status, total: totaisDoOrcamento(o.itens ?? [], o.desconto).total, moeda: o.moeda, valido_ate: o.valido_ate, enviado_em: o.enviado_em,
+          visto_pelo_cliente_em: o.visto_em, vezes_aberto: o.visualizacoes, duvida_sem_resposta_desde: o.pergunta_em, motivo_da_recusa: resumo(o.motivo_recusa, 200), responsavel: f.nomes.get(o.owner_id ?? "") ?? null, contato: o.contact ? { id: o.contact.id, nome: nome(o.contact) } : null,
         })),
       };
     },
@@ -341,12 +342,6 @@ export const CONSULTAS: Ferramenta[] = [
     },
   },
 ];
-
-/** A mesma conta de `orcamento-calculo.ts`, da tela. */
-export function totalDoOrcamento(itens: { quantidade: number; preco_unit: number; desconto: number }[] | null, desconto: number): number {
-  const subtotal = (itens ?? []).reduce((s, i) => s + Math.max(0, Number(i.quantidade) * Number(i.preco_unit) - Number(i.desconto)), 0);
-  return Math.round(Math.max(0, subtotal - Number(desconto)) * 100) / 100;
-}
 
 const SO_AVISO = ["mensagem", "equipe"];
 type Lida = { canal: string; contact_id: string | null; de: string | null; para: string | null; direction: string; body: string | null; message_type: string; created_at: string; automatica?: string | null };

@@ -328,8 +328,17 @@ Páginas que se repetiam foram juntadas; os endereços antigos redirecionam em `
 `/settings/email` e `/settings/integrations` são os retornos do OAuth: não renomeie.
 
 - **Orçamentos:** a escrita da resposta é condicionada a `decidido_em is null`, para a equipe
-  e o cliente não se atropelarem. Abrir o link público conta como visto pelo cliente; pelo
-  CRM use "Ver documento".
+  e o cliente não se atropelarem. Quem abre o link logado na empresa que mandou é reconhecido
+  pela sessão (`ehDaEquipe`): não conta visita e não responde.
+- **Orçamento por link:** a regra toda fica em `_shared/orcamento/atender.ts` (a função é só a casca)
+  e a conta em `_shared/orcamento/conta.ts`, a mesma da tela, da página do cliente e do comprovante.
+  Editar é pela RPC `editar_orcamento` (dados e itens numa transação, com a `revisao` que a tela
+  abriu). Item tem `tipo` (incluido, opcional, alternativa) e só soma o que está `escolhido`.
+  `pergunta_em` preenchido é cliente esperando resposta. O que acontece no link vai para
+  `orcamento_eventos`, que avisa a equipe ao vivo (`AvisosDoOrcamento`). A chave Pix é
+  `settings.recebimento`, só o proprietário muda.
+- **Prévia do link no WhatsApp:** `infra/cartao-do-link.ts`, servido por `api/cartao.ts` (Vercel) e
+  `infra/cloudflare/servidor.ts`. Leitor novo entra em `LEITORES_DE_LINK` e no `vercel.json`.
 - **Caixa de e-mail:** a ação vai ao Gmail antes do banco. A lista não traz o corpo.
 - **Conexões:** o segredo nunca vai para a configuração que o navegador lê; tela chama função
   por `chamarFuncao`, que devolve o erro real.

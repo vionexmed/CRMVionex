@@ -1,12 +1,13 @@
 import type { Json } from "@/integrations/supabase/types";
 
-/** As mesmas chaves e os mesmos padrões da migração 20261222180000, que é quem executa. */
-export type ChaveDaAutomacao = "lead_novo" | "negocio_parado" | "negocio_ganho";
+/** As mesmas chaves e os mesmos padrões das migrações 20261222180000 e 20261226100000, que é quem executa. */
+export type ChaveDaAutomacao = "lead_novo" | "negocio_parado" | "negocio_ganho" | "orcamento_aprovado";
 
 export type AjustesDaAutomacao = {
   lead_novo: { tag: string; tirar_tag: boolean; criar_tarefa: boolean; tarefa: string; prazo_horas: number };
   negocio_parado: { dias: number; tarefa: string; por_pessoa: number };
   negocio_ganho: { tarefas: { titulo: string; dias: number }[] };
+  orcamento_aprovado: { usar_total: boolean };
 };
 
 export const AJUSTES_PADRAO: AjustesDaAutomacao = {
@@ -19,6 +20,7 @@ export const AJUSTES_PADRAO: AjustesDaAutomacao = {
       { titulo: "Pedir indicação", dias: 30 },
     ],
   },
+  orcamento_aprovado: { usar_total: true },
 };
 
 /** O que está gravado por cima do padrão. Valor de outro tipo é ignorado, como o banco faz. */

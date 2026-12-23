@@ -34,6 +34,7 @@ export function totalDe(o: OrcamentoComRelacoes): number {
     preco_unit: Number(i.preco_unit),
     quantidade: Number(i.quantidade),
     desconto: Number(i.desconto),
+    escolhido: i.escolhido,
   }));
   return totaisDoOrcamento(itens, Number(o.desconto) || 0).total;
 }
@@ -116,6 +117,9 @@ export function resumirOrcamentos(
     expiramEmBreve,
   };
 }
+
+/** O link que o cliente abre: do endereço atual, para valer em produção, prévia e desenvolvimento. */
+export const linkDoOrcamento = (token: string) => `${window.location.origin}/o/${token}`;
 
 /** A situação como a lista a mostra. */
 export type Situacao = "rascunho" | "enviado" | "aprovado" | "recusado" | "expirado";
