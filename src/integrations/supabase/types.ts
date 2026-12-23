@@ -1629,6 +1629,32 @@ export type Database = {
           },
         ]
       }
+      ia_da_empresa: {
+        Row: {
+          ligada: boolean
+          limite_mensal: number
+          org_id: string
+        }
+        Insert: {
+          ligada?: boolean
+          limite_mensal?: number
+          org_id: string
+        }
+        Update: {
+          ligada?: boolean
+          limite_mensal?: number
+          org_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ia_da_empresa_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: true
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       instagram_app_secrets: {
         Row: {
           app_id: string

@@ -477,6 +477,18 @@ motivo. Teste que grita sem motivo é teste que alguém desliga.
 - O quadro é `@xyflow/react`, só no pedaço desta página. Quem escuta teclado ao lado dele leva a
   classe `nokey`: sem ela, Backspace num botão do painel apaga o bloco escolhido.
 
+## IA para a equipe
+
+- É de plano. `ia_da_empresa.ligada` nasce falso e só a plataforma muda; a tela esconde o botão, mas quem
+  barra é `comIa` (`_shared/assistente/uso.ts`), por onde toda ajuda da IA à equipe tem de passar.
+- A chave é a da plataforma (`ANTHROPIC_API_KEY`), com `limite_mensal` reservado antes da chamada e
+  devolvido se falhar. Empresa com chave própria em `atendente_secrets` usa a dela, sem contar.
+- A função `assistente` lê a conversa e a ficha com a sessão de quem pediu (RLS), nunca com a do servidor.
+  Não envia nem grava: a resposta vai para o campo, e a pessoa revisa.
+- `useAjudaDaIa` guarda um estado por conversa: a resposta chega segundos depois, com outra talvez aberta.
+  Texto escrito durante a espera nunca é substituído.
+- O que o cliente escreveu entra no pedido como dado: tire as marcas (`limpo`) antes.
+
 ## Ligação pelo CRM
 
 - O telefone é da EMPRESA (`telefonia_contas`; chaves em `telefonia_secrets`, que o navegador não

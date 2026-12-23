@@ -2,6 +2,9 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Registrado para poder ser animado: ângulo solto numa variável não faz transição. */
+@property --ia-giro { syntax: "<angle>"; inherits: false; initial-value: 40deg; }
+
 @layer base {
   /* `.vx-claro` repete o tema claro num trecho da página: as telas de acesso são
      sempre claras, mesmo para quem usa o CRM no escuro. */
@@ -636,6 +639,25 @@
   }
   .vx-caixa-de-resposta:focus-within { border-color: hsl(var(--primary)); box-shadow: 0 0 0 3px hsl(var(--primary) / 0.16); }
   .vx-caixa-de-resposta textarea:focus-visible { outline: none; }
+  /* A caixa da IA: um arco-íris gira na borda e vaza em volta. Forte enquanto ela lê; depois se acalma e
+     para, para não gastar bateria à toa. Uma das cores é a da empresa. */
+  .vx-ia { position: relative; isolation: isolate; border: 1px solid transparent; background: hsl(var(--card)) padding-box; }
+  .vx-ia::before, .vx-ia::after {
+    content: ""; position: absolute; z-index: -1; border-radius: inherit; pointer-events: none;
+    background: conic-gradient(from var(--ia-giro), hsl(var(--primary)), hsl(265 90% 68%), hsl(330 95% 66%), hsl(28 98% 62%), hsl(175 75% 50%), hsl(210 98% 62%), hsl(var(--primary)));
+    transition: opacity 600ms var(--motion-estado);
+  }
+  /* O traço nítido fica por baixo do cartão, que cobre o miolo. */
+  .vx-ia::before { inset: -2px; border-radius: calc(var(--radius) + 2px); opacity: 0.75; }
+  .vx-ia::after { inset: -4px; filter: blur(12px); opacity: 0.28; }
+  .vx-ia[data-lendo]::before { opacity: 1; }
+  .vx-ia[data-lendo]::after { opacity: 0.7; }
+  .vx-ia > .vx-ia-miolo { border-radius: inherit; background: hsl(var(--card)); }
+  @media (prefers-reduced-motion: no-preference) {
+    .vx-ia::before, .vx-ia::after { animation: vxGlow 9s ease-out 1; }
+    .vx-ia[data-lendo]::before, .vx-ia[data-lendo]::after { animation: vxGlow 2.4s linear infinite; }
+  }
+  @keyframes vxGlow { to { --ia-giro: 400deg; } }
 
   /* ── Controle segmentado ──────────────────────────────── */
   /* Trilho cinza e a opção escolhida como pastilha branca. */

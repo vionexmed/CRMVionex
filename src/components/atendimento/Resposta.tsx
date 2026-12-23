@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { AlertCircle, Info, Loader2, Send } from "@/components/icones";
+import { AlertCircle, Info, Loader2, Send, Sparkles } from "@/components/icones";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
@@ -8,6 +8,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useModelosDoWhatsApp } from "@/hooks/queries/useAtendimento";
 import { ROTULO_CANAL } from "@/lib/api/atendimento";
 import { mensagemErro } from "@/lib/erro-supabase";
+import { AjudaDaIa } from "./AjudaDaIa";
+import type { AjudaDaConversa } from "./useAjudaDaIa";
 import { janelaDaConversa, modelosUtilizaveis, nomeDoModelo, preencherModelo, type Conversa } from "./conversas";
 
 const ALTURA_MAXIMA = 200;
@@ -15,7 +17,7 @@ const ALTURA_MAXIMA = 200;
 export type EnvioDeModelo = { nome: string; idioma: string; valores: string[] };
 
 /** Campo de resposta: cresce com o texto e guarda um rascunho por conversa. */
-export function Resposta({ conversa, whatsappLivre, rascunho, onRascunho, enviando, erro, onEnviar, onEnviarModelo }: {
+export function Resposta({ conversa, whatsappLivre, rascunho, onRascunho, enviando, erro, onEnviar, onEnviarModelo, ajuda }: {
   conversa: Conversa;
   /** Número conectado por QR code: responde a qualquer hora. */
   whatsappLivre: boolean;
@@ -26,6 +28,8 @@ export function Resposta({ conversa, whatsappLivre, rascunho, onRascunho, envian
   erro: string | null;
   onEnviar: () => void;
   onEnviarModelo: (m: EnvioDeModelo) => Promise<void>;
+  /** Nula quando a empresa não tem a IA no plano. */
+  ajuda: AjudaDaConversa | null;
 }) {
   const campo = useRef<HTMLTextAreaElement>(null);
   const [escolhendoModelo, setEscolhendoModelo] = useState(false);
@@ -42,6 +46,14 @@ export function Resposta({ conversa, whatsappLivre, rascunho, onRascunho, envian
   // No computador, abrir a conversa já deixa pronto para escrever. No toque, não:
   // o teclado cobriria a mensagem que a pessoa abriu para ler.
   useEffect(() => { if (!toque) campo.current?.focus({ preventScroll: true }); }, [conversa.key, toque]);
+
+  // A resposta da IA chegou ao campo: o cursor vai para o fim dela, pronto para ajustar ou enviar.
+  useEffect(() => {
+    const el = campo.current;
+    if (!ajuda?.colocada || !el || toque) return;
+    el.focus({ preventScroll: true });
+    el.setSelectionRange(el.value.length, el.value.length);
+  }, [ajuda?.colocada, toque]);
 
   if (!janela.podeEnviar) {
     return (
@@ -65,6 +77,7 @@ export function Resposta({ conversa, whatsappLivre, rascunho, onRascunho, envian
         {erro && (
           <p role="alert" className="mb-2 flex items-start gap-1.5 text-xs text-destructive"><AlertCircle aria-hidden="true" className="mt-px h-3.5 w-3.5 shrink-0" />Mensagem não enviada. {erro}</p>
         )}
+        {ajuda && <AjudaDaIa conversa={conversa} ajuda={ajuda} />}
         <div className="vx-caixa-de-resposta rounded-lg bg-card">
           <textarea
             ref={campo} value={rascunho} rows={1}
@@ -78,8 +91,14 @@ export function Resposta({ conversa, whatsappLivre, rascunho, onRascunho, envian
             maxLength={conversa.canal === "instagram" ? 1000 : 4000}
             className="block w-full resize-none bg-transparent px-3.5 pb-1 pt-3 text-sm text-foreground outline-none placeholder:text-muted-foreground max-md:text-base"
           />
-          <div className="flex items-center justify-between gap-3 px-2 pb-2 pl-3.5">
-            <span className="truncate text-xs text-muted-foreground">
+          <div className="flex items-center gap-3 p-2 pt-1">
+            {ajuda && (ajuda.colocada !== rascunho || !rascunho) && (
+              <Button variant="ghost" size="sm" className="shrink-0 text-primary max-md:h-10" disabled={!!ajuda.pedindo || enviando}
+                onClick={() => ajuda.pedir(rascunho.trim() ? "melhorar" : "sugerir")}>
+                <Sparkles aria-hidden="true" />{rascunho.trim() ? "Melhorar texto" : "Sugerir resposta"}
+              </Button>
+            )}
+            <span className="min-w-0 flex-1 truncate text-right text-xs text-muted-foreground">
               {toque ? "" : "Enter envia, Shift + Enter quebra a linha"}
             </span>
             <Button onClick={onEnviar} disabled={!rascunho.trim() || enviando} aria-label={`Enviar por ${canal}`} className="min-w-0 max-md:h-10">

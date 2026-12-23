@@ -80,6 +80,8 @@ export function Mensagens({ conversa, nome, eu, nomes, pendentes }: {
     if (!lista.current) return;
     const ro = new ResizeObserver(() => { if (noFim.current) descer(); });
     ro.observe(lista.current);
+    // E o campo de resposta, que cresce com o texto e com a ajuda da IA, encolhe a caixa.
+    if (caixa.current) ro.observe(caixa.current);
     return () => ro.disconnect();
   }, [conversa.key]);
 

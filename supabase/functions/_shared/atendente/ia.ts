@@ -7,7 +7,7 @@ import type { Config } from "./regras.ts";
 export type FalaDaConversa = { quem: "cliente" | "atendente" | "equipe"; texto: string };
 
 const MODELOS: Record<Config["ia"]["modelo"], string> = { melhor: "claude-opus-5-6", equilibrio: "claude-sonnet-5-6", economico: "claude-haiku-5-5" };
-const TONS: Record<Config["ia"]["tom"], string> = {
+export const TONS: Record<Config["ia"]["tom"], string> = {
   cordial: "Cordial e prestativo.", direto: "Direto, frases curtas, sem rodeio.",
   descontraido: "Descontraído, como quem conversa com um conhecido. Um emoji de vez em quando.", formal: "Formal, tratando por senhor ou senhora.",
 };
@@ -31,7 +31,7 @@ export function instrucoes(c: Config, empresa: string): string {
   ].filter(Boolean).join("\n\n");
 }
 
-async function chamar<T>(chave: string, modeloDaEmpresa: Config["ia"]["modelo"], p: { system: string; pedido: string; formato: object; tokens: number }): Promise<T> {
+export async function chamar<T>(chave: string, modeloDaEmpresa: Config["ia"]["modelo"], p: { system: string; pedido: string; formato: object; tokens: number }): Promise<T> {
   // O mais econômico não aceita modelo reserva.
   const reserva = modeloDaEmpresa === "economico" ? {} : { betas: ["server-side-fallback-2026-07-01"], fallbacks: "default" };
   const r = await new Anthropic({ apiKey: chave, timeout: 60_000, maxRetries: 1 }).beta.messages.create({

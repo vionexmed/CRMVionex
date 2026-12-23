@@ -13,6 +13,7 @@ import {
   CANAIS, filtrarConversas, janelaDaConversa, montarConversas, rotuloDaConversa,
   type Conversa, type Fila, type Filtro,
 } from "@/components/atendimento/conversas";
+import { useAjudaDaIa } from "@/components/atendimento/useAjudaDaIa";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 
@@ -143,6 +144,7 @@ export default function Atendimento() {
     const comTexto = Object.entries(rascunhos).filter(([, texto]) => texto.trim());
     guardarRascunho(chaveDosRascunhos, comTexto.length > 0 ? Object.fromEntries(comTexto) : null);
   }, [chaveDosRascunhos, rascunhos]);
+  const ajudaDaIa = useAjudaDaIa(rascunhos, (key, texto) => setRascunhos((r) => ({ ...r, [key]: texto })));
   const [pendentes, setPendentes] = useState<Record<string, EnvioPendente[]>>({});
   const [erros, setErros] = useState<Record<string, string | null>>({});
   const [cadastrando, setCadastrando] = useState(false);
@@ -181,6 +183,7 @@ export default function Atendimento() {
     if (!texto || pendentes[key]?.length) return;
     setRascunhos((r) => ({ ...r, [key]: "" }));
     setErros((x) => ({ ...x, [key]: null }));
+    ajudaDaIa.fechar(key);
     try {
       await enviar(aberta, texto);
     } catch (e) {
@@ -281,6 +284,7 @@ export default function Atendimento() {
             erro={erros[aberta.key] ?? null}
             enviando={!!pendentes[aberta.key]?.length}
             onEnviar={() => void responder()} onEnviarModelo={enviarModelo}
+            ajuda={ajudaDaIa.da(aberta)}
           />
         </>}
       </section>
