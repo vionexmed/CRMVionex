@@ -487,8 +487,26 @@ motivo. Teste que grita sem motivo é teste que alguém desliga.
 - "Não respondeu" sai de `prazo_em`, pelo `pg_cron` `atendente-prazos`, que chama a função
   `atendente` com a chave de serviço do Vault (a mesma do Gmail). Sem o segredo, não dispara.
 - A chave da IA é da empresa (`atendente_secrets`); sem ela, vale a do telefone.
-- O quadro é `@xyflow/react`, só no pedaço desta página. Quem escuta teclado ao lado dele leva a
+- O quadro é `@xyflow/react`, só no pedaço destas páginas. Quem escuta teclado ao lado dele leva a
   classe `nokey`: sem ela, Backspace num botão do painel apaga o bloco escolhido.
+
+## Fluxos do Instagram
+
+- `/atendimento/fluxo/instagram`: vários por empresa, em `instagram_fluxos`, cada um com um `gatilho` (direct,
+  comentário, resposta ao story, marcação, live). O quadro (`Construtor`), `andar` e o teste são os do WhatsApp;
+  `canalDo(fluxo)` diz qual é: com gatilho, é Instagram.
+- Horário, fuso, IA e equipe moram em `atendentes.config` e valem para os dois canais. Quem grava por aqui
+  mescla e não manda `ligado`, senão mexe no fluxo do WhatsApp.
+- Quem só comentou recebe UMA mensagem de texto (`numaMensagemSo`) até responder no direct. É regra da Meta: o
+  segundo envio volta com erro. `antesDaResposta`, em `problemas`, avisa no quadro o que não vai sair.
+- Vários servem: vence o mais específico (`escolherFluxo`), e no empate o mais antigo. `encobertoPor` avisa na lista.
+- `instagram_disparos` reserva o evento antes de agir: a Meta repete o aviso, e a pessoa comenta várias vezes.
+- O eco do nosso envio chega como mensagem da empresa. É `automatica` preenchida que impede que ele pareça gente.
+- Comentário (`message_type` `comment`) nasce lido, não abre a janela de 24 horas e não deixa ninguém "aguardando".
+- A conversa automática do Instagram usa a mesma tabela, com a chave `ig:<id da pessoa>` no lugar do telefone.
+- Repostar no story sem marcar o @ não gera aviso nenhum da Meta: não há o que automatizar.
+- Comentários exigem `instagram_business_manage_comments` (acesso avançado) e os campos `comments` e
+  `live_comments`. Conta conectada antes disso fica com `le_comentarios` falso, e a tela pede para reconectar.
 
 ## IA para a equipe
 

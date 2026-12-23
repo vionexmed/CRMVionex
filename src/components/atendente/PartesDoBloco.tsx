@@ -1,12 +1,13 @@
 import { useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Loader2, Plus, Trash2, Upload } from "@/components/icones";
-import { BotaoDeIcone } from "@/components/padrao";
+import { BotaoDeIcone, Campo } from "@/components/padrao";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
+import { Input } from "@/components/ui/input";
 import { useAcao } from "@/hooks/useAcao";
 import { useOrg } from "@/hooks/useOrg";
-import { ACEITOS, guardarArquivoDoFluxo, type TipoDeArquivo } from "@/lib/api/arquivos-do-fluxo";
-import { LIMITES, novaParte, PARTES, PAUSA_MAXIMA, type Parte, type TipoDeParte } from "@/lib/atendente";
+import { aceitos, guardarArquivoDoFluxo, type TipoDeArquivo } from "@/lib/api/arquivos-do-fluxo";
+import { LIMITES, novaParte, PARTES, PAUSA_MAXIMA, temConteudo, type Canal, type Parte, type TipoDeParte } from "@/lib/atendente";
 import { ArquivoDaParte } from "./ArquivoDaParte";
 import { CampoDeTexto } from "./CampoDeTexto";
 import { TIPOS_DE_PARTE } from "./catalogo";
@@ -16,10 +17,10 @@ import { novoId } from "./operacoes";
 const PAUSAS = [1, 2, 3, 5, 7, PAUSA_MAXIMA];
 
 /** Tudo o que o bloco manda, na ordem em que a pessoa recebe. `mudar(fn)` refaz a lista a partir da atual. */
-export function PartesDoBloco({ partes, mudar, guardados, minimo, compacto }: {
+export function PartesDoBloco({ partes, mudar, guardados, minimo, compacto, canal }: {
   partes: Parte[]; mudar: (fn: (atuais: Parte[]) => Parte[], campo?: string) => void; guardados: string[];
   /** Quantas partes precisam ficar: uma mensagem sem nenhuma não existe. */
-  minimo: number; compacto?: boolean;
+  minimo: number; compacto?: boolean; canal: Canal;
 }) {
   const trocar = (id: string, m: Partial<Parte>, campo?: string) => mudar((ps) => ps.map((p) => (p.id === id ? { ...p, ...m } : p)), campo && `${id}:${campo}`);
   const mover = (i: number, para: number) => mudar((ps) => { const x = [...ps]; const [p] = x.splice(i, 1); x.splice(para, 0, p); return x; });
@@ -45,8 +46,9 @@ export function PartesDoBloco({ partes, mudar, guardados, minimo, compacto }: {
                 {p.tipo === "texto" ? <CampoDeTexto rotulo="Mensagem" valor={p.texto} guardados={guardados} mudar={(texto) => trocar(p.id, { texto }, "texto")} />
                   : p.tipo === "espera" ? <Escolher rotulo="Esperar antes de continuar" valor={String(p.segundos)} mudar={(s) => trocar(p.id, { segundos: Number(s) })}
                     opcoes={[...new Set([...PAUSAS, p.segundos])].sort((a, b) => a - b).map((s) => [String(s), `${s} s`] as const)} />
-                  : <CampoDeArquivo parte={p} tipo={p.tipo} mudar={(m) => trocar(p.id, m)} />}
-                {p.tipo !== "texto" && p.tipo !== "espera" && p.tipo !== "audio" && <CampoDeTexto rotulo="Legenda" linhas={2} valor={p.texto} variaveis={false} mudar={(texto) => trocar(p.id, { texto }, "texto")} />}
+                  : p.tipo === "link" ? <CampoDeLink parte={p} guardados={guardados} mudar={(m, campo) => trocar(p.id, m, campo)} />
+                  : <CampoDeArquivo parte={p} tipo={p.tipo} canal={canal} mudar={(m) => trocar(p.id, m)} />}
+                {(p.tipo === "imagem" || p.tipo === "video" || p.tipo === "arquivo") && <CampoDeTexto rotulo={canal === "instagram" ? "Texto em seguida" : "Legenda"} linhas={2} valor={p.texto} variaveis={false} mudar={(texto) => trocar(p.id, { texto }, "texto")} />}
               </div>
             </li>
           );
@@ -58,7 +60,7 @@ export function PartesDoBloco({ partes, mudar, guardados, minimo, compacto }: {
           <DropdownMenuContent align="start">{PARTES.map((t) => { const { nome, icone: Icone } = TIPOS_DE_PARTE[t]; return <DropdownMenuItem key={t} onSelect={() => acrescentar(t)}><Icone aria-hidden="true" />{nome}</DropdownMenuItem>; })}</DropdownMenuContent>
         </DropdownMenu>
       ) : (
-        <div role="group" aria-label="Acrescentar à mensagem" className="grid grid-cols-3 gap-2">
+        <div role="group" aria-label="Acrescentar à mensagem" className="grid grid-cols-4 gap-2">
           {PARTES.map((t) => {
             const { nome, icone: Icone } = TIPOS_DE_PARTE[t];
             return (
@@ -74,15 +76,29 @@ export function PartesDoBloco({ partes, mudar, guardados, minimo, compacto }: {
   );
 }
 
-function CampoDeArquivo({ parte, tipo, mudar }: { parte: Parte; tipo: TipoDeArquivo; mudar: (m: Partial<Parte>) => void }) {
+function CampoDeLink({ parte, guardados, mudar }: { parte: Parte; guardados: string[]; mudar: (m: Partial<Parte>, campo?: string) => void }) {
+  /** Quem cola "loja.com.br" quer dizer o endereço inteiro. */
+  const completar = () => { const url = parte.caminho.trim(); if (url !== parte.caminho || (url && !/^https?:\/\//i.test(url))) mudar({ caminho: url && !/^https?:\/\//i.test(url) ? `https://${url}` : url }); };
+  return (
+    <>
+      <CampoDeTexto rotulo="Texto acima do botão" linhas={2} valor={parte.texto} guardados={guardados} mudar={(texto) => mudar({ texto }, "texto")} />
+      <Campo rotulo="Nome do botão"><Input value={parte.nome} maxLength={20} placeholder="Abrir" onChange={(e) => mudar({ nome: e.target.value }, "nome")} /></Campo>
+      <Campo rotulo="Endereço" erro={parte.caminho.trim() && !temConteudo({ ...parte, caminho: parte.caminho.replace(/^(?!https?:\/\/)/i, "https://") }) ? "Confira o endereço." : undefined}>
+        <Input type="url" inputMode="url" value={parte.caminho} maxLength={1000} placeholder="https://" onChange={(e) => mudar({ caminho: e.target.value }, "endereco")} onBlur={completar} />
+      </Campo>
+    </>
+  );
+}
+
+function CampoDeArquivo({ parte, tipo, canal, mudar }: { parte: Parte; tipo: TipoDeArquivo; canal: Canal; mudar: (m: Partial<Parte>) => void }) {
   const { orgId } = useOrg();
   const agir = useAcao();
   const campo = useRef<HTMLInputElement>(null);
   const [enviando, setEnviando] = useState(false);
-  const { tipos, ajuda } = ACEITOS[tipo];
+  const { tipos, ajuda } = aceitos(tipo, canal);
   const enviar = async (arquivo: File) => {
     setEnviando(true);
-    await agir(async () => mudar(await guardarArquivoDoFluxo(orgId!, tipo, arquivo)), { erro: "Não foi possível enviar o arquivo" });
+    await agir(async () => mudar(await guardarArquivoDoFluxo(orgId!, tipo, canal, arquivo)), { erro: "Não foi possível enviar o arquivo" });
     setEnviando(false);
   };
   return (

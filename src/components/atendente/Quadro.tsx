@@ -6,14 +6,14 @@ import {
 import "@xyflow/react/dist/base.css";
 import { Plus, TriangleAlert, X } from "@/components/icones";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { LARGURA, saidasDe, temConteudo, type Bloco, type Fluxo, type TipoDeBloco } from "@/lib/atendente";
+import { LARGURA, nomeDoLink, saidasDe, temConteudo, type Bloco, type Fluxo, type Gatilho, type TipoDeBloco } from "@/lib/atendente";
 import { cn } from "@/lib/utils";
-import { ARRASTADO, CATALOGO, DA_PALETA, resumoDoBloco, TIPOS_DE_PARTE } from "./catalogo";
+import { ARRASTADO, CATALOGO, DA_PALETA, GATILHO, resumoDoBloco, TIPOS_DE_PARTE } from "./catalogo";
 import { ArquivoDaParte } from "./ArquivoDaParte";
 import { acrescentar, aoLado, ligar, novoId, remover } from "./operacoes";
 
 type NoDoBloco = Node<{ bloco: Bloco }, "bloco">;
-type Contexto = { avisos: Map<string, string>; trilha: readonly string[]; pessoas: Record<string, string>; ligadas: Set<string>; soltar: (de: string, saida: string) => void; proximo: (de: string, saida: string, botao: HTMLElement) => void };
+type Contexto = { avisos: Map<string, string>; trilha: readonly string[]; nomes: Record<string, string>; gatilho?: Gatilho; ligadas: Set<string>; soltar: (de: string, saida: string) => void; proximo: (de: string, saida: string, botao: HTMLElement) => void };
 const DoQuadro = createContext<Contexto | null>(null);
 const useDoQuadro = () => useContext(DoQuadro)!;
 
@@ -23,7 +23,8 @@ const BALAO = "whitespace-pre-line break-words rounded-lg bg-secondary px-2.5 py
 
 /** O que a pessoa recebe, em miniatura. */
 function Conteudo({ bloco, resumo }: { bloco: Bloco; resumo: string }) {
-  const partes = bloco.partes.filter(temConteudo);
+  // O link aparece mesmo sem endereço: o aviso do bloco diz o que falta.
+  const partes = bloco.partes.filter((p) => temConteudo(p) || p.tipo === "link");
   const pergunta = bloco.tipo === "pergunta";
   const vazio = pergunta ? !resumo : bloco.tipo === "mensagem" ? !partes.length : !resumo;
   return (
@@ -31,6 +32,12 @@ function Conteudo({ bloco, resumo }: { bloco: Bloco; resumo: string }) {
       {partes.map((p) => {
         if (p.tipo === "texto") return <p key={p.id} className={cn(BALAO, "line-clamp-4")}>{p.texto.trim()}</p>;
         const Icone = TIPOS_DE_PARTE[p.tipo].icone;
+        if (p.tipo === "link") return (
+          <div key={p.id} className={BALAO}>
+            {p.texto.trim() && <p className="line-clamp-3">{p.texto.trim()}</p>}
+            <p className={cn("flex items-center justify-center gap-1.5 font-medium text-primary", p.texto.trim() && "mt-1.5 border-t border-border pt-1.5")}><Icone aria-hidden="true" className="h-4 w-4 shrink-0" /><span className="truncate">{nomeDoLink(p)}</span></p>
+          </div>
+        );
         if (p.tipo === "espera") return <p key={p.id} className="flex items-center gap-1.5 px-1 text-xs text-muted-foreground"><Icone aria-hidden="true" className="h-3.5 w-3.5" />Pausa de {p.segundos} s</p>;
         return (
           <div key={p.id} className={cn(BALAO, p.tipo === "imagem" && "p-1.5")}>
@@ -45,10 +52,25 @@ function Conteudo({ bloco, resumo }: { bloco: Bloco; resumo: string }) {
   );
 }
 
+/** O começo de um fluxo do Instagram: com o que dispara e o que responde em público. */
+function Comeco({ gatilho: g, resumo }: { gatilho: Gatilho; resumo: string }) {
+  const publicas = g.tipo === "comentario" ? g.respostas.filter((r) => r.trim()) : [];
+  return (
+    <div className="space-y-1.5 px-3 pb-3">
+      <p className="line-clamp-3 break-words">{resumo}</p>
+      {publicas.length > 0 && <div className={BALAO}>
+        <p className="text-xs text-muted-foreground">Em público{publicas.length > 1 && `, 1 de ${publicas.length}`}</p>
+        <p className="line-clamp-2">{publicas[0].trim()}</p>
+      </div>}
+    </div>
+  );
+}
+
 const BlocoNoQuadro = memo(function BlocoNoQuadro({ id, data: { bloco }, selected }: NodeProps<NoDoBloco>) {
-  const { avisos, trilha, pessoas, ligadas, proximo } = useDoQuadro();
-  const { icone: Icone, nome, cor } = CATALOGO[bloco.tipo];
-  const aviso = avisos.get(id), resumo = resumoDoBloco(bloco, pessoas), saidas = saidasDe(bloco);
+  const { avisos, trilha, nomes, gatilho: doFluxo, ligadas, proximo } = useDoQuadro();
+  const gatilho = bloco.tipo === "inicio" ? doFluxo : undefined;
+  const { icone: Icone, nome, cor } = gatilho ? GATILHO[gatilho.tipo] : CATALOGO[bloco.tipo];
+  const aviso = avisos.get(id), resumo = resumoDoBloco(bloco, nomes, gatilho), saidas = saidasDe(bloco);
   const unica = saidas.length === 1 && !saidas[0].nome;
   const passou = trilha.includes(id), aqui = trilha[trilha.length - 1] === id;
   /** A bolinha se arrasta até outro bloco. Solta, ganha um "+", que cria o próximo já ligado. */
@@ -72,7 +94,7 @@ const BlocoNoQuadro = memo(function BlocoNoQuadro({ id, data: { bloco }, selecte
         <span className="min-w-0 flex-1 truncate font-semibold">{bloco.titulo.trim() || nome}</span>
         {aviso && <span title={aviso}><TriangleAlert aria-label={aviso} className="h-4 w-4 text-warning" /></span>}
       </div>
-      <Conteudo bloco={bloco} resumo={resumo} />
+      {gatilho ? <Comeco gatilho={gatilho} resumo={resumo} /> : <Conteudo bloco={bloco} resumo={resumo} />}
       {unica ? ponto(saidas[0].id, "") : saidas.length > 0 && (
         <ul className="border-t border-border py-1">
           {saidas.map((s) => (
@@ -114,9 +136,9 @@ const ROTULOS = {
 };
 
 /** O quadro: arrastar blocos, puxar setas de uma saída até outro bloco, soltar uma seta no vazio para criar o próximo. */
-export function Quadro({ fluxo, mudar, escolhido, escolher, avisos, trilha, pessoas, aoAbrir }: {
+export function Quadro({ fluxo, mudar, escolhido, escolher, avisos, trilha, nomes, aoAbrir }: {
   fluxo: Fluxo; mudar: (fn: (f: Fluxo) => Fluxo, chave?: string) => void; escolhido: string | null; escolher: (id: string | null) => void;
-  avisos: Map<string, string>; trilha: readonly string[]; pessoas: Record<string, string>; aoAbrir: () => void;
+  avisos: Map<string, string>; trilha: readonly string[]; nomes: Record<string, string>; aoAbrir: () => void;
 }) {
   const { screenToFlowPosition, getViewport, setViewport } = useReactFlow();
 
@@ -146,7 +168,7 @@ export function Quadro({ fluxo, mudar, escolhido, escolher, avisos, trilha, pess
     const r = caixa.current?.getBoundingClientRect(), b = botao.getBoundingClientRect();
     if (r) setSolta({ de, saida, x: b.right - r.left, y: b.top - r.top, em: aoLado(atual.current, de) });
   }, []);
-  const contexto = useMemo(() => ({ proximo, avisos, trilha, pessoas, ligadas: new Set(fluxo.ligacoes.map((l) => `${l.de}:${l.saida}`)), soltar }), [avisos, trilha, pessoas, fluxo.ligacoes, soltar, proximo]);
+  const contexto = useMemo(() => ({ proximo, avisos, trilha, nomes, gatilho: fluxo.gatilho, ligadas: new Set(fluxo.ligacoes.map((l) => `${l.de}:${l.saida}`)), soltar }), [avisos, trilha, nomes, fluxo.gatilho, fluxo.ligacoes, soltar, proximo]);
 
   /** Enquanto arrasta, só o quadro sabe. Ao soltar (ou mover pelas setas do teclado), o fluxo guarda. */
   const aoMexer = (mudancas: NodeChange<NoDoBloco>[]) => {

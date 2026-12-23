@@ -5,17 +5,16 @@
  * redireciona daqui: esta função é chamada por `fetch` com o JWT do CRM no
  * cabeçalho, e um 302 numa chamada de `fetch` não leva a pessoa a lugar algum.
  *
- * OS ESCOPOS, e por que são estes três:
+ * OS ESCOPOS:
  *
  * `instagram_business_basic`            quem é a conta -- @ , nome, foto. Sem
  *                                      isto não há o que mostrar em Integrações.
  * `instagram_business_manage_messages`  ler e responder Direct. É O escopo do
  *                                      canal, e é ele que exige Análise do App.
- * `instagram_business_manage_comments`  NÃO É PEDIDO. Comentário em publicação é
- *                                      outro produto, e pedi-lo faria a tela de
- *                                      consentimento cobrar permissão que o CRM
- *                                      não usa -- que é o mesmo erro do
- *                                      `gmail.readonly` redundante.
+ * `instagram_business_manage_comments`  receber os comentários e responder a eles:
+ *                                      é o que os fluxos que começam por
+ *                                      comentário usam. Sem ela a conta conecta
+ *                                      do mesmo jeito, e só o direct funciona.
  *
  * O CLIENT SECRET NÃO PASSA POR AQUI. Só o client id, que é público por
  * definição -- ele viaja na URL de autorização que o navegador abre. O secret
@@ -29,6 +28,7 @@ import { explicarAusencia, resolverCredencialApp } from "../_shared/instagram/cr
 const SCOPES = [
   "instagram_business_basic",
   "instagram_business_manage_messages",
+  "instagram_business_manage_comments",
 ].join(",");
 
 const json = (corpo: unknown, status = 200) =>

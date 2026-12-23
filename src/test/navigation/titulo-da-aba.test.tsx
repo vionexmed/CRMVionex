@@ -10,7 +10,7 @@ describe("título da aba do navegador", () => {
   afterEach(cleanup);
   it.each([
     ["/", "", "Entrar"], ["/dashboard", "", "Início"], ["/deals", "?visao=list", "Pipeline"], ["/deals/1", "", "Negócio"], ["/contacts/", "?estagio=lead", "Contatos"],
-    ["/inbox", "", "Caixa de e-mail"], ["/atendimento", "", "Atendimento"], ["/atendimento/fluxo", "", "Fluxo automático"], ["/team", "", "Equipe"],
+    ["/inbox", "", "Caixa de e-mail"], ["/atendimento", "", "Atendimento"], ["/atendimento/fluxo", "", "Fluxo automático"], ["/atendimento/fluxo/instagram", "", "Fluxos do Instagram"], ["/atendimento/fluxo/instagram/1", "", "Fluxo do Instagram"], ["/team", "", "Equipe"],
     ["/settings", "?aba=pipelines", "Funis e etapas"], ["/settings/integrations", "?aba=webhooks", "API e webhooks"], ["/o/abc", "", "Orçamento"], ["/nada", "", "Página não encontrada"],
   ])("%s%s é “%s”", (rota, busca, nome) => expect(nomeDaPagina(rota, busca, true)).toBe(nome));
   it("toda rota do App tem nome", () => {

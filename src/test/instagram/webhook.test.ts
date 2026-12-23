@@ -167,6 +167,32 @@ describe("o que não é mensagem", () => {
   });
 });
 
+describe("comentários e botões", () => {
+  const comentou = (value: Record<string, unknown>, field = "comments") => lerWebhook({ object: "instagram", entry: [{ id: CONTA, changes: [{ field, value }] }] })[0];
+  const dela = { id: "c1", text: "Quero", from: { id: PESSOA, username: "ana" }, media: { id: "p1", media_product_type: "FEED" } };
+
+  it("comentário traz quem, em que publicação e o texto", () => {
+    expect(comentou(dela)).toMatchObject({ tipo: "comentario", conta: CONTA, pessoa: PESSOA, username: "ana", idComentario: "c1", publicacao: "p1", texto: "Quero", aoVivo: false });
+    expect(comentou(dela, "live_comments")).toMatchObject({ tipo: "comentario", aoVivo: true });
+  });
+  it("no anúncio, a publicação é a original", () => {
+    expect(comentou({ ...dela, media: { id: "anuncio", original_media_id: "p1" } })).toMatchObject({ publicacao: "p1" });
+  });
+  /** Responder ao próprio comentário seria responder a si mesmo, para sempre. */
+  it.each([
+    ["da própria conta", { ...dela, from: { id: CONTA, username: "loja" } }],
+    ["da própria conta, com outro número", { ...dela, from: { id: "999", self_ig_scoped_id: "999" } }],
+    ["resposta a outro comentário", { ...dela, parent_id: "c0" }],
+    ["sem autor", { id: "c1", text: "oi" }],
+  ])("comentário %s é ignorado", (_n, valor) => { expect(comentou(valor).tipo).toBe("ignorado"); });
+  it("tocar num botão vale como escrever o nome dele", () => {
+    const [pronta] = lerWebhook(payload([deEla({ mid: "m", text: "Quero sim", quick_reply: { payload: "x" } })]));
+    expect(pronta).toMatchObject({ tipo: "mensagem", texto: "Quero sim", toque: true });
+    const [postback] = lerWebhook(payload([{ sender: { id: PESSOA }, recipient: { id: CONTA }, postback: { mid: "m", title: "Começar", payload: "x" } }]));
+    expect(postback).toMatchObject({ tipo: "mensagem", direcao: "inbound", texto: "Começar", toque: true });
+  });
+});
+
 describe("descrição de conteúdo sem texto", () => {
   /**
    * Sem isto a conversa mostra linhas vazias, e linha vazia parece defeito da

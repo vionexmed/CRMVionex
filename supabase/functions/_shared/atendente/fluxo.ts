@@ -4,18 +4,21 @@
  * e o teste da tela andam pelo MESMO caminho.
  */
 import { contemPalavra, estaAberto, lista, MAXIMO_POR_DIA, normalizar, objeto, preencher, um } from "./base.ts";
+import { lerGatilho, pediuDeProposito, vemDeComentario, type Gatilho } from "./gatilho.ts";
 import type { Config } from "./regras.ts";
 
 export const TIPOS = ["inicio", "mensagem", "pergunta", "ia", "condicao", "acao", "equipe"] as const;
 export type TipoDeBloco = (typeof TIPOS)[number];
 /** Uma saída que a empresa cria. `quando` explica à IA (ou lista palavras) que resposta cai aqui. */
 export type Caminho = { id: string; nome: string; quando: string };
-export const PARTES = ["texto", "imagem", "video", "audio", "arquivo", "espera"] as const;
+export const PARTES = ["texto", "imagem", "video", "audio", "arquivo", "link", "espera"] as const;
 export type TipoDeParte = (typeof PARTES)[number];
-/** Uma coisa que o bloco manda, na ordem. `caminho` é onde o arquivo está guardado; `texto` é a legenda dele. */
+/** Uma coisa que o bloco manda, na ordem. `caminho` é onde o arquivo está guardado, e `texto` a legenda dele. No link: o endereço, o nome do botão e o texto acima. */
 export type Parte = { id: string; tipo: TipoDeParte; texto: string; caminho: string; nome: string; segundos: number };
-export type Condicao = "aberto" | "lead" | "primeira";
-export type Acao = "tag" | "responsavel" | "tarefa";
+/** `segue`: a pessoa segue o perfil da empresa. Só o Instagram conta. */
+export type Condicao = "aberto" | "lead" | "primeira" | "segue";
+/** `negocio`: põe a pessoa numa etapa do funil. */
+export type Acao = "tag" | "responsavel" | "tarefa" | "negocio";
 export type Bloco = {
   id: string; tipo: TipoDeBloco; x: number; y: number;
   /** O nome que a empresa deu ao bloco. Só ela vê. */
@@ -32,7 +35,10 @@ export type Bloco = {
   condicao: Condicao; acao: Acao; valor: string;
 };
 export type Ligacao = { de: string; saida: string; para: string };
-export type Fluxo = { blocos: Bloco[]; ligacoes: Ligacao[] };
+/** `gatilho`: só nos fluxos do Instagram. No WhatsApp, qualquer mensagem começa. */
+export type Fluxo = { blocos: Bloco[]; ligacoes: Ligacao[]; gatilho?: Gatilho };
+export type Canal = "whatsapp" | "instagram";
+export const canalDo = (f: Fluxo): Canal => (f.gatilho ? "instagram" : "whatsapp");
 
 export const LIMITES = { blocos: 80, caminhos: 8, partes: 10 } as const;
 /** Segundos: mais que isso num bloco, e quem espera acha que ninguém vai responder. */
@@ -49,8 +55,10 @@ function emPartes(b: Bloco): Bloco {
   if (b.tipo !== "mensagem" || (!b.texto && b.partes.length)) return b;
   return { ...b, texto: "", partes: b.partes.length ? b.partes : [novaParte("texto", "t", { texto: b.texto })] };
 }
-/** O que a parte manda de verdade. Texto em branco e arquivo por enviar não mandam nada. */
-export const temConteudo = (p: Parte) => (p.tipo === "texto" ? !!p.texto.trim() : p.tipo === "espera" || !!p.caminho);
+const ENDERECO = /^https?:\/\/[^\s/]+\.[^\s]+$/i;
+/** O que a parte manda de verdade. Texto em branco, link sem endereço e arquivo por enviar não mandam nada. */
+export const temConteudo = (p: Parte) => (p.tipo === "texto" ? !!p.texto.trim() : p.tipo === "link" ? ENDERECO.test(p.caminho) : p.tipo === "espera" || !!p.caminho);
+export const nomeDoLink = (p: Pick<Parte, "nome">) => p.nome.trim().slice(0, 20).trim() || "Abrir";
 const partesDe = (gravadas: unknown): Parte[] => {
   const vistas = new Set<string>();
   return lista(PARTE, gravadas, LIMITES.partes).map((p): Parte => ({ ...p, tipo: um(p.tipo, PARTES), segundos: Math.min(PAUSA_MAXIMA, Math.max(1, Math.round(p.segundos))) }))
@@ -61,7 +69,7 @@ export function lerFluxo(gravado: unknown): Fluxo {
   const g = objeto(gravado);
   const vistos = new Set<string>();
   const blocos = lista(VAZIO, g.blocos, LIMITES.blocos).map((b): Bloco => emPartes({
-    ...b, tipo: um(b.tipo, ["mensagem", ...TIPOS]), condicao: um(b.condicao, ["aberto", "lead", "primeira"]), acao: um(b.acao, ["tag", "responsavel", "tarefa"]),
+    ...b, tipo: um(b.tipo, ["mensagem", ...TIPOS]), condicao: um(b.condicao, ["aberto", "lead", "primeira", "segue"]), acao: um(b.acao, ["tag", "responsavel", "tarefa", "negocio"]),
     espera: Math.min(ESPERA_MAXIMA, Math.max(0, Math.round(b.espera))),
     partes: partesDe(b.partes),
     caminhos: lista({ id: "", nome: "", quando: "" }, b.caminhos, LIMITES.caminhos).filter((c) => c.id),
@@ -74,13 +82,13 @@ export function lerFluxo(gravado: unknown): Fluxo {
     if (!saidas.get(l.de)?.has(l.saida) || !saidas.has(l.para) || l.para === "inicio" || usadas.has(chave)) return false;
     return usadas.add(chave);
   });
-  return { blocos, ligacoes };
+  return { blocos, ligacoes, ...(g.gatilho ? { gatilho: lerGatilho(g.gatilho) } : {}) };
 }
 
 /** 90 → "1 h 30 min". */
 export const duracao = (min: number) => [min >= 60 ? `${Math.floor(min / 60)} h` : "", min % 60 ? `${min % 60} min` : ""].filter(Boolean).join(" ");
 
-const SIM_NAO: Record<Condicao, [string, string]> = { aberto: ["Aberto", "Fechado"], lead: ["Lead novo", "Já é cliente"], primeira: ["Primeira conversa", "Já conversou antes"] };
+const SIM_NAO: Record<Condicao, [string, string]> = { aberto: ["Aberto", "Fechado"], lead: ["Lead novo", "Já é cliente"], primeira: ["Primeira conversa", "Já conversou antes"], segue: ["Segue o perfil", "Não segue"] };
 /** Por onde se sai de um bloco, de cima para baixo. */
 export function saidasDe(b: Bloco): { id: string; nome: string }[] {
   const caminhos = b.caminhos.map((c) => ({ id: c.id, nome: c.nome.trim() || "Sem nome" }));
@@ -102,18 +110,22 @@ export type Situacao = {
   /** Nunca houve conversa com esta pessoa antes desta mensagem. */
   primeira: boolean;
   automaticasHoje: number; respostasDaIaHoje: number;
+  /** Segue o perfil no Instagram. Nulo: ainda não dá para saber, e conta como quem não segue. */
+  segue?: boolean | null;
 };
 /** Onde a conversa parou. `bloco` nulo: ainda não começou, ou terminou em `terminouEm`. */
 export type Estado = { bloco: string | null; erros: number; dados: Record<string, string>; terminouEm: Date | null };
 export const ESTADO_NOVO: Estado = { bloco: null, erros: 0, dados: {}, terminouEm: null };
 export type Entrada = { tipo: "mensagem"; texto: string } | { tipo: "prazo" };
 export type Passo = {
-  bloco: string; tipo: "texto" | "arquivo" | "espera" | Acao | "nome" | "email";
-  /** Texto: já com as opções numeradas. Arquivo: a legenda. Espera: os segundos. */
+  bloco: string; tipo: "texto" | "arquivo" | "espera" | "publico" | Acao | "nome" | "email";
+  /** Texto: já com as opções numeradas. Arquivo: a legenda. Espera: os segundos. Público: a resposta ao comentário. */
   valor: string;
   /** Pergunta com botões: o texto sem a lista e o nome de cada um. */
   botoes?: { texto: string; nomes: string[] };
   arquivo?: { tipo: "imagem" | "video" | "audio" | "arquivo"; caminho: string; nome: string };
+  /** Texto com um botão que abre um endereço. `valor` já traz os dois por extenso, para onde não há botão. */
+  link?: { texto: string; nome: string; url: string };
 };
 /** O que a IA faz por um bloco. O servidor chama a Anthropic; a tela chama o servidor. */
 export type Ia = {
@@ -134,28 +146,43 @@ export type Andamento = {
 
 const EMAIL = /[^\s@<>(),;]+@[^\s@<>(),;]+\.[a-z]{2,}/i;
 const soNome = (t: string) => t.trim().replace(/^(oi|ol[aá])[,!.\s]+/i, "").replace(/^(o\s+)?(meu nome [eé]|me chamo|pode me chamar de|aqui [eé]( [oa])?|(eu )?sou( [oa])?)\s+/i, "").replace(/[.!]+$/, "").trim().slice(0, 80);
-/** O WhatsApp corta o nome: até 3 opções são botões, de 20 letras; mais que isso é uma lista, de 24. */
-export const letrasDoBotao = (quantos: number) => (quantos <= 3 ? 20 : 24);
-export const nomeDoBotao = (nome: string, quantos: number) => nome.trim().slice(0, letrasDoBotao(quantos)).trim();
+/** O WhatsApp corta o nome: até 3 opções são botões, de 20 letras; mais que isso é uma lista, de 24. No Instagram são sempre 20. */
+export const letrasDoBotao = (quantos: number, canal: Canal = "whatsapp") => (quantos <= 3 || canal === "instagram" ? 20 : 24);
+export const nomeDoBotao = (nome: string, quantos: number, canal: Canal = "whatsapp") => nome.trim().slice(0, letrasDoBotao(quantos, canal)).trim();
 const comOpcoes = (b: Bloco) => {
   const nomes = b.caminhos.map((c) => c.nome.trim()).filter(Boolean);
   return b.opcoes && nomes.length ? `${b.texto.trim()}\n\n${b.caminhos.map((c, i) => `${i + 1}. ${c.nome.trim()}`).join("\n")}` : b.texto;
 };
 
 /** Sem gastar IA: o número da opção ou o nome exato do caminho. Sem IA nenhuma, também as palavras. */
-function caminhoPorTexto(b: Bloco, texto: string, palavras: boolean): Caminho | null {
+function caminhoPorTexto(b: Bloco, texto: string, palavras: boolean, canal: Canal): Caminho | null {
   const t = normalizar(texto).trim();
   const numero = /^(?:opcao |numero |a |o )?(\d)$/.exec(t)?.[1];
   if (numero && b.opcoes) return b.caminhos[Number(numero) - 1] ?? null;
   const exato = b.caminhos.find((c) => t && normalizar(c.nome).trim() === t);
   // O toque no botão volta com o nome cortado.
-  const tocado = exato ?? (b.opcoes ? b.caminhos.find((c) => t && normalizar(nomeDoBotao(c.nome, b.caminhos.length)).trim() === t) : undefined);
+  const tocado = exato ?? (b.opcoes ? b.caminhos.find((c) => t && normalizar(nomeDoBotao(c.nome, b.caminhos.length, canal)).trim() === t) : undefined);
   return tocado ?? (palavras ? b.caminhos.find((c) => contemPalavra(texto, `${c.nome},${c.quando}`)) ?? null : null);
+}
+
+/** Este texto serve de resposta ao bloco em que a conversa está? Pergunta aberta e IA aceitam qualquer um. */
+export const respondeA = (b: Bloco, texto: string, canal: Canal) => b.tipo !== "pergunta" || !b.caminhos.length || !!caminhoPorTexto(b, texto, true, canal);
+
+/**
+ * Quem só comentou ainda não abriu conversa: o Instagram aceita UMA mensagem, de texto, até a pessoa
+ * responder. Junta o que o fluxo diria e deixa de fora arquivos e pausas.
+ */
+export function numaMensagemSo(passos: Passo[]): Passo[] {
+  const textos = passos.filter((p) => p.tipo === "texto"), ultimo = textos.at(-1);
+  if (!ultimo) return passos.filter((p) => p.tipo !== "arquivo" && p.tipo !== "espera");
+  const antes = textos.slice(0, -1).map((p) => p.valor), junto = (t: string) => [...antes, t].join("\n\n");
+  const unica: Passo = { ...ultimo, valor: junto(ultimo.valor), botoes: ultimo.botoes && { ...ultimo.botoes, texto: junto(ultimo.botoes.texto) }, link: ultimo.link && { ...ultimo.link, texto: junto(ultimo.link.texto) } };
+  return passos.flatMap((p) => (p === ultimo ? [unica] : p.tipo === "texto" || p.tipo === "arquivo" || p.tipo === "espera" ? [] : [p]));
 }
 
 export async function andar(c: Config, s: Situacao, antes: Estado, entrada: Entrada, ia: Ia | null): Promise<Andamento> {
   const r: Andamento = { estado: { ...antes, dados: { ...antes.dados } }, passos: [], trilha: [], passar: null, resumo: "", esperaMin: 0, calado: null, erroDaIa: null, falasDaIa: 0 };
-  const e = r.estado, f = c.fluxo;
+  const e = r.estado, f = c.fluxo, canal = canalDo(f);
   const texto = entrada.tipo === "mensagem" ? entrada.texto.trim() : "";
   const dizer = (bloco: string, t: string) => { const x = preencher(t, { ...s, fuso: c.fuso, dados: e.dados }); if (x) r.passos.push({ bloco, tipo: "texto", valor: x }); };
   const trocar = (t: string) => preencher(t, { ...s, fuso: c.fuso, dados: e.dados });
@@ -163,6 +190,7 @@ export async function andar(c: Config, s: Situacao, antes: Estado, entrada: Entr
     for (const p of b.partes.filter(temConteudo)) {
       if (p.tipo === "texto") dizer(b.id, p.texto);
       else if (p.tipo === "espera") r.passos.push({ bloco: b.id, tipo: "espera", valor: String(p.segundos) });
+      else if (p.tipo === "link") { const texto = trocar(p.texto), nome = nomeDoLink(p); r.passos.push({ bloco: b.id, tipo: "texto", valor: [texto, `${nome}: ${p.caminho}`].filter(Boolean).join("\n\n"), link: { texto, nome, url: p.caminho } }); }
       else r.passos.push({ bloco: b.id, tipo: "arquivo", valor: p.tipo === "audio" ? "" : trocar(p.texto), arquivo: { tipo: p.tipo, caminho: p.caminho, nome: p.nome } });
     }
   };
@@ -220,11 +248,14 @@ export async function andar(c: Config, s: Situacao, antes: Estado, entrada: Entr
   let id: string | null;
   if (!parado) {
     if (entrada.tipo === "prazo") return calar("Não havia ninguém esperando.");
-    if (e.terminouEm && s.agora.getTime() - e.terminouEm.getTime() < c.recomecar_horas * 3_600_000) return calar("O fluxo já terminou. A conversa espera a equipe.");
+    if (e.terminouEm && !(f.gatilho && pediuDeProposito(f.gatilho)) && s.agora.getTime() - e.terminouEm.getTime() < c.recomecar_horas * 3_600_000) return calar("O fluxo já terminou. A conversa espera a equipe.");
     Object.assign(e, { bloco: null, erros: 0, dados: {}, terminouEm: null });
     r.trilha.push("inicio");
+    const publicas = f.gatilho?.tipo === "comentario" ? f.gatilho.respostas.filter((x) => x.trim()) : [];
+    if (publicas.length) r.passos.push({ bloco: "inicio", tipo: "publico", valor: trocar(publicas[Math.floor(Math.random() * publicas.length)]) });
     id = destino(f, "inicio", "seguir");
-    if (!id) return calar("O início não está ligado a nenhum bloco.");
+    // Responder só em público também é um fluxo.
+    if (!id) return publicas.length ? terminar() : calar("O início não está ligado a nenhum bloco.");
   } else {
     r.trilha.push(parado.id);
     let saida: string | null;
@@ -233,12 +264,12 @@ export async function andar(c: Config, s: Situacao, antes: Estado, entrada: Entr
       saida = await conversar(parado);
       if (!saida) { r.esperaMin = parado.espera; return r; }
     } else {
-      let caminho = texto ? caminhoPorTexto(parado, texto, !ia) : null;
+      let caminho = texto ? caminhoPorTexto(parado, texto, !ia, canal) : null;
       if (!caminho && texto && ia && parado.caminhos.length) {
         try {
           const escolhido = await ia.escolher({ pergunta: comOpcoes(parado), resposta: texto, caminhos: parado.caminhos });
           caminho = parado.caminhos.find((k) => k.id === escolhido) ?? null;
-        } catch (erro) { r.erroDaIa = erro; caminho = caminhoPorTexto(parado, texto, true); }
+        } catch (erro) { r.erroDaIa = erro; caminho = caminhoPorTexto(parado, texto, true, canal); }
       }
       const email = parado.guardar === "email" ? EMAIL.exec(texto)?.[0] ?? null : null;
       const entendeu = parado.caminhos.length ? !!caminho : parado.guardar !== "email" || !!email;
@@ -278,8 +309,8 @@ export async function andar(c: Config, s: Situacao, antes: Estado, entrada: Entr
     }
     let saida = "seguir";
     if (b.tipo === "mensagem") mandar(b);
-    else if (b.tipo === "acao") { const valor = b.acao === "responsavel" ? b.valor : preencher(b.valor, { ...s, fuso: c.fuso, dados: e.dados }); if (valor) r.passos.push({ bloco: b.id, tipo: b.acao, valor }); }
-    else if (b.tipo === "condicao") saida = (b.condicao === "aberto" ? estaAberto(c, s.agora) : b.condicao === "lead" ? s.lead : s.primeira) ? "sim" : "nao";
+    else if (b.tipo === "acao") { const valor = b.acao === "responsavel" || b.acao === "negocio" ? b.valor : preencher(b.valor, { ...s, fuso: c.fuso, dados: e.dados }); if (valor) r.passos.push({ bloco: b.id, tipo: b.acao, valor }); }
+    else if (b.tipo === "condicao") saida = (b.condicao === "aberto" ? estaAberto(c, s.agora) : b.condicao === "lead" ? s.lead : b.condicao === "segue" ? s.segue === true : s.primeira) ? "sim" : "nao";
     else {
       const x = await conversar(b);
       if (!x) { Object.assign(e, { bloco: b.id, erros: 0 }); r.esperaMin = b.espera; return r; }
@@ -291,22 +322,41 @@ export async function andar(c: Config, s: Situacao, antes: Estado, entrada: Entr
 }
 
 // ---------- conferir ----------
+/** Num fluxo que começa por comentário: os blocos que rodam antes da primeira resposta, e os de quem nunca respondeu. */
+function antesDaResposta(f: Fluxo): { cedo: Set<string>; tarde: Set<string> } {
+  const cedo = new Set<string>(), tarde = new Set<string>();
+  if (!vemDeComentario(f.gatilho)) return { cedo, tarde };
+  const primeiro = destino(f, "inicio", "seguir");
+  if (primeiro) cedo.add(primeiro);
+  for (const id of cedo) {
+    const b = f.blocos.find((x) => x.id === id);
+    if (!b) continue;
+    const espera = b.tipo === "pergunta" || b.tipo === "ia";
+    for (const s of saidasDe(b)) { const para = destino(f, id, s.id); if (para && (!espera || s.id === "sem_resposta")) (espera ? tarde : cedo).add(para); }
+  }
+  return { cedo, tarde };
+}
+const ehArquivo = (p: Parte) => p.tipo === "imagem" || p.tipo === "video" || p.tipo === "audio" || p.tipo === "arquivo";
 /** O que falta para o fluxo funcionar. `bloqueia`: não dá para ligar assim. */
 export function problemas(c: Config, temChave: boolean): { bloco: string; texto: string; bloqueia?: boolean }[] {
-  const { blocos, ligacoes } = c.fluxo;
+  const { blocos, ligacoes, gatilho } = c.fluxo, canal = canalDo(c.fluxo), { cedo, tarde } = antesDaResposta(c.fluxo);
   const lista: { bloco: string; texto: string; bloqueia?: boolean }[] = [];
   const alcancados = new Set(["inicio"]);
   for (const id of alcancados) for (const l of ligacoes) if (l.de === id) alcancados.add(l.para);
   for (const b of blocos) {
     const diz = (texto: string, bloqueia?: boolean) => lista.push({ bloco: b.id, texto, bloqueia });
-    if (b.tipo === "inicio") { if (!destino(c.fluxo, "inicio", "seguir")) diz("Ligue o início ao primeiro bloco.", true); continue; }
+    if (b.tipo === "inicio") { const soEmPublico = gatilho?.tipo === "comentario" && gatilho.respostas.some((x) => x.trim()); if (!destino(c.fluxo, "inicio", "seguir") && !soEmPublico) diz("Ligue o início ao primeiro bloco.", true); continue; }
     if (!alcancados.has(b.id)) { diz("Nenhuma seta chega aqui."); continue; }
-    if (b.tipo === "pergunta" ? !b.texto.trim() : b.tipo === "mensagem" && !b.partes.some((p) => p.tipo !== "espera" && temConteudo(p))) diz(b.tipo === "pergunta" ? "Escreva a pergunta." : "Escreva a mensagem.");
+    if (b.partes.some((p) => p.tipo === "link" && !temConteudo(p))) diz("Falta o endereço do link.");
+    else if (b.tipo === "pergunta" ? !b.texto.trim() : b.tipo === "mensagem" && !b.partes.some((p) => p.tipo !== "espera" && temConteudo(p))) diz(b.tipo === "pergunta" ? "Escreva a pergunta." : "Escreva a mensagem.");
     else if (b.partes.some((p) => p.tipo !== "texto" && !temConteudo(p))) diz("Falta enviar um arquivo.");
-    if (b.tipo === "acao" && !b.valor.trim()) diz(b.acao === "tag" ? "Escreva o nome da tag." : b.acao === "tarefa" ? "Escreva a tarefa." : "Escolha a pessoa.");
+    if (cedo.has(b.id) && b.partes.some((p) => ehArquivo(p) && temConteudo(p))) diz("Quem comentou só recebe texto até responder. Ponha uma pergunta com botão antes do arquivo.");
+    if (cedo.has(b.id) && b.tipo === "condicao" && b.condicao === "segue") diz("O Instagram só diz quem segue depois que a pessoa responde no direct. Ponha uma pergunta antes.");
+    if (tarde.has(b.id) && (b.tipo === "mensagem" || b.tipo === "pergunta" || b.tipo === "ia")) diz("Não chega a quem só comentou: sem resposta ao primeiro direct, o Instagram não deixa mandar outro.");
+    if (b.tipo === "acao" && !b.valor.trim()) diz(b.acao === "tag" ? "Escreva o nome da tag." : b.acao === "tarefa" ? "Escreva a tarefa." : b.acao === "negocio" ? "Escolha a etapa do funil." : "Escolha a pessoa.");
     if (b.caminhos.some((k) => !k.nome.trim())) diz(b.opcoes ? "Há um botão sem nome." : "Há um caminho sem nome.");
     if (b.tipo === "pergunta" && b.opcoes) {
-      const nomes = b.caminhos.map((k) => normalizar(nomeDoBotao(k.nome, b.caminhos.length))).filter((n) => n.trim());
+      const nomes = b.caminhos.map((k) => normalizar(nomeDoBotao(k.nome, b.caminhos.length, canal))).filter((n) => n.trim());
       if (new Set(nomes).size < nomes.length) diz("Dois botões começam com o mesmo nome.");
     }
     if (b.tipo === "condicao" && !saidasDe(b).some((x) => destino(c.fluxo, b.id, x.id))) diz("Nenhum dos dois lados leva a outro bloco.");
@@ -321,7 +371,7 @@ export function problemas(c: Config, temChave: boolean): { bloco: string; texto:
 export const LARGURA = 272;
 export function alturaDe(b: Bloco): number {
   const linhas = (t: string, maximo: number) => Math.min(maximo, t.split("\n").reduce((n, l) => n + Math.max(1, Math.ceil(l.length / 32)), 0));
-  const partes = b.partes.reduce((n, p) => n + (p.tipo === "texto" ? linhas(p.texto, 4) * 20 + 16 : p.tipo === "imagem" && p.caminho ? 112 + (p.texto ? 36 : 0) : 36) + 6, 0);
+  const partes = b.partes.reduce((n, p) => n + (p.tipo === "texto" ? linhas(p.texto, 4) * 20 + 16 : p.tipo === "imagem" && p.caminho ? 112 + (p.texto ? 36 : 0) : p.tipo === "link" && p.texto ? linhas(p.texto, 3) * 20 + 48 : 36) + 6, 0);
   const saidas = saidasDe(b);
   return 52 + partes + (b.tipo === "mensagem" ? 0 : linhas(b.texto.trim(), 4) * 20 + 16) + 12 + (saidas.length === 1 && !saidas[0].nome ? 0 : saidas.length * 32 + 8);
 }
@@ -353,9 +403,10 @@ export function organizar(f: Fluxo): Fluxo {
 }
 
 // ---------- modelos ----------
-const montar = (blocos: Bloco[], setas: string): Fluxo => organizar({
+export const montar = (blocos: Bloco[], setas: string, gatilho?: Gatilho): Fluxo => organizar({
+  ...(gatilho ? { gatilho } : {}),
   blocos: [novoBloco("inicio", "inicio"), ...blocos],
-  ligacoes: setas.trim().split(/\s*\n\s*/).map((l) => { const [de, saida, para] = l.split(" "); return { de, saida, para }; }),
+  ligacoes: setas.trim().split(/\s*\n\s*/).filter(Boolean).map((l) => { const [de, saida, para] = l.split(" "); return { de, saida, para }; }),
 });
 export const MODELOS: { id: string; nome: string; descricao: string; fluxo: Fluxo }[] = [
   {

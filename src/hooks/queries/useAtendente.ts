@@ -8,6 +8,7 @@ import type { Config } from "@/lib/atendente";
 const chaves = {
   config: (org: string) => ["atendente", org, "config"] as const,
   estado: (org: string) => ["atendente", org, "estado"] as const,
+  noInstagram: (org: string) => ["atendente", org, "instagram"] as const,
   conversa: (org: string, telefone: string) => ["atendente", org, "conversa", telefone] as const,
 };
 
@@ -26,6 +27,15 @@ export function useEstadoDoAtendente() {
   return useQuery({
     queryKey: chaves.estado(orgId ?? ""), enabled: !!orgId, staleTime: 60_000,
     queryFn: async () => (await supabase.rpc("estado_do_atendente", { _org_id: orgId! }).throwOnError()).data?.[0] ?? null,
+  });
+}
+
+/** Há algum fluxo do Instagram ligado? A lista só quem administra lê; isto, qualquer pessoa da equipe. */
+export function useTemFluxoNoInstagram(ativo: boolean) {
+  const { orgId } = useOrg();
+  return useQuery({
+    queryKey: chaves.noInstagram(orgId ?? ""), enabled: !!orgId && ativo, staleTime: 60_000,
+    queryFn: async () => (await supabase.rpc("tem_fluxo_no_instagram", { _org_id: orgId! }).throwOnError()).data ?? false,
   });
 }
 
@@ -50,7 +60,7 @@ export function useChaveDaIa() {
   });
 }
 
-/** Se a equipe assumiu ou devolveu esta conversa. `telefone` já na forma canônica. */
+/** Se a equipe assumiu ou devolveu esta conversa. `telefone` já na forma canônica; no Instagram, `ig:` e o id da pessoa. */
 export function useConversaDoAtendente(telefone: string | null) {
   const { orgId } = useOrg();
   return useQuery({

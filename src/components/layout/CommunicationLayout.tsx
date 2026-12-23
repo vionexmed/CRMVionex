@@ -2,6 +2,7 @@ import { Suspense, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Link, Navigate, Outlet, useLocation } from "react-router-dom";
 import { Pencil } from "@/components/icones";
+import { CanalDoFluxo } from "@/components/atendente/CanalDoFluxo";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
 import { emailsKeys } from "@/hooks/queries/useEmails";
@@ -54,6 +55,7 @@ export function CommunicationLayout() {
   /** `null` enquanto ninguém abriu: depois disso fica montado, para a janela fechar com a animação. */
   const [escrevendo, setEscrevendo] = useState<boolean | null>(null);
   // No celular, a conversa ou o e-mail aberto toma a tela toda, com o próprio voltar.
+  const noFluxo = pathname.startsWith("/atendimento/fluxo");
   const lendo = /[?&](thread|mensagem)=/.test(search);
   return (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
@@ -61,14 +63,16 @@ export function CommunicationLayout() {
         <h1 className="vx-titulo-painel max-md:sr-only">Atendimento</h1>
         <nav aria-label="Partes do Atendimento" className="flex h-full gap-6 overflow-x-auto">
           {PARTES.filter((p) => isAdmin || !p.admin).map((p) => (
-            <Link key={p.para} to={p.para} aria-current={pathname === p.para ? "page" : undefined}
+            <Link key={p.para} to={p.para} aria-current={pathname === p.para || (noFluxo && p.para === "/atendimento/fluxo") ? "page" : undefined}
               className="vx-aba inline-flex h-full items-center whitespace-nowrap px-0.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring">
               {p.rotulo}
             </Link>
           ))}
         </nav>
         {pathname === "/inbox" && <Button variant="outline" className="ml-auto shrink-0" onClick={() => setEscrevendo(true)}><Pencil aria-hidden="true" />Novo e-mail</Button>}
+        {noFluxo && <CanalDoFluxo className="ml-auto max-md:hidden" />}
       </header>
+      {/^\/atendimento\/fluxo(\/instagram)?\/?$/.test(pathname) && <div data-fiel className="shrink-0 border-b border-border bg-card px-4 py-2 md:hidden"><CanalDoFluxo /></div>}
       <div data-traco className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"><Outlet /></div>
       {escrevendo !== null && (
         <Suspense fallback={null}>

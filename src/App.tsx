@@ -36,6 +36,8 @@ const DealDetail       = lazyChunk(PAGINAS.DealDetail);
 const Activities       = lazyChunk(PAGINAS.Activities);
 const Inbox            = lazyChunk(() => import("./pages/Inbox"));
 const FluxoAutomatico  = lazyChunk(() => import("./pages/FluxoAutomatico"));
+const FluxosDoInstagram = lazyChunk(() => import("./pages/FluxosDoInstagram"));
+const FluxoDoInstagram = lazyChunk(() => import("./pages/FluxoDoInstagram"));
 const MyEmail          = lazyChunk(() => import("./pages/MyEmail"));
 const Atendimento      = lazyChunk(PAGINAS.Atendimento);
 const Reports          = lazyChunk(PAGINAS.Reports);
@@ -167,7 +169,11 @@ const App = () => (
                       redirecionamento APAGARIA. Saiu da barra lateral; o cabeçalho
                       de Atendimento leva até ela, e o link salvo continua valendo. */}
                   <Route path="/inbox" element={<SuspenseRoute><Inbox /></SuspenseRoute>} />
-                  <Route element={<RequireAdmin />}><Route path="/atendimento/fluxo" element={<SuspenseRoute><FluxoAutomatico /></SuspenseRoute>} /></Route>
+                  <Route element={<RequireAdmin />}>
+                    <Route path="/atendimento/fluxo" element={<SuspenseRoute><FluxoAutomatico /></SuspenseRoute>} />
+                    <Route path="/atendimento/fluxo/instagram" element={<SuspenseRoute><FluxosDoInstagram /></SuspenseRoute>} />
+                    <Route path="/atendimento/fluxo/instagram/:id" element={<SuspenseRoute><FluxoDoInstagram /></SuspenseRoute>} />
+                  </Route>
                 </Route>
 
                 {/* Marketing virou aba de Relatórios; o link antigo continua chegando. */}

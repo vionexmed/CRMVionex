@@ -1,12 +1,34 @@
 /**
- * O que a tela do fluxo pede ao servidor (só quem administra): guardar a chave da IA e fazer, no
- * teste, a parte que é dela. E o que o relógio do banco pede: seguir as conversas sem resposta.
+ * O que a tela do fluxo pede ao servidor (só quem administra): guardar a chave da IA, listar as
+ * publicações do Instagram e fazer, no teste, a parte que é da IA. E o que o relógio do banco pede:
+ * seguir as conversas sem resposta e renovar o acesso ao Instagram.
  */
 import { cobrar } from "../_shared/atendente/atender.ts";
 import { chaveDaIaServe, conversarComIa, escolherCaminho, motivoDaIa, type FalaDaConversa } from "../_shared/atendente/ia.ts";
 import type { Caminho } from "../_shared/atendente/fluxo.ts";
 import { lerConfig } from "../_shared/atendente/regras.ts";
+import { publicacoesDe, renovarToken } from "../_shared/instagram/api.ts";
+import { cobrarNoInstagram } from "../_shared/instagram/atender.ts";
+import { contaDoInstagram } from "../_shared/instagram/contato.ts";
 import { banco, cors, entrar, json } from "../_shared/telefonia/resposta.ts";
+
+/** O acesso do Instagram dura 60 dias, e a Meta só renova o que ainda vale e tem mais de um dia. */
+async function renovarInstagram(db: ReturnType<typeof banco>) {
+  const dia = 24 * 3_600_000;
+  const { data } = await db.from("instagram_secrets").select("connection_id, access_token, instagram_connections!inner(is_active)")
+    .eq("instagram_connections.is_active", true).lt("expires_at", new Date(Date.now() + 20 * dia).toISOString()).lt("updated_at", new Date(Date.now() - dia).toISOString()).limit(200).throwOnError();
+  for (const s of (data ?? []) as { connection_id: string; access_token: string }[]) {
+    const r = await renovarToken(s.access_token);
+    if (r.ok) {
+      await db.from("instagram_secrets").update({ access_token: r.token, expires_at: new Date(Date.now() + (r.expiraEm ?? 60 * 86_400) * 1000).toISOString(), updated_at: new Date().toISOString() }).eq("connection_id", s.connection_id).throwOnError();
+      await db.from("instagram_connections").update({ ultimo_erro: null }).eq("id", s.connection_id);
+    } else {
+      console.error("atendente: acesso do Instagram não renovado", r.erro);
+      await db.from("instagram_connections").update({ ultimo_erro: "O acesso ao Instagram está para vencer e não foi renovado. Conecte a conta de novo." }).eq("id", s.connection_id);
+    }
+  }
+  return data?.length ?? 0;
+}
 
 const texto = (v: unknown, maximo: number) => (typeof v === "string" ? v.trim().slice(0, maximo) : "");
 
@@ -16,9 +38,14 @@ Deno.serve(async (req) => {
     // Só o próprio banco, com a chave de serviço.
     if (req.headers.get("Authorization") === `Bearer ${Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")}`) {
       const db = banco();
+      if ((await req.json().catch(() => ({}))).acao === "renovar_instagram") return json({ ok: true, contas: await renovarInstagram(db) });
       const { data } = await db.rpc("vencidas_do_atendente").throwOnError();
       const vencidas = (data ?? []) as { org_id: string; numero: string; contact_id: string | null }[];
-      for (const v of vencidas) await cobrar(db, { orgId: v.org_id, telefone: v.numero, contactId: v.contact_id });
+      for (const v of vencidas) {
+        if (!v.numero.startsWith("ig:")) { await cobrar(db, { orgId: v.org_id, telefone: v.numero, contactId: v.contact_id }); continue; }
+        const conta = await contaDoInstagram(db, { orgId: v.org_id });
+        if (conta) await cobrarNoInstagram(db, conta, { igsid: v.numero.slice(3), contactId: v.contact_id });
+      }
       return json({ ok: true, conversas: vencidas.length });
     }
     const { db, quem } = await entrar(req);
@@ -36,6 +63,12 @@ Deno.serve(async (req) => {
     if (corpo.acao === "remover_chave") {
       await db.from("atendente_secrets").delete().eq("org_id", quem.orgId).throwOnError();
       return json({ ok: true });
+    }
+    if (corpo.acao === "publicacoes") {
+      const conta = await contaDoInstagram(db, { orgId: quem.orgId });
+      if (!conta) return json({ error: "Conecte o Instagram da empresa em Integrações." }, 400);
+      const r = await publicacoesDe(conta);
+      return r.ok ? json({ publicacoes: r.publicacoes }) : json({ error: `O Instagram não mostrou as publicações: ${r.erro}` }, 502);
     }
     if (corpo.acao !== "conversar" && corpo.acao !== "escolher") return json({ error: "Ação desconhecida" }, 400);
 

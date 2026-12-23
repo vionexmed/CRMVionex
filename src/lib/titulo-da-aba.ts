@@ -13,6 +13,7 @@ const FORA_DO_MENU: Record<string, string> = {
   "/accept-invite": "Convite",
   "/inbox": "Caixa de e-mail",
   "/atendimento/fluxo": "Fluxo automático",
+  "/atendimento/fluxo/instagram": "Fluxos do Instagram",
 };
 
 /** O que a aba do navegador mostra em cada endereço. Usa os mesmos nomes do menu e das Configurações. */
@@ -21,6 +22,7 @@ export function nomeDaPagina(pathname: string, busca: string, isAdmin: boolean):
   if (FORA_DO_MENU[rota]) return FORA_DO_MENU[rota];
   if (rota.startsWith("/o/")) return "Orçamento";
   if (rota.startsWith("/deals/")) return "Negócio";
+  if (rota.startsWith("/atendimento/fluxo/instagram/")) return "Fluxo do Instagram";
   if (rota === "/team" || rota === "/settings" || rota.startsWith("/settings/")) return secaoAberta(rota, new URLSearchParams(busca).get("aba"), isAdmin).rotulo;
   return getActiveNavItem(rota)?.label ?? "Página não encontrada";
 }

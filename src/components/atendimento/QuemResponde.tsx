@@ -1,6 +1,6 @@
 import { Bot, UserRound } from "@/components/icones";
 import { Button } from "@/components/ui/button";
-import { useConversaDoAtendente, useEstadoDoAtendente, usePassarConversa } from "@/hooks/queries/useAtendente";
+import { useConversaDoAtendente, useEstadoDoAtendente, usePassarConversa, useTemFluxoNoInstagram } from "@/hooks/queries/useAtendente";
 import { useAcao } from "@/hooks/useAcao";
 import { estaComEquipe } from "@/lib/atendente";
 import { identidadeCanonica, type Conversa } from "./conversas";
@@ -8,8 +8,11 @@ import { identidadeCanonica, type Conversa } from "./conversas";
 /** Quem está com a conversa, o atendente automático ou a equipe, e o botão que troca. Só aparece com ele ligado. */
 export function QuemResponde({ conversa }: { conversa: Conversa }) {
   const { data: atendente } = useEstadoDoAtendente();
-  const vale = conversa.canal === "whatsapp" && !!atendente?.ligado;
-  const telefone = identidadeCanonica("whatsapp", conversa.identidade);
+  const noInstagram = conversa.canal === "instagram";
+  const { data: temFluxo } = useTemFluxoNoInstagram(noInstagram);
+  const vale = noInstagram ? !!temFluxo && !!atendente : !!atendente?.ligado;
+  const identidade = identidadeCanonica(conversa.canal, conversa.identidade);
+  const telefone = noInstagram ? `ig:${identidade}` : identidade;
   const { data: estado, isPending } = useConversaDoAtendente(vale ? telefone : null);
   const passar = usePassarConversa();
   const agir = useAcao();

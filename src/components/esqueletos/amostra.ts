@@ -100,6 +100,13 @@ function doInicio(assunto: unknown, o: string) {
 
 type Fora = { emCache: (chave: Chave) => unknown; eu: string; /** Esta consulta já foi respondida uma vez neste aparelho. */ jaVista: (chave: Chave) => boolean };
 
+const GATILHOS = ["comentario", "direct", "story_mencao", "story_resposta"];
+const fluxoDoInstagram = (i: number): Linha => {
+  const gatilho = { tipo: da(GATILHOS, i), palavras: i % 2 ? "" : "quero, link, preço", publicacoes: [] as string[], respostas: [] as string[] };
+  const bloco = (nome: string, tipo: string, x: number): Linha => ({ id: nome, tipo, x, y: 0, titulo: "", texto: "Mensagem de exemplo", partes: [], opcoes: false, caminhos: [], guardar: "", espera: 0, condicao: "aberto", acao: "tag", valor: "", equipe: "" });
+  return { id: id("fluxo", i), nome: da(["Comentou, recebe o link", "Menu no direct", "Agradecer a marcação", "Respondeu ao story"], i), ligado: i < 2, ultimo_erro: null, gatilho, fluxo: { gatilho, blocos: [bloco("inicio", "inicio", 0), bloco("pessoa", "equipe", 340)], ligacoes: [{ de: "inicio", saida: "seguir", para: "pessoa" }] } };
+};
+
 /** A resposta de amostra para uma consulta, ou `undefined` quando a página se vira sem ela. */
 export function amostraDe(chave: Chave, fora: Fora): unknown {
   const [area, , que, qual] = chave;
@@ -140,9 +147,15 @@ export function amostraDe(chave: Chave, fora: Fora): unknown {
     }
     case "atendimento-canais": return { whatsapp: true, instagram: true, whatsappLivre: true };
     case "atendimento-modelos": return [];
-    case "atendente": return null;
+    case "atendente": return que === "instagram" ? true : null;
+    case "instagram-fluxos":
+      if (que === "resumo") return Object.fromEntries(lista(4, (i) => [id("fluxo", i), { fluxo_id: id("fluxo", i), disparos: 120 - i * 25, responderam: 80 - i * 20, ultimo_em: ha(i) }]));
+      if (que === "conta") return { username: "empresa", le_comentarios: true, ultimo_erro: null };
+      if (que === "publicacoes") return [];
+      return que === "um" ? fluxoDoInstagram(0) : lista(4, fluxoDoInstagram);
     case "contacts": {
       if (que === "detail") return undefined;
+      if (que === "ficha-do-atendimento") return { contato: { ...contato(0, o), company: { name: EMPRESAS[0] } }, negocios: [{ ...negocio(0, o), stage: { name: ETAPAS[1] } }], atividades: [atividade(0, o)] };
       if (que === "cidades") return [];
       if (que === "lastActivities") return {};
       if (que === "contagens-das-visoes") return { todos: 64, leads: 22, meus: 19, semResposta: 7 };

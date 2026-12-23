@@ -29,18 +29,11 @@
  */
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
-import { lerWebhook, perfilDe } from "../_shared/instagram/api.ts";
+import { lerWebhook } from "../_shared/instagram/api.ts";
+import { atenderComentario, atenderDirect } from "../_shared/instagram/atender.ts";
+import { acharOuCriarContato, contaDoInstagram } from "../_shared/instagram/contato.ts";
 import { resolverCredencialApp } from "../_shared/instagram/credencial.ts";
-
-type Admin = ReturnType<typeof createClient>;
-
-/** De quem é a mensagem que chegou. */
-type Destino = {
-  orgId: string;
-  conexaoId: string;
-  igUserId: string;
-  accessToken: string;
-};
+import { depois } from "../_shared/telefonia/processar.ts";
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -140,7 +133,7 @@ Deno.serve(async (req) => {
         continue;
       }
 
-      const destino = await resolverDestino(admin, ev.conta);
+      const destino = await contaDoInstagram(admin, { igUserId: ev.conta });
       // Conta que o CRM não conhece. Descartar em silêncio é o certo: o app pode
       // estar assinado em conta que ninguém conectou aqui.
       if (!destino) continue;
@@ -161,6 +154,12 @@ Deno.serve(async (req) => {
         continue;
       }
 
+      // Quem só comentou não vira contato, a não ser que um fluxo responda.
+      if (ev.tipo === "comentario") {
+        void depois(atenderComentario(admin, destino, ev));
+        continue;
+      }
+
       const contactId = await acharOuCriarContato(admin, destino, ev.pessoa);
 
       /*
@@ -174,13 +173,14 @@ Deno.serve(async (req) => {
       /*
        * `onConflict` pela empresa e pelo `mid` é o que torna a reentrega inofensiva. A Meta
        * reentrega quando não recebe 200, e sem isto cada reentrega duplicaria a
-       * mensagem na tela.
+       * mensagem na tela, e o fluxo responderia de novo.
        *
        * Também é o que faz o eco da mensagem que o CRM acabou de enviar
-       * reencontrar a própria linha em vez de criar uma segunda: `instagram-send`
-       * grava o `mid` que a Meta devolveu, e o eco traz o mesmo `mid`.
+       * reencontrar a própria linha em vez de criar uma segunda: quem envia
+       * grava o `mid` que a Meta devolveu, e o eco traz o mesmo `mid`. A linha que já
+       * existe fica como está: ela sabe quem escreveu, e o eco de um botão volta sem texto.
        */
-      await admin.from("instagram_messages").upsert({
+      const { data: gravada, error } = await admin.from("instagram_messages").upsert({
         org_id: destino.orgId,
         connection_id: destino.conexaoId,
         contact_id: contactId,
@@ -192,7 +192,12 @@ Deno.serve(async (req) => {
         message_type: ev.tipoConteudo,
         status: ev.direcao === "inbound" ? "delivered" : "sent",
         raw: ev.bruto,
-      }, { onConflict: "org_id,ig_message_id" });
+      }, { onConflict: "org_id,ig_message_id", ignoreDuplicates: true }).select("id").maybeSingle();
+      if (error) console.error("instagram-webhook: mensagem não gravada", error.message);
+      // Depois de responder à Meta: ela repete o aviso de quem demora.
+      else if (gravada && ev.direcao === "inbound" && ev.tipoConteudo !== "unsupported") {
+        void depois(atenderDirect(admin, destino, { igsid: ev.pessoa, contactId, mensagemId: gravada.id as string, mid: ev.idMensagem, toque: ev.toque }));
+      }
     }
 
     return new Response(JSON.stringify({ ok: true }), {
@@ -222,121 +227,4 @@ async function assinaturaConfere(segredo: string, assinatura: string, corpo: str
   let diff = 0;
   for (let i = 0; i < assinatura.length; i++) diff |= assinatura.charCodeAt(i) ^ esperado.charCodeAt(i);
   return diff === 0;
-}
-
-/**
- * Qual conexão recebeu, e com que token.
- *
- * O token vem junto porque a busca de perfil precisa dele, e buscá-lo depois
- * seria uma segunda ida ao banco por mensagem.
- */
-async function resolverDestino(admin: Admin, igUserId: string): Promise<Destino | null> {
-  const { data: conexao } = await admin
-    .from("instagram_connections")
-    .select("id, org_id, ig_user_id, instagram_secrets(access_token)")
-    .eq("ig_user_id", igUserId)
-    .eq("is_active", true)
-    .maybeSingle();
-
-  if (!conexao) return null;
-
-  /*
-   * O embed devolve array ou objeto conforme a cardinalidade que o PostgREST
-   * inferir, e `instagram_secrets.connection_id` é UNIQUE -- então vem objeto.
-   * Tratar os dois casos porque a diferença é invisível até quebrar em produção.
-   */
-  const seg = conexao.instagram_secrets as
-    | { access_token?: string }
-    | { access_token?: string }[]
-    | null;
-  const token = (Array.isArray(seg) ? seg[0]?.access_token : seg?.access_token) ?? null;
-
-  if (!token) {
-    // Conexão sem segredo é conexão pela metade: dá para gravar a mensagem, mas
-    // não para buscar perfil nem responder. Vale registrar alto.
-    console.error("instagram-webhook: conexão %s sem token", conexao.id);
-    return null;
-  }
-
-  return {
-    orgId: conexao.org_id as string,
-    conexaoId: conexao.id as string,
-    igUserId: conexao.ig_user_id as string,
-    accessToken: token,
-  };
-}
-
-/**
- * Contato pelo IGSID, criando se não existir.
- *
- * Criar automaticamente é certo AQUI e errado no e-mail: quem manda Direct para
- * o perfil da empresa está se apresentando. Um destinatário de e-mail, não.
- *
- * NÃO HÁ CASAMENTO POR TELEFONE OU E-MAIL. O Instagram não entrega nenhum dos
- * dois, então a pessoa que já é contato por outro canal vira um SEGUNDO contato
- * quando escreve pelo Direct. Juntar exigiria adivinhar por nome, e nome é o
- * pior identificador que existe -- há dois "Ana Paula Silva" em qualquer base
- * médica. Preferi dois contatos honestos a uma fusão errada, e a tela de
- * contatos já tem a mesclagem manual.
- */
-async function acharOuCriarContato(
-  admin: Admin,
-  destino: Destino,
-  igsid: string,
-): Promise<string | null> {
-  const { data: achado } = await admin
-    .from("contacts").select("id")
-    .eq("org_id", destino.orgId)
-    .eq("instagram_igsid", igsid)
-    .maybeSingle();
-  if (achado) return achado.id as string;
-
-  const perfil = await perfilDe(
-    { accessToken: destino.accessToken, igUserId: destino.igUserId },
-    igsid,
-  );
-
-  /*
-   * O nome, em ordem de preferência: o que a pessoa pôs no perfil, o @, e por
-   * fim o IGSID. O último é feio e é de propósito -- é melhor um contato
-   * chamado "Instagram 17841..." aparecendo na lista do que uma mensagem
-   * perdida por não haver nome.
-   */
-  const nome = perfil?.nome?.trim() ||
-    (perfil?.username ? `@${perfil.username}` : "") ||
-    `Instagram ${igsid.slice(0, 8)}`;
-
-  // `lifecycle_stage`, NUNCA `status`. O gatilho sync_contact_lifecycle deixa o
-  // status legado mandar no INSERT — a armadilha registrada no CLAUDE.md.
-  const { data: novo, error } = await admin
-    .from("contacts")
-    .insert({
-      org_id: destino.orgId,
-      first_name: nome,
-      instagram_igsid: igsid,
-      instagram_username: perfil?.username ?? null,
-      avatar_url: perfil?.foto ?? null,
-      lifecycle_stage: "lead",
-      metadata: { source: "Instagram Direct" },
-    })
-    .select("id").single();
-
-  if (error) {
-    /*
-     * Corrida: duas mensagens da mesma pessoa nova chegando juntas, as duas sem
-     * achar contato, as duas inserindo. O índice único (org_id, instagram_igsid)
-     * derruba a segunda -- e é isso que se quer, mas a mensagem não pode ser
-     * perdida por causa disso. Relê e usa o que a primeira criou.
-     */
-    const { data: agora } = await admin
-      .from("contacts").select("id")
-      .eq("org_id", destino.orgId)
-      .eq("instagram_igsid", igsid)
-      .maybeSingle();
-    if (agora) return agora.id as string;
-    console.error("instagram-webhook: falhou criar contato", error);
-    return null;
-  }
-
-  return (novo?.id as string) ?? null;
 }

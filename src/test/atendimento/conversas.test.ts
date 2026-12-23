@@ -6,7 +6,7 @@
  */
 import { describe, it, expect } from "vitest";
 import {
-  autorDaMensagem, filtrarConversas, identidadeCanonica, janelaDaConversa, modelosUtilizaveis, montarConversas,
+  autorDaMensagem, filtrarConversas, identidadeCanonica, janelaDaConversa, modelosUtilizaveis, montarConversas, ondeAconteceu,
   prefixoDaUltima, preencherModelo, quandoNaLista, rotuloDaConversa, textoDaMensagem, tituloDoDia,
 } from "@/components/atendimento/conversas";
 import { assuntoDaResposta, corpoEmTexto } from "@/components/email/texto-do-email";
@@ -114,6 +114,16 @@ describe("quando o canal deixa responder", () => {
     expect(ig(48)).toMatchObject({ podeEnviar: true, aviso: expect.stringContaining("atendimento humano") });
     expect(ig(24 * 8).podeEnviar).toBe(false);
     expect(ig(2, null).podeEnviar).toBe(false);
+  });
+
+  it("Instagram: comentar não libera o direct nem espera resposta; responder nele, sim", () => {
+    const comentou = msg({ canal: "instagram", contact_id: "ana", message_type: "comment", texto: "Quero!", created_at: ha(2) });
+    const [so] = montarConversas([comentou, msg({ canal: "instagram", contact_id: "ana", direction: "outbound", message_type: "comment_reply", automatica: "publico", created_at: ha(2) })], { ana: ANA });
+    expect(so.aguardando).toBe(false);
+    expect(janelaDaConversa(so, agora)).toMatchObject({ podeEnviar: false, aviso: expect.stringContaining("só comentou") });
+    expect(so.mensagens.map(ondeAconteceu)).toEqual(["Comentou na publicação", "Resposta pública"]);
+    const [respondeu] = montarConversas([comentou, msg({ canal: "instagram", contact_id: "ana", created_at: ha(1) })], { ana: ANA });
+    expect(respondeu.aguardando).toBe(true); expect(janelaDaConversa(respondeu, agora).podeEnviar).toBe(true);
   });
 
   it("campo bloqueado sempre explica por quê", () => {

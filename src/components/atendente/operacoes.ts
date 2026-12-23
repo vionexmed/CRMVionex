@@ -13,7 +13,7 @@ export function mudarBloco(f: Fluxo, id: string, m: Partial<Bloco>): Fluxo {
   const b = blocos.find((x) => x.id === id);
   const saidas = new Set(b ? saidasDe(b).map((s) => s.id) : []);
   // Caminho apagado leva a seta dele junto.
-  return { blocos, ligacoes: f.ligacoes.filter((l) => l.de !== id || saidas.has(l.saida)) };
+  return { ...f, blocos, ligacoes: f.ligacoes.filter((l) => l.de !== id || saidas.has(l.saida)) };
 }
 
 export function acrescentar(f: Fluxo, tipo: TipoDeBloco, id: string, em: { x: number; y: number }, de?: { bloco: string; saida: string }): Fluxo {
@@ -26,7 +26,7 @@ export function acrescentar(f: Fluxo, tipo: TipoDeBloco, id: string, em: { x: nu
 
 export function remover(f: Fluxo, ids: readonly string[]): Fluxo {
   const fora = new Set(ids.filter((id) => id !== "inicio"));
-  return { blocos: f.blocos.filter((b) => !fora.has(b.id)), ligacoes: f.ligacoes.filter((l) => !fora.has(l.de) && !fora.has(l.para)) };
+  return { ...f, blocos: f.blocos.filter((b) => !fora.has(b.id)), ligacoes: f.ligacoes.filter((l) => !fora.has(l.de) && !fora.has(l.para)) };
 }
 
 export function duplicar(f: Fluxo, id: string, novo: string): Fluxo {

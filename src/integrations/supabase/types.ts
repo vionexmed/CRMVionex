@@ -1769,6 +1769,39 @@ export type Database = {
           },
         ]
       }
+      instagram_fluxos: {
+        Row: {
+          created_at: string
+          fluxo: Json
+          id: string
+          ligado: boolean
+          nome: string
+          org_id: string
+          ultimo_erro: string | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          fluxo: Json
+          id?: string
+          ligado?: boolean
+          nome: string
+          org_id: string
+          ultimo_erro?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          fluxo?: Json
+          id?: string
+          ligado?: boolean
+          nome?: string
+          org_id?: string
+          ultimo_erro?: string | null
+          updated_at?: string
+        }
+        Relationships: []
+      }
       instagram_connections: {
         Row: {
           connected_at: string
@@ -1777,11 +1810,13 @@ export type Database = {
           id: string
           ig_user_id: string
           is_active: boolean
+          le_comentarios: boolean
           org_id: string
           profile_pic_url: string | null
           scope_type: string
           sent_today: number
           sent_today_date: string | null
+          ultimo_erro: string | null
           user_id: string
           username: string | null
           webhook_verify_token: string
@@ -1793,11 +1828,13 @@ export type Database = {
           id?: string
           ig_user_id: string
           is_active?: boolean
+          le_comentarios?: boolean
           org_id: string
           profile_pic_url?: string | null
           scope_type?: string
           sent_today?: number
           sent_today_date?: string | null
+          ultimo_erro?: string | null
           user_id: string
           username?: string | null
           webhook_verify_token?: string
@@ -1809,11 +1846,13 @@ export type Database = {
           id?: string
           ig_user_id?: string
           is_active?: boolean
+          le_comentarios?: boolean
           org_id?: string
           profile_pic_url?: string | null
           scope_type?: string
           sent_today?: number
           sent_today_date?: string | null
+          ultimo_erro?: string | null
           user_id?: string
           username?: string | null
           webhook_verify_token?: string
@@ -1830,6 +1869,7 @@ export type Database = {
       }
       instagram_messages: {
         Row: {
+          automatica: string | null
           body: string | null
           connection_id: string | null
           contact_id: string | null
@@ -1849,6 +1889,7 @@ export type Database = {
           user_id: string | null
         }
         Insert: {
+          automatica?: string | null
           body?: string | null
           connection_id?: string | null
           contact_id?: string | null
@@ -1868,6 +1909,7 @@ export type Database = {
           user_id?: string | null
         }
         Update: {
+          automatica?: string | null
           body?: string | null
           connection_id?: string | null
           contact_id?: string | null
@@ -3562,6 +3604,19 @@ export type Database = {
       definir_quem_altera_pelo_agente: {
         Args: { _quem: string }
         Returns: undefined
+      }
+      resumo_dos_fluxos_do_instagram: {
+        Args: { _org_id: string }
+        Returns: {
+          disparos: number
+          fluxo_id: string
+          responderam: number
+          ultimo_em: string
+        }[]
+      }
+      tem_fluxo_no_instagram: {
+        Args: { _org_id: string }
+        Returns: boolean
       }
       estado_do_atendente: {
         Args: { _org_id: string }

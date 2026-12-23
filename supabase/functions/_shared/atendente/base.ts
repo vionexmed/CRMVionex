@@ -39,10 +39,10 @@ export function estaAberto(c: Pick<Config, "horario" | "fuso">, agora: Date): bo
 
 // ---------- texto ----------
 export const normalizar = (t: string) => ` ${t.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim()} `;
-/** Alguma das palavras, separadas por vírgula, aparece inteira no texto? "pessoa" não casa com "pessoal". */
+/** Alguma das palavras, separadas por vírgula, aparece inteira no texto? "pessoa" não casa com "pessoal". Emoji também vale. */
 export const contemPalavra = (texto: string, palavras: string) => {
   const t = normalizar(texto);
-  return palavras.split(/[,;\n]/).map(normalizar).some((p) => p.trim() !== "" && t.includes(p));
+  return palavras.split(/[,;\n]/).some((p) => { const n = normalizar(p); return n.trim() ? t.includes(n) : p.trim() !== "" && texto.includes(p.trim()); });
 };
 /** `{nome}`, `{empresa}`, `{saudacao}` e o que as perguntas do fluxo guardaram, pelo nome dado a cada uma. */
 export const VARIAVEIS = ["nome", "empresa", "saudacao"] as const;
@@ -55,5 +55,5 @@ export function preencher(texto: string, v: { nome: string; empresa: string; ago
   // Sem o nome, "Olá, {nome}!" vira "Olá!", e não "Olá, !".
   return texto.replace(/(,?[ \t]*)\{([^{}\n]{1,60})\}/g, (_t, antes: string, k: string) => { const x = valores[normalizar(k)]; return x ? antes + x : ""; }).trim();
 }
-/** O primeiro nome, se for nome: o contato criado sem perfil se chama "WhatsApp +55…". */
-export const primeiroNome = (nome: string | null | undefined) => { const n = (nome ?? "").trim().split(/\s+/)[0] ?? ""; return /\d|^whatsapp$/i.test(n) ? "" : n; };
+/** O primeiro nome, se for nome: o contato criado sem perfil se chama "WhatsApp +55…", "Instagram 1784…" ou "@perfil". */
+export const primeiroNome = (nome: string | null | undefined) => { const n = (nome ?? "").trim().split(/\s+/).find((x) => /\p{L}/u.test(x)) ?? ""; return /[\d@]|^(whatsapp|instagram)$/i.test(n) ? "" : n; };

@@ -211,6 +211,10 @@ Deno.serve(async (req) => {
       });
     }
 
+    // Sem a permissão de comentários, o direct funciona e a tela diz o que falta.
+    const { error: erroNaSituacao } = await admin.from("instagram_connections").update({ le_comentarios: assinatura.comentarios, ultimo_erro: null }).eq("id", conexao.id);
+    if (erroNaSituacao) console.error("instagram-oauth-callback: situação não gravada", erroNaSituacao.message);
+
     return responder({
       instagram: "ok",
       ...(perfil?.username ? { conta: perfil.username } : {}),

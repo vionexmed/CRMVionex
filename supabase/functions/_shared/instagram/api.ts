@@ -37,6 +37,18 @@ export type ResultadoEnvio =
 /** O que interessa de um evento do webhook. */
 export type EventoWebhook =
   | {
+    /** Comentário de outra pessoa, direto na publicação ou numa live. */
+    tipo: "comentario";
+    conta: string;
+    pessoa: string;
+    username: string | null;
+    idComentario: string;
+    publicacao: string | null;
+    texto: string;
+    aoVivo: boolean;
+    bruto: unknown;
+  }
+  | {
     tipo: "mensagem";
     /** Id da conta que recebeu — resolve org e conexão. */
     conta: string;
@@ -46,6 +58,8 @@ export type EventoWebhook =
     idMensagem: string | null;
     texto: string | null;
     tipoConteudo: string;
+    /** Tocou num botão, em vez de escrever. */
+    toque: boolean;
     bruto: unknown;
   }
   | { tipo: "lido"; conta: string; pessoa: string }
@@ -72,6 +86,18 @@ type MensagemCrua = {
   }[];
   /** Resposta a story: a Meta manda o story em `reply_to`. */
   reply_to?: { story?: { id?: string; url?: string }; mid?: string };
+  /** Tocou numa das respostas prontas. O `text` traz o nome dela. */
+  quick_reply?: { payload?: string };
+};
+
+type ComentarioCru = {
+  id?: string;
+  text?: string;
+  /** Presente quando é resposta a outro comentário. */
+  parent_id?: string;
+  from?: { id?: string; username?: string; self_ig_scoped_id?: string };
+  /** Num anúncio, `id` é o do anúncio e `original_media_id` o da publicação impulsionada. */
+  media?: { id?: string; original_media_id?: string; media_product_type?: string };
 };
 
 type PayloadInstagram = {
@@ -80,6 +106,7 @@ type PayloadInstagram = {
     /** Id da conta profissional que recebeu. */
     id?: string;
     time?: number;
+    changes?: { field?: string; value?: ComentarioCru }[];
     messaging?: {
       sender?: { id?: string };
       recipient?: { id?: string };
@@ -103,6 +130,82 @@ function mensagemDeErro(json: unknown): string {
 
 function codigoDeErro(json: unknown): number | undefined {
   return (json as { error?: { code?: number } })?.error?.code;
+}
+
+/** O que o Instagram aceita numa mensagem de texto. Em BYTES: acento conta dois, emoji quatro. */
+export const BYTES_DA_MENSAGEM = 1000;
+const bytes = (t: string) => new TextEncoder().encode(t).length;
+
+/** Quebra o texto no que cabe em cada mensagem, de preferência entre parágrafos, frases ou palavras. */
+export function emPedacos(texto: string, limite = BYTES_DA_MENSAGEM): string[] {
+  const partes: string[] = [];
+  let resto = texto.trim();
+  while (bytes(resto) > limite) {
+    let corte = 0, ate = 0;
+    for (const letra of resto) { const b = bytes(letra); if (ate + b > limite) break; ate += b; corte += letra.length; }
+    const cabe = resto.slice(0, corte);
+    const onde = ["\n\n", "\n", ". ", " "].map((s) => { const i = cabe.lastIndexOf(s); return i < 0 ? -1 : i + s.trimEnd().length; }).find((i) => i > corte / 2);
+    const fim = onde ?? corte;
+    partes.push(resto.slice(0, fim).trim());
+    resto = resto.slice(fim).trim();
+  }
+  return resto ? [...partes, resto] : partes;
+}
+
+/** Para quem: a pessoa que já escreveu, ou o autor de um comentário (uma mensagem só, até ele responder). */
+export type Para = { id: string } | { comment_id: string };
+export type MensagemDoInstagram =
+  | { text: string; quick_replies?: { content_type: "text"; title: string; payload: string }[] }
+  | { attachment: { type: "image" | "video" | "audio" | "file"; payload: { url: string } } }
+  | { attachment: { type: "template"; payload: { template_type: "button"; text: string; buttons: { type: "web_url"; url: string; title: string }[] } } };
+
+/** Chama a API com o token no cabeçalho, NUNCA no endereço: endereço acaba nos logs. */
+async function pedir(cred: Credencial, caminho: string, corpo?: unknown): Promise<{ ok: true; json: Record<string, unknown> } | { ok: false; erro: string; codigo?: number }> {
+  try {
+    const resp = await fetch(`${GRAPH}/${caminho}`, {
+      method: corpo === undefined ? "GET" : "POST",
+      headers: { Authorization: `Bearer ${cred.accessToken}`, ...(corpo === undefined ? {} : { "Content-Type": "application/json" }) },
+      ...(corpo === undefined ? {} : { body: JSON.stringify(corpo) }),
+    });
+    const json = await resp.json().catch(() => ({}));
+    return resp.ok ? { ok: true, json } : { ok: false, erro: mensagemDeErro(json), codigo: codigoDeErro(json) };
+  } catch {
+    return { ok: false, erro: "O Instagram não respondeu." };
+  }
+}
+
+/** Uma mensagem do atendimento automático. Sem etiqueta de atendimento humano: ela é só para pessoas. */
+export async function enviarMensagem(cred: Credencial, para: Para, message: MensagemDoInstagram): Promise<ResultadoEnvio & { pessoa?: string }> {
+  const r = await pedir(cred, `${cred.igUserId}/messages`, { recipient: para, message });
+  if (r.ok === false) return r;
+  return { ok: true, idMensagem: (r.json.message_id as string | undefined) ?? null, pessoa: r.json.recipient_id as string | undefined };
+}
+
+/** Responde em público, embaixo do comentário. */
+export async function responderComentario(cred: Credencial, idComentario: string, texto: string): Promise<ResultadoEnvio> {
+  const r = await pedir(cred, `${idComentario}/replies`, { message: texto });
+  return r.ok === false ? r : { ok: true, idMensagem: (r.json.id as string | undefined) ?? null };
+}
+
+/** Segue o perfil da empresa? Nulo quando o Instagram não diz: ele só conta de quem já escreveu. */
+export async function seguePerfil(cred: Credencial, igsid: string): Promise<boolean | null> {
+  const r = await pedir(cred, `${igsid}?fields=is_user_follow_business`);
+  return r.ok && typeof r.json.is_user_follow_business === "boolean" ? r.json.is_user_follow_business : null;
+}
+
+export type PublicacaoDoPerfil = { id: string; legenda: string; foto: string | null; tipo: string; quando: string | null };
+/** As últimas publicações do perfil, para escolher em quais o fluxo vale. */
+export async function publicacoesDe(cred: Credencial): Promise<{ ok: true; publicacoes: PublicacaoDoPerfil[] } | { ok: false; erro: string }> {
+  const r = await pedir(cred, "me/media?fields=id,caption,media_type,media_product_type,media_url,thumbnail_url,timestamp&limit=48");
+  if (r.ok === false) return r;
+  type Midia = { id?: string; caption?: string; media_type?: string; media_product_type?: string; media_url?: string; thumbnail_url?: string; timestamp?: string };
+  return {
+    ok: true,
+    publicacoes: ((r.json.data ?? []) as Midia[]).filter((m) => m.id).map((m) => ({
+      id: m.id!, legenda: (m.caption ?? "").trim().slice(0, 140), foto: m.thumbnail_url ?? (m.media_type === "VIDEO" ? null : m.media_url ?? null),
+      tipo: m.media_product_type === "REELS" ? "Reel" : m.media_type === "CAROUSEL_ALBUM" ? "Carrossel" : "Publicação", quando: m.timestamp ?? null,
+    })),
+  };
 }
 
 /**
@@ -193,15 +296,14 @@ export async function perfilDe(
  * WhatsApp -- é por isso que aqui é uma chamada explícita no fim do fluxo de
  * conexão, e não algo que se supõe configurado no painel da Meta.
  */
-export async function assinarWebhook(cred: Credencial): Promise<{ ok: boolean; erro?: string }> {
-  const resp = await fetch(
-    `${GRAPH}/${cred.igUserId}/subscribed_apps?subscribed_fields=messages`,
-    { method: "POST", headers: { Authorization: `Bearer ${cred.accessToken}` } },
-  );
-  if (!resp.ok) {
-    return { ok: false, erro: mensagemDeErro(await resp.json().catch(() => ({}))) };
-  }
-  return { ok: true };
+export async function assinarWebhook(cred: Credencial): Promise<{ ok: boolean; comentarios: boolean; erro?: string }> {
+  const assinar = (campos: string) => pedir(cred, `${cred.igUserId}/subscribed_apps?subscribed_fields=${campos}`, {});
+  if ((await assinar("messages,messaging_postbacks,comments,live_comments")).ok) return { ok: true, comentarios: true };
+  // Sem a permissão de comentários, a Meta recusa a lista inteira. O direct não pode ir junto.
+  const soMensagens = await assinar("messages,messaging_postbacks");
+  if (soMensagens.ok) return { ok: true, comentarios: false };
+  const minimo = await assinar("messages");
+  return minimo.ok === false ? { ok: false, comentarios: false, erro: minimo.erro } : { ok: true, comentarios: false };
 }
 
 /**
@@ -311,6 +413,20 @@ export function lerWebhook(payload: unknown): EventoWebhook[] {
     const conta = entry.id;
     if (!conta) continue;
 
+    for (const c of entry.changes ?? []) {
+      const v = c.value, pessoa = v?.from?.id;
+      if (c.field !== "comments" && c.field !== "live_comments") { eventos.push({ tipo: "ignorado", motivo: `changes:${c.field ?? "?"}` }); continue; }
+      if (!v?.id || !pessoa) { eventos.push({ tipo: "ignorado", motivo: "comentário sem autor" }); continue; }
+      // O que a própria conta escreve também chega. Responder a isso seria responder a si mesmo, para sempre.
+      if (pessoa === conta || v.from?.self_ig_scoped_id) { eventos.push({ tipo: "ignorado", motivo: "comentário da própria conta" }); continue; }
+      // Conversa entre pessoas embaixo de um comentário não é com a empresa.
+      if (v.parent_id) { eventos.push({ tipo: "ignorado", motivo: "resposta a outro comentário" }); continue; }
+      eventos.push({
+        tipo: "comentario", conta, pessoa, username: v.from?.username ?? null, idComentario: v.id,
+        publicacao: v.media?.original_media_id ?? v.media?.id ?? null, texto: v.text ?? "", aoVivo: c.field === "live_comments", bruto: c,
+      });
+    }
+
     for (const m of entry.messaging ?? []) {
       if (m.read) {
         const pessoa = m.sender?.id;
@@ -318,8 +434,17 @@ export function lerWebhook(payload: unknown): EventoWebhook[] {
         continue;
       }
 
-      // Curtida e postback não são mensagem. Entram como ignorados nomeados em
-      // vez de sumirem, para o log dizer o que chegou.
+      // Tocou num botão de uma mensagem antiga: vale como ter escrito o nome dele.
+      if (m.postback && m.sender?.id) {
+        eventos.push({
+          tipo: "mensagem", conta, pessoa: m.sender.id, direcao: "inbound", idMensagem: m.postback.mid ?? null,
+          texto: m.postback.title ?? null, tipoConteudo: "text", toque: true, bruto: m,
+        });
+        continue;
+      }
+
+      // Curtida não é mensagem. Entra como ignorada nomeada em vez de sumir,
+      // para o log dizer o que chegou.
       if (m.reaction) {
         eventos.push({ tipo: "ignorado", motivo: `reaction:${m.reaction.action ?? "?"}` });
         continue;
@@ -350,6 +475,7 @@ export function lerWebhook(payload: unknown): EventoWebhook[] {
         idMensagem: m.message.mid ?? null,
         texto: m.message.text ?? null,
         tipoConteudo: tipoDoConteudo(m.message),
+        toque: !!m.message.quick_reply,
         bruto: m,
       });
     }
@@ -396,6 +522,8 @@ export function descricaoDeConteudo(tipo: string): string {
     ig_reel: "🎬 Reel",
     story_mention: "👤 Mencionou você num story",
     story_reply: "💬 Respondeu ao seu story",
+    template: "🔗 Mensagem com botão",
+    comment: "💬 Comentou",
     unsupported: "Conteúdo não suportado",
   };
   return mapa[tipo] ?? "Mensagem";

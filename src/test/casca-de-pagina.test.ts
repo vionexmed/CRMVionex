@@ -64,6 +64,8 @@ const SEM_CASCA: Record<string, string> = {
   "src/pages/Agente.tsx": "altura cheia",
   // O quadro ocupa a tela e se move por dentro. O título é o do Atendimento.
   "src/pages/FluxoAutomatico.tsx": "altura cheia",
+  "src/pages/FluxosDoInstagram.tsx": "parte do Atendimento",
+  "src/pages/FluxoDoInstagram.tsx": "altura cheia",
 
   // Título editável no lugar: clicar no nome do negócio abre o campo. Não é
   // cabeçalho de página, é um controle.

@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import type { MensagemUnificada } from "@/lib/api/atendimento";
 import { chaveDoDia, formatarHora } from "@/lib/formato";
 import { cn } from "@/lib/utils";
-import { autorDaMensagem, textoDaMensagem, tituloDoDia, type Conversa } from "./conversas";
+import { autorDaMensagem, ondeAconteceu, textoDaMensagem, tituloDoDia, type Conversa } from "./conversas";
 
 /** Envio que ainda não voltou do banco. */
 export type EnvioPendente = { id: string; texto: string; created_at: string };
@@ -22,9 +22,10 @@ function Situacao({ m }: { m: MensagemUnificada }) {
 
 function Bolha({ m, autor, grudada, fecha }: { m: MensagemUnificada; autor: string | null; grudada: boolean; fecha: boolean }) {
   const saiu = m.direction === "outbound";
-  const { texto, apagado } = textoDaMensagem(m);
+  const { texto, apagado } = textoDaMensagem(m), onde = ondeAconteceu(m);
   return (
-    <li className={cn("flex flex-col", saiu ? "items-end" : "items-start", grudada ? "mt-0.5" : "mt-3")}>
+    <li className={cn("flex flex-col", saiu ? "items-end" : "items-start", grudada && !onde ? "mt-0.5" : "mt-3")}>
+      {onde && <span className="mb-1 px-1 text-xs text-muted-foreground">{onde}</span>}
       <div className={cn(
         "max-w-[min(34rem,82%)] whitespace-pre-wrap break-words rounded-2xl px-3.5 py-2 text-sm",
         saiu ? "bg-primary-fill text-primary-foreground" : "border border-border bg-card text-foreground",

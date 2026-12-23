@@ -48,7 +48,7 @@ function useInstagram() {
     enabled: !!orgId,
     queryFn: async () => {
       const { data } = await supabase.from("instagram_connections")
-        .select("id, username, webhook_verify_token")
+        .select("id, username, webhook_verify_token, le_comentarios, ultimo_erro")
         .eq("org_id", orgId!).eq("is_active", true)
         .order("connected_at", { ascending: true }).limit(1).maybeSingle().throwOnError();
       if (!data) return null;
@@ -160,16 +160,16 @@ export function InstagramCard() {
   return (
     <>
       <CartaoDeIntegracao
-        icone={LogoInstagram} nome="Instagram Direct" estado={ligado ? "ativo" : "disponivel"}
-        descricao={isPending && !!orgId ? undefined : ligado ? `@${conexao.username ?? "conta conectada"}` : semCredencial ? "Cadastre o app da Meta uma vez para a empresa" : "Receba e responda as mensagens do perfil"}
-        nota={vencendo && (
+        icone={LogoInstagram} nome="Instagram" estado={ligado ? "ativo" : "disponivel"}
+        descricao={isPending && !!orgId ? undefined : ligado ? `@${conexao.username ?? "conta conectada"}` : semCredencial ? "Cadastre o app da Meta uma vez para a empresa" : "Direct, comentários e stories do perfil"}
+        nota={vencendo ? (
           <BarraDeMensagem tom="atencao">
             {dias <= 0 ? "A autorização venceu" : `A autorização vence em ${dias} ${pluralizar(dias, "dia")} (${formatarData(conexao!.venceEm!)})`}. Reconecte para renovar.
           </BarraDeMensagem>
-        )}
+        ) : conexao?.ultimo_erro ? <BarraDeMensagem tom="perigo">{conexao.ultimo_erro}</BarraDeMensagem> : null}
         acoes={
           <>
-            {vencendo && <Button size="sm" disabled={ocupado} onClick={() => void conectar()}>Reconectar</Button>}
+            {(vencendo || conexao?.ultimo_erro) && <Button size="sm" disabled={ocupado} onClick={() => void conectar()}>Reconectar</Button>}
             {!ligado && !semCredencial && <Button variant="outline" size="sm" disabled={ocupado || !app} onClick={() => void conectar()}>{ocupado ? "Abrindo…" : "Conectar"}<ExternalLink /></Button>}
             <Button variant={ligado || semCredencial ? "outline" : "ghost"} size="sm" onClick={() => abrir("instagram")}><Settings2 />{ligado ? "Gerenciar" : semCredencial ? "Conectar" : "Credenciais"}</Button>
           </>
@@ -177,7 +177,7 @@ export function InstagramCard() {
       />
 
       <PainelDeIntegracao
-        chave="instagram" nome="Instagram Direct" icone={LogoInstagram}
+        chave="instagram" nome="Instagram" icone={LogoInstagram}
         descricao={ligado ? `@${conexao.username ?? "conta conectada"}` : "Mensagens do perfil da empresa"}
         estado={ligado ? "ativo" : "disponivel"}
         rodape={ligado ? (
@@ -195,11 +195,12 @@ export function InstagramCard() {
         {ligado ? (
           <>
             <BarraDeMensagem>O Instagram não deixa a empresa iniciar conversa. O CRM responde quem escreveu, por até 7 dias.</BarraDeMensagem>
+            {!conexao.le_comentarios && <BarraDeMensagem tom="atencao">Para responder comentários, reconecte e autorize “gerenciar comentários”.</BarraDeMensagem>}
             <section className="space-y-3">
               <div>
-                <h3 className="vx-titulo-item">Recebimento de mensagens</h3>
+                <h3 className="vx-titulo-item">Recebimento de mensagens e comentários</h3>
                 <p className="mt-1 text-sm text-muted-foreground">
-                  Em <LinkExterno href="https://developers.facebook.com/apps">developers.facebook.com</LinkExterno>, abra o app, vá em Instagram, Configuração de webhooks. Cole os dois valores e assine o campo <strong className="font-semibold">messages</strong>.
+                  Em <LinkExterno href="https://developers.facebook.com/apps">developers.facebook.com</LinkExterno>, abra o app, vá em Instagram, Configuração de webhooks. Cole os dois valores e assine os campos <strong className="font-semibold">messages</strong>, <strong className="font-semibold">messaging_postbacks</strong>, <strong className="font-semibold">comments</strong> e <strong className="font-semibold">live_comments</strong>.
                 </p>
               </div>
               {[["URL de callback", WEBHOOK], ["Token de verificação", conexao.webhook_verify_token ?? ""]].map(([rotulo, valor]) => (

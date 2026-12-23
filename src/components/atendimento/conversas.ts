@@ -45,7 +45,9 @@ export function identidadeCanonica(canal: CanalAtendimento, identidade: string):
 }
 
 /** Blocos do fluxo que não perguntam nada: a vez de falar continua sendo da equipe. */
-const SO_AVISO: readonly string[] = ["mensagem", "equipe"];
+const SO_AVISO: readonly string[] = ["mensagem", "equipe", "publico"];
+/** Comentar não é escrever para a empresa: não espera resposta no direct, e nem deixa mandar. */
+const ehComentario = (m: MensagemUnificada) => m.message_type === "comment";
 
 /**
  * Junta as mensagens em conversas, da mais recente para a mais antiga.
@@ -68,7 +70,7 @@ export function montarConversas(
     const endereco = identidadeCanonica(m.canal, m.identidade);
     const contactId = m.contact_id ?? donoDoEndereco.get(`${m.canal}:${endereco}`) ?? null;
     const key = `${m.canal}:${contactId ?? endereco}`;
-    const entrada = m.direction === "inbound";
+    const entrada = m.direction === "inbound" && !ehComentario(m);
     let c = mapa.get(key);
     if (!c) {
       c = {
@@ -195,7 +197,7 @@ export function janelaDaConversa(c: Conversa | null, agora = Date.now(), whatsap
       true,
     );
   }
-  if (!c.ultima_entrada_em) return fechada("Ainda não chegou mensagem desta pessoa, e o Instagram só permite responder.");
+  if (!c.ultima_entrada_em) return fechada(c.mensagens.some(ehComentario) ? "Esta pessoa só comentou. O Instagram libera a conversa quando ela responder no direct." : "Ainda não chegou mensagem desta pessoa, e o Instagram só permite responder.");
   if (horas < 24) return aberta();
   if (horas < 24 * 7) return aberta("Passou de 24 horas. A resposta vai marcada como atendimento humano, que o Instagram aceita até 7 dias.");
   return fechada("Passou de 7 dias, e o Instagram não permite mais responder. Retome por WhatsApp ou e-mail.");
@@ -216,6 +218,10 @@ export function descricaoDeAnexo(tipo: string): string {
   return mapa[tipo] ?? "Mensagem sem texto";
 }
 
+/** O que aconteceu fora do direct: sem dizer, a resposta pública parece uma mensagem que só a pessoa leu. */
+const FORA_DO_DIRECT: Record<string, string> = { comment: "Comentou na publicação", comment_reply: "Resposta pública", story_reply: "Respondeu ao seu story", story_mention: "Marcou você no story" };
+export const ondeAconteceu = (m: MensagemUnificada): string | null => (m.texto ? FORA_DO_DIRECT[m.message_type] ?? null : null);
+
 /** `boas_vindas` é o nome técnico; na tela, "Boas vindas". */
 export const nomeDoModelo = (nome: string) => nome.charAt(0).toUpperCase() + nome.slice(1).replace(/_/g, " ");
 
@@ -224,7 +230,7 @@ export function textoDaMensagem(m: MensagemUnificada): { texto: string; apagado:
   const modelo = m.texto?.match(/^\[template:(.+)\]$/)?.[1];
   if (modelo) return { texto: `Modelo enviado: ${nomeDoModelo(modelo)}`, apagado: true };
   // `[image]` é como o WhatsApp registra foto sem legenda.
-  const anexo = m.texto?.match(/^\[(image|video|audio|document|sticker|location|contacts)\]$/)?.[1];
+  const anexo = m.texto?.match(/^\[(image|video|audio|document|file|sticker|location|contacts)\]$/)?.[1];
   if (anexo) return { texto: descricaoDeAnexo(anexo), apagado: true };
   return m.texto ? { texto: m.texto, apagado: false } : { texto: descricaoDeAnexo(m.message_type), apagado: true };
 }
