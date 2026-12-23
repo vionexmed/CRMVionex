@@ -42,7 +42,7 @@ describe("as telas de acesso não mostram o erro cru", () => {
     },
   );
 
-  it("a casca é sempre clara, e o filme ao fundo é só cenário", () => {
+  it("a casca é sempre clara, e o filme na lateral é só cenário", () => {
     const src = semComentarios(readFileSync("src/components/auth/AuthShell.tsx", "utf8"));
     expect(src).toContain("vx-claro");
     // Chega depois do formulário, e se falhar o acesso continua de pé.
@@ -51,7 +51,7 @@ describe("as telas de acesso não mostram o erro cru", () => {
     const filme = semComentarios(readFileSync("src/components/auth/FilmeDoAcesso.tsx", "utf8"));
     // Mudo, fora do leitor de tela, com pausa, e parado para quem pediu menos movimento.
     expect(filme).toMatch(/<video[^>]*muted[^>]*aria-hidden="true"/);
-    expect(filme).toContain("Pausar o vídeo do fundo");
+    expect(filme).toContain("Pausar o vídeo");
     expect(filme).toContain("prefers-reduced-motion: reduce");
     expect(src + filme).not.toMatch(/#[0-9a-fA-F]{6}/);
     // Pesa pouco o bastante para não atrapalhar quem está numa rede ruim.

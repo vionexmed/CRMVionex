@@ -4,29 +4,31 @@ import { MarcaDaPlataforma } from "@/components/layout/Marca";
 import { Input } from "@/components/ui/input";
 import { lazyChunk } from "@/lib/lazy-chunk";
 
-// Depois do formulário: quem veio entrar não espera o fundo.
+// Depois do formulário: quem veio entrar não espera o filme.
 const FilmeDoAcesso = lazyChunk(() => import("@/components/auth/FilmeDoAcesso").then((m) => ({ default: m.FilmeDoAcesso })));
 
 /**
  * A casca das telas de ACESSO: entrar, criar conta, nova senha e aceite de convite.
  *
- * Um cartão branco no centro, com a IA da plataforma trabalhando ao fundo. O filme é só cenário: se não
- * carregar, fica o fundo escuro e nada se perde. Sempre no tema claro (`vx-claro`), também para quem
- * usa o CRM no escuro.
+ * Página branca, formulário à esquerda e, na lateral direita, um filme da plataforma. O filme é só
+ * cenário: não encosta no formulário, some no celular e, se não carregar, fica o fundo escuro. Sempre no
+ * tema claro (`vx-claro`), também para quem usa o CRM no escuro.
  */
 export function AuthShell({ children }: { children: ReactNode }) {
   return (
-    <div className="vx-claro vx-palco relative isolate flex min-h-dvh items-center justify-center px-4 py-10 text-foreground">
-      <CaixaDoFilme><Suspense fallback={null}><FilmeDoAcesso /></Suspense></CaixaDoFilme>
-      <main className="w-full max-w-[440px] rounded-xl bg-card p-7 shadow-janela sm:p-11">
-        <div className="mb-8"><MarcaDaPlataforma /></div>
-        {children}
-      </main>
+    <div className="vx-claro grid min-h-dvh bg-card text-foreground lg:grid-cols-[minmax(26rem,5fr)_6fr]">
+      <div className="flex flex-col px-6 py-8 sm:px-10">
+        <MarcaDaPlataforma className="text-xl" />
+        <main className="m-auto w-full max-w-[360px] py-10">{children}</main>
+      </div>
+      <aside className="vx-palco sticky top-3 m-3 hidden h-[calc(100dvh-1.5rem)] overflow-hidden rounded-2xl lg:block">
+        <CaixaDoFilme><Suspense fallback={null}><FilmeDoAcesso /></Suspense></CaixaDoFilme>
+      </aside>
     </div>
   );
 }
 
-/** O fundo que não carregou (publicação nova, rede ruim) não pode derrubar o acesso. */
+/** O filme que não carregou (publicação nova, rede ruim) não pode derrubar o acesso. */
 class CaixaDoFilme extends Component<{ children: ReactNode }, { falhou: boolean }> {
   state = { falhou: false };
   static getDerivedStateFromError() { return { falhou: true }; }

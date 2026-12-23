@@ -201,9 +201,9 @@ Peças prontas ficam em `src/components/padrao`. Antes de criar outra, procure l
 `ThemeContext` troca a rampa `--marca-N` conforme a escolha da pessoa
 (`src/lib/cores-de-destaque.ts`). Nunca fixe um azul: use `hsl(var(--primary))`.
 
-O login é sempre claro (`.vx-claro` no `AuthShell`), seja qual for o tema salvo. O fundo
-(`FilmeDoAcesso`) é um filme das telas do CRM com dados inventados: não sugere ramo, chega depois do
-formulário, tem botão de pausa e não é baixado no celular.
+O login é sempre claro (`.vx-claro` no `AuthShell`), seja qual for o tema salvo: página branca, formulário à
+esquerda e um filme na lateral direita (`FilmeDoAcesso`). O filme mostra telas do CRM com dados inventados:
+não sugere ramo, chega depois do formulário, tem botão de pausa e não é baixado no celular.
 
 ### A marca da empresa veste o CRM
 

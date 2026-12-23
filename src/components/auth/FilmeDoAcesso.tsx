@@ -7,11 +7,10 @@ const vale = (consulta: string) => window.matchMedia(consulta).matches;
 const poupando = () => (navigator as Navigator & { connection?: { saveData?: boolean } }).connection?.saveData === true;
 
 /**
- * O fundo da entrada: um filme mudo das telas do CRM com a IA trabalhando, em laço, com dados
- * inventados. O cartão de acesso cobre o meio, então a ação do filme fica nos lados.
+ * O filme da entrada: as telas do CRM com a IA trabalhando, mudo e em laço, com dados inventados.
  *
- * Só é baixado onde aparece: no celular o cartão cobre quase tudo, e quem pediu menos movimento ou
- * economia de dados fica com um quadro parado e o botão para ver.
+ * Só é baixado onde aparece: no celular não há lateral, e quem pediu menos movimento ou economia de
+ * dados fica com um quadro parado e o botão para ver.
  */
 export function FilmeDoAcesso() {
   const video = useRef<HTMLVideoElement>(null);
@@ -28,10 +27,10 @@ export function FilmeDoAcesso() {
   return (
     <>
       <video ref={video} src={filme} poster={quadro} muted loop playsInline preload={tocando ? "auto" : "none"} aria-hidden="true" tabIndex={-1}
-        className="vx-filme-do-acesso pointer-events-none fixed inset-0 -z-10 h-full w-full object-cover" />
-      <button type="button" onClick={() => setTocando((t) => !t)} aria-label={tocando ? "Pausar o vídeo do fundo" : "Tocar o vídeo do fundo"}
-        className="absolute bottom-5 right-6 flex h-9 w-9 items-center justify-center rounded-full bg-black/40 text-white transition-colors hover:bg-black/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
-        {tocando ? <Pause aria-hidden="true" className="h-4 w-4" /> : <Play aria-hidden="true" className="h-4 w-4" />}
+        className="vx-filme-do-acesso pointer-events-none absolute inset-0 h-full w-full object-cover object-[56%_50%]" />
+      <button type="button" onClick={() => setTocando((t) => !t)} aria-label={tocando ? "Pausar o vídeo" : "Tocar o vídeo"}
+        className="absolute bottom-4 right-4 flex h-9 w-9 items-center justify-center rounded-full bg-black/40 text-white transition-colors hover:bg-black/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white">
+        {tocando ? <Pause filled aria-hidden="true" className="h-4 w-4" /> : <Play filled aria-hidden="true" className="h-4 w-4" />}
       </button>
     </>
   );
