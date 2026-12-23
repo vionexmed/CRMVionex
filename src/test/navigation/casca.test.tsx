@@ -26,7 +26,7 @@ vi.mock("@/integrations/supabase/client", () => ({ supabase: {
     return q;
   },
 } }));
-vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ isAdmin: true, profile: { name: "Lucas Sapuppo", email: "lucas@example.test", org_id: "org" }, signOut: vi.fn() }) }));
+vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ isAdmin: true, profile: { name: "Pessoa Teste", email: "pessoa@example.test", org_id: "org" }, signOut: vi.fn() }) }));
 vi.mock("@/hooks/useOrg", () => ({ useOrg: () => ({ orgId: "org" }) }));
 vi.mock("@/components/crm/NotificationBell", () => ({ NotificationBell: (): null => null }));
 
@@ -100,7 +100,7 @@ describe("o que é da pessoa e da empresa", () => {
     montar(<AppSidebar onAtalhos={onAtalhos} />);
     fireEvent.keyDown(screen.getByRole("button", { name: /^Conta de / }), { key: "Enter" });
     const menu = await screen.findByRole("menu");
-    expect(within(menu).getByText("lucas@example.test")).toBeVisible();
+    expect(within(menu).getByText("pessoa@example.test")).toBeVisible();
     expect(within(menu).getAllByRole("menuitem").map((i) => i.textContent)).toEqual(["Configurações", "Atalhos de teclado?", "Falar com o suporte", "Sair"]);
     expect(within(menu).getByRole("menuitem", { name: /suporte/i })).toHaveAttribute("href", expect.stringMatching(/^mailto:contato@iabrazil\.com/));
     fireEvent.click(within(menu).getByRole("menuitem", { name: /Atalhos de teclado/ }));
