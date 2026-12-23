@@ -639,17 +639,28 @@
   }
   .vx-caixa-de-resposta:focus-within { border-color: hsl(var(--primary)); box-shadow: 0 0 0 3px hsl(var(--primary) / 0.16); }
   .vx-caixa-de-resposta textarea:focus-visible { outline: none; }
-  /* A caixa da IA: um arco-íris gira na borda e vaza em volta. Forte enquanto ela lê; depois se acalma e
-     para, para não gastar bateria à toa. Uma das cores é a da empresa. */
+  /* A caixa da IA: uma luz com a cor da empresa e os dois tons vizinhos dela gira na borda e
+     vaza em volta. Nunca o arco-íris inteiro. Forte enquanto ela lê; depois se acalma e para, para não gastar bateria à toa. */
   .vx-ia { position: relative; isolation: isolate; border: 1px solid transparent; background: hsl(var(--card)) padding-box; }
   .vx-ia::before, .vx-ia::after {
     content: ""; position: absolute; z-index: -1; border-radius: inherit; pointer-events: none;
-    background: conic-gradient(from var(--ia-giro), hsl(var(--primary)), hsl(265 90% 68%), hsl(330 95% 66%), hsl(28 98% 62%), hsl(175 75% 50%), hsl(210 98% 62%), hsl(var(--primary)));
+    background: conic-gradient(from var(--ia-giro), hsl(var(--marca-80)), hsl(var(--marca-120)) 18%, hsl(var(--marca-140)) 25%, hsl(var(--marca-120)) 32%, hsl(var(--marca-80)) 50%, hsl(var(--marca-120)) 68%, hsl(var(--marca-140)) 75%, hsl(var(--marca-120)) 82%, hsl(var(--marca-80)));
     transition: opacity 600ms var(--motion-estado);
   }
   /* O traço nítido fica por baixo do cartão, que cobre o miolo. */
   .vx-ia::before { inset: -2px; border-radius: calc(var(--radius) + 2px); opacity: 0.75; }
   .vx-ia::after { inset: -4px; filter: blur(12px); opacity: 0.28; }
+  /* Navegador que não calcula cor a partir de outra fica com os tons da própria cor. */
+  @supports (color: hsl(from red h s l)) {
+    .vx-ia {
+      --ia-cor: hsl(var(--marca-80));
+      --ia-antes: hsl(from var(--ia-cor) calc(h - 24) 85% 55%);
+      --ia-depois: hsl(from var(--ia-cor) calc(h + 40) 85% 66%);
+    }
+    .vx-ia::before, .vx-ia::after {
+      background: conic-gradient(from var(--ia-giro), var(--ia-cor), var(--ia-depois) 22%, var(--ia-cor) 45%, var(--ia-antes) 72%, var(--ia-cor));
+    }
+  }
   .vx-ia[data-lendo]::before { opacity: 1; }
   .vx-ia[data-lendo]::after { opacity: 0.7; }
   .vx-ia > .vx-ia-miolo { border-radius: inherit; background: hsl(var(--card)); }
