@@ -133,7 +133,7 @@ troca o papel de quem já é da empresa nem tira ninguém da própria sem confir
 
 ### Endereço que o cliente copia sai de `enderecoPublico`
 
-`/api/<função>` no domínio do CRM, repassado pelo `vercel.json`. Trocar de projeto no Supabase exige trocar
+`/api/<função>` no domínio do CRM, repassado por `infra/cloudflare/servidor.ts` (e pelo `vercel.json`, enquanto ele existir). Trocar de projeto no Supabase exige trocar
 o endereço ali também.
 
 ## WhatsApp e Gmail por empresa
@@ -398,7 +398,7 @@ Use o diretório de scratchpad da sessão.
 npx supabase functions deploy <nome> --project-ref kschuwekbrrwmhzinsrv
 ```
 
-O frontend sobe pela Vercel; **as duas metades não chegam juntas**. Mudança que
+O frontend sobe pela Cloudflare (`wrangler.jsonc`; a Vercel sai quando o domínio novo estiver no ar); **as duas metades não chegam juntas**. Mudança que
 depende das duas precisa de ordem pensada.
 
 Cada função **empacota a própria cópia** de `_shared/*`: mexer em código
