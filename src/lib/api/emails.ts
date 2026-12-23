@@ -65,6 +65,13 @@ export const emailsApi = {
     return (data ?? []).map((e) => e.id);
   },
 
+  /** O texto, em lotes: ids demais numa só consulta estouram o endereço. */
+  corpos: async (ids: string[]): Promise<Record<string, string>> => {
+    const lotes = Array.from({ length: Math.ceil(ids.length / 50) }, (_, i) => ids.slice(i * 50, (i + 1) * 50));
+    const partes = await Promise.all(lotes.map((lote) => supabase.from("emails").select("id, body_html").in("id", lote).throwOnError()));
+    return Object.fromEntries(partes.flatMap((p) => p.data ?? []).map((e) => [e.id, e.body_html ?? ""]));
+  },
+
   update: async (ids: string[], patch: Partial<Pick<Email, "is_read" | "importance" | "snoozed_until">>): Promise<void> => {
     const { error } = await supabase.from("emails").update(patch).in("id", ids);
     if (error) throw error;

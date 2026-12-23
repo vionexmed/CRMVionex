@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowLeft, Clock, Forward, Importante, Loader2, Maximize2, Minimize2, MoreHorizontal, Printer, Reply, ReplyAll, Send, Star, Trash2, X } from "@/components/icones";
-import { emailLimpo } from "@/components/atendimento/documento-do-email";
-import { EmailFormatado } from "@/components/atendimento/EmailFormatado";
-import { assuntoDaResposta } from "@/components/atendimento/conversas";
+import { emailLimpo } from "./documento-do-email";
+import { EmailFormatado } from "./EmailFormatado";
+import { assuntoDaResposta } from "./texto-do-email";
 import { Iniciais } from "@/components/layout/ListaV1";
 import { BarraDeMensagem, BotaoDeIcone, Campo } from "@/components/padrao";
 import { Button } from "@/components/ui/button";
@@ -11,7 +11,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useAuth } from "@/contexts/AuthContext";
-import { useCorposDeEmail } from "@/hooks/queries/useAtendimento";
+import { useCorposDeEmail } from "@/hooks/queries/useEmails";
 import { supabase } from "@/integrations/supabase/client";
 import type { Email } from "@/lib/api/emails";
 import { enderecoValido, separarEnderecos, textoParaHtml } from "@/lib/email-composto";
@@ -165,9 +165,8 @@ export function LeituraDeEmail({ email, nome, minhaConta, ampla, onAmpla, rascun
                 Para {(email.to_emails ?? []).join(", ")}{!!email.cc_emails?.length && <>, cópia para {email.cc_emails.join(", ")}</>}
               </p>
               {email.contact_id && (
-                <p className="mt-1.5 flex gap-4 text-xs">
+                <p className="mt-1.5 text-xs">
                   <Link to={`/contacts?id=${email.contact_id}`} className="text-primary hover:underline">Ver contato</Link>
-                  <Link to={`/atendimento?thread=email:${email.contact_id}`} className="text-primary hover:underline">Ver conversa</Link>
                 </p>
               )}
               {enviado && email.open_count > 0 && <p className="mt-1.5 text-xs text-muted-foreground">Aberto {email.open_count} {pluralizar(email.open_count, "vez", "vezes")}{email.click_count > 0 && `, ${email.click_count} ${pluralizar(email.click_count, "clique")} em links`}</p>}

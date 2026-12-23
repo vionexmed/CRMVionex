@@ -139,7 +139,7 @@ const App = () => (
                 <Route path="/tasks" element={<Navigate to="/activities?tipo=task" replace />} />
                 <Route path="/reports" element={<SuspenseRoute><Reports /></SuspenseRoute>} />
 
-                {/* UMA tela para os três canais (Atendimento). Eram três
+                {/* UMA tela para as conversas (Atendimento). Eram três
                     destinos, e quem atende tinha de adivinhar em qual deles a
                     conversa estava. As rotas antigas de canal -- as de antes e as
                     `/comunicacao/*` viram redirecionamento COM O

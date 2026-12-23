@@ -1,4 +1,4 @@
-import { documentoDoEmail } from "@/components/atendimento/documento-do-email";
+import { documentoDoEmail } from "./documento-do-email";
 import type { Email } from "@/lib/api/emails";
 import { textoParaHtml } from "@/lib/email-composto";
 import { formatarDataHora } from "@/lib/formato";

@@ -6,15 +6,16 @@
  */
 import { describe, it, expect } from "vitest";
 import {
-  assuntoDaResposta, autorDaMensagem, corpoEmTexto, filtrarConversas, identidadeCanonica, janelaDaConversa, modelosUtilizaveis, montarConversas,
+  autorDaMensagem, filtrarConversas, identidadeCanonica, janelaDaConversa, modelosUtilizaveis, montarConversas,
   prefixoDaUltima, preencherModelo, quandoNaLista, rotuloDaConversa, textoDaMensagem, tituloDoDia,
 } from "@/components/atendimento/conversas";
+import { assuntoDaResposta, corpoEmTexto } from "@/components/email/texto-do-email";
 import type { ContatoDoAtendimento, MensagemUnificada } from "@/lib/api/atendimento";
 
 let n = 0;
 const msg = (p: Partial<MensagemUnificada>): MensagemUnificada => ({
   id: `m${++n}`, canal: "whatsapp", contact_id: null, deal_id: null, direction: "inbound", identidade: "5511987654321",
-  texto: "oi", assunto: null, message_type: "text", status: "received", created_at: "2026-09-01T10:00:00Z", lido: true, user_id: null, ...p,
+  texto: "oi", message_type: "text", status: "received", created_at: "2026-09-01T10:00:00Z", lido: true, user_id: null, ...p,
 });
 const ANA: ContatoDoAtendimento = { id: "ana", nome: "Ana Prado", email: "ana@clinica.com", phone: null, instagram_username: null, owner_id: null };
 
@@ -23,9 +24,8 @@ describe("a mesma pessoa é uma conversa só", () => {
     for (const f of ["+55 11 98765-4321", "5511987654321", "551187654321", "(11) 98765-4321", "1187654321"]) {
       expect(identidadeCanonica("whatsapp", f)).toBe("5511987654321");
     }
-    // Fixo não ganha dígito, e e-mail não liga para maiúscula.
+    // Fixo não ganha dígito.
     expect(identidadeCanonica("whatsapp", "551133334444")).toBe("551133334444");
-    expect(identidadeCanonica("email", " Ana@Clinica.com ")).toBe("ana@clinica.com");
   });
 
   it("mensagem anterior ao cadastro entra na conversa do contato", () => {
@@ -39,8 +39,8 @@ describe("a mesma pessoa é uma conversa só", () => {
   });
 
   it("canais diferentes da mesma pessoa continuam separados", () => {
-    const c = montarConversas([msg({ contact_id: "ana" }), msg({ contact_id: "ana", canal: "email", identidade: "ana@clinica.com" })], { ana: ANA });
-    expect(c.map((x) => x.canal).sort()).toEqual(["email", "whatsapp"]);
+    const c = montarConversas([msg({ contact_id: "ana" }), msg({ contact_id: "ana", canal: "instagram", identidade: "17841400000000001" })], { ana: ANA });
+    expect(c.map((x) => x.canal).sort()).toEqual(["instagram", "whatsapp"]);
   });
 });
 
@@ -78,21 +78,21 @@ describe("filtros e busca", () => {
   const lista = montarConversas([
     msg({ contact_id: "ana", texto: "Orçamento do ultrassom", lido: false }),
     msg({ identidade: "5521912345678", direction: "outbound" }),
-    msg({ canal: "email", identidade: "compras@hospital.com", assunto: "Cotação", texto: null }),
+    msg({ canal: "instagram", identidade: "17841400000000002", texto: "Vi a promoção" }),
   ], { ana: ANA });
   const filtrar = (f: Partial<Parameters<typeof filtrarConversas>[1]>) =>
     filtrarConversas(lista, { canal: "todos", fila: "todas", busca: "", ...f }).map(rotuloDaConversa);
 
   it("canal, não lidas e aguardando resposta", () => {
-    expect(filtrar({ canal: "email" })).toEqual(["compras@hospital.com"]);
+    expect(filtrar({ canal: "instagram" })).toEqual(["Instagram (sem nome)"]);
     expect(filtrar({ fila: "nao-lidas" })).toEqual(["Ana Prado"]);
     expect(filtrar({ fila: "aguardando" })).toHaveLength(2);
   });
 
-  it("acha por nome sem acento, por texto, por assunto e por parte do telefone", () => {
+  it("acha por nome sem acento, por texto e por parte do telefone", () => {
     expect(filtrar({ busca: "ANA" })).toEqual(["Ana Prado"]);
     expect(filtrar({ busca: "orcamento" })).toEqual(["Ana Prado"]);
-    expect(filtrar({ busca: "cotacao" })).toEqual(["compras@hospital.com"]);
+    expect(filtrar({ busca: "promocao" })).toEqual(["Instagram (sem nome)"]);
     expect(filtrar({ busca: "(21) 91234" })).toHaveLength(1);
   });
 });
@@ -116,8 +116,7 @@ describe("quando o canal deixa responder", () => {
     expect(ig(2, null).podeEnviar).toBe(false);
   });
 
-  it("e-mail não tem janela, e campo bloqueado sempre explica por quê", () => {
-    expect(janelaDaConversa(conversa({ canal: "email", identidade: "a@b.com", created_at: ha(9999) }), agora).podeEnviar).toBe(true);
+  it("campo bloqueado sempre explica por quê", () => {
     for (const horas of [25, 24 * 8]) for (const canal of ["whatsapp", "instagram"] as const) {
       const j = janelaDaConversa(conversa({ canal, contact_id: "ana", created_at: ha(horas) }), agora);
       if (!j.podeEnviar) expect(j.aviso).toBeTruthy();

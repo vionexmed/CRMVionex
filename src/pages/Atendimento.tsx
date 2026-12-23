@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { Link, Navigate, useSearchParams } from "react-router-dom";
 import { AlertCircle, ArrowLeft, MessagesSquare, PanelRight } from "@/components/icones";
 
 import { SemOrganizacao } from "@/components/layout/SemOrganizacao";
@@ -9,7 +9,7 @@ import { CadastrarContato, PainelDoContato } from "@/components/atendimento/Pain
 import { Responsavel } from "@/components/atendimento/Responsavel";
 import { Resposta, type EnvioDeModelo } from "@/components/atendimento/Resposta";
 import {
-  assuntoDaResposta, CANAIS, corpoEmTexto, filtrarConversas, janelaDaConversa, montarConversas, rotuloDaConversa,
+  CANAIS, filtrarConversas, janelaDaConversa, montarConversas, rotuloDaConversa,
   type Conversa, type Fila, type Filtro,
 } from "@/components/atendimento/conversas";
 import { Button } from "@/components/ui/button";
@@ -20,7 +20,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { useOrg } from "@/hooks/useOrg";
 import { useToast } from "@/hooks/use-toast";
 import {
-  useAtendimento, useAtendimentoAoVivo, useCanaisConectados, useCorposDeEmail, useMarcarConversaLida,
+  useAtendimento, useAtendimentoAoVivo, useCanaisConectados, useMarcarConversaLida,
 } from "@/hooks/queries/useAtendimento";
 import { useMembers } from "@/hooks/queries/useMembers";
 import { enviarPeloCanal, ROTULO_CANAL, type CanalAtendimento } from "@/lib/api/atendimento";
@@ -30,25 +30,19 @@ import { guardarRascunho, lerRascunho } from "@/lib/rascunhos";
 import { cn } from "@/lib/utils";
 
 /**
- * ATENDIMENTO: e-mail, WhatsApp e Instagram numa tela só.
+ * ATENDIMENTO: WhatsApp e Instagram numa tela só. E-mail fica na outra aba (`/inbox`).
  *
  * Quem atende pensa em QUEM está esperando resposta, não no aplicativo por onde a
  * pergunta chegou: o canal é um FILTRO, e as rotas antigas de cada canal
  * redirecionam para cá com ele aplicado.
  *
- * O QUE CONTINUA SEPARADO, de propósito:
- *
- * - a CONVERSA. Mesma pessoa no WhatsApp e no Instagram são duas conversas: cada
- *   canal tem janela e rota de envio próprias, e uma pode estar aberta enquanto a
- *   outra fechou. O painel do contato mostra as outras, com um clique;
- * - a JANELA. São regras diferentes da Meta (ver `janelaDaConversa`);
- * - a CAIXA DE E-MAIL COMPLETA, na outra aba (`/inbox`): pastas, spam, lixeira e anexos.
+ * A mesma pessoa nos dois canais são duas conversas: cada um tem janela e rota de envio
+ * próprias (ver `janelaDaConversa`). O painel do contato mostra a outra, com um clique.
  *
  * As regras moram em `components/atendimento/conversas.ts`, sem React e testadas.
  */
 
 const FILAS: Fila[] = ["todas", "minhas", "sem-responsavel", "nao-lidas", "aguardando"];
-const PREVIAS = 40;
 
 export default function Atendimento() {
   const { orgId } = useOrg();
@@ -124,15 +118,6 @@ export default function Atendimento() {
     return { visiveis, contagens: Object.fromEntries(FILAS.map((f) => [f, porFila[f].length])) as Record<Fila, number> };
   }, [conversas, filtro, fila, busca, aberta, eu]);
 
-  // ---------- corpos de e-mail: só o que está na tela ----------
-  const idsDasPrevias = useMemo(() => visiveis.filter((c) => c.canal === "email").slice(0, PREVIAS).map((c) => c.ultima.id).sort(), [visiveis]);
-  const { data: corposDasPrevias } = useCorposDeEmail(idsDasPrevias);
-  const previas = useMemo(() => Object.fromEntries(
-    Object.entries(corposDasPrevias ?? {}).map(([id, html]) => [id, corpoEmTexto(html).replace(/\s+/g, " ").slice(0, 160)]),
-  ), [corposDasPrevias]);
-  const idsAbertos = useMemo(() => (aberta?.canal === "email" ? aberta.mensagens.map((m) => m.id) : []), [aberta]);
-  const { data: corposAbertos } = useCorposDeEmail(idsAbertos);
-
   // ---------- abrir é ler ----------
   const naoLidas = aberta?.mensagens.filter((m) => m.direction === "inbound" && !m.lido).map((m) => m.id) ?? [];
   const chaveDasNaoLidas = naoLidas.join();
@@ -179,10 +164,6 @@ export default function Atendimento() {
         contactId: conversa.contact_id,
         dealId: conversa.deal_id,
         identidade: conversa.identidade,
-        assunto: conversa.canal === "email" ? assuntoDaResposta(conversa.ultimo_assunto) : null,
-        emResposta: [...conversa.mensagens].reverse().find((m) => m.message_id)?.message_id ?? null,
-        orgId: orgId!,
-        userId: user?.id ?? null,
       });
       // Relê antes de tirar o pendente: com o tempo real fora do ar, a mensagem
       // enviada sumia da tela até recarregar.
@@ -215,20 +196,21 @@ export default function Atendimento() {
   }
 
   if (!orgId) return <SemOrganizacao />;
+  // Link antigo, de quando o e-mail aparecia aqui.
+  if (parametros.get("canal") === "email" || threadNaUrl?.startsWith("email:")) return <Navigate to="/inbox" replace />;
 
   // No celular a conversa entra no histórico, para o "voltar" do aparelho fechá-la.
   const abrir = (key: string) => mudar({ thread: key }, { replace: !celular || !!threadNaUrl });
   const trocarFiltro = (f: Filtro) => mudar({ canal: f === "todos" ? null : f, ...(aberta && f !== "todos" && aberta.canal !== f ? { thread: null } : {}) });
   const outrosCanais = aberta?.contact_id ? conversas.filter((c) => c.contact_id === aberta.contact_id && c.key !== aberta.key) : [];
 
-  /** Só o canal que o filtro mostra: três avisos de uma vez cobririam a lista de quem usa só e-mail. */
+  /** Só o canal que o filtro mostra. */
   const desconectado = filtro === "whatsapp" && conectados?.whatsapp === false ? "WhatsApp"
     : filtro === "instagram" && conectados?.instagram === false ? "Instagram" : null;
 
   const nome = aberta ? rotuloDaConversa(aberta) : "";
   const endereco = !aberta ? "" : aberta.canal === "whatsapp" ? formatarTelefone(aberta.identidade)
-    : aberta.canal === "instagram" ? (aberta.contato?.instagram_username ? `@${aberta.contato.instagram_username}` : "")
-      : aberta.identidade;
+    : aberta.contato?.instagram_username ? `@${aberta.contato.instagram_username}` : "";
   const ficha = aberta && (
     <PainelDoContato
       conversa={aberta} outrosCanais={outrosCanais}
@@ -241,7 +223,7 @@ export default function Atendimento() {
     <div className="flex min-h-0 min-w-0 flex-1">
       <ListaDeConversas
         className={cn("w-full md:flex md:w-[21.5rem] md:shrink-0 md:border-r md:border-border", threadNaUrl ? "hidden" : "flex")}
-        conversas={visiveis} previas={previas} contagens={contagens} eu={eu} nomes={nomes}
+        conversas={visiveis} contagens={contagens} eu={eu} nomes={nomes}
         selecionada={aberta?.key ?? null} onAbrir={abrir}
         filtro={filtro} onFiltro={trocarFiltro}
         fila={fila} onFila={(f) => mudar({ fila: f === "todas" ? null : f })}
@@ -290,7 +272,7 @@ export default function Atendimento() {
               <PanelRight aria-hidden="true" className="!size-5" />
             </Button>
           </header>
-          <Mensagens conversa={aberta} nome={nome} eu={eu} nomes={nomes} corpos={corposAbertos} pendentes={pendentes[aberta.key] ?? []} />
+          <Mensagens conversa={aberta} nome={nome} eu={eu} nomes={nomes} pendentes={pendentes[aberta.key] ?? []} />
           <Resposta
             conversa={aberta} whatsappLivre={whatsappLivre} rascunho={rascunhos[aberta.key] ?? ""}
             onRascunho={(v) => setRascunhos((r) => ({ ...r, [aberta.key]: v }))}

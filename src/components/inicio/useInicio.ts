@@ -11,7 +11,6 @@
  */
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { montarConversas } from "@/components/atendimento/conversas";
-import { useAuth } from "@/contexts/AuthContext";
 import { orcamentosKeys } from "@/hooks/queries/useOrcamentos";
 import { useOrg } from "@/hooks/useOrg";
 import { supabase } from "@/integrations/supabase/client";
@@ -41,7 +40,6 @@ function meiaNoite(dias: number): string {
 
 export function useEsperandoResposta(dono: string | null) {
   const { orgId } = useOrg();
-  const { user } = useAuth();
   return useQuery({
     queryKey: ["atendimento", orgId ?? "", "inicio"],
     enabled: !!orgId,
@@ -49,12 +47,9 @@ export function useEsperandoResposta(dono: string | null) {
     refetchOnMount: "always",
     queryFn: async () => {
       const desde = ha(DIAS_DE_CONVERSA);
-      const [mensagens, emails] = await Promise.all([
-        atendimentoApi.listarMensagens(orgId!, desde), atendimentoApi.listarEmails(orgId!, user?.id ?? null, desde),
-      ]);
-      const todas = [...mensagens, ...emails];
-      const contatos = await atendimentoApi.listarContatos(todas.map((m) => m.contact_id).filter((id): id is string => !!id));
-      return montarConversas(todas, Object.fromEntries(contatos.map((c) => [c.id, c]))).filter((c) => c.aguardando);
+      const mensagens = await atendimentoApi.listarMensagens(orgId!, desde);
+      const contatos = await atendimentoApi.listarContatos(mensagens.map((m) => m.contact_id).filter((id): id is string => !!id));
+      return montarConversas(mensagens, Object.fromEntries(contatos.map((c) => [c.id, c]))).filter((c) => c.aguardando);
     },
     select: (conversas) => (dono ? conversas.filter((c) => !c.contato?.owner_id || c.contato.owner_id === dono) : conversas),
   });

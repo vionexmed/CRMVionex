@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { ChevronDown, Inbox, Instagram, Mail, MessageSquare, Search, User, X, type TipoIcone } from "@/components/icones";
+import { ChevronDown, Inbox, Instagram, MessageSquare, Search, User, X, type TipoIcone } from "@/components/icones";
 import { EmptyState, ErrorState } from "@/components/layout/EstadoDaLista";
 import { Iniciais } from "@/components/layout/ListaV1";
 import { SegmentedControl } from "@/components/layout/SegmentedControl";
@@ -11,11 +11,11 @@ import { formatarNumero, pluralizar } from "@/lib/formato";
 import { cn } from "@/lib/utils";
 import { prefixoDaUltima, quandoNaLista, rotuloDaConversa, textoDaMensagem, type Conversa, type Fila, type Filtro } from "./conversas";
 
-export const ICONE_CANAL: Record<CanalAtendimento, TipoIcone> = { email: Mail, whatsapp: MessageSquare, instagram: Instagram };
+export const ICONE_CANAL: Record<CanalAtendimento, TipoIcone> = { whatsapp: MessageSquare, instagram: Instagram };
 
 /** Iniciais do nome; sem nome, uma silhueta. As "iniciais" de um telefone eram "(9". */
 export function Avatar({ conversa, tamanho, destaque, className }: { conversa: Conversa; tamanho: "md" | "lg"; destaque?: boolean; className?: string }) {
-  if (conversa.contato?.nome || conversa.canal === "email" || conversa.contato?.instagram_username) {
+  if (conversa.contato?.nome || conversa.contato?.instagram_username) {
     return <Iniciais nome={rotuloDaConversa(conversa).replace(/^@/, "")} tamanho={tamanho} destaque={destaque} className={className} />;
   }
   return (
@@ -26,11 +26,11 @@ export function Avatar({ conversa, tamanho, destaque, className }: { conversa: C
   );
 }
 
-function LinhaDaConversa({ c, previa, ativa, eu, nomes, onAbrir }: { c: Conversa; previa?: string; ativa: boolean; eu: string | null; nomes: Record<string, string>; onAbrir: () => void }) {
+function LinhaDaConversa({ c, ativa, eu, nomes, onAbrir }: { c: Conversa; ativa: boolean; eu: string | null; nomes: Record<string, string>; onAbrir: () => void }) {
   const nome = rotuloDaConversa(c);
   const Icone = ICONE_CANAL[c.canal];
   const nova = c.nao_lidas > 0;
-  const texto = c.canal === "email" ? previa || c.ultimo_assunto || "Sem assunto" : textoDaMensagem(c.ultima).texto;
+  const { texto } = textoDaMensagem(c.ultima);
   return (
     <button
       type="button"
@@ -47,9 +47,6 @@ function LinhaDaConversa({ c, previa, ativa, eu, nomes, onAbrir }: { c: Conversa
           <span className={cn("min-w-0 flex-1 truncate text-sm text-foreground", nova && "font-semibold")}>{nome}</span>
           <span className={cn("shrink-0 text-xs tabular-nums", nova ? "font-semibold text-primary" : "text-muted-foreground")}>{quandoNaLista(c.ultima.created_at)}</span>
         </span>
-        {c.canal === "email" && c.ultimo_assunto && (
-          <span className={cn("block truncate text-xs text-foreground", nova && "font-semibold")}>{c.ultimo_assunto}</span>
-        )}
         <span className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
           {/* O canal pela FORMA do ícone, com o nome para leitor de tela e na dica:
               só cor deixaria sem a informação quem não a distingue. */}
@@ -74,11 +71,10 @@ const FILAS: Record<Fila, string> = {
 };
 
 export function ListaDeConversas({
-  conversas, previas, contagens, eu, nomes, selecionada, onAbrir, filtro, onFiltro, fila, onFila, busca, onBusca, onLimpar,
+  conversas, contagens, eu, nomes, selecionada, onAbrir, filtro, onFiltro, fila, onFila, busca, onBusca, onLimpar,
   carregando, erro, onTentarDeNovo, aviso, className,
 }: {
   conversas: Conversa[];
-  previas: Record<string, string>;
   contagens: Record<Fila, number>;
   /** Quem está olhando, e o nome de cada pessoa da equipe. */
   eu: string | null;
@@ -120,7 +116,7 @@ export function ListaDeConversas({
         <SegmentedControl<Filtro>
           rotuloGrupo="Canal" valor={filtro} onChange={onFiltro} compactoNoCelular={false}
           className="w-full [&>button]:flex-1 [&>button]:px-1.5 max-md:[&>button]:min-h-9"
-          opcoes={[{ valor: "todos", rotulo: "Todos" }, { valor: "email", rotulo: "E-mail" }, { valor: "whatsapp", rotulo: "WhatsApp" }, { valor: "instagram", rotulo: "Instagram" }]}
+          opcoes={[{ valor: "todos", rotulo: "Todos" }, { valor: "whatsapp", rotulo: "WhatsApp" }, { valor: "instagram", rotulo: "Instagram" }]}
         />
         <div className="flex items-center justify-between">
           <MenuDeOpcoes
@@ -160,7 +156,7 @@ export function ListaDeConversas({
             <EmptyState
               icone={Inbox}
               titulo={filtrando ? "Nenhuma conversa aqui" : "Nenhuma conversa ainda"}
-              descricao={filtrando ? "Nada corresponde à busca e aos filtros atuais." : "Quando alguém escrever por e-mail, WhatsApp ou Instagram, a conversa aparece aqui."}
+              descricao={filtrando ? "Nada corresponde à busca e aos filtros atuais." : "Quando alguém escrever por WhatsApp ou Instagram, a conversa aparece aqui."}
             />
             {filtrando && (
               <div className="-mt-4 flex justify-center">
@@ -172,7 +168,7 @@ export function ListaDeConversas({
           <ul className="space-y-px">
             {conversas.map((c) => (
               <li key={c.key}>
-                <LinhaDaConversa c={c} previa={previas[c.ultima.id]} ativa={c.key === selecionada} eu={eu} nomes={nomes} onAbrir={() => onAbrir(c.key)} />
+                <LinhaDaConversa c={c} ativa={c.key === selecionada} eu={eu} nomes={nomes} onAbrir={() => onAbrir(c.key)} />
               </li>
             ))}
           </ul>

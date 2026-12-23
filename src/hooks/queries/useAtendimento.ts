@@ -1,11 +1,9 @@
 import { useEffect } from "react";
-import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { useAuth } from "@/contexts/AuthContext";
+import { useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { contactsApi } from "@/lib/api/contacts";
 import { useOrg } from "@/hooks/useOrg";
 import { mensagemErro } from "@/lib/erro-supabase";
-import { emailsKeys } from "@/hooks/queries/useEmails";
 import {
   atendimentoApi,
   type CanalAtendimento,
@@ -13,19 +11,9 @@ import {
   type MensagemUnificada,
 } from "@/lib/api/atendimento";
 
-/**
- * A leitura da tela de Atendimento: os três canais numa consulta só.
- *
- * UMA chave e não três porque a tela mostra UMA lista. Com uma consulta por
- * canal, `isLoading` e `isError` seriam três — e a tela teria de escolher entre
- * mostrar parte da lista enquanto o resto carrega (ordem errada, itens pulando
- * de lugar) ou inventar a combinação dos três estados. Aqui a lista chega
- * pronta, ou não chega.
- */
-
+/** A leitura da tela de Atendimento. Uma consulta só, porque a tela mostra UMA lista. */
 export const atendimentoKeys = {
   tudo: (orgId: string) => ["atendimento", orgId] as const,
-  corpos: (orgId: string, ids: string[]) => ["atendimento-corpos", orgId, ids] as const,
   modelos: (orgId: string) => ["atendimento-modelos", orgId] as const,
   canais: (orgId: string) => ["atendimento-canais", orgId] as const,
 };
@@ -40,18 +28,10 @@ const reler = (qc: QueryClient, orgId: string) => qc.invalidateQueries({ queryKe
 
 export function useAtendimento() {
   const { orgId } = useOrg();
-  const { user } = useAuth();
   return useQuery({
     queryKey: atendimentoKeys.tudo(orgId ?? ""),
     queryFn: async (): Promise<DadosDoAtendimento> => {
-      const [doMeta, deEmail] = await Promise.all([
-        atendimentoApi.listarMensagens(orgId!),
-        atendimentoApi.listarEmails(orgId!, user?.id ?? null),
-      ]);
-      const mensagens = [...doMeta, ...deEmail].sort((a, b) =>
-        a.created_at.localeCompare(b.created_at),
-      );
-
+      const mensagens = await atendimentoApi.listarMensagens(orgId!);
       const ids = mensagens.map((m) => m.contact_id).filter((id): id is string => !!id);
       const contatos: Record<string, ContatoDoAtendimento> = {};
       for (const c of await atendimentoApi.listarContatos(ids)) contatos[c.id] = c;
@@ -61,18 +41,6 @@ export function useAtendimento() {
     enabled: !!orgId,
     // Rede de segurança do tempo real: conexão caída não avisa que caiu.
     refetchInterval: 60_000,
-  });
-}
-
-/** O corpo dos e-mails da conversa aberta. Mensagem não muda depois de gravada. */
-export function useCorposDeEmail(ids: string[]) {
-  const { orgId } = useOrg();
-  return useQuery({
-    queryKey: atendimentoKeys.corpos(orgId ?? "", ids),
-    queryFn: () => atendimentoApi.corposDeEmail(ids),
-    enabled: !!orgId && ids.length > 0,
-    staleTime: Infinity,
-    placeholderData: keepPreviousData,
   });
 }
 
@@ -106,7 +74,7 @@ export function useCanaisConectados() {
  * chegaria nada, e o sintoma seria "mensagem nova só aparece se eu recarregar".
  */
 function mensagemDaLinha(
-  canal: Exclude<CanalAtendimento, "email">,
+  canal: CanalAtendimento,
   linha: Record<string, unknown>,
 ): MensagemUnificada {
   const entrada = linha.direction === "inbound";
@@ -120,7 +88,6 @@ function mensagemDaLinha(
     direction: entrada ? "inbound" : "outbound",
     identidade: (entrada ? de : para) ?? "",
     texto: (linha.body as string | null) ?? null,
-    assunto: null,
     message_type: (linha.message_type as string | null) ?? "text",
     status: (linha.status as string | null) ?? "",
     created_at: linha.created_at as string,
@@ -131,14 +98,10 @@ function mensagemDaLinha(
 }
 
 /**
- * Tempo real dos três canais.
- *
- * WhatsApp e Instagram entram direto no cache. E-mail só AVISA, e a lista é relida:
- * a linha crua do evento traz o corpo inteiro, que a lista não carrega.
+ * Tempo real dos dois canais.
  *
  * A mensagem entra no cache por `setQueryData` em vez de invalidar a consulta:
- * invalidar refaria a leitura paginada dos três canais a cada mensagem
- * recebida.
+ * invalidar refaria a leitura paginada a cada mensagem recebida.
  */
 export function useAtendimentoAoVivo() {
   const { orgId } = useOrg();
@@ -168,7 +131,7 @@ export function useAtendimentoAoVivo() {
       }
     };
 
-    const assinar = (canal: Exclude<CanalAtendimento, "email">, tabela: string) =>
+    const assinar = (canal: CanalAtendimento, tabela: string) =>
       supabase
         .channel(`atendimento-${canal}-${orgId}`)
         .on(
@@ -181,38 +144,22 @@ export function useAtendimentoAoVivo() {
         )
         .subscribe();
 
-    // Uma sincronização do Gmail grava dezenas de linhas: relê uma vez só, no fim.
-    let espera: ReturnType<typeof setTimeout> | undefined;
-    const deEmail = supabase
-      .channel(`atendimento-email-${orgId}`)
-      .on("postgres_changes", { event: "*", schema: "public", table: "emails", filter: `org_id=eq.${orgId}` }, () => {
-        clearTimeout(espera);
-        espera = setTimeout(() => void reler(qc, orgId), 1500);
-      })
-      .subscribe();
-
     const canais = [
-      deEmail,
       assinar("whatsapp", "whatsapp_messages"),
       assinar("instagram", "instagram_messages"),
     ];
-    return () => { clearTimeout(espera); for (const c of canais) supabase.removeChannel(c); };
+    return () => { for (const c of canais) supabase.removeChannel(c); };
   }, [orgId, qc]);
 }
 
-/**
- * Abrir a conversa é ler, nos três canais.
- *
- * A tela muda na hora e o banco vem atrás; em seguida caem os números da lateral
- * e a caixa de e-mail completa, que leem as mesmas linhas por outras chaves.
- */
+/** Abrir a conversa é ler. A tela muda na hora e o banco vem atrás; em seguida caem os números da lateral. */
 export function useMarcarConversaLida() {
   const { orgId } = useOrg();
   const qc = useQueryClient();
 
   return useMutation({
     mutationFn: (c: { canal: CanalAtendimento; contactId: string | null; identidade: string; ids: string[] }) =>
-      atendimentoApi.marcarLida(c.canal, c.contactId, c.identidade, c.ids),
+      atendimentoApi.marcarLida(c.canal, c.contactId, c.identidade),
     onMutate: ({ ids }) => {
       if (!orgId) return;
       const lidas = new Set(ids);
@@ -228,10 +175,9 @@ export function useMarcarConversaLida() {
      * da rede de segurança do `MutationCache`.
      */
     onError: (e) => console.warn("[Atendimento] não consegui marcar como lida", mensagemErro(e)),
-    onSettled: (_r, _e, c) => {
+    onSettled: () => {
       if (!orgId) return;
       void qc.invalidateQueries({ queryKey: [...atendimentoKeys.tudo(orgId), "lateral-nao-lidas"] });
-      if (c.canal === "email") void qc.invalidateQueries({ queryKey: emailsKeys.all(orgId) });
     },
   });
 }

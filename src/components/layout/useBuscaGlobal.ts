@@ -46,10 +46,10 @@ export function paginasDaBusca(isAdmin: boolean): PaginaDaBusca[] {
   const configuracoes = gruposVisiveis(isAdmin).flatMap((g) => g.secoes.map((s) => ({
     label: s.rotulo, path: enderecoDaSecao(s), icon: s.icone, keywords: `Configurações ${g.rotulo} ${s.descricao}`,
   })));
-  // Atendimento reúne os três canais; quem busca pelo nome do canal chega nele.
+  // Atendimento reúne WhatsApp e Instagram; quem busca pelo nome do canal chega nele.
   // A caixa de e-mail completa (pastas, spam, anexos) saiu do menu, mas segue
   // alcançável pela busca.
-  const canais = items.map((item) => item.path === "/atendimento" ? { ...item, keywords: `${item.keywords} WhatsApp Instagram E-mail` } : item);
+  const canais = items.map((item) => item.path === "/atendimento" ? { ...item, keywords: `${item.keywords} WhatsApp Instagram` } : item);
   const caixa = { label: "Caixa de e-mail", path: "/inbox", icon: Inbox, keywords: "Comunicação e-mail Gmail pastas spam anexos" };
   return [...new Map([...canais, caixa, ...configuracoes].map((item) => [item.path, item])).values()];
 }

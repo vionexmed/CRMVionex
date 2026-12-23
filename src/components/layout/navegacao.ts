@@ -28,7 +28,7 @@ export const NAV_SECTIONS: NavSection[] = [
     { label: "Início", path: "/dashboard", icon: Home },
   ] },
   /*
-   * UM destino para os três canais. O canal é filtro DENTRO de Atendimento
+   * UM destino para WhatsApp e Instagram. O canal é filtro DENTRO de Atendimento
    * (`?canal=`), porque quem atende pensa em QUEM espera resposta, não no
    * aplicativo por onde a pergunta chegou. `/inbox` (caixa de e-mail completa:
    * pastas, spam, anexos) continua sendo tela, fora do menu -- o cabeçalho de

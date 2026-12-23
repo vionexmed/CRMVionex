@@ -8,7 +8,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { useModelosDoWhatsApp } from "@/hooks/queries/useAtendimento";
 import { ROTULO_CANAL } from "@/lib/api/atendimento";
 import { mensagemErro } from "@/lib/erro-supabase";
-import { assuntoDaResposta, janelaDaConversa, modelosUtilizaveis, nomeDoModelo, preencherModelo, type Conversa } from "./conversas";
+import { janelaDaConversa, modelosUtilizaveis, nomeDoModelo, preencherModelo, type Conversa } from "./conversas";
 
 const ALTURA_MAXIMA = 200;
 
@@ -31,8 +31,6 @@ export function Resposta({ conversa, whatsappLivre, rascunho, onRascunho, envian
   const [escolhendoModelo, setEscolhendoModelo] = useState(false);
   const janela = janelaDaConversa(conversa, Date.now(), whatsappLivre);
   const canal = ROTULO_CANAL[conversa.canal];
-  const email = conversa.canal === "email";
-  const noTexto = email ? "e-mail" : canal;
   const toque = typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches;
 
   useLayoutEffect(() => {
@@ -68,25 +66,23 @@ export function Resposta({ conversa, whatsappLivre, rascunho, onRascunho, envian
           <p role="alert" className="mb-2 flex items-start gap-1.5 text-xs text-destructive"><AlertCircle aria-hidden="true" className="mt-px h-3.5 w-3.5 shrink-0" />Mensagem não enviada. {erro}</p>
         )}
         <div className="vx-caixa-de-resposta rounded-lg bg-card">
-          {email && <p className="truncate border-b border-border px-3.5 py-2 text-xs text-muted-foreground">Assunto: <span className="text-foreground">{assuntoDaResposta(conversa.ultimo_assunto)}</span></p>}
           <textarea
-            ref={campo} value={rascunho} rows={email ? 3 : 1}
+            ref={campo} value={rascunho} rows={1}
             onChange={(e) => onRascunho(e.target.value)}
             onKeyDown={(e) => {
-              // E-mail se escreve em parágrafos: lá quem envia é Ctrl/⌘+Enter. No
-              // toque o Enter sempre quebra a linha, e o envio é pelo botão.
+              // No toque o Enter sempre quebra a linha, e o envio é pelo botão.
               if (e.key !== "Enter" || e.nativeEvent.isComposing) return;
-              if (e.ctrlKey || e.metaKey || (!email && !toque && !e.shiftKey)) { e.preventDefault(); onEnviar(); }
+              if (e.ctrlKey || e.metaKey || (!toque && !e.shiftKey)) { e.preventDefault(); onEnviar(); }
             }}
-            placeholder={`Responder por ${noTexto}`} aria-label={`Responder por ${noTexto}`}
-            maxLength={conversa.canal === "instagram" ? 1000 : conversa.canal === "whatsapp" ? 4000 : undefined}
+            placeholder={`Responder por ${canal}`} aria-label={`Responder por ${canal}`}
+            maxLength={conversa.canal === "instagram" ? 1000 : 4000}
             className="block w-full resize-none bg-transparent px-3.5 pb-1 pt-3 text-sm text-foreground outline-none placeholder:text-muted-foreground max-md:text-base"
           />
           <div className="flex items-center justify-between gap-3 px-2 pb-2 pl-3.5">
             <span className="truncate text-xs text-muted-foreground">
-              {toque ? "" : email ? "Ctrl + Enter envia" : "Enter envia, Shift + Enter quebra a linha"}
+              {toque ? "" : "Enter envia, Shift + Enter quebra a linha"}
             </span>
-            <Button onClick={onEnviar} disabled={!rascunho.trim() || enviando} aria-label={`Enviar por ${noTexto}`} className="min-w-0 max-md:h-10">
+            <Button onClick={onEnviar} disabled={!rascunho.trim() || enviando} aria-label={`Enviar por ${canal}`} className="min-w-0 max-md:h-10">
               {enviando ? <Loader2 aria-hidden="true" className="animate-spin" /> : <Send aria-hidden="true" />}Enviar
             </Button>
           </div>

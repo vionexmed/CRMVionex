@@ -4,7 +4,6 @@ import { Link, Navigate, Outlet, useLocation } from "react-router-dom";
 import { Pencil } from "@/components/icones";
 import { Button } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
-import { atendimentoKeys } from "@/hooks/queries/useAtendimento";
 import { emailsKeys } from "@/hooks/queries/useEmails";
 import { useOrg } from "@/hooks/useOrg";
 import { lazyChunk } from "@/lib/lazy-chunk";
@@ -42,8 +41,8 @@ const PARTES = [
 ];
 
 /**
- * A página de Atendimento e as suas duas partes: as conversas dos três canais e a caixa de
- * e-mail completa. São endereços diferentes, então são links, e não abas de um só. Tudo
+ * A página de Atendimento e as suas duas partes: as conversas (WhatsApp e Instagram) e a caixa
+ * de e-mail. São endereços diferentes, então são links, e não abas de um só. Tudo
  * encosta nas bordas, em painéis que rolam por dentro.
  */
 export function CommunicationLayout() {
@@ -66,7 +65,7 @@ export function CommunicationLayout() {
             </Link>
           ))}
         </nav>
-        <Button variant="outline" className="ml-auto shrink-0" onClick={() => setEscrevendo(true)}><Pencil aria-hidden="true" />Novo e-mail</Button>
+        {pathname === "/inbox" && <Button variant="outline" className="ml-auto shrink-0" onClick={() => setEscrevendo(true)}><Pencil aria-hidden="true" />Novo e-mail</Button>}
       </header>
       <div data-traco className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"><Outlet /></div>
       {escrevendo !== null && (
@@ -74,7 +73,6 @@ export function CommunicationLayout() {
           <EmailComposeModal open={escrevendo} onOpenChange={setEscrevendo} onSent={() => {
             setEscrevendo(false);
             void qc.invalidateQueries({ queryKey: emailsKeys.all(orgId ?? "") });
-            void qc.invalidateQueries({ queryKey: atendimentoKeys.tudo(orgId ?? "") });
           }} />
         </Suspense>
       )}

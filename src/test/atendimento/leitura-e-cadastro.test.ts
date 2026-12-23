@@ -29,7 +29,7 @@ describe("segurança das duas funções", () => {
 });
 
 describe("tempo real", () => {
-  it("os três canais avisam a tela", () => {
-    for (const t of ["instagram_messages", "emails"]) expect(SQL).toMatch(new RegExp(`supabase_realtime[\\s\\S]{0,400}${t}|${t}[\\s\\S]{0,400}supabase_realtime`));
+  it("o Instagram avisa a tela", () => {
+    expect(SQL).toMatch(/supabase_realtime[\s\S]{0,400}instagram_messages|instagram_messages[\s\S]{0,400}supabase_realtime/);
   });
 });

@@ -7,7 +7,7 @@ import { formatarTelefone } from "@/lib/contato-formato";
  * resposta e quando o canal deixa responder.
  */
 
-export const CANAIS: CanalAtendimento[] = ["email", "whatsapp", "instagram"];
+export const CANAIS: CanalAtendimento[] = ["whatsapp", "instagram"];
 export type Filtro = CanalAtendimento | "todos";
 export type Fila = "todas" | "nao-lidas" | "aguardando" | "minhas" | "sem-responsavel";
 
@@ -22,7 +22,6 @@ export type Conversa = {
   /** Em ordem do tempo, da mais antiga para a mais nova. */
   mensagens: MensagemUnificada[];
   ultima: MensagemUnificada;
-  ultimo_assunto: string | null;
   ultima_entrada_em: string | null;
   deal_id: string | null;
   nao_lidas: number;
@@ -72,7 +71,7 @@ export function montarConversas(
       c = {
         key, canal: m.canal, contact_id: contactId, identidade: m.identidade,
         contato: contactId ? contatos[contactId] ?? null : null,
-        mensagens: [], ultima: m, ultimo_assunto: null, ultima_entrada_em: null,
+        mensagens: [], ultima: m, ultima_entrada_em: null,
         deal_id: null, nao_lidas: 0, aguardando: false,
       };
       mapa.set(key, c);
@@ -80,7 +79,6 @@ export function montarConversas(
     c.mensagens.push(m);
     c.ultima = m;
     c.aguardando = entrada;
-    if (m.assunto) c.ultimo_assunto = m.assunto;
     if (m.deal_id) c.deal_id = m.deal_id;
     if (entrada) {
       c.ultima_entrada_em = m.created_at;
@@ -102,8 +100,7 @@ export function rotuloDaConversa(c: Conversa): string {
   if (c.canal === "instagram") {
     return c.contato?.instagram_username ? `@${c.contato.instagram_username}` : "Instagram (sem nome)";
   }
-  if (c.canal === "whatsapp") return formatarTelefone(c.identidade) || "Número desconhecido";
-  return c.identidade || "Sem remetente";
+  return formatarTelefone(c.identidade) || "Número desconhecido";
 }
 
 const semAcento = (s: string) => s.normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
@@ -120,7 +117,7 @@ export function filtrarConversas(conversas: Conversa[], f: { canal: Filtro; fila
     if (!q) return true;
     if ([rotuloDaConversa(c), c.identidade, c.contato?.email ?? ""].some((t) => semAcento(t).includes(q))) return true;
     if (c.canal === "whatsapp" && digitos.length >= 4 && c.identidade.replace(/\D/g, "").includes(digitos)) return true;
-    return c.mensagens.some((m) => semAcento(`${m.assunto ?? ""} ${m.texto ?? ""}`).includes(q));
+    return c.mensagens.some((m) => semAcento(m.texto ?? "").includes(q));
   });
 }
 
@@ -178,10 +175,6 @@ export function janelaDaConversa(c: Conversa | null, agora = Date.now(), whatsap
   const aberta = (aviso: string | null = null) => ({ podeEnviar: true, aviso, precisaDeModelo: false });
   if (!c) return fechada(null);
 
-  if (c.canal === "email") {
-    // E-mail não tem janela: é o único dos três que aceita iniciar conversa.
-    return c.identidade ? aberta() : fechada("Esta conversa não tem endereço de resposta.");
-  }
   if (c.canal === "instagram" && !c.contact_id) {
     return fechada("Esta conversa ainda não está ligada a um contato, e o Instagram só envia para contatos cadastrados.");
   }
@@ -200,13 +193,6 @@ export function janelaDaConversa(c: Conversa | null, agora = Date.now(), whatsap
   if (horas < 24) return aberta();
   if (horas < 24 * 7) return aberta("Passou de 24 horas. A resposta vai marcada como atendimento humano, que o Instagram aceita até 7 dias.");
   return fechada("Passou de 7 dias, e o Instagram não permite mais responder. Retome por WhatsApp ou e-mail.");
-}
-
-/** O assunto da resposta: "Re:" uma vez só. */
-export function assuntoDaResposta(assunto: string | null): string {
-  const a = assunto?.trim();
-  if (!a) return "Re: sua mensagem";
-  return /^re:/i.test(a) ? a : `Re: ${a}`;
 }
 
 /**
@@ -232,27 +218,6 @@ export function textoDaMensagem(m: MensagemUnificada): { texto: string; apagado:
   const modelo = m.texto?.match(/^\[template:(.+)\]$/)?.[1];
   if (modelo) return { texto: `Modelo enviado: ${nomeDoModelo(modelo)}`, apagado: true };
   return m.texto ? { texto: m.texto, apagado: false } : { texto: descricaoDeAnexo(m.message_type), apagado: true };
-}
-
-const INICIO_DA_CITACAO = [
-  /^\s*(em|on)\s.{5,120}\s(escreveu|wrote)\s*:\s*$/im,
-  /^\s*-{2,}\s*(mensagem original|original message|mensagem encaminhada|forwarded message)\s*-{2,}\s*$/im,
-  /^_{10,}\s*$/m,
-];
-
-/** O que a pessoa escreveu, com quebras de linha e sem o histórico citado embaixo. */
-export function corpoEmTexto(html: string | null): string {
-  if (!html) return "";
-  const doc = new DOMParser().parseFromString(html, "text/html");
-  doc.querySelectorAll("style, script, head, title, .gmail_quote, blockquote, #divRplyFwdMsg, #divRplyFwdMsg ~ *").forEach((n) => n.remove());
-  doc.querySelectorAll("br").forEach((n) => n.replaceWith("\n"));
-  doc.querySelectorAll("p, div, li, tr, h1, h2, h3, h4, h5, h6").forEach((n) => n.append("\n"));
-  let texto = (doc.body.textContent ?? "").replace(/\u00a0/g, " ");
-  for (const re of INICIO_DA_CITACAO) {
-    const i = texto.search(re);
-    if (i > 0) texto = texto.slice(0, i);
-  }
-  return texto.replace(/[ \t]+/g, " ").replace(/ ?\n ?/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
 }
 
 /* ── Modelos do WhatsApp ───────────────────────────────────────────────────── */

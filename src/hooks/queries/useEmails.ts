@@ -5,6 +5,7 @@ import { useOrg } from "@/hooks/useOrg";
 export const emailsKeys = {
   all: (orgId: string) => ["emails", orgId] as const,
   noTexto: (orgId: string, termo: string) => ["emails-no-texto", orgId, termo] as const,
+  corpos: (orgId: string, ids: string[]) => ["emails-corpos", orgId, ids] as const,
   connections: (orgId: string) => ["email-connections", orgId] as const,
 };
 
@@ -37,6 +38,18 @@ export function useEmailsNoTexto(termo: string) {
     queryKey: emailsKeys.noTexto(orgId ?? "", termo),
     queryFn: () => emailsApi.comNoTexto(orgId!, termo),
     enabled: !!orgId && termo.length >= 3,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** O corpo dos e-mails que a tela vai mostrar. Mensagem não muda depois de gravada. */
+export function useCorposDeEmail(ids: string[]) {
+  const { orgId } = useOrg();
+  return useQuery({
+    queryKey: emailsKeys.corpos(orgId ?? "", ids),
+    queryFn: () => emailsApi.corpos(ids),
+    enabled: !!orgId && ids.length > 0,
+    staleTime: Infinity,
     placeholderData: keepPreviousData,
   });
 }

@@ -86,10 +86,10 @@ const Relatorios = () => (
   </Tela>
 );
 
-const Conversas = () => (
+const Conversas = ({ email }: { email: boolean }) => (
   <div className="flex h-full min-h-0 flex-col">
     <header className="flex h-14 shrink-0 items-center gap-6 border-b border-border bg-card px-4 text-sm md:px-5">
-      <span className="vx-titulo-painel max-md:hidden">Atendimento</span><span>Conversas</span><span>Caixa de e-mail</span><Forma className="ml-auto h-control w-32" />
+      <span className="vx-titulo-painel max-md:hidden">Atendimento</span><span>Conversas</span><span>Caixa de e-mail</span>{email && <Forma className="ml-auto h-control w-32" />}
     </header>
     <div className="flex min-h-0 flex-1">
       <div className="w-full shrink-0 overflow-hidden border-r border-border bg-card p-4 md:w-[340px]"><Forma className="mb-3 h-control w-full" /><Linhas linhas={10} linha="min-h-[72px]" /></div>
@@ -129,7 +129,7 @@ export function EsqueletoPadrao({ pathname, busca }: { pathname: string; busca: 
   if (rota === "/deals") return params.get("visao") === "list" ? <Tela titulo="Pipeline"><Barra inicio /><Tabela colunas={["Negócio", "Valor", "Etapa", "Chance", "Fechamento", "Situação", "Responsável"]} /></Tela> : <Funil />;
   if (rota.startsWith("/deals/")) return <Negocio />;
   if (rota === "/reports") return <Relatorios />;
-  if (rota === "/atendimento" || rota === "/inbox") return <Conversas />;
+  if (rota === "/atendimento" || rota === "/inbox") return <Conversas email={rota === "/inbox"} />;
   if (rota === "/team" || rota.startsWith("/settings")) return <Secao rota={rota} aba={params.get("aba")} />;
   return <Tela titulo={<Traco w={200} />}><Barra /><Tabela colunas={["Nome"]} /></Tela>;
 }
