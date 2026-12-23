@@ -1,10 +1,11 @@
 /** Do áudio guardado até o resumo. Cada etapa fica escrita na ligação: a tela diz onde parou. */
+import { travaDaEmpresa } from "../acesso.ts";
 import { hmac } from "./twilio.ts";
 import { pedirTranscricao, resumir, type Fala } from "./ia.ts";
 
 // deno-lint-ignore no-explicit-any
 type Banco = any;
-export type Segredos = { auth_token: string; api_key_sid: string; api_key_secret: string; deepgram_key: string | null; anthropic_key: string | null };
+export type Segredos = { org_id: string; auth_token: string; api_key_sid: string; api_key_secret: string; deepgram_key: string | null; anthropic_key: string | null };
 
 export const enderecoDoWebhook = () => `${Deno.env.get("SUPABASE_URL")}/functions/v1/ligacao-webhook`;
 
@@ -28,7 +29,7 @@ export async function transcrever(db: Banco, s: Segredos, l: { id: string; grava
 
 export async function resumirLigacao(db: Banco, s: Segredos, l: { id: string; created_at: string }, falas: Fala[]) {
   // Caixa postal e "liga depois" não rendem resumo: a transcrição já diz tudo.
-  if (!s.anthropic_key || falas.reduce((n, f) => n + f.texto.length, 0) < 80) return etapa(db, l.id, { etapa: "pronta" });
+  if (!s.anthropic_key || falas.reduce((n, f) => n + f.texto.length, 0) < 80 || await travaDaEmpresa(db, s.org_id, "ia")) return etapa(db, l.id, { etapa: "pronta" });
   await etapa(db, l.id, { etapa: "resumindo" });
   const quando = new Date(l.created_at).toLocaleDateString("pt-BR", { dateStyle: "full", timeZone: "America/Sao_Paulo" });
   await etapa(db, l.id, { etapa: "pronta", resumo: await resumir(s.anthropic_key, falas, quando) });

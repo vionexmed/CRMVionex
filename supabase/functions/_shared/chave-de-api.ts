@@ -1,3 +1,4 @@
+import { travaDaEmpresa } from "./acesso.ts";
 /**
  * Chaves de acesso criadas em Configurações › API.
  *
@@ -22,6 +23,9 @@ export async function empresaDaChave(sb: any, chave: string, escopo: Escopo): Pr
         : "Esta chave é de sistema e não pode ficar num site. Gere uma chave de formulário em Configurações, API e webhooks.",
     };
   }
+  const trava = await travaDaEmpresa(sb, data.org_id, "api");
+  // O formulário do site da empresa suspensa continua guardando os leads: ela acha todos ao voltar.
+  if (trava && !(trava === "empresa" && escopo === "formulario")) return { erro: "O acesso pela API está desligado para esta empresa. Fale com o suporte." };
   await sb.from("api_keys").update({ last_used_at: new Date().toISOString(), request_count: (data.request_count ?? 0) + 1 }).eq("id", data.id);
   return { orgId: data.org_id as string };
 }

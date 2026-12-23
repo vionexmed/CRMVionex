@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { sendViaOrgAccount, renderTemplate } from "../_shared/gmail-sender.ts";
+import { travaDaEmpresa } from "../_shared/acesso.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -44,6 +45,12 @@ Deno.serve(async (req) => {
     for (const enrollment of due ?? []) {
       summary.processed++;
       try {
+        // Adiada, e não parada: desbloquear a empresa ou religar o e-mail retoma de onde estava.
+        if (await travaDaEmpresa(admin, enrollment.org_id, "email")) {
+          await admin.from("email_sequence_enrollments")
+            .update({ next_send_at: new Date(Date.now() + 3_600_000).toISOString() }).eq("id", enrollment.id);
+          continue;
+        }
         // Sequência ainda ativa?
         const { data: seq } = await admin
           .from("email_sequences")

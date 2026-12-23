@@ -10,6 +10,7 @@
 import { marcaDeSettings } from "../marca.ts";
 import { aplicarEscolha, totaisDoOrcamento, totalDoItem, venceu } from "./conta.ts";
 import { documentoOculto, documentoValido, formatarDocumento, pixCopiaECola, recebimentoDeSettings } from "./pix.ts";
+import { empresaDaPessoa, travaDaEmpresa } from "../acesso.ts";
 
 // deno-lint-ignore no-explicit-any
 type Admin = any;
@@ -55,6 +56,7 @@ export async function atenderOrcamento(req: Request, admin: Admin, avisar?: Avis
   if (error) throw error;
   // A mesma resposta do token malformado: diferenciar deixaria descobrir quais existem.
   if (!orc) return erro(404, "Link inválido.");
+  if (await travaDaEmpresa(admin, orc.org_id, "orcamento")) return erro(403, "Este orçamento está fora do ar. Fale com quem enviou.");
 
   // O cartão do WhatsApp: só o que já aparece no título da página, sem contar visita.
   if (req.method === "GET" && url.searchParams.get("so") === "cartao") {
@@ -89,7 +91,7 @@ async function ehDaEquipe(req: Request, admin: Admin, orc: Orc): Promise<boolean
   if (!sessao) return false;
   const { data } = await admin.auth.getUser(sessao);
   if (!data?.user) return false;
-  const { data: perfil } = await admin.from("profiles").select("org_id").eq("id", data.user.id).maybeSingle();
+  const { data: perfil } = await empresaDaPessoa(admin, data.user.id);
   return perfil?.org_id === orc.org_id;
 }
 

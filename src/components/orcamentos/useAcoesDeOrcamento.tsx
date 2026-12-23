@@ -12,6 +12,7 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { useAuth } from "@/contexts/AuthContext";
 import { useMarca } from "@/hooks/useMarca";
+import { useRecursoDesligado } from "@/hooks/queries/useAcesso";
 import { useEmpresaDoDocumento } from "@/hooks/queries/useEmpresaDoDocumento";
 import { useMembers } from "@/hooks/queries/useMembers";
 import {
@@ -54,6 +55,7 @@ export function useAcoesDeOrcamento({ dealId, contactId, aoCriar, aoExcluir }: {
   const agir = useAcao();
   const { user } = useAuth();
   const { data: membros = [] } = useMembers();
+  const semLink = useRecursoDesligado("orcamento");
   const { mutateAsync: atualizar } = useAtualizarOrcamento();
   const { mutateAsync: registrar } = useRegistrarResposta();
   const { mutateAsync: desfazer } = useDesfazerResposta();
@@ -94,10 +96,12 @@ export function useAcoesDeOrcamento({ dealId, contactId, aoCriar, aoExcluir }: {
     // que o cliente aprovou. Para renegociar, duplica-se.
     ...(o.decidido_em ? [] : [{ rotulo: "Editar", icone: <Pencil aria-hidden="true" />, onSelect: () => editar(o) }]),
     { rotulo: "Duplicar", icone: <Copy aria-hidden="true" />, onSelect: () => novo({ ...conteudoDe(o), moeda: o.moeda, contact_id: o.contact_id, deal_id: o.deal_id }) },
-    { rotulo: "Copiar link", icone: <Link2 aria-hidden="true" />, onSelect: () => void copiarLink(o) },
-    { rotulo: "Ver como o cliente", icone: <Eye aria-hidden="true" />, onSelect: () => { window.open(linkDoOrcamento(o.token), "_blank", "noopener"); } },
+    ...(semLink ? [] : [
+    { rotulo: "Copiar link", icone: <Link2 aria-hidden="true" />, onSelect: (): void => void copiarLink(o) },
+    { rotulo: "Ver como o cliente", icone: <Eye aria-hidden="true" />, onSelect: (): void => { window.open(linkDoOrcamento(o.token), "_blank", "noopener"); } },
+    ]),
     { rotulo: "Ver documento", icone: <FileText aria-hidden="true" />, onSelect: () => setDocumento(o) },
-    ...(o.contact?.email ? [{ rotulo: "Enviar por e-mail", icone: <Mail aria-hidden="true" />, onSelect: () => setEmail(o) }] : []),
+    ...(o.contact?.email && !semLink ? [{ rotulo: "Enviar por e-mail", icone: <Mail aria-hidden="true" />, onSelect: () => setEmail(o) }] : []),
     ...(o.decidido_em
       ? o.decidido_por?.startsWith(REGISTRADO_POR)
         ? [{
@@ -152,7 +156,7 @@ export function useAcoesDeOrcamento({ dealId, contactId, aoCriar, aoExcluir }: {
     </>
   );
 
-  return { novo, editar, marcarEnviado, copiarLink, enviarPorEmail: setEmail, registrarResposta: setRespondendo, verDocumento: setDocumento, menuDe, dialogos };
+  return { semLink, novo, editar, marcarEnviado, copiarLink, enviarPorEmail: setEmail, registrarResposta: setRespondendo, verDocumento: setDocumento, menuDe, dialogos };
 }
 
 export type AcoesDeOrcamento = ReturnType<typeof useAcoesDeOrcamento>;

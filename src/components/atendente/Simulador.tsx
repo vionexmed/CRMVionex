@@ -4,6 +4,7 @@ import { BotaoDeIcone } from "@/components/padrao";
 import { SegmentedControl } from "@/components/layout/SegmentedControl";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { useIaLigada } from "@/hooks/queries/useIaLigada";
 import { useEstadoDoAtendente } from "@/hooks/queries/useAtendente";
 import { useOrganizacao } from "@/hooks/queries/useOrganizacao";
 import { chamarFuncao } from "@/lib/api/funcoes";
@@ -33,6 +34,7 @@ const PEDIDO = {
 export function Simulador({ config, nomes, aoAndar, fechar }: { config: Config; nomes: Record<string, string>; aoAndar: (trilha: string[]) => void; fechar: () => void }) {
   const { data: empresa } = useOrganizacao();
   const { data: servidor } = useEstadoDoAtendente();
+  const temIa = useIaLigada();
   const [s, setS] = useState(INICIO);
   const [texto, setTexto] = useState("");
   const [quando, setQuando] = useState<Momento>("agora");
@@ -61,7 +63,7 @@ export function Simulador({ config, nomes, aoAndar, fechar }: { config: Config; 
     }
     setS({ ...s, falas });
     setPensando(true);
-    const ia: Ia | null = servidor?.chave ? {
+    const ia: Ia | null = servidor?.chave && temIa ? {
       escolher: async (p) => (await chamarFuncao<{ caminho: string | null }>("atendente", { acao: "escolher", config, ...p })).caminho,
       conversar: ({ jaDisse, ...p }) => chamarFuncao("atendente", {
         acao: "conversar", config, nome: NOME, ja_disse: jaDisse, ...p,

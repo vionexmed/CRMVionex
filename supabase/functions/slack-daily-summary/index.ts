@@ -17,6 +17,7 @@
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { ehOServidor } from "../_shared/quem-chama.ts";
+import { empresasBloqueadas } from "../_shared/acesso.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -252,7 +253,9 @@ Deno.serve(async (req) => {
 
     const resultado: Record<string, string> = {};
 
+    const bloqueadas = await empresasBloqueadas(sb);
     for (const org of orgs) {
+      if (bloqueadas.has(org.id)) continue;
       const { data: segredo } = await sb
         .from("org_secrets")
         .select("key_value")

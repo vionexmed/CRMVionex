@@ -8,13 +8,14 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Loader2, Mail } from "@/components/icones";
 import { EmptyState, ErrorState, LoadingState } from "@/components/layout/EstadoDaLista";
 import { SeloComPonto } from "@/components/layout/ListaV1";
-import { BarraDeMensagem, ConfirmarExclusao } from "@/components/padrao";
+import { AvisoDeDesligado, BarraDeMensagem, ConfirmarExclusao } from "@/components/padrao";
 import { TelaDaSecao } from "@/components/settings/ConfiguracoesLayout";
 import { MinhaAssinatura } from "@/components/settings/MinhaAssinatura";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { useAuth } from "@/contexts/AuthContext";
+import { useRecursoDesligado } from "@/hooks/queries/useAcesso";
 import { emailsKeys } from "@/hooks/queries/useEmails";
 import { useOrg } from "@/hooks/useOrg";
 import { useToast } from "@/hooks/use-toast";
@@ -197,11 +198,13 @@ export default function MyEmail() {
 
   // O contador só vale para hoje, em UTC: é o `current_date` do banco que o zera.
   const enviadosHoje = conexao?.sent_today_date === new Date().toISOString().slice(0, 10) ? conexao.sent_today : 0;
+  const desligado = useRecursoDesligado("email");
   const teto = conexao?.daily_send_limit ?? 0;
   const icone = conectando ? <Loader2 aria-hidden="true" className="animate-spin" /> : <Mail aria-hidden="true" />;
 
   return (
     <TelaDaSecao>
+      {desligado && <AvisoDeDesligado recurso="email" />}
       {isError ? <ErrorState titulo="Não deu para carregar a sua conta" descricao={mensagemErro(error)} onTentarNovamente={() => void refetch()} />
         : isPending ? <LoadingState linhas={3} />
         : conexao ? (
@@ -236,7 +239,7 @@ export default function MyEmail() {
             {/* A assinatura é gravada na conexão: sem conta não há onde guardar. */}
             <MinhaAssinatura connectionId={conexao.id} emailDaConta={conexao.email_address} />
           </>
-        ) : (
+        ) : !desligado && (
           <EmptyState icone={Mail} titulo="Nenhuma conta conectada"
             descricao="Você manda e-mail pelo CRM com o seu próprio endereço, e a conversa fica na ficha de cada contato."
             acao={<Button onClick={() => void conectar()} disabled={conectando}>{icone}Conectar meu Gmail</Button>} />

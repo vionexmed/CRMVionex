@@ -2,6 +2,7 @@ import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { resolverCredencialGoogle, validarCredencialGoogle } from "../_shared/google-credentials.ts";
 import { signState } from "../_shared/oauth-state.ts";
+import { empresaDaPessoa, motivoDaTrava } from "../_shared/acesso.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -72,13 +73,19 @@ serve(async (req) => {
       Deno.env.get("SUPABASE_URL")!,
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
-    const { data: callerProfile } = await supabaseAdmin
-      .from("profiles").select("org_id").eq("id", userId).maybeSingle();
+    const { data: callerProfile } = await empresaDaPessoa(supabaseAdmin, userId);
     const org_id = callerProfile?.org_id;
     if (!org_id) {
       return new Response(JSON.stringify({ error: "No organization" }), {
         status: 403,
         headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const trava = paraAds ? null : await motivoDaTrava(supabaseAdmin, org_id, "email");
+    if (trava) {
+      return new Response(JSON.stringify({ error: trava }), {
+        status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }
 

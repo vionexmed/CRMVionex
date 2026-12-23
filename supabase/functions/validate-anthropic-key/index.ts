@@ -1,4 +1,5 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
+import { empresaDaPessoa } from "../_shared/acesso.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -33,7 +34,7 @@ serve(async (req) => {
 
     // Verify caller belongs to the requested org
     const adminCheck = createClient(supabaseUrl, supabaseKey);
-    const { data: profile } = await adminCheck.from("profiles").select("org_id").eq("id", user.id).maybeSingle();
+    const { data: profile } = await empresaDaPessoa(adminCheck, user.id);
     const { data: ehAdmin } = await adminCheck.rpc("is_org_admin", { _user_id: user.id, _org_id: org_id });
     if (profile?.org_id !== org_id || ehAdmin !== true) {
       return new Response(JSON.stringify({ error: "Forbidden" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });

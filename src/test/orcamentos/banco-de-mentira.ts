@@ -47,8 +47,18 @@ export function bancoDeMentira(t: Linhas) {
     from: consulta,
     /** Aqui a sessão é o próprio id da pessoa. */
     auth: { getUser: async (sessao: string) => ({ data: { user: (t.profiles ?? []).some((p) => p.id === sessao) ? { id: sessao } : null } }) },
-    /** O que as duas funções da migração fazem. */
+    /** O que as funções das migrações fazem. */
     rpc: async (nome: string, p: Record<string, unknown>) => {
+      // `empresa_acesso` guarda o que o dono da plataforma bloqueou, como no banco.
+      const acesso = (org: unknown) => (t.empresa_acesso ?? []).find((x) => x.org_id === org);
+      if (nome === "trava_da_empresa") {
+        const a = acesso(p._org);
+        return { data: a?.bloqueada ? "empresa" : (a?.desligados as string[] | undefined)?.includes(String(p._recurso)) ? "recurso" : null, error: null as null };
+      }
+      if (nome === "get_user_org_id") {
+        const org = (t.profiles ?? []).find((x) => x.id === p._user_id)?.org_id;
+        return { data: acesso(org)?.bloqueada ? null : org ?? null, error: null as null };
+      }
       const o = (t.orcamentos ?? []).find((x) => x.id === p._id);
       if (nome === "registrar_visualizacao_orcamento") {
         if (o) { o.visualizacoes = Number(o.visualizacoes ?? 0) + 1; o.visto_em ??= new Date().toISOString(); o.ultima_visualizacao_em = new Date().toISOString(); }

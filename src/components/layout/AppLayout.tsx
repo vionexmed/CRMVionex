@@ -12,6 +12,8 @@ import { adiantarPaginasDoDia, JANELAS } from "@/paginas";
 import { Outlet, useNavigate, useLocation } from "react-router-dom";
 import { SidebarProvider } from "@/components/ui/sidebar";
 import { AreaDaPagina, EsperaDaSessao } from "@/components/esqueletos/AreaDaPagina";
+import { useAcesso, useAcessoAoVivo } from "@/hooks/queries/useAcesso";
+import { AcessoSuspenso } from "./AcessoSuspenso";
 import { VestirDaEmpresa } from "./Marca";
 import { AppSidebar } from "./AppSidebar";
 import { AppHeader } from "./AppHeader";
@@ -72,6 +74,8 @@ export function AppLayout() {
   const parametros = new URLSearchParams(search);
   const telaCheia = isMobile && ((pathname === "/atendimento" && parametros.has("thread")) || (pathname === "/inbox" && parametros.has("mensagem")));
   const { user, profile, loading, isAdmin, profileStatus, profileError, refreshProfile } = useAuth();
+  const acesso = useAcesso();
+  useAcessoAoVivo();
   const navigate = useNavigate();
   const profileErrorRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -81,7 +85,7 @@ export function AppLayout() {
   useRolagemGuardada();
   const [atalhosAbertos, setAtalhosAbertos] = useState(false);
   const abrirAtalhos = useCallback(() => setAtalhosAbertos(true), []);
-  const dentro = !!user && !!profile;
+  const dentro = !!user && !!profile && !acesso.bloqueada;
   useAtalhos({ ligado: dentro, onAjuda: abrirAtalhos });
   useEffect(() => (dentro ? adiantarPaginasDoDia() : undefined), [dentro]);
 
@@ -129,6 +133,8 @@ export function AppLayout() {
       </div>
     );
   }
+
+  if (acesso.bloqueada) return <AcessoSuspenso recado={acesso.recado} />;
 
   return (
     <>

@@ -17,6 +17,7 @@ import {
   resolverCredencialGoogle,
   validarCredencialGoogle,
 } from "../_shared/google-credentials.ts";
+import { empresaDaPessoa } from "../_shared/acesso.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -44,8 +45,7 @@ Deno.serve(async (req) => {
 
     const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
-    const { data: perfil } = await admin
-      .from("profiles").select("org_id").eq("id", userId).maybeSingle();
+    const { data: perfil } = await empresaDaPessoa(admin, userId);
     const orgId = perfil?.org_id as string | undefined;
     if (!orgId) return json({ ok: false, error: "Você não pertence a nenhuma organização" }, 403);
 

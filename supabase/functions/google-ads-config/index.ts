@@ -15,6 +15,7 @@
  * token pelo navegador. É o defeito que já existe no cartão do Meta Ads.
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { empresaDaPessoa } from "../_shared/acesso.ts";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -41,8 +42,7 @@ Deno.serve(async (req) => {
     if (!userData?.user) return json({ ok: false, error: "Não autenticado" }, 401);
 
     const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-    const { data: perfil } = await admin
-      .from("profiles").select("org_id").eq("id", userData.user.id).maybeSingle();
+    const { data: perfil } = await empresaDaPessoa(admin, userData.user.id);
     const orgId = perfil?.org_id;
     if (!orgId) return json({ ok: false, error: "Você não pertence a nenhuma organização" }, 403);
 

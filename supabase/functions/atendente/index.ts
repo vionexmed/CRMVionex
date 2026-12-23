@@ -3,6 +3,7 @@
  * publicações do Instagram e fazer, no teste, a parte que é da IA. E o que o relógio do banco pede:
  * seguir as conversas sem resposta e renovar o acesso ao Instagram.
  */
+import { motivoDaTrava } from "../_shared/acesso.ts";
 import { cobrar } from "../_shared/atendente/atender.ts";
 import { chaveDaIaServe, conversarComIa, escolherCaminho, motivoDaIa, type FalaDaConversa } from "../_shared/atendente/ia.ts";
 import type { Caminho } from "../_shared/atendente/fluxo.ts";
@@ -78,6 +79,8 @@ Deno.serve(async (req) => {
       db.from("organizations").select("name").eq("id", quem.orgId).maybeSingle(),
     ]);
     const chave = propria?.anthropic_key ?? telefonia?.anthropic_key;
+    const semIa = await motivoDaTrava(db, quem.orgId, "ia");
+    if (semIa) return json({ error: semIa }, 403);
     if (!chave) return json({ error: "Cadastre a chave da IA para testar." }, 400);
     const caminhos = (Array.isArray(corpo.caminhos) ? corpo.caminhos : []).slice(0, 8)
       .map((c: Record<string, unknown>): Caminho => ({ id: texto(c.id, 40), nome: texto(c.nome, 200), quando: texto(c.quando, 500) })).filter((c: Caminho) => c.id);

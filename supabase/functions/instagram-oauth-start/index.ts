@@ -24,6 +24,7 @@ import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { signState } from "../_shared/oauth-state.ts";
 import { explicarAusencia, resolverCredencialApp } from "../_shared/instagram/credencial.ts";
+import { empresaDaPessoa, motivoDaTrava } from "../_shared/acesso.ts";
 
 const SCOPES = [
   "instagram_business_basic",
@@ -70,10 +71,11 @@ Deno.serve(async (req) => {
      */
     const corpo = await req.json().catch(() => ({}));
 
-    const { data: prof } = await admin
-      .from("profiles").select("org_id").eq("id", userId).maybeSingle();
+    const { data: prof } = await empresaDaPessoa(admin, userId);
     const orgId = prof?.org_id;
     if (!orgId) return json({ error: "Sem organização" }, 400);
+    const trava = await motivoDaTrava(admin, orgId, "instagram");
+    if (trava) return json({ error: trava }, 403);
 
     /*
      * A credencial vem do RESOLVEDOR, não de `Deno.env` direto: a ordem é

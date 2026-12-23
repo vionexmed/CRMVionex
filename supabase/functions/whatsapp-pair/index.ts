@@ -55,7 +55,7 @@ Deno.serve(async (req) => {
     });
     const admin = createClient(url, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 
-    const quem = await quemChama(userClient, admin);
+    const quem = await quemChama(userClient, admin, "whatsapp");
     if (!quem.ok) return json({ ok: false, error: quem.erro }, quem.status);
     if (!quem.administra) return json({ ok: false, error: SO_QUEM_ADMINISTRA }, 403);
     const { orgId, userId } = quem;

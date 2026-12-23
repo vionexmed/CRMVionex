@@ -125,6 +125,18 @@ de administrador, sempre com o `SELECT` em volta e `TO authenticated`.
 - Índice único PARCIAL não serve de alvo para `upsert`: procure a linha e atualize ou insira.
 - Segredo do projeto nunca é reserva de credencial de empresa.
 
+### Bloquear uma empresa mora nas funções que dizem quem é de onde
+Página `/plataforma`: só abre para quem está em `plataforma_donos` (entra por SQL, nunca por tela nem pelo
+repositório) e só mostra números. `empresa_acesso` guarda o bloqueio e os recursos desligados; sem linha, tudo
+ligado. `minha_empresa()`, `empresa_que_administro()`, `get_user_org_id`, `has_role`, `is_org_admin` e
+`user_belongs_to_org` respondem "ninguém" para empresa bloqueada, e assim toda política fecha sozinha. **Função
+`SECURITY DEFINER` nova pergunta a uma delas, nunca a `profiles` direto.**
+
+Função de borda usa `service_role` e passa por cima disso: descobre a empresa com `empresaDaPessoa`, e antes de
+enviar, ligar ou gastar chama `motivoDaTrava(admin, org, recurso)` (`_shared/acesso.ts`). O que CHEGA do cliente
+continua sendo guardado. Na tela, `useAcesso()`: `SeDesligado` conta o que houve, e o `AppLayout` troca o CRM
+inteiro por `AcessoSuspenso`. `src/test/plataforma/` cobra os dois lados.
+
 ### A empresa sempre tem proprietário
 
 É quem criou a conta da empresa. Só ele muda papéis e remove administradores; o administrador remove quem é

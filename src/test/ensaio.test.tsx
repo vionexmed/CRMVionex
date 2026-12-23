@@ -42,6 +42,7 @@ const TELAS: [rota: string, pagina: () => Promise<{ default: ComponentType }>, a
   ["/atendimento/fluxo/instagram/:id", () => import("@/pages/FluxoDoInstagram")],
   ["/inbox", () => import("@/pages/Inbox")],
   ["/reports", () => import("@/pages/Reports"), ["", "aba=sales", "aba=atendimento", "aba=activities", "aba=contacts", "aba=marketing", "aba=custom"]],
+  ["/plataforma", () => import("@/pages/Plataforma")],
   ["/team", () => import("@/pages/Team")],
   ["/settings", () => import("@/pages/Settings"), ["aba=profile", "aba=appearance", "aba=general", "aba=pipelines", "aba=automacoes", "aba=agente", "aba=custom-fields", "aba=email-signature"]],
   ["/settings/integrations", () => import("@/pages/Integrations"), ["", "aba=lead-capture", "aba=tracking", "aba=api", "aba=import-export"]],

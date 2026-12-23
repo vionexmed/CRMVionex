@@ -5,12 +5,13 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { MemoryRouter } from "react-router-dom";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { gravar, chamar, estado } = vi.hoisted(() => ({ gravar: vi.fn(), chamar: vi.fn(), estado: { linha: null as object | null, chave: null as string | null } }));
+const { gravar, chamar, estado } = vi.hoisted(() => ({ gravar: vi.fn(), chamar: vi.fn(), estado: { linha: null as object | null, chave: null as string | null, noPlano: true } }));
 vi.mock("@/hooks/useOrg", () => ({ useOrg: () => ({ orgId: "org-a" }) }));
 vi.mock("@/contexts/AuthContext", () => ({ useAuth: () => ({ user: { id: "eu" } }) }));
 vi.mock("@/hooks/queries/useAtendimento", () => ({ useCanaisConectados: () => ({ data: { whatsapp: false, instagram: false } }) }));
 vi.mock("@/hooks/queries/useMembers", () => ({ useMembers: () => ({ data: [{ id: "u1", name: "Bia", email: "" }] }) }));
 vi.mock("@/hooks/queries/useOrganizacao", () => ({ useOrganizacao: () => ({ data: { nome: "Loja", settings: {} } }) }));
+vi.mock("@/hooks/queries/useIaLigada", () => ({ useIaNoPlano: () => estado.noPlano, useIaLigada: () => estado.noPlano }));
 vi.mock("@/lib/api/funcoes", () => ({ chamarFuncao: chamar }));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
@@ -39,7 +40,7 @@ const dizer = (t: string) => { fireEvent.change(screen.getByLabelText("Mensagem 
 const salvar = () => botao("Salvar") as HTMLButtonElement;
 
 describe("montar o fluxo automático", () => {
-  beforeEach(() => { sessionStorage.clear(); gravar.mockClear(); chamar.mockReset(); estado.linha = null; estado.chave = null; });
+  beforeEach(() => { sessionStorage.clear(); gravar.mockClear(); chamar.mockReset(); estado.linha = null; estado.chave = null; estado.noPlano = true; });
 
   it("nada é gravado até salvar, e salvar não liga sozinho", async () => {
     await abrir();
@@ -104,6 +105,15 @@ describe("montar o fluxo automático", () => {
     dizer("vi o anúncio de vocês");
     expect(await screen.findByText("Que bom! O que você está procurando?")).toBeTruthy();
     expect(chamar).toHaveBeenCalledWith("atendente", expect.objectContaining({ acao: "escolher", resposta: "vi o anúncio de vocês" }));
+  });
+  it("sem a IA no plano, a chave não basta: valem as palavras, e o aviso diz por quê", async () => {
+    estado.chave = "propria"; estado.noPlano = false;
+    await abrir();
+    fireEvent.click(botao("Testar"));
+    dizer("Oi"); await screen.findByText(/Aqui é da Loja/);
+    dizer("quero um orçamento");
+    expect(await screen.findByText("Que bom! O que você está procurando?")).toBeTruthy();
+    expect(chamar).not.toHaveBeenCalled();
   });
   it("com o início solto não dá para ligar, e o que falta conectar aparece", async () => {
     estado.linha = { ligado: false, respostas: 0, ultima_em: null, ultimo_erro: null, config: { fluxo: { blocos: [novoBloco("inicio", "inicio")], ligacoes: [] } } };

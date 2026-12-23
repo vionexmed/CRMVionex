@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { travaDaEmpresa, SUSPENSA } from "../_shared/acesso.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -58,6 +59,12 @@ Deno.serve(async (req) => {
       .eq("org_id", org_id)
       .single();
 
+    if (await travaDaEmpresa(serviceClient, org_id)) {
+      return new Response(JSON.stringify({ error: SUSPENSA }), {
+        status: 403,
+        headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
     if (!callerRole || (callerRole.role !== "owner" && callerRole.role !== "admin")) {
       return new Response(JSON.stringify({ error: "Forbidden" }), {
         status: 403,

@@ -160,7 +160,7 @@ export function InstagramCard() {
   return (
     <>
       <CartaoDeIntegracao
-        icone={LogoInstagram} nome="Instagram" estado={ligado ? "ativo" : "disponivel"}
+        recurso="instagram" icone={LogoInstagram} nome="Instagram" estado={ligado ? "ativo" : "disponivel"}
         descricao={isPending && !!orgId ? undefined : ligado ? `@${conexao.username ?? "conta conectada"}` : semCredencial ? "Cadastre o app da Meta uma vez para a empresa" : "Direct, comentários e stories do perfil"}
         nota={vencendo ? (
           <BarraDeMensagem tom="atencao">

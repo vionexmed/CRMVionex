@@ -8,6 +8,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet";
 import { Switch } from "@/components/ui/switch";
+import { useIaNoPlano } from "@/hooks/queries/useIaLigada";
 import { useEstadoDoAtendente } from "@/hooks/queries/useAtendente";
 import { useMembers } from "@/hooks/queries/useMembers";
 import { usePipelines, usePipelineStages } from "@/hooks/queries/usePipelines";
@@ -40,6 +41,7 @@ export function Construtor({ salva, rascunho, modelos: prontos, ligado, salvando
   antes?: ReactNode; situacao?: ReactNode; recados?: ReactNode[];
 }) {
   const { data: estado } = useEstadoDoAtendente();
+  const semIa = useIaNoPlano() === false;
   const { data: membros } = useMembers();
   const { data: funis } = usePipelines();
   const { data: colunas } = usePipelineStages();
@@ -68,7 +70,7 @@ export function Construtor({ salva, rascunho, modelos: prontos, ligado, salvando
   /** Com um funil só, o nome dele não ajuda ninguém. */
   const etapas = useMemo(() => (funis ?? []).flatMap((p) => (colunas ?? []).filter((e) => e.pipeline_id === p.id).sort((a, b) => a.order - b.order).map((e) => [e.id, funis!.length > 1 ? `${p.name}: ${e.name}` : e.name] as const)), [funis, colunas]);
   const nomes = useMemo(() => Object.fromEntries([...(membros ?? []).map((m) => [m.id, m.name || m.email || "Sem nome"] as const), ...etapas]), [membros, etapas]);
-  const faltas = useMemo(() => problemas(c, estado === undefined || !!estado?.chave), [c, estado]);
+  const faltas = useMemo(() => problemas(c, semIa ? "sem_plano" : estado === undefined || !!estado?.chave), [c, estado, semIa]);
   const avisos = useMemo(() => new Map(faltas.map((f) => [f.bloco, f.texto])), [faltas]);
   const bloqueio = faltas.find((f) => f.bloqueia);
 

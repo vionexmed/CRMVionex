@@ -75,7 +75,7 @@ export function CartaoDoTelefone() {
   return (
     <>
       <CartaoDeIntegracao
-        icone={LogoTelefone} nome="Telefone" descricao={DESCRICAO} estado={estado} aoAlternar={conta ? alternar : undefined}
+        recurso="ligacao" icone={LogoTelefone} nome="Telefone" descricao={DESCRICAO} estado={estado} aoAlternar={conta ? alternar : undefined}
         nota={conta ? <p className="text-sm tabular-nums">{formatarTelefone(conta.numero)}</p> : undefined}
         acoes={<Button variant="outline" size="sm" onClick={() => abrir("telefone")}><Settings2 />{conta ? "Gerenciar" : "Conectar"}</Button>}
       />

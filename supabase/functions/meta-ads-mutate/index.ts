@@ -1,5 +1,6 @@
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { createClient } from 'npm:@supabase/supabase-js@2';
+import { empresaDaPessoa } from "../_shared/acesso.ts";
 
 const GRAPH = 'https://graph.facebook.com/v21.0';
 
@@ -20,7 +21,7 @@ Deno.serve(async (req) => {
     const { data: { user } } = await userClient.auth.getUser();
     if (!user) return new Response(JSON.stringify({ error: 'Unauthorized' }), { status: 401, headers: corsHeaders });
 
-    const { data: profile } = await supabase.from('profiles').select('org_id').eq('id', user.id).single();
+    const { data: profile } = await empresaDaPessoa(supabase, user.id);
     const orgId = profile?.org_id;
     if (!orgId) return new Response(JSON.stringify({ error: 'No org' }), { status: 400, headers: corsHeaders });
 

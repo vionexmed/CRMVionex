@@ -1421,6 +1421,38 @@ export type Database = {
           },
         ]
       }
+      empresa_acesso: {
+        Row: {
+          atualizado_em: string
+          bloqueada: boolean
+          desligados: string[]
+          org_id: string
+          recado: string | null
+        }
+        Insert: {
+          atualizado_em?: string
+          bloqueada?: boolean
+          desligados?: string[]
+          org_id: string
+          recado?: string | null
+        }
+        Update: {
+          atualizado_em?: string
+          bloqueada?: boolean
+          desligados?: string[]
+          org_id?: string
+          recado?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "empresa_acesso_org_id_fkey"
+            columns: ["org_id"]
+            isOneToOne: true
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       gmail_oauth_tokens: {
         Row: {
           access_token: string
@@ -3680,6 +3712,45 @@ export type Database = {
       }
       definir_quem_altera_pelo_agente: {
         Args: { _quem: string }
+        Returns: undefined
+      }
+      meu_acesso: { Args: never; Returns: Json }
+      plataforma_banco: { Args: never; Returns: number }
+      plataforma_bloquear: {
+        Args: { _bloqueada: boolean; _org: string; _recado?: string }
+        Returns: undefined
+      }
+      plataforma_empresa: { Args: { _org: string }; Returns: Json }
+      plataforma_empresas: {
+        Args: never
+        Returns: {
+          bloqueada: boolean
+          conexoes: string[]
+          contatos: number
+          criada_em: string
+          desligados: string[]
+          dono_email: string | null
+          dono_nome: string | null
+          ia: boolean
+          id: string
+          limite_agente: number
+          limite_sugestoes: number
+          mensagens: number
+          negocios: number
+          nome: string
+          pessoas: number
+          recado: string | null
+          ultimo_acesso: string | null
+          usou_agente: number
+          usou_sugestoes: number
+        }[]
+      }
+      plataforma_ia: {
+        Args: { _agente: number; _ligada: boolean; _org: string; _sugestoes: number }
+        Returns: undefined
+      }
+      plataforma_recurso: {
+        Args: { _ligado: boolean; _org: string; _recurso: string }
         Returns: undefined
       }
       resumo_dos_fluxos_do_instagram: {

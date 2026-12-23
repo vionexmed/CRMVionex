@@ -13,6 +13,7 @@ import {
   reservarEnvio,
   resolverProvedor,
 } from "../_shared/whatsapp/index.ts";
+import { empresaDaPessoa, empresasBloqueadas } from "../_shared/acesso.ts";
 
 const log = createLogger("process-automation");
 
@@ -165,6 +166,7 @@ function automationMatchesEvent(auto: any, event: { event_type: string; payload:
 /** Modo agendado (cron): drena a fila de eventos + gatilhos de data relativa */
 async function runScheduledBatch(supabase: any) {
   const summary = { events: 0, executed: 0, date_relative: 0 };
+  const bloqueadas = await empresasBloqueadas(supabase);
 
   // 1. Eventos pendentes
   const { data: events } = await supabase
@@ -182,7 +184,8 @@ async function runScheduledBatch(supabase: any) {
 
     const avisos: Promise<void>[] = [];
     for (const event of events) {
-      const matching = (autos || []).filter(
+      // O evento da empresa bloqueada sai da fila sem fazer nada: senão, ao desbloquear, tudo dispararia de uma vez.
+      const matching = bloqueadas.has(event.org_id) ? [] : (autos || []).filter(
         (a: any) => a.org_id === event.org_id && automationMatchesEvent(a, event)
       );
       for (const auto of matching) {
@@ -214,6 +217,7 @@ async function runScheduledBatch(supabase: any) {
     .eq("trigger->>type", "date.relative");
 
   for (const auto of dateAutos || []) {
+    if (bloqueadas.has(auto.org_id)) continue;
     const cfg = auto.trigger?.config || {};
     const daysInactive = Number(cfg.days_inactive ?? 14);
     const cutoff = new Date(Date.now() - daysInactive * 86_400_000).toISOString();
@@ -281,7 +285,7 @@ Deno.serve(async (req) => {
     if (userErr || !userData?.user) {
       return json({ error: "Unauthorized" }, 401);
     }
-    const { data: profile } = await supabase.from("profiles").select("org_id").eq("id", userData.user.id).maybeSingle();
+    const { data: profile } = await empresaDaPessoa(supabase, userData.user.id);
     const callerOrgId = profile?.org_id;
     if (!callerOrgId) return json({ error: "No organization" }, 403);
 

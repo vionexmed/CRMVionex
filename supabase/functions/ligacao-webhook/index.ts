@@ -2,6 +2,7 @@
  * O que a operadora e a transcrição avisam. Sem JWT: a Twilio prova quem é pela assinatura,
  * conferida com o Auth Token DA EMPRESA daquela ligação, e a Deepgram, pelo selo no endereço.
  */
+import { travaDaEmpresa } from "../_shared/acesso.ts";
 import { lerTranscricao } from "../_shared/telefonia/ia.ts";
 import { depois, enderecoDoWebhook, etapa, falhou, resumirLigacao, selo, transcrever } from "../_shared/telefonia/processar.ts";
 import { banco } from "../_shared/telefonia/resposta.ts";
@@ -36,7 +37,7 @@ Deno.serve(async (req) => {
       // Uma ligação pedida vale uma chamada, de quem pediu, e logo.
       const recente = Date.now() - Date.parse(l.created_at) < 10 * 60_000;
       const dono = campos.From === `client:${String(l.user_id).replace(/-/g, "_")}`;
-      if (!conta.ligada || !recente || !dono) return xml(falar("Não deu para completar esta ligação."));
+      if (!conta.ligada || !recente || !dono || await travaDaEmpresa(db, l.org_id, "ligacao")) return xml(falar("Não deu para completar esta ligação."));
       const { data: assumida } = await db.from("ligacoes").update({ chamada: campos.CallSid, etapa: conta.gravar ? "gravando" : "pronta" })
         .eq("id", l.id).is("chamada", null).select("id").throwOnError();
       if (!assumida?.length && l.chamada !== campos.CallSid) return xml(falar("Não deu para completar esta ligação."));

@@ -203,7 +203,7 @@ describe("configuração fica fora da navegação, num destino só", () => {
 
   it("o menu da conta as monta a partir do catálogo", () => {
     const src = readFileSync("src/components/layout/MenuDaConta.tsx", "utf8");
-    expect(src).toContain("ACCOUNT_ITEMS");
+    expect(src).toContain("itensDaConta(isAdmin");
     expect(src).toContain("DropdownMenu");
   });
 

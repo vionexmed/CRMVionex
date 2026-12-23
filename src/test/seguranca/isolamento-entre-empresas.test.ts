@@ -28,10 +28,16 @@ describe("funções do banco que passam por cima da RLS", () => {
    */
   it("as que vierem depois nascem fechadas", () => {
     const abertas: string[] = [];
-    for (const arquivo of migracoes.filter((f) => f >= ISOLAMENTO)) {
+    /** Recriar com `CREATE OR REPLACE` guarda as permissões que ela já tinha. */
+    const jaExistia = new Set<string>();
+    for (const arquivo of migracoes) {
       const sql = limpar(readFileSync(`${PASTA}/${arquivo}`, "utf8"));
       for (const trecho of sql.split(/CREATE (?:OR REPLACE )?FUNCTION /i).slice(1)) {
         const nome = trecho.match(/^(?:public\.)?(\w+)/)![1];
+        const assinatura = trecho.slice(0, Math.max(0, trecho.search(/RETURNS/i))).replace(/public\.|\s+/g, "").toLowerCase();
+        const recriada = jaExistia.has(assinatura) && !new RegExp(`DROP FUNCTION[^;]*\\b${nome}\\b`, "i").test(sql);
+        jaExistia.add(assinatura);
+        if (arquivo < ISOLAMENTO || recriada) continue;
         if (!/SECURITY DEFINER/i.test(trecho.slice(0, trecho.search(/AS \$/)))) continue;
         if (!new RegExp(`REVOKE[^;]*FUNCTION public\\.${nome}\\b[^;]*FROM PUBLIC, anon`, "i").test(sql)) abertas.push(`${arquivo}: ${nome}`);
       }

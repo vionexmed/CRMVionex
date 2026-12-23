@@ -107,6 +107,11 @@ const fluxoDoInstagram = (i: number): Linha => {
   return { id: id("fluxo", i), nome: da(["Comentou, recebe o link", "Menu no direct", "Agradecer a marcação", "Respondeu ao story"], i), ligado: i < 2, ultimo_erro: null, gatilho, fluxo: { gatilho, blocos: [bloco("inicio", "inicio", 0), bloco("pessoa", "equipe", 340)], ligacoes: [{ de: "inicio", saida: "seguir", para: "pessoa" }] } };
 };
 
+const clienteDaPlataforma = (i: number): Linha => ({
+  id: id("cliente", i), nome: da(EMPRESAS, i), criada_em: ha(4 + i * 9), dono_nome: da(NOMES, i).join(" "), dono_email: "pessoa@empresa.com.br", pessoas: 2 + (i % 5), ultimo_acesso: ha(i / 2, 1),
+  contatos: 1_240 - i * 80, negocios: 90 - i * 4, mensagens: 2_310 - i * 150, conexoes: ["whatsapp"], bloqueada: false, recado: null, desligados: [], ia: i % 2 === 0, limite_sugestoes: 1000, limite_agente: 300, usou_sugestoes: 120, usou_agente: 30,
+});
+
 /** A resposta de amostra para uma consulta, ou `undefined` quando a página se vira sem ela. */
 export function amostraDe(chave: Chave, fora: Fora): unknown {
   const [area, , que, qual] = chave;
@@ -118,6 +123,8 @@ export function amostraDe(chave: Chave, fora: Fora): unknown {
       return que === "meta_mensal" ? { coluna: true, valor: 250_000 } : que === "empresa" ? { nome: "Empresa", empresa: { razao_social: "", cnpj: "", endereco: "", telefone: "", email: "", site: "" } } : { nome: "Empresa", settings: {} };
     case "telefone": return null;
     case "ia-ligada": return true;
+    case "acesso": return fora.emCache(chave) ?? { bloqueada: false, recado: null, desligados: [], plataforma: false };
+    case "plataforma": return que === "banco" ? 120_000_000 : que === "empresa" ? undefined : lista(12, clienteDaPlataforma);
     case "members": return lista(PESSOAS, pessoa);
     case "pipelines":
       if (que === "codigos") return [];

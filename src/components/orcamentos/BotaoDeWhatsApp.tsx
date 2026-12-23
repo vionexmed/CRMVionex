@@ -5,6 +5,7 @@ import { colocarNoAtendimento } from "@/components/atendimento/rascunho-de-fora"
 import { MessageCircle } from "@/components/icones";
 import { Button, type ButtonProps } from "@/components/ui/button";
 import { useAuth } from "@/contexts/AuthContext";
+import { useRecursoDesligado } from "@/hooks/queries/useAcesso";
 import { useCanaisConectados } from "@/hooks/queries/useAtendimento";
 import { supabase } from "@/integrations/supabase/client";
 import type { OrcamentoComRelacoes } from "@/lib/api/orcamentos";
@@ -25,6 +26,7 @@ export function BotaoDeWhatsApp({ orcamento: o, texto, children, variant = "outl
   const navigate = useNavigate();
   const { user } = useAuth();
   const { data: canais } = useCanaisConectados();
+  const semLink = useRecursoDesligado("orcamento");
   const contato = o.contact;
   const { data: conversa } = useQuery({
     queryKey: ["orcamentos", "tem-conversa", contato?.id],
@@ -33,7 +35,7 @@ export function BotaoDeWhatsApp({ orcamento: o, texto, children, variant = "outl
     queryFn: async () => ((await supabase.from("whatsapp_messages").select("id").eq("contact_id", contato!.id).limit(1).throwOnError()).data ?? []).length > 0,
   });
   const digitos = String(contato?.phone ?? "").replace(/\D/g, "");
-  if (!contato || !chaveDeTelefone(contato.phone)) return null;
+  if (semLink || !contato || !chaveDeTelefone(contato.phone)) return null;
 
   const nome = contato.first_name?.trim() ? ` ${contato.first_name.trim().split(/\s+/)[0]}` : "";
   const pronto = texto(nome && `,${nome}`, linkDoOrcamento(o.token));

@@ -4,6 +4,7 @@ import { resolverCredencialGoogle, renovarAccessToken } from "../_shared/google-
 import { marcaDeSettings } from "../_shared/marca.ts";
 import { montarAssinaturaHtml } from "../_shared/email-signature.ts";
 import { captureException } from "../_shared/sentry.ts";
+import { empresaDaPessoa, motivoDaTrava } from "../_shared/acesso.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -127,11 +128,17 @@ serve(async (req) => {
     );
 
     // SECURITY: derive org_id server-side from authenticated user — never trust client-supplied org_id
-    const { data: profile } = await supabaseAdmin
-      .from("profiles").select("org_id").eq("id", userId).maybeSingle();
+    const { data: profile } = await empresaDaPessoa(supabaseAdmin, userId);
     const org_id = profile?.org_id;
     if (!org_id) {
       return new Response(JSON.stringify({ error: "No organization" }), {
+        status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const trava = await motivoDaTrava(supabaseAdmin, org_id, "email");
+    if (trava) {
+      return new Response(JSON.stringify({ error: trava }), {
         status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }

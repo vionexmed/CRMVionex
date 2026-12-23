@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { empresaDaPessoa } from "../_shared/acesso.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -51,7 +52,7 @@ serve(async (req) => {
     );
 
     // Org do chamador + verificação de papel admin/owner
-    const { data: profile } = await admin.from("profiles").select("org_id").eq("id", userId).maybeSingle();
+    const { data: profile } = await empresaDaPessoa(admin, userId);
     const orgId = profile?.org_id;
     if (!orgId) return json({ error: "No organization" }, 403);
 

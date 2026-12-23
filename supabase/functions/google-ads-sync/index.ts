@@ -29,6 +29,7 @@
  * sync ser diagnóstico em vez de adivinhação.
  */
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { empresaDaPessoa } from "../_shared/acesso.ts";
 
 /** Versão da API numa constante: ela muda ~3x por ano e é UMA linha para subir. */
 const API = "v18";
@@ -81,8 +82,7 @@ Deno.serve(async (req) => {
     const { data: userData } = await userClient.auth.getUser();
     if (!userData?.user) return json({ ok: false, error: "Não autenticado" }, 401);
 
-    const { data: perfil } = await admin
-      .from("profiles").select("org_id").eq("id", userData.user.id).maybeSingle();
+    const { data: perfil } = await empresaDaPessoa(admin, userData.user.id);
     orgId = perfil?.org_id ?? null;
     if (!orgId) return json({ ok: false, error: "Você não pertence a nenhuma organização" }, 403);
 

@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { Plus, Trash2 } from "@/components/icones";
-import { BarraDeMensagem, BotaoDeIcone, Campo } from "@/components/padrao";
+import { AvisoDeDesligado, BarraDeMensagem, BotaoDeIcone, Campo } from "@/components/padrao";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { LinkExterno } from "@/components/integrations/Passos";
+import { useIaNoPlano } from "@/hooks/queries/useIaLigada";
 import { useChaveDaIa, useEstadoDoAtendente } from "@/hooks/queries/useAtendente";
 import { useMembers } from "@/hooks/queries/useMembers";
 import { useAcao } from "@/hooks/useAcao";
@@ -98,9 +99,11 @@ function ChaveDaIa() {
   const gravar = useChaveDaIa();
   const agir = useAcao();
   const [chave, setChave] = useState<string | null>(null);
+  const semIa = useIaNoPlano() === false;
   const salvar = async () => {
     if (await agir(() => gravar.mutateAsync(chave!.trim()), { ok: "Chave da IA cadastrada", erro: "Não deu para cadastrar a chave" })) setChave(null);
   };
+  if (semIa) return <AvisoDeDesligado recurso="ia" />;
   if (data?.chave && chave === null) {
     return (
       <BarraDeMensagem tom="sucesso" acao={<>

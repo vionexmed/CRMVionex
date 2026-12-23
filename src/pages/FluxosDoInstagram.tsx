@@ -2,13 +2,14 @@ import { useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Copy, Pencil, Plus, Trash2 } from "@/components/icones";
 import { ErrorState, LoadingState } from "@/components/layout/EstadoDaLista";
-import { BarraDeMensagem, ConfirmarExclusao, MenuDeLinha, Metrica } from "@/components/padrao";
+import { BarraDeMensagem, ConfirmarExclusao, MenuDeLinha, Metrica, SeDesligado } from "@/components/padrao";
 import { GATILHO, resumoDoGatilho, type ModeloDeFluxo } from "@/components/atendente/catalogo";
 import { MODELOS_DO_INSTAGRAM } from "@/components/atendente/modelos-do-instagram";
 import { ModelosDeFluxo } from "@/components/atendente/ModelosDeFluxo";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Switch } from "@/components/ui/switch";
+import { useIaNoPlano } from "@/hooks/queries/useIaLigada";
 import { useAtendente, useEstadoDoAtendente } from "@/hooks/queries/useAtendente";
 import { useContaDoInstagram, useCriarFluxoDoInstagram, useExcluirFluxoDoInstagram, useFluxosDoInstagram, useResumoDosFluxos, useSalvarFluxoDoInstagram, type FluxoDoInstagram } from "@/hooks/queries/useFluxosDoInstagram";
 import { useAcao } from "@/hooks/useAcao";
@@ -25,6 +26,7 @@ export default function FluxosDoInstagram() {
   const { data: conta } = useContaDoInstagram();
   const { data: atendente } = useAtendente();
   const { data: estado } = useEstadoDoAtendente();
+  const semIa = useIaNoPlano() === false;
   const criar = useCriarFluxoDoInstagram();
   const salvar = useSalvarFluxoDoInstagram();
   const excluir = useExcluirFluxoDoInstagram();
@@ -52,6 +54,7 @@ export default function FluxosDoInstagram() {
           </div>
           {fluxos.length > 0 && <Button onClick={() => setEscolhendo(true)}><Plus aria-hidden="true" />Novo fluxo</Button>}
         </div>
+        <SeDesligado recurso="instagram" />
         {conta === null && <BarraDeMensagem tom="atencao" acao={reconectar}>O Instagram da empresa ainda não está conectado.</BarraDeMensagem>}
         {conta && !conta.le_comentarios && fluxos.some((f) => vemDeComentario(f.gatilho)) && <BarraDeMensagem tom="atencao" acao={reconectar}>Reconecte @{conta.username} para o CRM receber os comentários.</BarraDeMensagem>}
         {conta?.ultimo_erro && <BarraDeMensagem tom="perigo" acao={reconectar}>{conta.ultimo_erro}</BarraDeMensagem>}
@@ -60,7 +63,7 @@ export default function FluxosDoInstagram() {
           <ul className="divide-y divide-border rounded-lg border border-border bg-card shadow-card">
             {fluxos.map((f) => {
               const { icone: Icone, nome: tipo, cor } = GATILHO[f.gatilho.tipo], r = resumo?.[f.id];
-              const faltas = problemas({ ...ajustes, fluxo: f.fluxo }, estado === undefined || !!estado?.chave), impede = faltas.find((p) => p.bloqueia), falta = impede ?? faltas[0];
+              const faltas = problemas({ ...ajustes, fluxo: f.fluxo }, semIa ? "sem_plano" : estado === undefined || !!estado?.chave), impede = faltas.find((p) => p.bloqueia), falta = impede ?? faltas[0];
               const antes = f.ligado ? encobertoPor(ligados, f) : null;
               const aviso = falta ? { texto: falta.texto, cor: "text-warning" } : antes ? { texto: `Não começa: “${antes.nome}” responde antes.`, cor: "text-warning" } : f.ligado && f.ultimo_erro ? { texto: `A última resposta falhou: ${f.ultimo_erro}`, cor: "text-destructive" } : null;
               return (

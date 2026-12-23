@@ -7,7 +7,7 @@ import { BotaoDeWhatsApp } from "@/components/orcamentos/BotaoDeWhatsApp";
 import { ConversaDoOrcamento } from "@/components/orcamentos/ConversaDoOrcamento";
 import { SeloDeOrcamento } from "@/components/orcamentos/SeloDeOrcamento";
 import type { AcoesDeOrcamento } from "@/components/orcamentos/useAcoesDeOrcamento";
-import { BarraDeMensagem, MenuDeLinha } from "@/components/padrao";
+import { BarraDeMensagem, MenuDeLinha, SeDesligado } from "@/components/padrao";
 import { Button } from "@/components/ui/button";
 import { SheetTitle } from "@/components/ui/sheet";
 import { useDeal, useUpdateDeal } from "@/hooks/queries/useDeals";
@@ -68,7 +68,7 @@ function Ficha({ orcamento: o, acoes, noNegocio }: { orcamento: OrcamentoComRela
 
       <p className="text-3xl font-semibold tabular-nums">{dinheiro(total)}</p>
 
-      <div className="flex flex-wrap gap-2">
+      {acoes.semLink ? <SeDesligado recurso="orcamento" /> : <div className="flex flex-wrap gap-2">
         {!o.decidido_em && (
           <>
             <BotaoDeWhatsApp orcamento={o} variant={situacao === "rascunho" ? "default" : "outline"} texto={(nome, link) => `Oi${nome}! Aqui está o seu orçamento:\n${link}`}>WhatsApp</BotaoDeWhatsApp>
@@ -77,7 +77,7 @@ function Ficha({ orcamento: o, acoes, noNegocio }: { orcamento: OrcamentoComRela
           </>
         )}
         <Button variant="outline" asChild><a href={linkDoOrcamento(o.token)} target="_blank" rel="noopener noreferrer"><Eye aria-hidden="true" />Ver como o cliente</a></Button>
-      </div>
+      </div>}
 
       <Andamento orcamento={o} acoes={acoes} />
       {pagou && <BarraDeMensagem className="pr-3">{pagou.nome ?? "O cliente"} avisou que pagou {dinheiro(Math.round(total * (lerPagamento(o.pagamento).entrada ?? 100)) / 100)} em {formatarDataHora(pagou.created_at)}. Confira na sua conta.</BarraDeMensagem>}

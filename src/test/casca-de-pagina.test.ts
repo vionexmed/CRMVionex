@@ -30,6 +30,7 @@ const COM_CASCA = [
   "src/pages/Orcamentos.tsx",
   "src/pages/Activities.tsx",
   "src/pages/Reports.tsx",
+  "src/pages/Plataforma.tsx",
 ];
 
 /** Seções de Configurações: menu ao lado e título lidos de `secoes.ts`. */

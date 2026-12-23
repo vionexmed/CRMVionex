@@ -8,6 +8,7 @@ import { ContextoDoTelefone, motivoDaFalha, relogio, type EstadoDaChamada, type 
 import { avisar } from "@/components/padrao/avisar";
 import { invalidarAtividadeENegocios } from "@/hooks/queries/useActivities";
 import { contactsKeys } from "@/hooks/queries/useContacts";
+import { useRecursoDesligado } from "@/hooks/queries/useAcesso";
 import { ligacoesKey, useTelefone } from "@/hooks/queries/useLigacoes";
 import { useOrg } from "@/hooks/useOrg";
 import { toast } from "@/hooks/use-toast";
@@ -20,6 +21,7 @@ import { chamarFuncao } from "@/lib/api/funcoes";
 export function ProvedorDoTelefone({ children }: { children: ReactNode }) {
   const { orgId } = useOrg();
   const { data: conta } = useTelefone();
+  const desligado = useRecursoDesligado("ligacao");
   const cache = useQueryClient();
   const [chamada, setChamada] = useState<EstadoDaChamada | null>(null);
   const [falas, setFalas] = useState<FalaAoVivo[]>([]);
@@ -110,7 +112,7 @@ export function ProvedorDoTelefone({ children }: { children: ReactNode }) {
   };
 
   return (
-    <ContextoDoTelefone.Provider value={conta?.ligada ? ligar : null}>
+    <ContextoDoTelefone.Provider value={conta?.ligada && !desligado ? ligar : null}>
       {children}
       {chamada && <TelaDaLigacao chamada={chamada} vozes={vozes} falas={falas} aberta={grande} onMinimizar={() => setGrande(false)} {...acoes} />}
       {chamada && !grande && <BarraDaLigacao chamada={chamada} vozes={vozes} onAbrir={() => setGrande(true)} {...acoes} />}

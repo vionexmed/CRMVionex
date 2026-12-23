@@ -11,6 +11,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { resolverCredencialGoogle } from "../_shared/google-credentials.ts";
+import { empresaDaPessoa } from "../_shared/acesso.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -41,8 +42,7 @@ serve(async (req) => {
 
     // A org é necessária agora: a credencial do CRM é por organização. Sem ela,
     // a resolução cairia direto no ambiente e a tela mentiria sobre a origem.
-    const { data: perfil } = await admin
-      .from("profiles").select("org_id").eq("id", userId).maybeSingle();
+    const { data: perfil } = await empresaDaPessoa(admin, userId);
     const orgId = (perfil?.org_id as string | undefined) ?? null;
 
     const cred = await resolverCredencialGoogle(admin, orgId);

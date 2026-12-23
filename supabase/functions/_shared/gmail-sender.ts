@@ -7,6 +7,7 @@
  */
 
 import { renovarAccessToken, resolverCredencialGoogle } from "./google-credentials.ts";
+import { motivoDaTrava } from "./acesso.ts";
 
 function utf8Base64(value: string) {
   const bytes = new TextEncoder().encode(value.normalize("NFC"));
@@ -74,6 +75,8 @@ export interface OrgEmailOptions {
  */
 export async function sendViaOrgAccount(admin: any, opts: OrgEmailOptions): Promise<{ id: string | null }> {
   const purpose = opts.purpose === "marketing" ? "marketing" : "sales";
+  const trava = await motivoDaTrava(admin, opts.orgId, "email");
+  if (trava) throw new Error(trava);
 
   const { data: cfgRow } = await admin
     .from("integration_configs")

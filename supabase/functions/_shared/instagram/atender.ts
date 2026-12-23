@@ -14,6 +14,7 @@ import { escolherFluxo, novoGatilho, pediuDeProposito, type Evento, type Gatilho
 import { lerConfig, type Config } from "../atendente/regras.ts";
 import { BYTES_DA_MENSAGEM, emPedacos, enviarMensagem, responderComentario, seguePerfil, type MensagemDoInstagram } from "./api.ts";
 import { acharOuCriarContato, type Conta } from "./contato.ts";
+import { travaDaEmpresa } from "../acesso.ts";
 
 type Pessoa = { igsid: string; contactId: string | null };
 export type FluxoLigado = { id: string; gatilho: Gatilho; config: Config; erro: string | null };
@@ -27,7 +28,7 @@ export const chaveNoInstagram = (igsid: string) => `ig:${igsid}`;
 async function fluxosLigados(db: Banco, orgId: string): Promise<FluxoLigado[]> {
   const { data, error } = await db.from("instagram_fluxos").select("id, fluxo, ultimo_erro").eq("org_id", orgId).eq("ligado", true).order("created_at", { ascending: true });
   if (error) console.error("instagram: fluxos não lidos", error.message);
-  if (!data?.length) return [];
+  if (!data?.length || await travaDaEmpresa(db, orgId, "instagram")) return [];
   const { data: ajustes } = await db.from("atendentes").select("config").eq("org_id", orgId).maybeSingle();
   return (data as { id: string; fluxo: unknown; ultimo_erro: string | null }[]).map((f) => {
     // "Só leads" é uma escolha do WhatsApp: aqui quem decide é o gatilho, e há o bloco de condição.

@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { resolverCredencialGoogle, renovarAccessToken } from "../_shared/google-credentials.ts";
+import { empresaDaPessoa, motivoDaTrava, travaDaEmpresa } from "../_shared/acesso.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -348,6 +349,7 @@ serve(async (req) => {
       const unicas = [...new Set((orgs ?? []).map((o: { org_id: string }) => o.org_id))];
       const resultado: Record<string, unknown> = {};
       for (const oid of unicas) {
+        if (await travaDaEmpresa(supabaseAdmin, oid, "email")) continue;
         try {
           resultado[oid] = await syncOrg(supabaseAdmin, oid, Number(max) || 25, undefined);
         } catch (e) {
@@ -373,11 +375,17 @@ serve(async (req) => {
     }
 
     // Derive org_id server-side from authenticated profile
-    const { data: callerProfile } = await supabaseAdmin
-      .from("profiles").select("org_id").eq("id", userData.user.id).maybeSingle();
+    const { data: callerProfile } = await empresaDaPessoa(supabaseAdmin, userData.user.id);
     const org_id = callerProfile?.org_id;
     if (!org_id) {
       return new Response(JSON.stringify({ error: "No organization" }), {
+        status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
+      });
+    }
+
+    const trava = await motivoDaTrava(supabaseAdmin, org_id, "email");
+    if (trava) {
+      return new Response(JSON.stringify({ error: trava }), {
         status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
       });
     }

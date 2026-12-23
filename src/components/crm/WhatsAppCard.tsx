@@ -82,7 +82,7 @@ export function WhatsAppCard() {
   return (
     <>
       <CartaoDeIntegracao
-        icone={LogoWhatsApp} nome="WhatsApp" descricao={isPending && !!orgId ? undefined : resumo} estado={estado}
+        recurso="whatsapp" icone={LogoWhatsApp} nome="WhatsApp" descricao={isPending && !!orgId ? undefined : resumo} estado={estado}
         acoes={<Button variant="outline" size="sm" onClick={() => abrir("whatsapp")}><Settings2 />{!isAdmin ? "Ver" : ligado ? "Gerenciar" : "Conectar"}</Button>}
       />
       <PainelDeIntegracao chave="whatsapp" nome="WhatsApp da empresa" icone={LogoWhatsApp} descricao={resumo} estado={estado}>

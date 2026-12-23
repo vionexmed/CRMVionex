@@ -15,6 +15,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { enviarTexto } from "../_shared/instagram/api.ts";
+import { empresaDaPessoa, motivoDaTrava } from "../_shared/acesso.ts";
 
 const json = (corpo: unknown, status = 200) =>
   new Response(JSON.stringify(corpo), {
@@ -52,10 +53,11 @@ Deno.serve(async (req) => {
       return json({ error: 'Informe "contactId" e "text"' }, 400);
     }
 
-    const { data: prof } = await admin
-      .from("profiles").select("org_id").eq("id", userId).maybeSingle();
+    const { data: prof } = await empresaDaPessoa(admin, userId);
     const orgId = prof?.org_id;
     if (!orgId) return json({ error: "Sem organização" }, 400);
+    const trava = await motivoDaTrava(admin, orgId, "instagram");
+    if (trava) return json({ error: trava }, 403);
 
     // ---------- para quem ----------
     const { data: contato } = await admin

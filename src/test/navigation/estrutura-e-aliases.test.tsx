@@ -154,7 +154,7 @@ describe("onde estou e navegação interna", () => {
   });
 
   it("no celular, a aba acende para a área toda; o que não tem aba acende o Mais", () => {
-    const barra = (rota: string) => render(<MemoryRouter initialEntries={[rota]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><MobileBottomNav /></MemoryRouter>);
+    const barra = (rota: string) => render(comConsultas(<MemoryRouter initialEntries={[rota]} future={{ v7_startTransition: true, v7_relativeSplatPath: true }}><MobileBottomNav /></MemoryRouter>));
     barra("/deals/123");
     expect(screen.getByRole("link", { name: "Pipeline" })).toHaveAttribute("aria-current", "page");
     cleanup();

@@ -11,6 +11,7 @@ import { AppLayout } from "@/components/layout/AppLayout";
 import { ConfiguracoesLayout } from "@/components/settings/ConfiguracoesLayout";
 import { CommunicationLayout, LegacyChannelRedirect } from "@/components/layout/CommunicationLayout";
 import { TituloDaAba } from "@/components/layout/TituloDaAba";
+import { RequireDono } from "@/components/layout/RequireDono";
 import { RequireAdmin } from "@/components/layout/RequireAdmin";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { OfflineDetector } from "@/components/OfflineDetector";
@@ -44,6 +45,7 @@ const Reports          = lazyChunk(PAGINAS.Reports);
 const Settings         = lazyChunk(() => import("./pages/Settings"));
 const Integrations     = lazyChunk(() => import("./pages/Integrations"));
 const SecuritySettings = lazyChunk(() => import("./pages/SecuritySettings"));
+const Plataforma       = lazyChunk(() => import("./pages/Plataforma"));
 const Team             = lazyChunk(() => import("./pages/Team"));
 
 const queryClient = new QueryClient({
@@ -174,6 +176,10 @@ const App = () => (
                     <Route path="/atendimento/fluxo/instagram" element={<SuspenseRoute><FluxosDoInstagram /></SuspenseRoute>} />
                     <Route path="/atendimento/fluxo/instagram/:id" element={<SuspenseRoute><FluxoDoInstagram /></SuspenseRoute>} />
                   </Route>
+                </Route>
+
+                <Route element={<RequireDono />}>
+                  <Route path="/plataforma" element={<SuspenseRoute><Plataforma /></SuspenseRoute>} />
                 </Route>
 
                 {/* Marketing virou aba de Relatórios; o link antigo continua chegando. */}

@@ -14,7 +14,7 @@ const texto = (v: unknown) => (typeof v === "string" ? v.trim() : "");
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
-    const { db, quem } = await entrar(req);
+    const { db, quem } = await entrar(req, "ligacao");
     if (!quem.ok) return json({ error: quem.erro }, quem.status);
     if (!quem.administra) return json({ error: "Só quem administra a empresa conecta o telefone." }, 403);
     const corpo = await req.json().catch(() => ({}));

@@ -1,5 +1,6 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { destinoPermitido } from "./destino.ts";
+import { travaDaEmpresa } from "./acesso.ts";
 
 
 export async function fireWebhooks(
@@ -8,6 +9,7 @@ export async function fireWebhooks(
   event: string,
   payload: Record<string, unknown>
 ): Promise<void> {
+  if (await travaDaEmpresa(sb, orgId, "api")) return;
   const { data: webhooks, error } = await sb
     .from("webhooks")
     .select("id, url, secret, failure_count")

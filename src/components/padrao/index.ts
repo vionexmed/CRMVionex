@@ -16,6 +16,7 @@ export {
 export type { Opcao } from "./MenuDeOpcoes";
 export { ChipDeEstado, type ChipDeEstadoProps } from "./ChipDeEstado";
 export { BarraDeMensagem, type BarraDeMensagemProps } from "./BarraDeMensagem";
+export { AvisoDeDesligado, SeDesligado } from "./RecursoDesligado";
 export { CaixaDeSelecao } from "./CaixaDeSelecao";
 export { Campo } from "./Campo";
 export { CampoDeValor, type CampoDeValorProps } from "./CampoDeValor";

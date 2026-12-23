@@ -3,7 +3,7 @@ import { EMAIL_DE_SUPORTE } from "@/lib/plataforma";
 import { cn } from "@/lib/utils";
 import {
   BarChart3, Briefcase, Building2, CheckSquare, Home,
-  MessageSquare, Package, Receipt, Settings, Sparkles, SquareKanban, Users,
+  MessageSquare, Package, Receipt, Server, Settings, Sparkles, SquareKanban, Users,
 } from "@/components/icones";
 
 export type NavItem = {
@@ -66,6 +66,11 @@ export const ACCOUNT_ITEMS: NavItem[] = [
   { label: "Configurações", path: "/settings", icon: Settings, aliases: ["/team"] },
 ];
 
+/** Só para a conta que opera a plataforma: as empresas clientes e o que cada uma pode usar. */
+export const PAGINA_DA_PLATAFORMA: NavItem = { label: "Plataforma", path: "/plataforma", icon: Server };
+export const itensDaConta = (isAdmin: boolean, dono = false): NavItem[] =>
+  [...(dono ? [PAGINA_DA_PLATAFORMA] : []), ...ACCOUNT_ITEMS.filter((item) => isAdmin || !item.adminOnly)];
+
 export function getVisibleNavigation(isAdmin: boolean, temIa = false): NavSection[] {
   return NAV_SECTIONS.map((section) => ({ ...section, items: section.items.filter((item) => (isAdmin || !item.adminOnly) && (temIa || !item.comIa)) }))
     .filter((section) => section.items.length > 0);
@@ -91,7 +96,7 @@ const matches = (path: string, prefix: string) => path === prefix || path.starts
 const destinations = [
   ...NAV_SECTIONS.flatMap((section) => section.items.flatMap((item) =>
     [item.path, ...(item.aliases ?? [])].map((path) => ({ path, item, section })))),
-  ...ACCOUNT_ITEMS.flatMap((item) => [item.path, ...(item.aliases ?? [])].map((path) => ({ path, item, section: null as NavSection | null }))),
+  ...[PAGINA_DA_PLATAFORMA, ...ACCOUNT_ITEMS].flatMap((item) => [item.path, ...(item.aliases ?? [])].map((path) => ({ path, item, section: null as NavSection | null }))),
 ].sort((a, b) => b.path.length - a.path.length);
 
 export function getActiveSection(pathname: string): string | null {
@@ -110,11 +115,11 @@ export const MENU_DA_CONTA: ItemNav[] = ACCOUNT_ITEMS.map(toLegacyItem);
 /** As quatro telas do dia a dia, com o nome que têm na lateral: a aba diz a tela que abre. */
 export const ABAS_CELULAR: ItemNav[] = ["/dashboard", "/contacts", "/deals", "/atendimento"].map((path) =>
   ({ ...toLegacyItem(NAV_SECTIONS.flatMap((s) => s.items).find((i) => i.path === path)!), noCelular: true }));
-export function gruposDoMenuMais(isAdmin: boolean, temIa = false): GrupoNav[] {
+export function gruposDoMenuMais(isAdmin: boolean, temIa = false, dono = false): GrupoNav[] {
   const fixedPaths = new Set(ABAS_CELULAR.map((item) => item.url));
   return [
     ...getListaDaLateral(isAdmin, temIa).map((bloco) => ({ id: bloco.id, items: bloco.itens.map(({ item }) => toLegacyItem(item)) })),
-    { id: "conta", items: MENU_DA_CONTA.filter((item) => isAdmin || !item.adminOnly) },
+    { id: "conta", items: itensDaConta(isAdmin, dono).map(toLegacyItem) },
   ].map((group) => ({ ...group, items: group.items.filter((item) => !fixedPaths.has(item.url)) }))
     .filter((group) => group.items.length > 0);
 }

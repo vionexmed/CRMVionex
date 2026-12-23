@@ -1,6 +1,7 @@
 import { useState, type ElementType, type ReactElement, type ReactNode } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { useAgente } from "@/components/agente/agente";
+import { useAcesso } from "@/hooks/queries/useAcesso";
 import { COMANDO } from "@/components/atalhos/atalhos";
 import { MenuNovo } from "@/components/criar/MenuNovo";
 import { NotificationBell } from "@/components/crm/NotificationBell";
@@ -13,7 +14,7 @@ import { adiantarPagina } from "@/paginas";
 import { cn } from "@/lib/utils";
 import { EmpresaNoTopo } from "./Marca";
 import { MenuDaConta } from "./MenuDaConta";
-import { ACCOUNT_ITEMS, LINK_DE_AJUDA, classeDoItemDaLateral, getActiveNavItem, getListaDaLateral } from "./navegacao";
+import { LINK_DE_AJUDA, classeDoItemDaLateral, getActiveNavItem, getListaDaLateral, itensDaConta } from "./navegacao";
 import { useAtrasadasDaLateral, useNaoLidasDaLateral } from "./useContagensDaLateral";
 
 type Selo = { valor: number | null | undefined; tom: "perigo" | "neutro"; rotulo: string };
@@ -101,6 +102,7 @@ export function AppSidebar({ onBuscar, onAtalhos }: { onBuscar?: () => void; onA
   const { pathname } = useLocation();
   const { isAdmin } = useAuth();
   const agente = useAgente();
+  const { plataforma } = useAcesso();
   const itemAtual = getActiveNavItem(pathname);
   const fecharGaveta = () => { if (isMobile) setOpenMobile(false); };
   const { data: atrasadas } = useAtrasadasDaLateral();
@@ -157,7 +159,7 @@ export function AppSidebar({ onBuscar, onAtalhos }: { onBuscar?: () => void; onA
           ? <a href={LINK_DE_AJUDA} className={classeDoItemDaLateral(false)}><CircleHelp aria-hidden="true" className="h-5 w-5 shrink-0" />Ajuda</a>
           : <>
             <NotificationBell naLateral recolhida={recolhida} />
-            {ACCOUNT_ITEMS.filter((item) => isAdmin || !item.adminOnly).map((item) => (
+            {itensDaConta(isAdmin, plataforma).map((item) => (
               <LinkDaLateral key={item.path} para={item.path} rotulo={item.label} Icone={item.icon} atual={itemAtual?.path === item.path} {...comuns} />
             ))}
           </>}

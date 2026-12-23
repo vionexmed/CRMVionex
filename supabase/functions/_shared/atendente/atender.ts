@@ -10,6 +10,7 @@ import { conversarComIa, escolherCaminho, motivoDaIa, type FalaDaConversa } from
 import { objeto, primeiroNome } from "./base.ts";
 import { andar, type Entrada, type Estado, type Ia, type Passo } from "./fluxo.ts";
 import { estaComEquipe, lerConfig, type Config } from "./regras.ts";
+import { travaDaEmpresa } from "../acesso.ts";
 
 // deno-lint-ignore no-explicit-any
 export type Banco = any;
@@ -37,7 +38,7 @@ const HORA = 3_600_000;
 
 export async function atender(db: Banco, p: Conversa & { mensagemId: string }): Promise<void> {
   const { data: atendente } = await db.from("atendentes").select("ligado, config").eq("org_id", p.orgId).maybeSingle();
-  if (!atendente?.ligado) return;
+  if (!atendente?.ligado || await travaDaEmpresa(db, p.orgId, "whatsapp")) return;
   await new Promise((r) => setTimeout(r, ESPERA));
   const meio = noWhatsapp(db, p);
   await comRegistro(meio, () => responder(db, p, meio, () => ({ config: lerConfig(atendente.config) }), p.mensagemId));
@@ -46,7 +47,7 @@ export async function atender(db: Banco, p: Conversa & { mensagemId: string }): 
 /** O prazo de "Não respondeu" venceu. Quem chama já reservou a conversa (`vencidas_do_atendente`). */
 export async function cobrar(db: Banco, p: Conversa): Promise<void> {
   const { data: atendente } = await db.from("atendentes").select("ligado, config").eq("org_id", p.orgId).maybeSingle();
-  if (!atendente?.ligado) return;
+  if (!atendente?.ligado || await travaDaEmpresa(db, p.orgId, "whatsapp")) return;
   const meio = noWhatsapp(db, p);
   await comRegistro(meio, () => responder(db, p, meio, () => ({ config: lerConfig(atendente.config) }), null));
 }
@@ -106,13 +107,14 @@ export async function responder(db: Banco, p: Conversa, meio: Meio, planejar: (e
   const daEquipe = [...mensagens].reverse().find((m) => m.direction === "outbound" && !m.automatica && m.status !== "failed");
   const hoje = mensagens.filter((m) => m.direction === "outbound" && m.automatica && m.automatica !== "sequencia" && ha(m) < 24 * HORA);
 
-  const [{ data: contato }, { data: empresa }, { data: propria }, { data: telefonia }] = await Promise.all([
+  const [{ data: contato }, { data: empresa }, { data: propria }, { data: telefonia }, semIa] = await Promise.all([
     p.contactId ? db.from("contacts").select("first_name, lifecycle_stage").eq("id", p.contactId).eq("org_id", p.orgId).maybeSingle() : { data: null },
     db.from("organizations").select("name").eq("id", p.orgId).maybeSingle(),
     db.from("atendente_secrets").select("anthropic_key").eq("org_id", p.orgId).maybeSingle(),
     db.from("telefonia_secrets").select("anthropic_key").eq("org_id", p.orgId).maybeSingle(),
+    travaDaEmpresa(db, p.orgId, "ia"),
   ]);
-  const chave = (propria?.anthropic_key ?? telefonia?.anthropic_key ?? null) as string | null;
+  const chave = (semIa ? null : propria?.anthropic_key ?? telefonia?.anthropic_key ?? null) as string | null;
   const nome = primeiroNome(contato?.first_name), daEmpresa = (empresa?.name ?? "") as string;
   const conversa = mensagens.slice(-30).filter((m) => m.body && m.status !== "failed").map((m): FalaDaConversa => ({
     quem: m.direction === "inbound" ? "cliente" : m.automatica && m.automatica !== "sequencia" ? "atendente" : "equipe", texto: m.body!,

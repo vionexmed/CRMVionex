@@ -5,6 +5,7 @@ import { lembrarQuemEntrou } from "@/components/auth/abertura";
 import { supabase } from "@/integrations/supabase/client";
 import type { Database } from "@/integrations/supabase/types";
 
+import { chaveDoAcesso, lerAcesso } from "@/lib/api/acesso";
 import { mensagemErro } from "@/lib/erro-supabase";
 import { limparFotos } from "@/lib/foto-da-tela";
 import { limparMarca } from "@/lib/marca-da-empresa";
@@ -91,6 +92,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       // A RPC é opcional em instalações ainda sem essa migration.
       try { await supabase.rpc("claim_pending_invitation"); } catch { /* segue a consulta */ }
       if (!isCurrent()) return;
+      // Junto com o perfil, para a casca já nascer sabendo se a empresa está bloqueada.
+      const acesso = cache.prefetchQuery({ queryKey: chaveDoAcesso(userId), queryFn: lerAcesso, retry: false });
 
       // O trigger pode ainda não ter criado o perfil após o cadastro.
       const delays = [0, 200, 500, 1000, 1500];
@@ -116,6 +119,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (error) throw error;
         userRole = (data?.role as AppRole) ?? null;
       }
+      await acesso;
       if (!isCurrent()) return;
       loadedProfileUser.current = userId;
       lembrarQuemEntrou(result.name);
@@ -129,7 +133,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     } finally {
       if (isCurrent()) setLoading(false);
     }
-  }, []);
+  }, [cache]);
 
   useEffect(() => {
     let active = true;

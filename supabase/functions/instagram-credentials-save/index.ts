@@ -21,6 +21,7 @@
 import { createClient } from "npm:@supabase/supabase-js@2";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { resolverCredencialApp } from "../_shared/instagram/credencial.ts";
+import { empresaDaPessoa } from "../_shared/acesso.ts";
 
 const json = (corpo: unknown, status = 200) =>
   new Response(JSON.stringify(corpo), {
@@ -47,8 +48,7 @@ Deno.serve(async (req) => {
     if (cErr || !claims?.claims?.sub) return json({ error: "Não autenticado" }, 401);
     const userId = claims.claims.sub as string;
 
-    const { data: perfil } = await admin
-      .from("profiles").select("org_id").eq("id", userId).maybeSingle();
+    const { data: perfil } = await empresaDaPessoa(admin, userId);
     const orgId = perfil?.org_id as string | undefined;
     if (!orgId) return json({ error: "Você não pertence a nenhuma organização" }, 403);
 

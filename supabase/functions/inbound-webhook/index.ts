@@ -1,5 +1,6 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
+import { empresaDaPessoa } from "../_shared/acesso.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -23,7 +24,7 @@ serve(async (req) => {
     }
 
     const sb = createClient(sbUrl, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
-    const { data: profile } = await sb.from("profiles").select("org_id").eq("id", userData.user.id).maybeSingle();
+    const { data: profile } = await empresaDaPessoa(sb, userData.user.id);
     const orgId = profile?.org_id;
     if (!orgId) {
       return new Response(JSON.stringify({ error: "No organization" }), { status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" } });

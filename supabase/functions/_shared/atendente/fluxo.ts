@@ -338,7 +338,7 @@ function antesDaResposta(f: Fluxo): { cedo: Set<string>; tarde: Set<string> } {
 }
 const ehArquivo = (p: Parte) => p.tipo === "imagem" || p.tipo === "video" || p.tipo === "audio" || p.tipo === "arquivo";
 /** O que falta para o fluxo funcionar. `bloqueia`: não dá para ligar assim. */
-export function problemas(c: Config, temChave: boolean): { bloco: string; texto: string; bloqueia?: boolean }[] {
+export function problemas(c: Config, ia: boolean | "sem_plano"): { bloco: string; texto: string; bloqueia?: boolean }[] {
   const { blocos, ligacoes, gatilho } = c.fluxo, canal = canalDo(c.fluxo), { cedo, tarde } = antesDaResposta(c.fluxo);
   const lista: { bloco: string; texto: string; bloqueia?: boolean }[] = [];
   const alcancados = new Set(["inicio"]);
@@ -360,7 +360,7 @@ export function problemas(c: Config, temChave: boolean): { bloco: string; texto:
       if (new Set(nomes).size < nomes.length) diz("Dois botões começam com o mesmo nome.");
     }
     if (b.tipo === "condicao" && !saidasDe(b).some((x) => destino(c.fluxo, b.id, x.id))) diz("Nenhum dos dois lados leva a outro bloco.");
-    if (b.tipo === "ia" && !temChave) diz("Falta a chave da IA, em Ajustes.");
+    if (b.tipo === "ia" && ia !== true) diz(ia ? "A IA não está no plano da sua empresa." : "Falta a chave da IA, em Ajustes.");
     else if (b.tipo === "ia" && !c.ia.sobre.trim()) diz("Conte à IA sobre a empresa, em Ajustes.");
     for (const s of saidasDe(b)) if ((b.caminhos.some((k) => k.id === s.id) || (b.tipo === "pergunta" && !b.caminhos.length && s.id === "outra")) && !destino(c.fluxo, b.id, s.id)) diz(`“${s.nome}” não leva a lugar nenhum.`);
   }

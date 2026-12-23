@@ -57,7 +57,7 @@ export function CartaoDoGoogle() {
   return (
     <>
       <CartaoDeIntegracao
-        icone={LogoGmail} nome="Gmail da equipe" estado={estado}
+        recurso="email" icone={LogoGmail} nome="Gmail da equipe" estado={estado}
         descricao={configurada
           ? contas.length > 0 ? `${contas.length} ${pluralizar(contas.length, "conta conectada", "contas conectadas")}` : "Pronto: cada pessoa já pode conectar a conta dela"
           : "Cadastre a credencial do Google uma vez para a empresa"}

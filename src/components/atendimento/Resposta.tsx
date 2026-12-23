@@ -1,10 +1,12 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { AlertCircle, Info, Loader2, Send, Sparkles } from "@/components/icones";
+import { AvisoDeDesligado } from "@/components/padrao";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { useRecursoDesligado } from "@/hooks/queries/useAcesso";
 import { useModelosDoWhatsApp } from "@/hooks/queries/useAtendimento";
 import { ROTULO_CANAL } from "@/lib/api/atendimento";
 import { mensagemErro } from "@/lib/erro-supabase";
@@ -34,6 +36,7 @@ export function Resposta({ conversa, whatsappLivre, rascunho, onRascunho, envian
   const campo = useRef<HTMLTextAreaElement>(null);
   const [escolhendoModelo, setEscolhendoModelo] = useState(false);
   const janela = janelaDaConversa(conversa, Date.now(), whatsappLivre);
+  const desligado = useRecursoDesligado(conversa.canal);
   const canal = ROTULO_CANAL[conversa.canal];
   const toque = typeof window !== "undefined" && window.matchMedia?.("(pointer: coarse)").matches;
 
@@ -54,6 +57,14 @@ export function Resposta({ conversa, whatsappLivre, rascunho, onRascunho, envian
     el.focus({ preventScroll: true });
     el.setSelectionRange(el.value.length, el.value.length);
   }, [ajuda?.colocada, toque]);
+
+  if (desligado) {
+    return (
+      <footer className="shrink-0 border-t border-border bg-card px-4 py-3 md:px-6">
+        <AvisoDeDesligado recurso={conversa.canal} className="mx-auto max-w-3xl" />
+      </footer>
+    );
+  }
 
   if (!janela.podeEnviar) {
     return (

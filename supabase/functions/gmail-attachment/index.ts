@@ -1,6 +1,7 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { caixasDaPessoa, obterAccessToken } from "../_shared/gmail-token.ts";
+import { empresaDaPessoa } from "../_shared/acesso.ts";
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -44,7 +45,7 @@ serve(async (req) => {
       Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!,
     );
 
-    const { data: prof } = await supabaseAdmin.from("profiles").select("org_id").eq("id", userId).maybeSingle();
+    const { data: prof } = await empresaDaPessoa(supabaseAdmin, userId);
     const orgId = prof?.org_id;
     if (!orgId) {
       return new Response(JSON.stringify({ error: "No organization" }), {

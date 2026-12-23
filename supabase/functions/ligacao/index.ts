@@ -13,7 +13,7 @@ import { acessoDoNavegador } from "../_shared/telefonia/twilio.ts";
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: cors });
   try {
-    const { sessao, db, quem } = await entrar(req);
+    const { sessao, db, quem } = await entrar(req, "ligacao");
     if (!quem.ok) return json({ error: quem.erro }, quem.status);
     const corpo = await req.json().catch(() => ({}));
     const { data: s } = await db.from("telefonia_secrets").select("*").eq("org_id", quem.orgId).maybeSingle();

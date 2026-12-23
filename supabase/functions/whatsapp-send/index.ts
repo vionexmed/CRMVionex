@@ -32,6 +32,7 @@ import {
   reservarEnvio,
   resolverProvedor,
 } from "../_shared/whatsapp/index.ts";
+import { empresaDaPessoa, motivoDaTrava } from "../_shared/acesso.ts";
 
 const GRAPH = "https://graph.facebook.com/v21.0";
 
@@ -75,10 +76,11 @@ Deno.serve(async (req) => {
       return json({ error: 'Missing "to" and ("text" or "template")' }, 400);
     }
 
-    const { data: prof } = await admin
-      .from("profiles").select("org_id").eq("id", userId).maybeSingle();
+    const { data: prof } = await empresaDaPessoa(admin, userId);
     const orgId = prof?.org_id;
     if (!orgId) return json({ error: "No organization" }, 400);
+    const trava = await motivoDaTrava(admin, orgId, "whatsapp");
+    if (trava) return json({ error: trava }, 403);
 
     // Antes de enviar, e não ao gravar: depois que a mensagem saiu não há o que desfazer.
     // O id do contato chega do navegador, e aqui o cliente é o do servidor, sem RLS.
