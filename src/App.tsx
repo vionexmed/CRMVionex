@@ -110,6 +110,7 @@ const App = () => (
               <Route path="/" element={<Login />} />
               {/* É para cá que o anúncio e a página de apresentação mandam. */}
               <Route path="/criar-conta" element={<Login />} />
+              <Route path="/login" element={<Navigate to="/" replace />} />
               <Route path="/termos" element={<SuspenseRoute><Termos /></SuspenseRoute>} />
               <Route path="/privacidade" element={<SuspenseRoute><Privacidade /></SuspenseRoute>} />
               <Route path="/entrar" element={<EntrarComGoogle />} />
