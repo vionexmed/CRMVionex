@@ -169,8 +169,8 @@ describe("as rotas que mandam para a raiz querem mesmo o login", () => {
    * jogava o usuário recém cadastrado de volta na tela de entrada.
    */
   it("NotFound manda para o painel", () => {
-    const src = readFileSync("src/pages/NotFound.tsx", "utf8");
-    expect(src).toContain('navigate("/dashboard")');
+    expect(readFileSync("src/pages/NotFound.tsx", "utf8")).toContain('motivo="endereco"');
+    expect(readFileSync("src/components/erro/TelaDeErro.tsx", "utf8")).toMatch(/motivo === "endereco" \? \([\s\S]{0,120}<a href="\/dashboard">/);
   });
 
   /**

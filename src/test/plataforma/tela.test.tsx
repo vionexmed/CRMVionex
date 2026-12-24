@@ -127,6 +127,13 @@ describe("a página", () => {
     expect(screen.getByText("WhatsApp, Site")).toBeTruthy();
     expect(screen.queryByText("O que atrapalha")).toBeNull();
   });
+  it("com uma empresa só a ficha abre, sem setas para a vizinha que não existe", async () => {
+    empresas = [empresa("a", "Studio Aurora")];
+    montar(<Plataforma />, "/plataforma?id=a");
+    expect(await screen.findByRole("heading", { name: "O que a empresa pode usar" })).toBeTruthy();
+    expect(screen.queryByText(/caiu/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Próxima ficha" })).toBeNull();
+  });
   it("situação e nome", () => {
     const agora = Date.parse("2026-12-20T00:00:00Z");
     expect(situacaoDe({ bloqueada: false, ultimo_acesso: "2026-12-14T00:00:00Z" }, agora)).toBe("ativa");

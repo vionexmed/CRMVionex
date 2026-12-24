@@ -16,6 +16,7 @@
  * window.location.reload — caro e frágil. A garantia que importa é mais
  * simples: se existe setItem da trava, tem de existir removeItem.
  */
+import { ehFalhaDeArquivo } from "@/lib/lazy-chunk";
 import { describe, it, expect } from "vitest";
 import { readdirSync, readFileSync } from "node:fs";
 
@@ -39,7 +40,8 @@ describe("recuperação de chunk após deploy", () => {
   it("reconhece o erro de MIME que o rewrite do vercel.json produz", () => {
     // O rewrite manda tudo para index.html, então chunk ausente volta 200 com
     // HTML em vez de 404 — a mensagem é sobre MIME type, não sobre 404.
-    expect(app).toContain('msg.includes("MIME")');
+    expect(ehFalhaDeArquivo("'text/html' is not a valid JavaScript MIME type.")).toBe(true);
+    expect(ehFalhaDeArquivo("Expected a JavaScript module script but the server responded with a MIME type of text/html")).toBe(true);
   });
 
   it("todo componente baixado depois passa por ele", () => {

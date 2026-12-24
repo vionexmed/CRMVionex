@@ -1,37 +1,11 @@
-import { useLocation, useNavigate } from "react-router-dom";
 import { useEffect } from "react";
-import { Home, ArrowLeft} from "@/components/icones";
-import { Button } from "@/components/ui/button";
+import { useLocation, useNavigate } from "react-router-dom";
+import { TelaDeErro } from "@/components/erro/TelaDeErro";
 
-const NotFound = () => {
-  const location = useLocation();
+export default function NotFound() {
+  const { pathname, key } = useLocation();
   const navigate = useNavigate();
-
-  useEffect(() => {
-    console.error("404 Error:", location.pathname);
-  }, [location.pathname]);
-
-  return (
-    <div className="flex min-h-screen items-center justify-center bg-background p-4">
-      <div className="text-center max-w-md">
-        <div className="mb-4 text-title font-semibold text-primary">404</div>
-        <h1 className="vx-titulo-tela">Página não encontrada</h1>
-        <p className="vx-subtitulo-tela mt-2">
-          A página <code className="rounded bg-muted px-1.5 py-0.5 text-sm">{location.pathname}</code> não existe ou foi movida.
-        </p>
-        <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
-          <Button onClick={() => navigate(-1)} variant="outline">
-            <ArrowLeft aria-hidden="true" />Voltar
-          </Button>
-          {/* `/` é o LOGIN, não o painel. O botão dizia "Dashboard" com ícone de
-              casa e jogava quem já estava autenticado na tela de entrada. */}
-          <Button onClick={() => navigate("/dashboard")}>
-            <Home aria-hidden="true" />Ir para o Início
-          </Button>
-        </div>
-      </div>
-    </div>
-  );
-};
-
-export default NotFound;
+  useEffect(() => { console.error("404 Error:", pathname); }, [pathname]);
+  // Quem chegou direto pelo endereço não tem para onde voltar.
+  return <main><TelaDeErro motivo="endereco" aoVoltar={key === "default" ? undefined : () => navigate(-1)} /></main>;
+}

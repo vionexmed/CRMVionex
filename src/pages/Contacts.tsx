@@ -906,7 +906,7 @@ export default function Contacts() {
         aberto={!!exclusao}
         titulo={`Excluir ${exclusao?.ids.length === 1 ? "este contato" : `${exclusao?.ids.length} contatos`}?`}
         rotulo={exclusao && exclusao.negocios + exclusao.atividades > 0 ? "Excluir tudo" : "Excluir"}
-        onConfirmar={() => exclusao && executarExclusao(exclusao.ids, exclusao.negocios + exclusao.atividades > 0)}
+        onConfirmar={() => exclusao ? executarExclusao(exclusao.ids, exclusao.negocios + exclusao.atividades > 0) : undefined}
         onFechar={() => setExclusao(null)}
       >
         {[

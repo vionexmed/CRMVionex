@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from "react";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { useLugarAoLado } from "@/components/crm/lado";
 import { focarAJanela } from "@/components/crm/vizinhas";
 import { Sheet, SheetAoLado, SheetContent } from "@/components/ui/sheet";
@@ -55,14 +56,14 @@ export function JanelaDaFicha({ aberta, registro, onFechar, fechamento, classNam
         <SheetAoLado container={lugar} aria-describedby={undefined} onOpenAutoFocus={focarAJanela} className={className}
           // Esc num campo da página é do campo, e não da ficha ao lado.
           onEscapeKeyDown={(e) => { if (estaEscrevendo(e.target) && !lugar.contains(e.target as Node)) e.preventDefault(); }}>
-          {children}
+          <ErrorBoundary naFicha chave={registro}>{children}</ErrorBoundary>
         </SheetAoLado>
       </Sheet>
     );
   }
   return (
     <Sheet open={aberta} onOpenChange={(o) => { if (!o) fechar(); }}>
-      <SheetContent aria-describedby={undefined} onOpenAutoFocus={focarAJanela} className={cn("sm:max-w-[520px]", className)}>{children}</SheetContent>
+      <SheetContent aria-describedby={undefined} onOpenAutoFocus={focarAJanela} className={cn("sm:max-w-[520px]", className)}><ErrorBoundary naFicha chave={registro}>{children}</ErrorBoundary></SheetContent>
     </Sheet>
   );
 }

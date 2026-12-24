@@ -1,77 +1,50 @@
-import { Component, ReactNode } from "react";
-import { AlertTriangle, RefreshCw, Bug } from "@/components/icones";
-import { Button } from "@/components/ui/button";
-import { EMAIL_DE_SUPORTE } from "@/lib/plataforma";
+import { Component, type ErrorInfo, type ReactNode } from "react";
+import { TelaDeErro, type Motivo } from "@/components/erro/TelaDeErro";
+import { ehFalhaDeArquivo } from "@/lib/lazy-chunk";
 
 interface Props {
   children: ReactNode;
   fallback?: ReactNode;
   /** Mudou, a proteção tenta desenhar de novo. */
   chave?: string;
+  /** Dentro de uma ficha só ela cai: a lista ao lado continua de pé. */
+  naFicha?: boolean;
 }
 
 interface State {
-  hasError: boolean;
-  error: Error | null;
-  errorId: string;
+  erro: Error | null;
+  id: string;
+  /** Quantas vezes já se tentou desenhar de novo, neste mesmo lugar. */
+  tentativas: number;
 }
 
 export class ErrorBoundary extends Component<Props, State> {
-  constructor(props: Props) {
-    super(props);
-    this.state = { hasError: false, error: null, errorId: "" };
+  state: State = { erro: null, id: "", tentativas: 0 };
+
+  static getDerivedStateFromError(erro: unknown): Partial<State> {
+    return { erro: erro instanceof Error ? erro : new Error(String(erro)), id: `err_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}` };
   }
 
-  static getDerivedStateFromError(error: Error): State {
-    const errorId = `err_${Date.now().toString(36)}_${Math.random().toString(36).slice(2, 6)}`;
-    return { hasError: true, error, errorId };
-  }
-
-  componentDidCatch(error: Error, errorInfo: React.ErrorInfo) {
-    console.error("[ErrorBoundary]", this.state.errorId, error, errorInfo);
+  componentDidCatch(erro: Error, info: ErrorInfo) {
+    console.error("[ErrorBoundary]", this.state.id, erro, info);
   }
 
   componentDidUpdate(antes: Props) {
-    if (this.state.hasError && antes.chave !== this.props.chave) this.setState({ hasError: false, error: null, errorId: "" });
+    if (antes.chave !== this.props.chave && (this.state.erro || this.state.tentativas)) this.setState({ erro: null, id: "", tentativas: 0 });
   }
 
   render() {
-    if (this.state.hasError) {
-      if (this.props.fallback) return this.props.fallback;
+    const { erro, id, tentativas } = this.state;
+    if (!erro) return this.props.children;
+    if (this.props.fallback) return this.props.fallback;
 
-      return (
-        <div className="flex flex-col items-center justify-center py-16 px-4 text-center" role="alert" data-erro>
-          <div className="mb-4 flex h-16 w-16 items-center justify-center rounded-lg bg-destructive/10">
-            <AlertTriangle className="h-8 w-8 text-destructive" />
-          </div>
-          <h2 className="vx-titulo-painel">Algo deu errado</h2>
-          <p className="mt-1 max-w-md text-sm text-muted-foreground">
-            Esta parte da tela travou. Recarregue a página; o que estava salvo continua salvo.
-          </p>
-          <p className="mt-2 font-mono text-xs text-muted-foreground">
-            ID: {this.state.errorId}
-          </p>
-          {this.state.error && (
-            <p className="mt-1 max-w-lg break-all rounded bg-muted px-3 py-2 font-mono text-xs text-destructive">
-              {this.state.error.message}
-            </p>
-          )}
-          <div className="mt-4 flex gap-2">
-            <Button variant="outline" size="sm" onClick={() => window.location.reload()}>
-              <RefreshCw />Recarregar
-            </Button>
-            <Button variant="outline" size="sm" onClick={() => {
-              const subject = encodeURIComponent(`Bug Report: ${this.state.errorId}`);
-              const body = encodeURIComponent(`Erro: ${this.state.error?.message}\n\nID: ${this.state.errorId}\nURL: ${window.location.href}`);
-              window.open(`mailto:${EMAIL_DE_SUPORTE}?subject=${subject}&body=${body}`);
-            }}>
-              <Bug />Reportar
-            </Button>
-          </div>
-        </div>
-      );
-    }
-
-    return this.props.children;
+    const arquivo = ehFalhaDeArquivo(erro.message);
+    const motivo: Motivo = !navigator.onLine ? "internet" : arquivo ? "versao" : "caiu";
+    return (
+      <TelaDeErro key={id} motivo={motivo} erro={erro.message} id={id} naFicha={this.props.naFicha}
+        deNovo={motivo === "caiu" && tentativas > 0}
+        // O arquivo que não veio fica marcado como falho até recarregar: desenhar de novo não o busca.
+        aoTentar={arquivo ? undefined : () => this.setState((s) => ({ erro: null, id: "", tentativas: s.tentativas + 1 }))} />
+    );
   }
 }

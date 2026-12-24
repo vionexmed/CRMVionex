@@ -1,4 +1,5 @@
-import { TipoIcone, TriangleAlert } from "@/components/icones";
+import { PersonagemSozinho } from "@/components/erro/PersonagemSozinho";
+import type { TipoIcone } from "@/components/icones";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
@@ -40,7 +41,7 @@ export function LoadingState({
 
 export function ErrorState({
   titulo = "Não deu para carregar",
-  descricao = "Não deu para carregar os dados. Tente de novo.",
+  descricao,
   onTentarNovamente,
   className,
 }: {
@@ -53,15 +54,15 @@ export function ErrorState({
     <div
       role="alert"
       className={cn(
-        "flex flex-col items-center justify-center border-y border-border px-4 py-8 text-center",
+        "flex flex-col items-center justify-center px-4 py-8 text-center",
         className,
       )}
     >
-      <TriangleAlert className="h-8 w-8 text-destructive" />
+      <PersonagemSozinho />
       <p className="mt-3 text-sm font-medium">{titulo}</p>
       {/* Dizer que nada foi alterado importa: sem isso, quem vê um erro depois
           de salvar não sabe se o dado foi ou não. */}
-      <p className="mt-1 max-w-sm text-xs text-muted-foreground">{descricao}</p>
+      {descricao && <p className="mt-1 max-w-sm text-xs text-muted-foreground">{descricao}</p>}
       {onTentarNovamente && (
         <Button variant="outline" size="sm" className="mt-4" onClick={onTentarNovamente}>
           Tentar novamente

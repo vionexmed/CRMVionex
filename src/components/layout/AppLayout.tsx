@@ -3,6 +3,7 @@ import { PainelDoAgente } from "@/components/agente/PainelDoAgente";
 import { ProvedorDoAgente } from "@/components/agente/ProvedorDoAgente";
 import { teclaSolta, temSobreposicao } from "@/components/atalhos/atalhos";
 import { useAtalhos } from "@/components/atalhos/useAtalhos";
+import { PersonagemSozinho } from "@/components/erro/PersonagemSozinho";
 import { ContextoDoLado } from "@/components/crm/lado";
 import { ProvedorDeCriar } from "@/components/criar/ProvedorDeCriar";
 import { AvisosDoOrcamento } from "@/components/orcamentos/AvisosDoOrcamento";
@@ -122,6 +123,7 @@ export function AppLayout() {
     return (
       <div className="flex h-screen items-center justify-center bg-background p-6">
         <div ref={profileErrorRef} tabIndex={-1} role="alert" className="max-w-sm space-y-2 text-center outline-none">
+          <PersonagemSozinho />
           <p className="font-heading text-base font-semibold">Não deu para carregar seu perfil</p>
           <p className="text-sm text-muted-foreground">
             {profileStatus === "missing"

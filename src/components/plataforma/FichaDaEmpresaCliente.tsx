@@ -35,12 +35,12 @@ const RECURSO: { id: Recurso; nome: string; icone: TipoIcone; uso?: [um: string,
 ];
 const PAPEL: Record<string, string> = { owner: "Proprietário", admin: "Administrador", member: "Membro" };
 
-export function FichaDaEmpresaCliente({ empresa, aoFechar, vizinhas }: { empresa: EmpresaCliente | null; aoFechar: () => void; vizinhas: Vizinhas }) {
+export function FichaDaEmpresaCliente({ empresa, aoFechar, vizinhas }: { empresa: EmpresaCliente | null; aoFechar: () => void; vizinhas: Vizinhas | undefined }) {
   const fechamento = useFechamento(aoFechar);
   const mostrada = useEnquantoAberto(!!empresa, empresa);
   return (
     <JanelaDaFicha aberta={!!empresa} registro={empresa?.id} onFechar={aoFechar} fechamento={fechamento} className="p-0 sm:p-0">
-      <NavegarNasFichas vizinhas={vizinhas} fechamento={fechamento as Fechamento} />
+      {vizinhas && <NavegarNasFichas vizinhas={vizinhas} fechamento={fechamento as Fechamento} />}
       {mostrada && <Ficha key={mostrada.id} empresa={mostrada} />}
     </JanelaDaFicha>
   );

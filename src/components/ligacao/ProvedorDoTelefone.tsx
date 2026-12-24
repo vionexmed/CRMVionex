@@ -14,6 +14,8 @@ import { useOrg } from "@/hooks/useOrg";
 import { toast } from "@/hooks/use-toast";
 import { chamarFuncao } from "@/lib/api/funcoes";
 
+type LigacaoViva = { call?: Call; device?: Device; parar?: () => void; encerrada: boolean };
+
 /**
  * O telefone do CRM. Mora acima das páginas: trocar de tela no meio da conversa não a derruba.
  * O SDK da operadora só é baixado na primeira ligação.
@@ -27,11 +29,11 @@ export function ProvedorDoTelefone({ children }: { children: ReactNode }) {
   const [falas, setFalas] = useState<FalaAoVivo[]>([]);
   const [grande, setGrande] = useState(true);
   const vozes = useRef({ eu: 0, outro: 0 });
-  const viva = useRef<{ call?: Call; device?: Device; parar?: () => void; encerrada: boolean } | null>(null);
+  const viva = useRef<LigacaoViva | null>(null);
 
   const ligar = useCallback(async ({ contato, negocio, nome }: PedidoDeLigacao) => {
     if (viva.current) { avisar({ titulo: "Termine a ligação atual primeiro" }); return; }
-    const esta: NonNullable<typeof viva.current> = { encerrada: false };
+    const esta: LigacaoViva = { encerrada: false };
     viva.current = esta;
     setChamada({ nome, fase: "preparando", mudo: false, gravando: false });
     setFalas([]);

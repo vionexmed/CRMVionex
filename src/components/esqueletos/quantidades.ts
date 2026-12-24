@@ -17,7 +17,7 @@ function medir(dados: unknown): Quantos | undefined {
   if (dados === null) return null;
   if (Array.isArray(dados)) return dados.length;
   if (typeof dados !== "object" || dados instanceof Map) return undefined;
-  const partes = Object.entries(dados as object).flatMap(([k, v]) => (v === null ? [[k, null] as const] : Array.isArray(v) ? [[k, v.length] as const] : []));
+  const partes = Object.entries(dados as object).flatMap(([k, v]): [string, number | null][] => (v === null ? [[k, null]] : Array.isArray(v) ? [[k, v.length]] : []));
   return Object.fromEntries(partes);
 }
 

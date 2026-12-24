@@ -294,11 +294,11 @@ export default function Deals() {
   // para cada negócio, duas vezes (lista e kanban).
   const porDono = useMemo(() => indexarPorId(members), [members]);
   const allDeals = useMemo(
-    () => allDealsResult.data.map((d) => ({ ...d, owner: (d.owner_id && porDono.get(d.owner_id)) ?? null })),
+    () => allDealsResult.data.map((d) => ({ ...d, owner: porDono.get(d.owner_id ?? "") ?? null })),
     [allDealsResult.data, porDono]
   );
   const listDeals = useMemo(
-    () => listDealsResult.data.map((d) => ({ ...d, owner: (d.owner_id && porDono.get(d.owner_id)) ?? null })),
+    () => listDealsResult.data.map((d) => ({ ...d, owner: porDono.get(d.owner_id ?? "") ?? null })),
     [listDealsResult.data, porDono]
   );
   // Painel da pessoa. O contato vem do embed do próprio negócio, então abrir o
