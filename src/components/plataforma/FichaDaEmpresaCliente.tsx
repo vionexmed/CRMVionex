@@ -18,9 +18,11 @@ import { useEnquantoAberto } from "@/hooks/useEnquantoAberto";
 import { useFechamento, type Fechamento } from "@/hooks/useRascunho";
 import type { Recurso } from "@/lib/api/acesso";
 import { nomeDaEmpresa, plataformaApi, type DetalheDaEmpresa, type EmpresaCliente } from "@/lib/api/plataforma";
+import { formatarTelefone } from "@/lib/contato-formato";
 import { mensagemErro } from "@/lib/erro-supabase";
 import { formatarData, formatarDataHora, formatarNumero, formatarTempoRelativo, pluralizar } from "@/lib/formato";
 import { nomeDaOrigem } from "@/lib/origem";
+import { SO_EU, type PerfilDaEmpresa } from "@/lib/perfil-da-empresa";
 import { SituacaoDaEmpresa } from "./SituacaoDaEmpresa";
 
 const RECURSO: { id: Recurso; nome: string; icone: TipoIcone; uso?: [um: string, muitos?: string] }[] = [
@@ -87,6 +89,8 @@ function Ficha({ empresa: e }: { empresa: EmpresaCliente }) {
           ["Contatos", !!e.contatos && formatarNumero(e.contatos)],
           ["Negócios", !!e.negocios && formatarNumero(e.negocios)],
         ]} />
+
+        {data && <Perfil perfil={data.perfil} />}
 
         <section>
           <h3 className="vx-titulo-secao">O que a empresa pode usar</h3>
@@ -167,6 +171,20 @@ function IaDaEmpresa({ empresa: e }: { empresa: EmpresaCliente }) {
         </li>
       )}
     </>
+  );
+}
+
+/** O que ela respondeu ao entrar. Quem ainda não respondeu não ganha um bloco vazio. */
+function Perfil({ perfil: p }: { perfil: PerfilDaEmpresa }) {
+  return (
+    <BlocoDeDados titulo="Sobre a empresa" itens={[
+      ["WhatsApp", p.whatsapp && <a href={`https://wa.me/${p.whatsapp.replace(/\D/g, "")}`} target="_blank" rel="noreferrer" className="text-primary hover:underline">{formatarTelefone(p.whatsapp)}</a>],
+      ["Ramo", p.ramo],
+      ["Equipe", p.equipe && (p.equipe === SO_EU ? "Uma pessoa" : `${p.equipe} pessoas`)],
+      ["Clientes chegam por", p.canais.join(", ")],
+      ["Antes usava", p.anotados],
+      ["O que atrapalha", p.dor],
+    ]} />
   );
 }
 

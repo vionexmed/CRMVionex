@@ -908,6 +908,38 @@
 /* A busca fica presa no alto, como a do sistema: resultado novo não a faz subir e descer. */
 .vx-busca { --janela-y: 0px; top: min(14vh, 8rem); transform: translate(-50%, 0); }
 .vx-busca > .vx-overlay-close { top: 2px; right: 4px; background: transparent; }
+/* As boas-vindas ocupam a tela toda: é a primeira coisa que a empresa vê, e nada atrás interessa ainda. */
+.vx-boas-vindas { inset: 0; width: 100%; max-width: none; height: 100dvh; max-height: none; transform: none; border: 0; border-radius: 0; box-shadow: none; }
+.vx-boas-vindas > .vx-overlay-close { top: 1rem; right: 1rem; box-shadow: var(--shadow-card); }
+.vx-boas-vindas > [data-overlay-scroll] { margin: 0; padding: 0; }
+/* O fundo da prévia sai da cor da empresa: trocou a logo, trocou o cenário. As luzes são ela e as duas
+   vizinhas na roda, com claridade e força fixas: combina com qualquer marca, e nenhuma fica gritante.
+   Logo cinza continua cinza. Navegador antigo fica com a rampa pura. */
+.vx-vitrine {
+  background:
+    radial-gradient(80% 65% at 95% 0%, var(--luz-1), transparent 75%),
+    radial-gradient(75% 65% at 0% 100%, var(--luz-2), transparent 75%),
+    radial-gradient(70% 55% at 100% 100%, var(--luz-3), transparent 75%),
+    var(--luz-0);
+  --luz-0: hsl(var(--marca-140)); --luz-1: hsl(var(--marca-120)); --luz-2: hsl(var(--marca-120)); --luz-3: hsl(var(--marca-140));
+}
+.dark .vx-vitrine { --luz-0: hsl(var(--marca-20)); --luz-1: hsl(var(--marca-60)); --luz-2: hsl(var(--marca-40)); --luz-3: hsl(var(--marca-40)); }
+@supports (color: oklch(from red l min(c, 0.1) h)) {
+  .vx-vitrine {
+    --cor: hsl(var(--marca-80));
+    --luz-0: oklch(from var(--cor) 0.88 min(c, 0.06) h); --luz-1: oklch(from var(--cor) 0.7 min(c, 0.14) h);
+    --luz-2: oklch(from var(--cor) 0.78 min(c, 0.12) calc(h - 30)); --luz-3: oklch(from var(--cor) 0.8 min(c, 0.11) calc(h + 42));
+  }
+  .dark .vx-vitrine {
+    --luz-0: oklch(from var(--cor) 0.24 min(c, 0.05) h); --luz-1: oklch(from var(--cor) 0.5 min(c, 0.13) h);
+    --luz-2: oklch(from var(--cor) 0.42 min(c, 0.1) calc(h - 30)); --luz-3: oklch(from var(--cor) 0.42 min(c, 0.1) calc(h + 42));
+  }
+}
+/* Nas boas-vindas os campos são maiores: é uma conversa, não uma ficha de cadastro. */
+.vx-campos-grandes label { @apply text-base font-semibold; }
+.vx-campos-grandes :is(input:not([type="file"]), button[role="combobox"]) { height: 3rem; padding-inline: 1rem; font-size: 1rem; }
+.vx-boas-vindas[data-state] { animation: vxBoasVindas 240ms var(--motion-ease); }
+@keyframes vxBoasVindas { from { opacity: 0; } }
 /* O aviso é escuro nos dois temas: destaca-se da tela sem cor de alarme. Centra na folha, não na janela. */
 .vx-avisos { left: 50%; transform: translateX(-50%); }
 @media (min-width: 768px) {

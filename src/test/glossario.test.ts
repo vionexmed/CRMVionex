@@ -73,6 +73,8 @@ describe("'Pipeline' não aparece na interface", () => {
     "src/pages/Deals.tsx",
     "src/components/onboarding/PassoDoFunil.tsx",
     "src/components/onboarding/PassoDaEmpresa.tsx",
+    "src/components/onboarding/PassoDoRamo.tsx",
+    "src/components/onboarding/PassoDaRotina.tsx",
     "src/components/onboarding/OnboardingModal.tsx",
     "src/components/integrations/LeadCaptureTab.tsx",
     "src/components/reports/SalesReport.tsx",

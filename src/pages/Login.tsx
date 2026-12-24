@@ -59,6 +59,7 @@ export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [name, setName] = useState("");
+  const [empresa, setEmpresa] = useState("");
   const [loading, setLoading] = useState(false);
   const [erro, setErro] = useState<string | null>(() => erroDoLink());
   /** E-mail enviado (link de acesso, recuperação ou confirmação de cadastro). */
@@ -120,7 +121,7 @@ export default function Login() {
       const { data, error } = await supabase.auth.signUp({
         email: email.trim(),
         password,
-        options: { data: { full_name: name.trim(), termos: TERMOS_DE, origem: origemGuardada() }, emailRedirectTo: window.location.origin },
+        options: { data: { full_name: name.trim(), empresa: empresa.trim(), termos: TERMOS_DE, origem: origemGuardada() }, emailRedirectTo: window.location.origin },
       });
       if (error) throw error;
       // Para o e-mail que já tem conta, o Supabase responde como se tivesse criado, e nenhuma mensagem chega.
@@ -248,6 +249,11 @@ export default function Login() {
               <Label htmlFor="signup-name">Nome</Label>
               <Input id="signup-name" autoComplete="name" placeholder="Seu nome completo" className="h-10"
                 value={name} onChange={(e) => setName(e.target.value)} required autoFocus />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="signup-company">Empresa</Label>
+              <Input id="signup-company" autoComplete="organization" placeholder="Nome da empresa" className="h-10" maxLength={120}
+                value={empresa} onChange={(e) => setEmpresa(e.target.value)} required />
             </div>
             {campoEmail("signup-email")}
             <div className="space-y-1.5">

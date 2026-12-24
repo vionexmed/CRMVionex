@@ -7,12 +7,10 @@ import { useAuth } from "@/contexts/AuthContext";
 import { useTheme } from "@/contexts/ThemeContext";
 import { useSalvarOrganizacao } from "@/hooks/queries/useOrganizacao";
 import { useAcao } from "@/hooks/useAcao";
+import { MB_DA_LOGO, TIPOS_DE_LOGO, useEnviarLogo } from "@/hooks/useEnviarLogo";
 import { useMarca } from "@/hooks/useMarca";
-import { supabase } from "@/integrations/supabase/client";
-import { prepararLogo, SEM_MARCA } from "@/lib/marca-da-empresa";
+import { SEM_MARCA } from "@/lib/marca-da-empresa";
 import { cn } from "@/lib/utils";
-
-const MB = 5;
 
 /** Logo e cor da empresa. A cor escolhida já veste o CRM enquanto se escolhe; só fica se salvar. */
 export function MarcaDaEmpresa({ soLeitura }: { soLeitura: boolean }) {
@@ -22,25 +20,13 @@ export function MarcaDaEmpresa({ soLeitura }: { soLeitura: boolean }) {
   const { nome, marca: salva } = useMarca();
   const salvar = useSalvarOrganizacao();
   const [marca, setMarca] = useState(salva);
-  const [enviando, setEnviando] = useState(false);
+  const { enviar, enviando } = useEnviarLogo(setMarca);
   const campo = useRef<HTMLInputElement>(null);
 
   useEffect(() => setMarca(salva), [salva]);
   useEffect(() => { setCorDaEmpresa(marca.cor || null); return () => setCorDaEmpresa(salva.cor || null); }, [marca.cor, salva.cor, setCorDaEmpresa]);
 
   const mudou = marca.logo !== salva.logo || marca.cor !== salva.cor;
-  const enviar = async (arquivo: File) => {
-    setEnviando(true);
-    await agir(async () => {
-      if (arquivo.size > MB * 1024 * 1024) throw { message: `O máximo é ${MB} MB.` };
-      const { imagem, marca: lida } = await prepararLogo(arquivo);
-      const caminho = `${user!.id}/marca-${crypto.randomUUID()}.png`;
-      const { error } = await supabase.storage.from("email-logos").upload(caminho, imagem, { contentType: "image/png" });
-      if (error) throw error;
-      setMarca({ ...lida, logo: supabase.storage.from("email-logos").getPublicUrl(caminho).data.publicUrl });
-    }, { erro: "Não deu para usar esta logo" });
-    setEnviando(false);
-  };
   const gravar = (e: FormEvent) => {
     e.preventDefault();
     void agir(() => salvar.mutateAsync({ settings: { marca } }), { ok: "O CRM está com a cara da sua empresa", erro: "Não deu para salvar" });
@@ -60,14 +46,14 @@ export function MarcaDaEmpresa({ soLeitura }: { soLeitura: boolean }) {
               {marca.logo ? <LogoDaEmpresa marca={marca} nome={`Logo da ${nome}`} className="h-20 w-44 border border-border p-3 shadow-none" />
                 : <span aria-hidden="true" className="flex h-20 w-44 items-center justify-center rounded-md border border-dashed border-border bg-secondary"><Image className="h-6 w-6 text-muted-foreground" /></span>}
               <div className="space-y-1.5">
-                <input ref={campo} type="file" aria-label="Escolher a logo" accept="image/png,image/jpeg,image/webp,image/svg+xml" className="hidden" onChange={(e) => { const a = e.target.files?.[0]; if (a) void enviar(a); e.target.value = ""; }} />
+                <input ref={campo} type="file" aria-label="Escolher a logo" accept={TIPOS_DE_LOGO} className="hidden" onChange={(e) => { const a = e.target.files?.[0]; if (a) void enviar(a); e.target.value = ""; }} />
                 <div className="flex flex-wrap gap-2">
                   <Button type="button" variant="outline" size="sm" disabled={enviando || !user} onClick={() => campo.current?.click()}>
                     {enviando ? <Loader2 aria-hidden="true" className="animate-spin" /> : <Upload aria-hidden="true" />}{enviando ? "Enviando…" : marca.logo ? "Trocar logo" : "Enviar logo"}
                   </Button>
                   {(marca.logo || marca.cor) && <Button type="button" variant="ghost" size="sm" onClick={() => setMarca(SEM_MARCA)}>Tirar a marca</Button>}
                 </div>
-                <p className="text-xs text-muted-foreground">PNG com fundo transparente ou SVG fica melhor. Até {MB} MB.</p>
+                <p className="text-xs text-muted-foreground">PNG com fundo transparente ou SVG fica melhor. Até {MB_DA_LOGO} MB.</p>
               </div>
             </div>
 

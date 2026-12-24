@@ -16,7 +16,7 @@ vi.mock("@/integrations/supabase/client", () => ({
     rpc: (nome: string, p?: Record<string, unknown>) => {
       rpc(nome, p);
       const r = nome === "meu_acesso" ? { data: acesso.valor, error: acesso.erro }
-        : { data: nome === "plataforma_empresas" ? empresas : nome === "plataforma_banco" ? 1024 ** 2 * 80 : nome === "plataforma_empresa" ? { pessoas: [{ id: "p", nome: "Marcos Lima", email: "m@empresa.com", papel: "owner", ultimo_acesso: null as null }], uso: { whatsapp: 30, instagram: 0, email: 0, ligacao: 0, orcamento: 1 }, registro: [] as object[] } : null, error: null as null };
+        : { data: nome === "plataforma_empresas" ? empresas : nome === "plataforma_banco" ? 1024 ** 2 * 80 : nome === "plataforma_empresa" ? { pessoas: [{ id: "p", nome: "Marcos Lima", email: "m@empresa.com", papel: "owner", ultimo_acesso: null as null }], uso: { whatsapp: 30, instagram: 0, email: 0, ligacao: 0, orcamento: 1 }, registro: [] as object[], perfil: { ramo: "Comércio", equipe: "2 a 5", canais: ["WhatsApp", "Site"], whatsapp: "+5511987654321" } } : null, error: null as null };
       return Object.assign(Promise.resolve(r), { throwOnError: async () => r });
     },
     channel: () => { const c = { on: (_e: string, _f: object, fn: () => void) => { aviso.mudou = fn; return c; }, subscribe: () => c }; return c; },
@@ -118,6 +118,14 @@ describe("a página", () => {
     fireEvent.change(screen.getByLabelText("Sugestões por mês"), { target: { value: "2500" } });
     fireEvent.click(screen.getByRole("button", { name: "Salvar limite" }));
     await waitFor(() => expect(chamou("plataforma_ia")).toEqual([{ _org: "a", _ligada: true, _sugestoes: 2500, _agente: 300 }]));
+  });
+  it("a ficha mostra o que a empresa contou, com o WhatsApp a um toque, e nada do que não contou", async () => {
+    montar(<Plataforma />, "/plataforma?id=a");
+    expect(await screen.findByText("Sobre a empresa")).toBeTruthy();
+    expect(screen.getByRole("link", { name: "(11) 98765-4321" }).getAttribute("href")).toBe("https://wa.me/5511987654321");
+    expect(screen.getByText("2 a 5 pessoas")).toBeTruthy();
+    expect(screen.getByText("WhatsApp, Site")).toBeTruthy();
+    expect(screen.queryByText("O que atrapalha")).toBeNull();
   });
   it("situação e nome", () => {
     const agora = Date.parse("2026-12-20T00:00:00Z");

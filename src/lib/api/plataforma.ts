@@ -2,6 +2,7 @@ import type { Database } from "@/integrations/supabase/types";
 import { supabase } from "@/integrations/supabase/client";
 import { gravar } from "@/lib/erro-supabase";
 import type { Origem } from "@/lib/origem";
+import { lerPerfil, SEM_NOME, type PerfilDaEmpresa } from "@/lib/perfil-da-empresa";
 import type { Recurso } from "./acesso";
 
 /** Uma empresa cliente, só em números. Conversa, contato e negócio dela não saem do banco. */
@@ -12,6 +13,8 @@ export type DetalheDaEmpresa = {
   /** Nos últimos 30 dias. */
   uso: Record<Exclude<Recurso, "api">, number>;
   registro: { acao: string; em: string }[];
+  /** O que a empresa contou nas boas-vindas. */
+  perfil: PerfilDaEmpresa;
 };
 
 const DIA = 86_400_000;
@@ -26,7 +29,7 @@ export function situacaoDe(e: Pick<EmpresaCliente, "bloqueada" | "ultimo_acesso"
 
 /** Quem se cadastra sem dizer o nome da empresa fica com o nome padrão: o e-mail é o que a distingue. */
 export const nomeDaEmpresa = (e: Pick<EmpresaCliente, "nome" | "dono_nome">) =>
-  e.nome.trim() && e.nome !== "Minha Empresa" ? e.nome : e.dono_nome?.trim() ? `Empresa de ${e.dono_nome.trim()}` : "Sem nome";
+  e.nome.trim() && e.nome !== SEM_NOME ? e.nome : e.dono_nome?.trim() ? `Empresa de ${e.dono_nome.trim()}` : "Sem nome";
 
 export type NumerosDosAnuncios = { meta: string; google: string; cadastro: string };
 /** Aceitam o número solto ou o trecho de código que a Meta e o Google mandam copiar. Vazio: não reconhecido. */
@@ -42,7 +45,10 @@ export const plataformaApi = {
     const de = new Map((origens.data ?? []).map((o) => [o.org_id, o.origem as Origem]));
     return (empresas.data ?? []).map((e) => ({ ...e, origem: de.get(e.id) }));
   },
-  empresa: async (id: string) => (await supabase.rpc("plataforma_empresa", { _org: id }).throwOnError()).data as unknown as DetalheDaEmpresa,
+  empresa: async (id: string): Promise<DetalheDaEmpresa> => {
+    const d = (await supabase.rpc("plataforma_empresa", { _org: id }).throwOnError()).data as unknown as DetalheDaEmpresa;
+    return { ...d, perfil: lerPerfil(d.perfil) };
+  },
   /** Bytes que o banco inteiro ocupa. */
   banco: async () => (await supabase.rpc("plataforma_banco").throwOnError()).data ?? 0,
   bloquear: (id: string, bloqueada: boolean, recado?: string) => gravar(supabase.rpc("plataforma_bloquear", { _org: id, _bloqueada: bloqueada, _recado: recado })),

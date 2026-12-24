@@ -24,6 +24,8 @@ export const PhoneInput = React.forwardRef<HTMLInputElement, PhoneInputProps>(
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
       let raw = e.target.value;
+      // Número colado ou preenchido pelo navegador costuma vir sem o código do país.
+      if (!raw.startsWith("+")) raw = parsePhoneNumberFromString(raw, defaultCountry)?.number ?? raw;
       // Always keep a leading '+'
       if (!raw.startsWith("+")) raw = "+" + raw.replace(/[^\d]/g, "");
       const formatted = new AsYouType().input(raw);

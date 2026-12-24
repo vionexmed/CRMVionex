@@ -179,6 +179,21 @@ import { WeatherMoonRegular, WeatherMoonFilled } from "@fluentui/react-icons/hea
 import { WeatherSnowflakeRegular, WeatherSnowflakeFilled } from "@fluentui/react-icons/headless/svg/weather-snowflake";
 import { WeatherSunnyRegular, WeatherSunnyFilled } from "@fluentui/react-icons/headless/svg/weather-sunny";
 import { WifiOffRegular, WifiOffFilled } from "@fluentui/react-icons/headless/svg/wifi-off";
+import { AirplaneRegular, AirplaneFilled } from "@fluentui/react-icons/headless/svg/airplane";
+import { CartRegular, CartFilled } from "@fluentui/react-icons/headless/svg/cart";
+import { VehicleCarRegular, VehicleCarFilled } from "@fluentui/react-icons/headless/svg/vehicle-car";
+import { BuildingFactoryRegular, BuildingFactoryFilled } from "@fluentui/react-icons/headless/svg/building-factory";
+import { GavelRegular, GavelFilled } from "@fluentui/react-icons/headless/svg/gavel";
+import { HatGraduationRegular, HatGraduationFilled } from "@fluentui/react-icons/headless/svg/hat-graduation";
+import { DumbbellRegular, DumbbellFilled } from "@fluentui/react-icons/headless/svg/dumbbell";
+import { FoodRegular, FoodFilled } from "@fluentui/react-icons/headless/svg/food";
+import { HeartPulseRegular, HeartPulseFilled } from "@fluentui/react-icons/headless/svg/heart-pulse";
+import { LaptopRegular, LaptopFilled } from "@fluentui/react-icons/headless/svg/laptop";
+import { PlantGrassRegular, PlantGrassFilled } from "@fluentui/react-icons/headless/svg/plant-grass";
+import { CutRegular, CutFilled } from "@fluentui/react-icons/headless/svg/cut";
+import { BuildingShopRegular, BuildingShopFilled } from "@fluentui/react-icons/headless/svg/building-shop";
+import { ToolboxRegular, ToolboxFilled } from "@fluentui/react-icons/headless/svg/toolbox";
+import { WrenchRegular, WrenchFilled } from "@fluentui/react-icons/headless/svg/wrench";
 
 export type PropsDoIcone = Omit<SVGProps<SVGSVGElement>, "ref"> & {
   /** Lado em px. As telas costumam dimensionar por classe (`h-4 w-4`), que vence. */
@@ -389,6 +404,21 @@ export const WifiOff = icone("WifiOff", WifiOffRegular, WifiOffFilled);
 export const X = icone("X", DismissRegular, DismissFilled);
 export const XCircle = icone("XCircle", DismissCircleRegular, DismissCircleFilled);
 export const Zap = icone("Zap", FlashRegular, FlashFilled);
+export const Airplane = icone("Airplane", AirplaneRegular, AirplaneFilled);
+export const Cart = icone("Cart", CartRegular, CartFilled);
+export const Car = icone("Car", VehicleCarRegular, VehicleCarFilled);
+export const Factory = icone("Factory", BuildingFactoryRegular, BuildingFactoryFilled);
+export const Gavel = icone("Gavel", GavelRegular, GavelFilled);
+export const GraduationCap = icone("GraduationCap", HatGraduationRegular, HatGraduationFilled);
+export const Dumbbell = icone("Dumbbell", DumbbellRegular, DumbbellFilled);
+export const Food = icone("Food", FoodRegular, FoodFilled);
+export const HeartPulse = icone("HeartPulse", HeartPulseRegular, HeartPulseFilled);
+export const Laptop = icone("Laptop", LaptopRegular, LaptopFilled);
+export const Plant = icone("Plant", PlantGrassRegular, PlantGrassFilled);
+export const Scissors = icone("Scissors", CutRegular, CutFilled);
+export const Store = icone("Store", BuildingShopRegular, BuildingShopFilled);
+export const Toolbox = icone("Toolbox", ToolboxRegular, ToolboxFilled);
+export const Wrench = icone("Wrench", WrenchRegular, WrenchFilled);
 
 export const Chrome = icone("Chrome", ChromeMarca);
 export const Facebook = icone("Facebook", FacebookMarca);

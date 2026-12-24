@@ -19,6 +19,7 @@ export { BarraDeMensagem, type BarraDeMensagemProps } from "./BarraDeMensagem";
 export { AvisoDeDesligado, SeDesligado } from "./RecursoDesligado";
 export { CaixaDeSelecao } from "./CaixaDeSelecao";
 export { Campo } from "./Campo";
+export { Escolhas } from "./Escolhas";
 export { CampoDeValor, type CampoDeValorProps } from "./CampoDeValor";
 export { SeletorComBusca, type SeletorComBuscaProps, type OpcaoComBusca } from "./SeletorComBusca";
 export { MenuExibir, type MenuExibirProps } from "./MenuExibir";

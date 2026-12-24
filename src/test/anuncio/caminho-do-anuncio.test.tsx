@@ -110,6 +110,7 @@ describe("a medição dos anúncios", () => {
 const montar = (rota: string) => render(<MemoryRouter initialEntries={[rota]}><Routes><Route path="/" element={<Login />} /><Route path="/criar-conta" element={<Login />} /><Route path="/dashboard" element={<p>dentro do CRM</p>} /></Routes></MemoryRouter>);
 const preencher = () => {
   fireEvent.change(screen.getByLabelText("Nome"), { target: { value: "Paula Ramos" } });
+  fireEvent.change(screen.getByLabelText("Empresa"), { target: { value: " Studio Aurora " } });
   fireEvent.change(screen.getByLabelText("E-mail"), { target: { value: "paula@empresa.com" } });
   fireEvent.change(screen.getByLabelText("Senha"), { target: { value: "segredo1" } });
   fireEvent.submit(screen.getByLabelText("Nome").closest("form")!);
@@ -123,7 +124,7 @@ describe("criar a conta", () => {
     expect(screen.getByRole("link", { name: "Termos de uso" }).getAttribute("href")).toBe("/termos");
     preencher();
     await screen.findByText("Confirme seu e-mail");
-    expect(auth.signUp.mock.calls[0][0].options.data).toMatchObject({ full_name: "Paula Ramos", termos: expect.stringMatching(/^\d{4}-\d\d-\d\d$/), origem: { utm_source: "meta", utm_campaign: "Janeiro" } });
+    expect(auth.signUp.mock.calls[0][0].options.data).toMatchObject({ full_name: "Paula Ramos", empresa: "Studio Aurora", termos: expect.stringMatching(/^\d{4}-\d\d-\d\d$/), origem: { utm_source: "meta", utm_campaign: "Janeiro" } });
     fireEvent.click(screen.getByRole("button", { name: "Enviar de novo" }));
     await waitFor(() => expect(auth.resend).toHaveBeenCalledWith(expect.objectContaining({ type: "signup", email: "paula@empresa.com" })));
   });

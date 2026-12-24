@@ -27,7 +27,7 @@ describe("serve a qualquer nicho", () => {
   it("segmentos, origens e funis de fábrica também", () => {
     expect(DEFAULT_INDUSTRIES.filter((s) => DE_SAUDE.test(s))).toEqual([]);
     expect(ORIGIN_OPTIONS.filter((o) => DE_SAUDE.test(o.label))).toEqual([]);
-    expect(ler("src/components/onboarding/PassoDoFunil.tsx")).not.toMatch(DE_SAUDE);
+    expect(ler("src/components/onboarding/funis.ts")).not.toMatch(DE_SAUDE);
     expect(ler("index.html")).not.toMatch(/sa[uú]de/i);
   });
 

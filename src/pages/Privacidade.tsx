@@ -34,7 +34,7 @@ export default function Privacidade() {
       <Trecho titulo="O que guardamos">
         <Itens itens={[
           <><strong>Da sua conta:</strong> nome, e-mail, empresa, papel na equipe e a senha, protegida de forma que nem nós a vemos.</>,
-          <><strong>Da sua empresa:</strong> contatos, negócios, tarefas, orçamentos, produtos e o que mais a equipe cadastrar.</>,
+          <><strong>Da sua empresa:</strong> o que você contar ao entrar (ramo, tamanho da equipe, WhatsApp e como trabalha), contatos, negócios, tarefas, orçamentos, produtos e o que mais a equipe cadastrar.</>,
           <><strong>Das contas que você conectar:</strong> mensagens do WhatsApp e do Instagram, e-mails do Gmail e gravações de ligação.</>,
           <><strong>Do uso:</strong> quando você entrou, de qual aparelho, e erros do sistema.</>,
           <><strong>De como nos achou:</strong> o anúncio, a campanha ou o site que trouxe você.</>,

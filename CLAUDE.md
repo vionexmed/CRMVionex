@@ -125,6 +125,12 @@ de administrador, sempre com o `SELECT` em volta e `TO authenticated`.
 - Índice único PARCIAL não serve de alvo para `upsert`: procure a linha e atualize ou insira.
 - Segredo do projeto nunca é reserva de credencial de empresa.
 
+### Boas-vindas
+`OnboardingModal` ocupa a tela toda e só aparece para o proprietário. O que a empresa responde fica em
+`organizations.settings.perfil` (`src/lib/perfil-da-empresa.ts`); **cada pergunta muda alguma coisa** (funil sugerido, próximos
+passos, ficha na Plataforma), e pergunta que não muda nada não entra. O passo em que abre vem do perfil, nunca da moeda:
+toda conta já nasce com `currency`. O nome digitado em Criar conta chega por `user_metadata.empresa`.
+
 ### Bloquear uma empresa mora nas funções que dizem quem é de onde
 Página `/plataforma`: só abre para quem está em `plataforma_donos` (entra por SQL, nunca por tela nem pelo
 repositório; conta que ainda não existe espera em `plataforma_dono_previsto` até confirmar o e-mail) e só mostra
