@@ -127,7 +127,8 @@ de administrador, sempre com o `SELECT` em volta e `TO authenticated`.
 
 ### Bloquear uma empresa mora nas funções que dizem quem é de onde
 Página `/plataforma`: só abre para quem está em `plataforma_donos` (entra por SQL, nunca por tela nem pelo
-repositório) e só mostra números. `empresa_acesso` guarda o bloqueio e os recursos desligados; sem linha, tudo
+repositório; conta que ainda não existe espera em `plataforma_dono_previsto` até confirmar o e-mail) e só mostra
+números. `empresa_acesso` guarda o bloqueio e os recursos desligados; sem linha, tudo
 ligado. `minha_empresa()`, `empresa_que_administro()`, `get_user_org_id`, `has_role`, `is_org_admin` e
 `user_belongs_to_org` respondem "ninguém" para empresa bloqueada, e assim toda política fecha sozinha. **Função
 `SECURITY DEFINER` nova pergunta a uma delas, nunca a `profiles` direto.**

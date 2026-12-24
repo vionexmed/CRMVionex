@@ -52,3 +52,12 @@ describe("as funções usam a chave do servidor, e por isso perguntam antes", ()
     expect(JSON.stringify(r.corpo)).toContain("fora do ar");
   });
 });
+
+it("quem vai mandar na plataforma só entra com o e-mail confirmado, e nunca trava o cadastro dos outros", () => {
+  const sql = readFileSync("supabase/migrations/20261228100000_dono_previsto.sql", "utf8");
+  expect(sql).toContain("IF NEW.email_confirmed_at IS NULL THEN RETURN NULL");
+  expect(sql).toContain("EXCEPTION WHEN OTHERS");
+  expect(sql).toContain("REVOKE ALL ON public.plataforma_dono_previsto FROM anon, authenticated");
+  // O repositório é público: o e-mail do dono só vai no SQL que ele roda.
+  expect(sql).not.toMatch(/@[a-z]+\.(com|br)/);
+});
