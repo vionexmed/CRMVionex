@@ -307,6 +307,12 @@ o formulário abre por cima e o foco volta para onde estava.
 Contador de menu, de aba e de bloco some quando é zero. A lista de Atividades abre no que
 falta fazer, agrupada por prazo, e as concluídas ficam no seletor.
 
+### A Plataforma lê o cadastro por uma função à parte
+`plataforma_cadastros()` entrega marca, moeda, respostas das boas-vindas e dados do documento, escolhidos pelo nome: o resto de
+`settings` não sai da empresa. Sem a função no banco, `cadastro` vem `undefined` e a tela NÃO acusa a empresa de não ter
+preenchido (`semCadastro` só é verdade quando há resposta do banco). O que falta, quem vale chamar e as somas moram em
+`src/components/plataforma/clientes.ts`. Pergunta nova nas boas-vindas entra também em `faltaNoCadastro` e na ficha.
+
 ### Erro tem uma tela só, e ela brinca
 `ErrorBoundary` e `NotFound` desenham `TelaDeErro` (`src/components/erro/`): a turma cai com física própria (`fisica.ts`, sem
 biblioteca, porque a tela aparece justamente quando algo não veio), dá para jogar, e o botão põe tudo no lugar antes de tentar

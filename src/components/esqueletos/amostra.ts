@@ -5,7 +5,9 @@
  *
  * Consulta nova numa página pede uma linha aqui. `ensaio.test.tsx` acusa a que faltar.
  */
+import { empresaVazia } from "@/lib/empresa-documento";
 import { chaveDoDia } from "@/lib/formato";
+import { SEM_MARCA } from "@/lib/marca-da-empresa";
 
 type Chave = readonly unknown[];
 type Linha = Record<string, unknown>;
@@ -109,7 +111,8 @@ const fluxoDoInstagram = (i: number): Linha => {
 
 const clienteDaPlataforma = (i: number): Linha => ({
   id: id("cliente", i), nome: da(EMPRESAS, i), criada_em: ha(4 + i * 9), dono_nome: da(NOMES, i).join(" "), dono_email: "pessoa@empresa.com.br", pessoas: 2 + (i % 5), ultimo_acesso: ha(i / 2, 1),
-  contatos: 1_240 - i * 80, negocios: 90 - i * 4, mensagens: 2_310 - i * 150, conexoes: ["whatsapp"], bloqueada: false, recado: null, desligados: [], ia: i % 2 === 0, limite_sugestoes: 1000, limite_agente: 300, usou_sugestoes: 120, usou_agente: 30, origem: i % 3 ? { utm_source: "meta", utm_medium: "cpc", utm_campaign: "Campanha de janeiro" } : undefined,
+  contatos: 1_240 - i * 80, negocios: 90 - i * 4, mensagens: 2_310 - i * 150, conexoes: ["whatsapp"], bloqueada: false, recado: null, desligados: [], ia: i % 2 === 0, limite_sugestoes: 1000, limite_agente: 300, usou_sugestoes: 120, usou_agente: 30,
+  cadastro: { marca: SEM_MARCA, moeda: "BRL", perfil: { ramo: "Agência e marketing", equipe: "6 a 15", canais: ["WhatsApp"], anotados: "Planilha", dor: "Cliente esquecido", whatsapp: "+5511987654321" }, documento: empresaVazia() }, origem: i % 3 ? { utm_source: "meta", utm_medium: "cpc", utm_campaign: "Campanha de janeiro" } : undefined,
 });
 
 /** A resposta de amostra para uma consulta, ou `undefined` quando a página se vira sem ela. */
