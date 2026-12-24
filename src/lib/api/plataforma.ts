@@ -39,6 +39,9 @@ export const nomeDaEmpresa = (e: Pick<EmpresaCliente, "nome" | "dono_nome">) =>
   e.nome.trim() && e.nome !== SEM_NOME ? e.nome : e.dono_nome?.trim() ? `Empresa de ${e.dono_nome.trim()}` : "Sem nome";
 
 export type NumerosDosAnuncios = { meta: string; google: string; cadastro: string };
+
+/** Quem pode abrir a Plataforma: já com conta (`tem_conta`) ou ainda só convidado pelo e-mail. */
+export type AcessoDaPlataforma = Database["public"]["Functions"]["plataforma_acessos"]["Returns"][number];
 /** Aceitam o número solto ou o trecho de código que a Meta e o Google mandam copiar. Vazio: não reconhecido. */
 export const lerPixel = (t: string) => t.match(/(?:^|\D)(\d{8,20})(?!\d)/)?.[1] ?? "";
 export const lerTagDoGoogle = (t: string) => t.toUpperCase().match(/\b(?:AW|GT|G)-[A-Z0-9]{4,20}\b/)?.[0] ?? "";
@@ -58,6 +61,9 @@ export const plataformaApi = {
   empresa: async (id: string) => (await supabase.rpc("plataforma_empresa", { _org: id }).throwOnError()).data as unknown as DetalheDaEmpresa,
   /** Bytes que o banco inteiro ocupa. */
   banco: async () => (await supabase.rpc("plataforma_banco").throwOnError()).data ?? 0,
+  acessos: async (): Promise<AcessoDaPlataforma[]> => (await supabase.rpc("plataforma_acessos").throwOnError()).data ?? [],
+  darAcesso: (email: string) => gravar(supabase.rpc("plataforma_dar_acesso", { _email: email })),
+  tirarAcesso: (email: string) => gravar(supabase.rpc("plataforma_tirar_acesso", { _email: email })),
   bloquear: (id: string, bloqueada: boolean, recado?: string) => gravar(supabase.rpc("plataforma_bloquear", { _org: id, _bloqueada: bloqueada, _recado: recado })),
   recurso: (id: string, recurso: Recurso, ligado: boolean) => gravar(supabase.rpc("plataforma_recurso", { _org: id, _recurso: recurso, _ligado: ligado })),
   ia: (id: string, ligada: boolean, sugestoes: number, agente: number) => gravar(supabase.rpc("plataforma_ia", { _org: id, _ligada: ligada, _sugestoes: sugestoes, _agente: agente })),

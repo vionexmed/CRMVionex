@@ -4,6 +4,7 @@ import { Building2, LayoutGrid, List } from "@/components/icones";
 import { EmptyState, ErrorState, LoadingState } from "@/components/layout/EstadoDaLista";
 import { Paginacao } from "@/components/layout/Paginacao";
 import { BarraDeFerramentas, CartaoDeIndicador, GradeDeIndicadores, MenuExibir, Pagina } from "@/components/padrao";
+import { AcessosDaPlataforma } from "@/components/plataforma/AcessosDaPlataforma";
 import { CartaoDaCliente } from "@/components/plataforma/CartaoDaCliente";
 import { contar, motivoDeContato, semCadastro } from "@/components/plataforma/clientes";
 import { FichaDaEmpresaCliente } from "@/components/plataforma/FichaDaEmpresaCliente";
@@ -63,7 +64,7 @@ export default function Plataforma() {
   );
 
   return (
-    <Pagina acao={<MedicaoDosAnuncios />} titulo="Plataforma" subtitulo={banco ? `O banco de dados ocupa ${formatarTamanho(banco)}` : "As empresas que usam o CRM"}>
+    <Pagina acao={<div className="flex items-center gap-2"><AcessosDaPlataforma /><MedicaoDosAnuncios /></div>} titulo="Painel" subtitulo={banco ? `O banco de dados ocupa ${formatarTamanho(banco)}` : "As empresas que usam o CRM"}>
       {isPending ? <LoadingState linhas={8} />
         : isError ? <ErrorState descricao={mensagemErro(error)} onTentarNovamente={() => void refetch()} />
         : empresas.length === 0 ? <EmptyState icone={Building2} titulo="Nenhuma empresa ainda" descricao="Quem criar uma conta aparece aqui." />
