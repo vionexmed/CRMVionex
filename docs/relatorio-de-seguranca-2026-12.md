@@ -4,7 +4,8 @@ O que foi tentado para ver se uma empresa cliente consegue ler, alterar ou apaga
 outra, hackear pelo F12 ou escalar privilégio dentro da plataforma. Tudo rodado num banco
 e ambiente **de teste**, isolado, cópia da estrutura de produção, nunca no banco real.
 
-Resumo: **0 brechas encontradas** nos vetores testados até aqui. Seguem os detalhes.
+Resumo: **1 achado real, já corrigido** (buckets de imagem sem limite de tamanho/tipo —
+seção 7), e **0 brechas** nos demais vetores testados. Seguem os detalhes.
 
 ## 1. Isolamento entre empresas (banco de dados)
 
@@ -101,11 +102,79 @@ Testado e confirmado:
 - Na tela: dar acesso a um e-mail com conta promove na hora; a um e-mail sem conta
   cria convite; a própria linha do dono mostra "Você" e não tem botão de remover.
 
+## 5. Sessão e token (JWT) forjado ou adulterado
+
+Tentado, contra as funções protegidas (REST/RPC):
+
+- Token sem assinatura nenhuma (`alg: none`).
+- Token assinado com 10 segredos fracos/comuns, incluindo o segredo padrão de
+  desenvolvimento do Supabase CLI (`your-super-secret-jwt-token-with-at-least-32-
+  characters-long`) e o id do projeto.
+- Token com `role` forjado para `service_role` (acesso total), assinado com segredo
+  qualquer.
+- Token com `exp` vencido, assinado até com o segredo **real** do ambiente de teste
+  (equivalente a um vazamento de segredo).
+
+**Resultado: 401 em todos.** Nenhum segredo fraco bate com o verdadeiro, `alg:none` é
+recusado, `exp` vencido é recusado mesmo com o segredo certo. Também não foi
+encontrado nenhum segredo real (JWT secret, `service_role` key) commitado no
+repositório — só placeholders em `.env.example`.
+
+Um comportamento **esperado e não é falha**: revogar a sessão de alguém
+(`revoke_user_sessions`) apaga a sessão no banco, mas o **access token que a pessoa
+já tinha continua valendo até expirar** (padrão de JWT sem estado: o servidor só
+confere assinatura e validade, não se a sessão ainda existe). É o **refresh token**
+que para de funcionar depois da revogação. Isso é como o Supabase funciona e não é
+exclusivo deste projeto; a mitigação de fábrica é o token de acesso durar pouco
+(cerca de 1 hora).
+
+## 6. Webhooks sem JWT (WhatsApp, Instagram, Twilio)
+
+Essas funções aceitam chamada sem token porque quem chama (Meta, Twilio) não manda
+JWT — a proteção real é a assinatura própria de cada provedor. Testado:
+
+- `whatsapp-webhook` sem nenhuma assinatura, e com assinatura forjada (valor
+  qualquer).
+- `ligacao-webhook` (Twilio) sem assinatura.
+
+**Resultado: 403 nos três casos.** Nenhum aceitou sem a assinatura verdadeira.
+
+## 7. Upload de arquivo (storage) — achado corrigido
+
+Os buckets públicos `produtos` (foto de produto) e `email-logos` (logo da empresa)
+**não tinham limite de tamanho nem de tipo de arquivo** no banco. A tela só
+restringe no navegador (até 2–5 MB, `accept="image/*"`), e manda o `contentType`
+que o próprio navegador relata — controlado por quem envia. Isso significa que uma
+chamada direta à API de Storage (sem passar pela tela) podia subir um arquivo de
+qualquer tamanho e qualquer tipo, inclusive HTML ou SVG com `<script>` embutido,
+servido depois pelo endereço público do bucket.
+
+**Corrigido**: os dois buckets agora aceitam só `image/png`, `image/jpeg`,
+`image/webp` e `image/svg+xml`, até 8 MB (migração
+`20261231110000_limite_dos_buckets_publicos.sql`), igual ao bucket `fluxo` já fazia.
+
+(O bucket `whatsapp-media`, que guarda mídia recebida do WhatsApp, é privado e
+restrito por organização — não é alcançável publicamente, então não entrou nessa
+correção.)
+
+## 8. Limite de taxa (rate-limit)
+
+- **Login, cadastro, recuperação de senha**: a verificação de força bruta nesses
+  pontos é feita pela própria infraestrutura do Supabase (GoTrue), fora do código
+  deste repositório — não há como testar isso no ambiente local simulado.
+- **`lead-capture`** (formulário público de captação de lead): 40 chamadas seguidas
+  com a mesma chave de API levaram 301 ms e **todas foram aceitas, nenhuma
+  recusada por limite de taxa**. Não é uma brecha de isolamento (a chave já limita a
+  uma única empresa), mas é um ponto de abuso possível: quem descobrir a chave do
+  formulário de uma empresa (ela fica visível no site público dela, por desenho,
+  como o pixel do Meta) pode inundar o CRM dela com contatos falsos. Fica como
+  recomendação para uma próxima rodada: um limite por chave (por exemplo, N
+  cadastros por minuto).
+
 ## O que ainda falta testar
 
-- Login/sessão/JWT forjado ou adulterado.
-- Upload de arquivo malicioso (storage).
-- Limite de taxa (rate-limit) contra força bruta em login e em links públicos.
+- Simular carga de tráfego real nos webhooks e nas funções públicas (volume, não
+  só correção).
 
 ## Ambiente usado
 
