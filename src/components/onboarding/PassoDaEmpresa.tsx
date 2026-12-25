@@ -9,22 +9,19 @@ import { CampoDaLogo } from "./CampoDaLogo";
 import { BotaoDeSeguir, Rodape } from "./Rodape";
 import type { PassoProps } from "./rascunho";
 
-const DDI = "+55";
-
 /** Quem é a empresa. A logo já veste a tela enquanto a pessoa preenche. */
 export function PassoDaEmpresa({ rascunho: r, mudar, seguir, ocupado }: PassoProps) {
   const [tentou, setTentou] = useState(false);
   const { enviar, enviando } = useEnviarLogo((marca) => mudar({ marca }));
-  const semNumero = !r.whatsapp || r.whatsapp === DDI || r.whatsapp === "+";
   const erros = {
     nome: r.nome.trim() ? null : "Escreva o nome da empresa.",
-    whatsapp: semNumero || isValidPhone(r.whatsapp) ? null : "Confira o número, com DDD.",
+    whatsapp: !r.whatsapp || isValidPhone(r.whatsapp) ? null : "Confira o número, com DDD.",
   };
   const enviarFormulario = (e: FormEvent) => {
     e.preventDefault();
     setTentou(true);
     if (enviando || Object.values(erros).some(Boolean)) return;
-    seguir(semNumero ? { whatsapp: "" } : {});
+    seguir();
   };
 
   return (
@@ -43,7 +40,7 @@ export function PassoDaEmpresa({ rascunho: r, mudar, seguir, ocupado }: PassoPro
             )}
           </Campo>
           <Campo rotulo="WhatsApp da empresa (opcional)" erro={tentou ? erros.whatsapp : null} ajuda="Vai nos seus orçamentos, e é por onde falamos com você.">
-            <PhoneInput value={r.whatsapp || DDI} onChange={(whatsapp) => mudar({ whatsapp })} />
+            <PhoneInput value={r.whatsapp} onChange={(whatsapp) => mudar({ whatsapp })} />
           </Campo>
         </div>
         <CampoDaLogo marca={r.marca} enviar={enviar} enviando={enviando} onChange={(marca) => mudar({ marca })} />

@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { PAPEIS } from "@/components/equipe/papeis";
+import { PAPEIS } from "@/components/equipe/papeis-e-permissoes";
 import { Campo } from "@/components/padrao";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";

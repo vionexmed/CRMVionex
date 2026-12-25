@@ -19,6 +19,21 @@ export function useTamanhoDoBanco() {
   return useQuery({ queryKey: chave(user?.id, "banco"), enabled: !!user, retry: false, queryFn: plataformaApi.banco });
 }
 
+export function useAcessos(aberto: boolean) {
+  const { user } = useAuth();
+  return useQuery({ queryKey: chave(user?.id, "acessos"), enabled: !!user && aberto, queryFn: plataformaApi.acessos });
+}
+
+/** Dá ou tira acesso e recarrega a lista. */
+export function useMudarAcesso(acao: "dar" | "tirar") {
+  const { user } = useAuth();
+  const cache = useQueryClient();
+  return useMutation({
+    mutationFn: (email: string) => (acao === "dar" ? plataformaApi.darAcesso(email) : plataformaApi.tirarAcesso(email)),
+    onSuccess: () => cache.invalidateQueries({ queryKey: chave(user?.id, "acessos") }),
+  });
+}
+
 export function useMedicaoDaPlataforma(aberto: boolean) {
   const { user } = useAuth();
   return useQuery({ queryKey: chave(user?.id, "medicao"), enabled: !!user && aberto, queryFn: plataformaApi.medicao });

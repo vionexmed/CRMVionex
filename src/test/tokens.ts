@@ -29,7 +29,7 @@ export function lerTokens(fonte: string): { claro: Tokens; escuro: Tokens } {
 export function resolver(nome: string, tokens: Tokens): string | undefined {
   let valor: string | undefined = tokens[nome];
   for (let i = 0; i < 5; i++) {
-    const alvo = valor?.match(/^(?:hsl\()?var\((--[\w-]+)\)\)?$/)?.[1];
+    const alvo: string | undefined = valor?.match(/^(?:hsl\()?var\((--[\w-]+)\)\)?$/)?.[1];
     if (!alvo) return valor;
     valor = tokens[alvo];
   }

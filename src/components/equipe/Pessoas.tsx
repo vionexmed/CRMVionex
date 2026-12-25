@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Trash2 } from "@/components/icones";
 import { RemoverPessoa } from "@/components/equipe/RemoverPessoa";
-import { PAPEIS } from "@/components/equipe/papeis";
+import { PAPEIS } from "@/components/equipe/papeis-e-permissoes";
 import { Iniciais, SeloComPonto } from "@/components/layout/ListaV1";
 import { BarraDeMensagem, ConfirmarExclusao } from "@/components/padrao";
 import { Button } from "@/components/ui/button";
@@ -15,9 +15,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { gravar } from "@/lib/erro-supabase";
 import { formatarData } from "@/lib/formato";
 
-type Convite = { id: string; email: string; role: string; created_at: string | null };
+type Convite = { id: string; email: string; role: string | null; created_at: string | null };
 
-const nomeDoPapel = (papel: string) => PAPEIS.find((p) => p.valor === papel)?.rotulo ?? "Comercial";
+const nomeDoPapel = (papel: string | null) => PAPEIS.find((p) => p.valor === papel)?.rotulo ?? "Comercial";
 
 const LINHA = "max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:items-center max-sm:gap-x-3 max-sm:gap-y-2 max-sm:px-3 max-sm:py-3";
 const CELULA = "max-sm:!h-auto max-sm:!border-0 max-sm:!p-0";

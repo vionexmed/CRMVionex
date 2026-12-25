@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useParams } from "react-router-dom";
 import { Clock, FileText, MessageCircle } from "@/components/icones";
+import { TelaDeErro } from "@/components/erro/TelaDeErro";
 import { LogoDaEmpresa } from "@/components/layout/Marca";
 import { DocumentoDeOrcamento } from "@/components/orcamentos/DocumentoDeOrcamento";
 import { Aprovado } from "@/components/orcamento-publico/Aprovado";
@@ -47,13 +48,9 @@ export default function OrcamentoPublico() {
   if (!p || !marca) {
     const semLink = error?.message === "Link inválido.";
     return (
-      <main className="flex min-h-dvh items-center justify-center bg-background p-6">
-        <div className="max-w-sm text-center">
-          <FileText aria-hidden="true" className="mx-auto h-10 w-10 text-muted-foreground" />
-          <h1 className="vx-titulo-painel mt-4">{semLink ? "Este link não funciona mais" : "Não deu para abrir o orçamento"}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{semLink ? "Confira o endereço ou peça um link novo a quem enviou." : error?.message}</p>
-          {!semLink && <Button className="mt-4" onClick={() => void refetch()}>Tentar de novo</Button>}
-        </div>
+      <main>
+        {semLink ? <TelaDeErro motivo="endereco" recado={["Este link não funciona mais", "Confira o endereço ou peça um link novo a quem enviou."]} />
+          : <TelaDeErro motivo="caiu" recado={["Não deu para abrir o orçamento", error?.message ?? "Tente de novo em instantes."]} acao={<Button size="lg" onClick={() => void refetch()}>Tentar de novo</Button>} />}
       </main>
     );
   }

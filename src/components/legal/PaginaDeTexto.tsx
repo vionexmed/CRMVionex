@@ -8,7 +8,7 @@ export function PaginaDeTexto({ titulo, desde, children }: { titulo: string; des
   return (
     <div className="vx-claro min-h-dvh bg-card text-foreground">
       <header className="mx-auto flex w-full max-w-[44rem] items-center justify-between px-6 pt-8">
-        <MarcaDaPlataforma className="text-xl" />
+        <MarcaDaPlataforma />
         <Link to="/" className="text-sm text-primary hover:underline">Entrar</Link>
       </header>
       <main className="mx-auto w-full max-w-[44rem] px-6 pb-20 pt-12">

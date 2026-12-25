@@ -55,7 +55,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useAcao } from "@/hooks/useAcao";
 import { useAosPoucos } from "@/hooks/useAosPoucos";
 import { paginaDaUrl, paginaParaUrl, useBuscaNaUrl, useFichaNaUrl, useOrdenacaoNaUrl, useParametrosDaUrl, useVoltarAPrimeira } from "@/hooks/useParametrosDaUrl";
-import { filtrosDaUrl, filtrosParaUrl, SEM_FILTRO, type FiltrosDeContatos } from "@/components/clientes/filtrosDeContatos";
+import { filtrosDaUrl, filtrosParaUrl, SEM_FILTRO, type FiltrosDeContatos } from "@/components/clientes/filtros-de-contatos";
 import { vizinhasDe } from "@/components/crm/vizinhas";
 import { agruparPor } from "@/lib/utils";
 import { useAgente } from "@/components/agente/agente";
@@ -906,7 +906,7 @@ export default function Contacts() {
         aberto={!!exclusao}
         titulo={`Excluir ${exclusao?.ids.length === 1 ? "este contato" : `${exclusao?.ids.length} contatos`}?`}
         rotulo={exclusao && exclusao.negocios + exclusao.atividades > 0 ? "Excluir tudo" : "Excluir"}
-        onConfirmar={() => exclusao && executarExclusao(exclusao.ids, exclusao.negocios + exclusao.atividades > 0)}
+        onConfirmar={() => exclusao ? executarExclusao(exclusao.ids, exclusao.negocios + exclusao.atividades > 0) : undefined}
         onFechar={() => setExclusao(null)}
       >
         {[

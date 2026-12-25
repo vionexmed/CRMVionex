@@ -13,7 +13,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
-import { PERMISSOES } from "@/components/equipe/papeis";
+import { PERMISSOES } from "@/components/equipe/papeis-e-permissoes";
 
 /** Comentário explica a armadilha; varredura que o lê reprova a explicação. */
 const semComentarios = (s: string) =>

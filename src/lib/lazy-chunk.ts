@@ -28,6 +28,10 @@ function liberaRecarga(): void {
   }
 }
 
+/** O arquivo da tela não veio: publicação nova ou rede ruim. O Safari diz a mesma coisa com outras palavras. */
+export const ehFalhaDeArquivo = (msg: string) =>
+  /mime|Failed to fetch|Loading chunk|dynamically imported module|Importing a module script failed|Unable to preload CSS/i.test(msg);
+
 /**
  * Wrapper para lazy() que detecta falha de chunk (erro de MIME type após novo
  * deploy) e força reload automático para buscar os novos arquivos. É o único jeito de
@@ -56,22 +60,10 @@ export function lazyChunk<T extends ComponentType<any>>(
         return mod;
       })
       .catch((err: unknown) => {
-        const msg = mensagemErro(err);
-        if (
-          msg.includes("mime") ||
-          msg.includes("MIME") ||
-          msg.includes("Failed to fetch") ||
-          msg.includes("Loading chunk") ||
-          msg.includes("dynamically imported module") ||
-          // O Safari diz a mesma coisa com outras palavras.
-          msg.includes("Importing a module script failed") ||
-          msg.includes("Unable to preload CSS")
-        ) {
-          if (podeRecarregar()) {
-            window.location.reload();
-            // A página já está saindo: falhar agora mostraria "Algo deu errado" por um instante.
-            return new Promise<never>(() => {});
-          }
+        if (ehFalhaDeArquivo(mensagemErro(err)) && podeRecarregar()) {
+          window.location.reload();
+          // A página já está saindo: falhar agora mostraria a tela de erro por um instante.
+          return new Promise<never>(() => {});
         }
         throw err;
       })

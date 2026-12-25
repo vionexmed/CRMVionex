@@ -1,14 +1,19 @@
 import { useEffect, useLayoutEffect } from "react";
 import { useAuth } from "@/contexts/AuthContext";
 import { useTheme } from "@/contexts/ThemeContext";
+import { DESENHO_DA_LOGO } from "@/components/layout/desenho-da-logo";
 import { useMarca } from "@/hooks/useMarca";
 import { guardarMarca, type Marca } from "@/lib/marca-da-empresa";
 import { PLATAFORMA } from "@/lib/plataforma";
 import { cn } from "@/lib/utils";
 
-/** O nome da plataforma, nas telas de quem ainda não entrou. */
+/** A logo da plataforma, nas telas de quem ainda não entrou. Preta, e branca só no tema escuro. */
 export function MarcaDaPlataforma({ className }: { className?: string }) {
-  return <p className={cn("text-2xl font-semibold tracking-tight text-foreground", className)}>{PLATAFORMA}</p>;
+  return (
+    <svg role="img" aria-label={PLATAFORMA} viewBox={DESENHO_DA_LOGO.viewBox} className={cn("h-10 w-auto shrink-0 self-start fill-black dark:fill-white [.vx-claro_&]:!fill-black", className)}>
+      <path fillRule="evenodd" d={DESENHO_DA_LOGO.d} />
+    </svg>
+  );
 }
 
 /** A logo sobre o fundo para o qual foi feita: branco, ou escuro se ela é clara. Igual nos dois temas. */

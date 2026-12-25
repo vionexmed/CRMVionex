@@ -18,7 +18,7 @@ export function AuthShell({ children }: { children: ReactNode }) {
   return (
     <div className="vx-claro grid min-h-dvh bg-card text-foreground lg:grid-cols-[minmax(26rem,5fr)_6fr]">
       <div className="flex flex-col px-6 py-8 sm:px-10">
-        <MarcaDaPlataforma className="text-xl" />
+        <MarcaDaPlataforma />
         <main className="m-auto w-full max-w-[360px] py-10 [@media(max-height:720px)]:py-3">{children}</main>
       </div>
       <aside className="sticky top-0 hidden h-dvh lg:block">

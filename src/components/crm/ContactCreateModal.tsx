@@ -86,7 +86,7 @@ function NovoContato({ onCreated, companies, nomeInicial = "", empresaInicial, f
     const errs: Record<string, string> = {};
     if (!fullName.trim()) errs.fullName = "Nome é obrigatório";
     if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errs.email = "E-mail inválido";
-    if (phone && !phoneValid) errs.phone = "Telefone inválido (inclua DDI + DDD)";
+    if (phone && !phoneValid) errs.phone = "Confira o número, com DDD.";
     setErrors(errs);
     return Object.keys(errs).length === 0;
   };

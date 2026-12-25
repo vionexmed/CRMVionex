@@ -16,7 +16,7 @@ export function QuemResponde({ conversa }: { conversa: Conversa }) {
   const { data: estado, isPending } = useConversaDoAtendente(vale ? telefone : null);
   const passar = usePassarConversa();
   const agir = useAcao();
-  if (!vale || isPending) return null;
+  if (!vale || !atendente || isPending) return null;
 
   const daEquipe = [...conversa.mensagens].reverse().find((m) => m.direction === "outbound" && !m.automatica && m.status !== "failed");
   const comEquipe = estaComEquipe({

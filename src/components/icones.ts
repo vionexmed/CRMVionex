@@ -178,6 +178,7 @@ import { WarningRegular, WarningFilled } from "@fluentui/react-icons/headless/sv
 import { WeatherMoonRegular, WeatherMoonFilled } from "@fluentui/react-icons/headless/svg/weather-moon";
 import { WeatherSnowflakeRegular, WeatherSnowflakeFilled } from "@fluentui/react-icons/headless/svg/weather-snowflake";
 import { WeatherSunnyRegular, WeatherSunnyFilled } from "@fluentui/react-icons/headless/svg/weather-sunny";
+import { Wifi1Regular, Wifi1Filled } from "@fluentui/react-icons/headless/svg/wifi";
 import { WifiOffRegular, WifiOffFilled } from "@fluentui/react-icons/headless/svg/wifi-off";
 import { AirplaneRegular, AirplaneFilled } from "@fluentui/react-icons/headless/svg/airplane";
 import { CartRegular, CartFilled } from "@fluentui/react-icons/headless/svg/cart";
@@ -400,6 +401,7 @@ export const Users = icone("Users", PeopleRegular, PeopleFilled);
 export const UsersRound = icone("UsersRound", PeopleTeamRegular, PeopleTeamFilled);
 export const Variable = icone("Variable", BracesVariableRegular, BracesVariableFilled);
 export const Webhook = icone("Webhook", PlugConnectedRegular, PlugConnectedFilled);
+export const Wifi = icone("Wifi", Wifi1Regular, Wifi1Filled);
 export const WifiOff = icone("WifiOff", WifiOffRegular, WifiOffFilled);
 export const X = icone("X", DismissRegular, DismissFilled);
 export const XCircle = icone("XCircle", DismissCircleRegular, DismissCircleFilled);

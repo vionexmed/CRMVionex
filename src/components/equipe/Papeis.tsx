@@ -1,5 +1,5 @@
 import { Check } from "@/components/icones";
-import { PAPEIS, PERMISSOES } from "@/components/equipe/papeis";
+import { PAPEIS, PERMISSOES } from "@/components/equipe/papeis-e-permissoes";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 
 export function Papeis() {

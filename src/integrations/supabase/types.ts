@@ -3719,6 +3719,10 @@ export type Database = {
       medicao_da_plataforma: { Args: never; Returns: Json }
       plataforma_medir: { Args: { _cadastro: string; _google: string; _meta: string }; Returns: undefined }
       plataforma_origens: { Args: never; Returns: { org_id: string; origem: Json }[] }
+      plataforma_cadastros: { Args: never; Returns: { org_id: string; marca: Json | null; moeda: string | null; perfil: Json | null; documento: Json | null }[] }
+      plataforma_acessos: { Args: never; Returns: { email: string; nome: string | null; tem_conta: boolean; desde: string; sou_eu: boolean; convidou: string | null }[] }
+      plataforma_dar_acesso: { Args: { _email: string }; Returns: Json }
+      plataforma_tirar_acesso: { Args: { _email: string }; Returns: Json }
       plataforma_banco: { Args: never; Returns: number }
       plataforma_bloquear: {
         Args: { _bloqueada: boolean; _org: string; _recado?: string }

@@ -5,7 +5,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { readFileSync } from "node:fs";
-import { filtrosDaUrl, filtrosParaUrl, SEM_FILTRO } from "@/components/clientes/filtrosDeContatos";
+import { filtrosDaUrl, filtrosParaUrl, SEM_FILTRO } from "@/components/clientes/filtros-de-contatos";
 
 const ler = (c: string) => readFileSync(c, "utf8");
 const semComentarios = (s: string) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:])\/\/.*$/gm, "$1");

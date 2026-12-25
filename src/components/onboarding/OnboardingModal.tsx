@@ -139,7 +139,7 @@ function BoasVindas({ pedido, organizacao, temFunil, aoFechar }: {
         <div className="grid min-h-full shrink-0 lg:grid-cols-2">
           <div className="mx-auto flex w-full max-w-[46rem] flex-col px-5 pt-6 sm:px-12 sm:pt-9">
             <header className="flex min-h-10 items-center justify-between gap-4">
-              <MarcaDaPlataforma className="!text-xl" />
+              <MarcaDaPlataforma />
               {!podeFechar && <Button type="button" variant="ghost" className="-mr-3.5 text-muted-foreground" onClick={() => (podeAdiar ? aoFechar() : void signOut())}>{podeAdiar ? "Responder depois" : "Sair"}</Button>}
             </header>
             <div role="progressbar" aria-label="Boas-vindas" aria-valuemin={1} aria-valuemax={TITULOS.length} aria-valuenow={passo + 1} aria-valuetext={`Passo ${passo + 1} de ${TITULOS.length}`} className="mt-5 grid grid-cols-5 gap-2">

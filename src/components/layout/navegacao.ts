@@ -67,7 +67,7 @@ export const ACCOUNT_ITEMS: NavItem[] = [
 ];
 
 /** Só para a conta que opera a plataforma: as empresas clientes e o que cada uma pode usar. */
-export const PAGINA_DA_PLATAFORMA: NavItem = { label: "Plataforma", path: "/plataforma", icon: Server };
+export const PAGINA_DA_PLATAFORMA: NavItem = { label: "Painel", path: "/plataforma", icon: Server };
 export const itensDaConta = (isAdmin: boolean, dono = false): NavItem[] =>
   [...(dono ? [PAGINA_DA_PLATAFORMA] : []), ...ACCOUNT_ITEMS.filter((item) => isAdmin || !item.adminOnly)];
 

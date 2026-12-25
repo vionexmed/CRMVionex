@@ -11,12 +11,15 @@ const empresa = (id: string, nome: string, mais: object = {}) => ({
   bloqueada: false, recado: null as string | null, desligados: [] as string[], ia: true, limite_sugestoes: 1000, limite_agente: 300, usou_sugestoes: 2, usou_agente: 1, ...mais,
 });
 let empresas = [empresa("a", "Studio Aurora")];
+const perfil = { ramo: "Comércio", equipe: "2 a 5", canais: ["WhatsApp", "Site"], anotados: "Planilha", dor: "Cliente esquecido", whatsapp: "+5511987654321" };
+const cadastro = (org_id: string, mais: object = {}) => ({ org_id, marca: null as object | null, moeda: "BRL", perfil: null as object | null, documento: null as object | null, ...mais });
+let cadastros: { data: ReturnType<typeof cadastro>[] | null; error: { code: string } | null } = { data: [], error: null };
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     rpc: (nome: string, p?: Record<string, unknown>) => {
       rpc(nome, p);
-      const r = nome === "meu_acesso" ? { data: acesso.valor, error: acesso.erro }
-        : { data: nome === "plataforma_empresas" ? empresas : nome === "plataforma_banco" ? 1024 ** 2 * 80 : nome === "plataforma_empresa" ? { pessoas: [{ id: "p", nome: "Marcos Lima", email: "m@empresa.com", papel: "owner", ultimo_acesso: null as null }], uso: { whatsapp: 30, instagram: 0, email: 0, ligacao: 0, orcamento: 1 }, registro: [] as object[], perfil: { ramo: "Comércio", equipe: "2 a 5", canais: ["WhatsApp", "Site"], whatsapp: "+5511987654321" } } : null, error: null as null };
+      const r = nome === "plataforma_cadastros" ? cadastros : nome === "meu_acesso" ? { data: acesso.valor, error: acesso.erro }
+        : { data: nome === "plataforma_empresas" ? empresas : nome === "plataforma_banco" ? 1024 ** 2 * 80 : nome === "plataforma_empresa" ? { pessoas: [{ id: "p", nome: "Marcos Lima", email: "m@empresa.com", papel: "owner", ultimo_acesso: null as null }], uso: { whatsapp: 30, instagram: 0, email: 0, ligacao: 0, orcamento: 1 }, registro: [] as object[] } : null, error: null as null };
       return Object.assign(Promise.resolve(r), { throwOnError: async () => r });
     },
     channel: () => { const c = { on: (_e: string, _f: object, fn: () => void) => { aviso.mudou = fn; return c; }, subscribe: () => c }; return c; },
@@ -31,7 +34,7 @@ import { RequireDono } from "@/components/layout/RequireDono";
 import { SeDesligado } from "@/components/padrao";
 import { useAcesso, useAcessoAoVivo } from "@/hooks/queries/useAcesso";
 import { lerAcesso, LIVRE } from "@/lib/api/acesso";
-import { nomeDaEmpresa, situacaoDe } from "@/lib/api/plataforma";
+import { nomeDaEmpresa, plataformaApi, situacaoDe } from "@/lib/api/plataforma";
 import Plataforma from "@/pages/Plataforma";
 
 const montar = (ui: React.ReactNode, rota = "/plataforma") => {
@@ -39,7 +42,7 @@ const montar = (ui: React.ReactNode, rota = "/plataforma") => {
   return { cache, ...render(<QueryClientProvider client={cache}><MemoryRouter initialEntries={[rota]}>{ui}</MemoryRouter></QueryClientProvider>) };
 };
 const chamou = (nome: string) => rpc.mock.calls.filter(([n]) => n === nome).map(([, p]) => p);
-beforeEach(() => { rpc.mockClear(); refreshProfile.mockClear(); acesso.valor = { plataforma: true }; acesso.erro = null; empresas = [empresa("a", "Studio Aurora"), empresa("b", "Casa Primavera", { ultimo_acesso: null }), empresa("c", "Minha Empresa", { bloqueada: true, recado: "Pagamento em aberto" })]; });
+beforeEach(() => { cadastros = { data: [cadastro("a", { perfil, marca: { logo: "https://x.dev/logo.png", cor: "#c2417a" }, documento: { cnpj: "12345678000195" } }), cadastro("b", { perfil: { ramo: "Imóveis" } }), cadastro("c")], error: null }; rpc.mockClear(); refreshProfile.mockClear(); acesso.valor = { plataforma: true }; acesso.erro = null; empresas = [empresa("a", "Studio Aurora"), empresa("b", "Casa Primavera", { ultimo_acesso: null }), empresa("c", "Minha Empresa", { bloqueada: true, recado: "Pagamento em aberto" })]; });
 
 describe("quem entra", () => {
   const rotas = <Routes><Route element={<RequireDono />}><Route path="/plataforma" element={<p>painel</p>} /></Route><Route path="/dashboard" element={<p>início</p>} /></Routes>;
@@ -85,22 +88,41 @@ describe("quem foi bloqueado", () => {
 });
 
 describe("a página", () => {
-  const linhas = () => screen.getAllByRole("row").slice(1);
-  it("conta por situação, filtra ao tocar no número e acha por e-mail", async () => {
+  const cartoes = () => [...document.querySelectorAll<HTMLElement>("button.vx-card")];
+  const abrirAba = async (nome: string) => fireEvent.click(await screen.findByRole("tab", { name: nome }));
+  it("conta por situação, filtra ao tocar no número e acha por e-mail e por ramo", async () => {
     montar(<Plataforma />);
-    await screen.findByText("Studio Aurora");
-    expect(linhas()).toHaveLength(3);
+    await waitFor(() => expect(cartoes()).toHaveLength(3));
     // Quem se cadastrou sem dizer o nome da empresa aparece com o nome da pessoa.
-    expect(screen.getByText("Empresa de Marcos Lima")).toBeTruthy();
+    expect(cartoes().some((c) => within(c).queryByText("Empresa de Marcos Lima"))).toBe(true);
     fireEvent.click(screen.getByRole("button", { name: /^Bloqueadas/ }));
-    await waitFor(() => expect(linhas()).toHaveLength(1));
+    await waitFor(() => expect(cartoes()).toHaveLength(1));
     fireEvent.click(screen.getByRole("button", { name: /^Empresas/ }));
-    fireEvent.change(screen.getByLabelText("Buscar empresas clientes"), { target: { value: "b@empresa" } });
-    await waitFor(() => expect(linhas()).toHaveLength(1));
-    expect(within(linhas()[0]).getByText("Casa Primavera")).toBeTruthy();
+    for (const termo of ["b@empresa", "imov"]) {
+      fireEvent.change(screen.getByLabelText("Buscar empresas clientes"), { target: { value: termo } });
+      await waitFor(() => expect(cartoes()).toHaveLength(1));
+      expect(within(cartoes()[0]).getByText("Casa Primavera")).toBeTruthy();
+    }
+  });
+  it("diz quem ainda não preencheu o cadastro, e filtra por isso", async () => {
+    montar(<Plataforma />);
+    fireEvent.click(await screen.findByRole("button", { name: /^Sem cadastro/ }));
+    await waitFor(() => expect(cartoes()).toHaveLength(1));
+    expect(within(cartoes()[0]).getByText("Ainda não preencheu o cadastro")).toBeTruthy();
+  });
+  it("em lista, uma linha por empresa", async () => {
+    montar(<Plataforma />, "/plataforma?modo=lista");
+    expect(await screen.findAllByRole("row")).toHaveLength(4);
+  });
+  it("quando a consulta falha, nenhum número aparece como zero", async () => {
+    vi.spyOn(plataformaApi, "empresas").mockRejectedValueOnce(new Error("caiu"));
+    montar(<Plataforma />);
+    expect(await screen.findByRole("button", { name: "Tentar novamente" })).toBeTruthy();
+    expect(screen.queryByText("Ativas")).toBeNull();
   });
   it("bloqueia com recado só depois de confirmar", async () => {
     montar(<Plataforma />, "/plataforma?id=a");
+    await abrirAba("Acesso");
     fireEvent.click(await screen.findByRole("button", { name: "Bloquear" }));
     expect(chamou("plataforma_bloquear")).toEqual([]);
     fireEvent.change(screen.getByLabelText("Recado para o cliente"), { target: { value: " Fale com a gente " } });
@@ -113,19 +135,48 @@ describe("a página", () => {
     await waitFor(() => expect(chamou("plataforma_bloquear")).toEqual([{ _org: "c", _bloqueada: false, _recado: undefined }]));
     unmount();
     montar(<Plataforma />, "/plataforma?id=a");
+    await abrirAba("Acesso");
     fireEvent.click(await screen.findByRole("switch", { name: "WhatsApp" }));
     await waitFor(() => expect(chamou("plataforma_recurso")).toEqual([{ _org: "a", _recurso: "whatsapp", _ligado: false }]));
     fireEvent.change(screen.getByLabelText("Sugestões por mês"), { target: { value: "2500" } });
     fireEvent.click(screen.getByRole("button", { name: "Salvar limite" }));
     await waitFor(() => expect(chamou("plataforma_ia")).toEqual([{ _org: "a", _ligada: true, _sugestoes: 2500, _agente: 300 }]));
   });
-  it("a ficha mostra o que a empresa contou, com o WhatsApp a um toque, e nada do que não contou", async () => {
+  it("a ficha cadastral mostra o que a empresa contou, com o WhatsApp a um toque", async () => {
     montar(<Plataforma />, "/plataforma?id=a");
-    expect(await screen.findByText("Sobre a empresa")).toBeTruthy();
+    expect(await screen.findByText("O que a empresa contou")).toBeTruthy();
     expect(screen.getByRole("link", { name: "(11) 98765-4321" }).getAttribute("href")).toBe("https://wa.me/5511987654321");
-    expect(screen.getByText("2 a 5 pessoas")).toBeTruthy();
-    expect(screen.getByText("WhatsApp, Site")).toBeTruthy();
-    expect(screen.queryByText("O que atrapalha")).toBeNull();
+    for (const texto of ["2 a 5 pessoas", "Real (R$)", "12.345.678/0001-95"]) expect(screen.getByText(texto)).toBeTruthy();
+    const ficha = within(screen.getByRole("tabpanel", { name: "Cadastro" }));
+    for (const texto of ["Comércio", "Planilha", "Cliente esquecido", "WhatsApp", "Site"]) expect(ficha.getAllByText(texto).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/Falta responder|não preencheu o cadastro\./)).toBeNull();
+  });
+  it("a ficha diz o que falta e já deixa pronto o pedido", async () => {
+    const { unmount } = montar(<Plataforma />, "/plataforma?id=b");
+    expect(await screen.findByText(/^Falta responder: WhatsApp, tamanho da equipe, .* e o que mais atrapalha\.$/)).toBeTruthy();
+    const pedido = screen.getByRole("link", { name: "Pedir por e-mail" }).getAttribute("href")!;
+    expect(pedido).toMatch(/^mailto:b@empresa\.com\?subject=/);
+    expect(decodeURIComponent(pedido)).toContain("/setup");
+    expect(screen.getAllByText("Não respondeu").length).toBeGreaterThan(3);
+    unmount();
+    // Bloqueada: antes de pedir cadastro, resolve-se o acesso.
+    montar(<Plataforma />, "/plataforma?id=c");
+    expect(await screen.findByText(/Ninguém desta empresa consegue entrar/)).toBeTruthy();
+    expect(screen.queryByRole("link", { name: /^Pedir/ })).toBeNull();
+  });
+  it("com o banco sem a função nova, nada acusa a empresa de não ter preenchido", async () => {
+    cadastros = { data: null, error: { code: "PGRST202" } };
+    montar(<Plataforma />, "/plataforma?id=a");
+    expect(await screen.findByText("A conta")).toBeTruthy();
+    expect(screen.queryByText(/cadastro\.?$/i, { selector: ":not([role=tab])" })).toBeNull();
+    expect(screen.queryByText("O que a empresa contou")).toBeNull();
+  });
+  it("com uma empresa só a ficha abre, sem setas para a vizinha que não existe", async () => {
+    empresas = [empresa("a", "Studio Aurora")];
+    montar(<Plataforma />, "/plataforma?id=a");
+    expect(await screen.findByRole("heading", { name: "O que a empresa contou" })).toBeTruthy();
+    expect(screen.queryByText(/caiu/)).toBeNull();
+    expect(screen.queryByRole("button", { name: "Próxima ficha" })).toBeNull();
   });
   it("situação e nome", () => {
     const agora = Date.parse("2026-12-20T00:00:00Z");
