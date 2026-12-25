@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Trash2 } from "@/components/icones";
 import { RemoverPessoa } from "@/components/equipe/RemoverPessoa";
-import { PAPEIS } from "@/components/equipe/papeis";
+import { PAPEIS } from "@/components/equipe/papeis-e-permissoes";
 import { Iniciais, SeloComPonto } from "@/components/layout/ListaV1";
 import { BarraDeMensagem, ConfirmarExclusao } from "@/components/padrao";
 import { Button } from "@/components/ui/button";
