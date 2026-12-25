@@ -43,7 +43,18 @@ serve(async (req) => {
     });
   }
 
-  const { orgId } = acesso;
+  const { orgId, keyId } = acesso;
+
+  // Freio de abuso: a chave de formulário fica à vista no site, então limitamos
+  // quantos leads uma mesma chave cadastra por minuto. Só barra quando a função
+  // diz explicitamente que estourou (false); erro de RPC não derruba o cadastro.
+  const { data: dentroDoLimite } = await sb.rpc("consumir_limite_chave", { _key_id: keyId });
+  if (dentroDoLimite === false) {
+    return new Response(JSON.stringify({ error: "Muitos cadastros em pouco tempo. Tente de novo em instantes." }), {
+      status: 429,
+      headers: { ...corsHeaders, "Content-Type": "application/json" },
+    });
+  }
 
   let body: Record<string, unknown>;
   try {
