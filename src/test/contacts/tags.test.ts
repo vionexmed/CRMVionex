@@ -14,7 +14,7 @@ describe("tags dos contatos", () => {
   });
   it("filtrar por tag usa a visão, também em Exportar", () => {
     expect(ler("src/lib/api/contacts.ts")).toContain("!!params.semResposta || !!params.tagId");
-    expect(ler("src/components/clientes/filtrosDeContatos.ts")).toContain('tagId: "tag"');
+    expect(ler("src/components/clientes/filtros-de-contatos.ts")).toContain('tagId: "tag"');
   });
   it("aparece na ficha, na lista e no cartão do funil", () => {
     expect(ler("src/components/crm/ContactDrawer.tsx")).toContain("<TagsDoContato");

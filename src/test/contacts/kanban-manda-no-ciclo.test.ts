@@ -18,7 +18,7 @@
  */
 import { describe, it, expect } from "vitest";
 import { readFileSync, readdirSync, existsSync } from "node:fs";
-import { filtrosDaUrl } from "@/components/clientes/filtrosDeContatos";
+import { filtrosDaUrl } from "@/components/clientes/filtros-de-contatos";
 import { join } from "node:path";
 import { MENU_DA_CONTA, NAV_SECTIONS, getActiveNavItem } from "@/components/layout/navegacao";
 
